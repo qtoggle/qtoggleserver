@@ -8,7 +8,10 @@ import type {Port, ServerEvent} from '@/api/types'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 
-import {startSync, stopSync, subscribe} from './index'
+import {setCredentials} from '@/api/credentials'
+
+import {flushSnapshot, startSync, stopSync, subscribe} from './index'
+import {readSnapshot, writeSnapshot} from './snapshot'
 
 vi.mock('@/api/endpoints', () => ({
     listen: vi.fn(),
@@ -16,6 +19,12 @@ vi.mock('@/api/endpoints', () => ({
     getPorts: vi.fn(),
     getSlaveDevices: vi.fn(),
     getPrefs: vi.fn()
+}))
+
+vi.mock('./snapshot', async importOriginal => ({
+    ...await importOriginal<typeof import('./snapshot')>(),
+    readSnapshot: vi.fn(async () => null),
+    writeSnapshot: vi.fn(async () => {})
 }))
 
 function makePort(id: string, value: Port['value'] = false): Port {
@@ -43,6 +52,7 @@ describe('sync', () => {
         stopSync()
         vi.useRealTimers()
         vi.clearAllMocks()
+        vi.mocked(readSnapshot).mockImplementation(async () => null)
     })
 
     async function answerListen(events: ServerEvent[] = []): Promise<void> {
@@ -155,6 +165,69 @@ describe('sync', () => {
         await answerListen()
         startSync(AccessLevel.ViewOnly)
         expect(Object.keys(useDataStore().ports)).toEqual(['a'])
+    })
+
+    it('shows the snapshot until the server answers', async () => {
+        vi.mocked(readSnapshot).mockResolvedValueOnce({mainDevice: null, ports: [makePort('old', true)], slaves: [],
+            prefs: {}})
+        setCredentials('viewer', 'x')
+        startSync(AccessLevel.ViewOnly)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(readSnapshot).toHaveBeenCalledWith(`/|viewer|${AccessLevel.ViewOnly}`)
+        expect(Object.keys(useDataStore().ports)).toEqual(['old'])
+
+        await answerListen()
+        expect(Object.keys(useDataStore().ports)).toEqual(['a'])
+    })
+
+    it('never replaces server data with a late snapshot', async () => {
+        let resolveSnapshot!: (data: Awaited<ReturnType<typeof readSnapshot>>) => void
+        vi.mocked(readSnapshot).mockImplementationOnce(() => new Promise((resolve) => {
+            resolveSnapshot = resolve
+        }))
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+
+        resolveSnapshot({mainDevice: null, ports: [makePort('old')], slaves: [], prefs: {}})
+        await vi.advanceTimersByTimeAsync(0)
+        expect(Object.keys(useDataStore().ports)).toEqual(['a'])
+    })
+
+    it('saves loaded data at most every 5 seconds', async () => {
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+        await answerListen([{type: 'value-change', params: {id: 'a', value: true}}])
+        expect(writeSnapshot).not.toHaveBeenCalled()
+
+        await vi.advanceTimersByTimeAsync(5000)
+        expect(writeSnapshot).toHaveBeenCalledOnce()
+        const [key, data] = vi.mocked(writeSnapshot).mock.lastCall!
+        expect(key).toContain(`|${AccessLevel.ViewOnly}`)
+        expect(data.ports).toEqual([makePort('a', true)])
+    })
+
+    it('does not overwrite the snapshot with partial data while loading fails', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        vi.mocked(getPorts).mockRejectedValue(new APIError('busy', 503, 'busy'))
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+        await answerListen([{type: 'port-add', params: makePort('b')}])
+        expect(useDataStore().ports.b).toBeDefined()
+
+        await vi.advanceTimersByTimeAsync(10000)
+        expect(useDataStore().loaded).toBe(false)
+        expect(writeSnapshot).not.toHaveBeenCalled()
+    })
+
+    it('saves pending changes when flushed or stopped', async () => {
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+        flushSnapshot()
+        expect(writeSnapshot).toHaveBeenCalledOnce()
+
+        await answerListen([{type: 'value-change', params: {id: 'a', value: true}}])
+        stopSync()
+        expect(writeSnapshot).toHaveBeenCalledTimes(2)
     })
 
     it('drops a load that finishes after stopping', async () => {

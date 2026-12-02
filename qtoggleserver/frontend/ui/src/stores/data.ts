@@ -51,6 +51,15 @@ export const useDataStore = defineStore('data', () => {
         loaded.value = true
     }
 
+    function toLoadedData(): LoadedData {
+        return {
+            mainDevice: mainDevice.value,
+            ports: Object.values(ports.value),
+            slaves: Object.values(slaves.value),
+            prefs: prefs.value
+        }
+    }
+
     function clear(): void {
         loaded.value = false
         mainDevice.value = null
@@ -88,5 +97,5 @@ export const useDataStore = defineStore('data', () => {
         }
     }
 
-    return {loaded, mainDevice, ports, slaves, prefs, setLoaded, clear, applyEvent}
+    return {loaded, mainDevice, ports, slaves, prefs, setLoaded, toLoadedData, clear, applyEvent}
 })
