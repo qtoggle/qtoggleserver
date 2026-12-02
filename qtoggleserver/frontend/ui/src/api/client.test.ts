@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import {apiCall, sessionId} from './client'
+import {apiCall, sessionId, setRequestObserver} from './client'
 import {clearCredentials, setCredentials} from './credentials'
 import {APIError} from './errors'
 
@@ -118,6 +118,20 @@ describe('apiCall', () => {
         expect(error.code).toBe(code)
         expect(error.pretty).toBe(pretty)
         expect(error.params).not.toHaveProperty('error')
+    })
+
+    it('tells the request observer about requests, but not listen requests', async () => {
+        const observer = {begin: vi.fn(), end: vi.fn()}
+        setRequestObserver(observer)
+        await apiCall({path: '/device'})
+        await apiCall({path: '/listen', query: {timeout: 1}})
+        fetchMock.mockResolvedValueOnce(jsonResponse(404, {error: 'no-such-port'}))
+        await callError(apiCall({path: '/ports/x'}))
+        setRequestObserver(null)
+
+        expect(observer.begin).toHaveBeenCalledTimes(2)
+        expect(observer.end.mock.calls[0]).toEqual([null])
+        expect(observer.end.mock.calls[1]![0]).toBeInstanceOf(APIError)
     })
 
     it('reports a lost connection', async () => {

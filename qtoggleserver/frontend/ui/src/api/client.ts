@@ -2,7 +2,7 @@ import {apiBase} from '@/config'
 
 import {getCredentials} from './credentials'
 import {makeJWT, randomHex} from './crypto'
-import {makeNetworkError, makeResponseError} from './errors'
+import {APIError, makeNetworkError, makeResponseError} from './errors'
 import type {ErrorParams} from './errors'
 import {resolveJSONRefs} from './json-refs'
 
@@ -30,6 +30,18 @@ export const sessionId = `qtoggleserverui-${randomHex(8)}`
 
 /** Server time minus local time, from the last response's `Date` header. */
 let serverTimeOffset: number | null = null
+
+export interface RequestObserver {
+    begin(): void
+    end(error: APIError | null): void
+}
+
+let requestObserver: RequestObserver | null = null
+
+/** Get told when each request starts and ends, for the status indicator. Listen requests are left out. */
+export function setRequestObserver(observer: RequestObserver | null): void {
+    requestObserver = observer
+}
 
 function makeAuthHeader(username: string, passwordHash: string): string {
     const claims: Record<string, string | number> = {usr: username, ori: 'consumer', iss: 'qToggle'}
@@ -64,6 +76,20 @@ async function readBody(response: Response): Promise<unknown> {
 }
 
 export async function apiCall<T = unknown>(options: APICallOptions): Promise<T> {
+    const observer = options.path === '/listen' ? null : requestObserver
+    observer?.begin()
+    try {
+        const result = await request<T>(options)
+        observer?.end(null)
+        return result
+    }
+    catch (e) {
+        observer?.end(e instanceof APIError ? e : null)
+        throw e
+    }
+}
+
+async function request<T>(options: APICallOptions): Promise<T> {
     const {method = 'GET', body, timeout = DEFAULT_TIMEOUT, slave} = options
     let path = options.path
     const query = {...options.query}
