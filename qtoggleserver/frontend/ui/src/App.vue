@@ -3,6 +3,7 @@ import {ref, watch} from 'vue'
 import {RouterView, useRoute, useRouter} from 'vue-router'
 
 import {AccessLevel} from '@/api/access'
+import {isSmallScreen} from '@/client-settings'
 import AppLayout from '@/components/AppLayout.vue'
 import {useEventToasts} from '@/notifications/use-notifications'
 import {applyUpdate, install, installAvailable, updateAvailable} from '@/pwa'
@@ -59,7 +60,7 @@ watch(updateAvailable, (available) => {
 
 // Offered once per page load on small screens, as in the old UI; Settings has an install button too.
 const stopInstallOffer = watch(installAvailable, (available) => {
-    if (available && matchMedia('(max-width: 1023.98px)').matches) {
+    if (available && isSmallScreen()) {
         stopInstallOffer()
         toast.add({
             title: strings.pwa.installPrompt,

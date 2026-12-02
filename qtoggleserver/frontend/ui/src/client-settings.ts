@@ -29,6 +29,15 @@ export function useTheme(): Ref<ThemeChoice> {
     return useColorMode().store as Ref<ThemeChoice>
 }
 
+/** Below this width the layout switches to its small-screen form: Tailwind's `lg` breakpoint. */
+const SMALL_SCREEN_QUERY = '(max-width: 1023.98px)'
+
+/** Whether the small-screen layout is in use, following the mobile screen mode setting, as in the old UI. */
+export function isSmallScreen(): boolean {
+    return mobileScreenMode.value === 'always' ||
+        (mobileScreenMode.value === 'auto' && matchMedia(SMALL_SCREEN_QUERY).matches)
+}
+
 /**
  * Keep the page's scaling and effects in line with the settings. Scaling sets the root font size, since the UI is
  * sized in `rem`; CSS `zoom`, as the old UI used, makes Floating UI place popovers off by the zoom factor.
