@@ -41,6 +41,16 @@ export function patchPortSequence(id: string, values: PortValue[], delays: numbe
     return apiCall({method: 'PATCH', path: `/ports/${id}/sequence`, body: {values, delays, repeat}})
 }
 
+export interface HistorySample {
+    timestamp: number
+    value: PortValue
+}
+
+/** Up to `limit` (at most 10000) samples between `from` and `to`, in milliseconds, oldest first. */
+export function getPortHistory(id: string, from: number, to: number, limit: number): Promise<HistorySample[]> {
+    return apiCall({path: `/ports/${id}/history`, query: {from, to, limit}, timeout: LONG_TIMEOUT})
+}
+
 /** The dashboard's top level groups and panels. */
 export function getDashboardPanels(): Promise<DashboardNode[]> {
     return apiCall({path: '/frontend/dashboard/panels'})
