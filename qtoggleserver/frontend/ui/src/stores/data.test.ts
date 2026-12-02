@@ -1,9 +1,13 @@
 import {createPinia, setActivePinia} from 'pinia'
-import {beforeEach, describe, expect, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+
+import {putPrefs} from '@/api/endpoints'
 
 import type {Port} from '@/api/types'
 
 import {useDataStore} from './data'
+
+vi.mock('@/api/endpoints', () => ({putPrefs: vi.fn(async () => {})}))
 
 function makePort(id: string, extra: Partial<Port> = {}): Port {
     return {id, type: 'boolean', display_name: '', writable: true, enabled: true, value: false, ...extra}
@@ -14,24 +18,24 @@ describe('data store', () => {
 
     it('keeps unchanged ports on reload, so their views do not redraw', () => {
         const store = useDataStore()
-        store.setLoaded({mainDevice: null, ports: [makePort('a'), makePort('b')], slaves: [], prefs: {}})
+        store.setLoaded({mainDevice: null, ports: [makePort('a'), makePort('b')], slaves: [], prefs: {}, panels: []})
         const portA = store.ports.a
         const portB = store.ports.b
 
         const ports = [makePort('a'), makePort('b', {value: true}), makePort('c')]
-        store.setLoaded({mainDevice: null, ports, slaves: [], prefs: {}})
+        store.setLoaded({mainDevice: null, ports, slaves: [], prefs: {}, panels: []})
         expect(store.ports.a).toBe(portA)
         expect(store.ports.b).not.toBe(portB)
         expect(store.ports.b!.value).toBe(true)
         expect(Object.keys(store.ports)).toEqual(['a', 'b', 'c'])
 
-        store.setLoaded({mainDevice: null, ports: [makePort('c')], slaves: [], prefs: {}})
+        store.setLoaded({mainDevice: null, ports: [makePort('c')], slaves: [], prefs: {}, panels: []})
         expect(Object.keys(store.ports)).toEqual(['c'])
     })
 
     it('applies events', () => {
         const store = useDataStore()
-        store.setLoaded({mainDevice: null, ports: [makePort('a')], slaves: [], prefs: {}})
+        store.setLoaded({mainDevice: null, ports: [makePort('a')], slaves: [], prefs: {}, panels: []})
 
         store.applyEvent({type: 'value-change', params: {id: 'a', value: true}})
         expect(store.ports.a!.value).toBe(true)
@@ -54,5 +58,36 @@ describe('data store', () => {
         expect(store.slaves.s).toEqual(slave)
         store.applyEvent({type: 'slave-device-remove', params: {name: 's'}})
         expect(store.slaves).toEqual({})
+    })
+
+    describe('prefs', () => {
+        beforeEach(() => vi.useFakeTimers())
+        afterEach(() => {
+            vi.useRealTimers()
+            vi.mocked(putPrefs).mockClear()
+        })
+
+        it('reads and sets nested prefs, keeping the others, and saves after a second', () => {
+            const store = useDataStore()
+            const prefs = {ports: {filter_type: 'all'}, dashboard: {x: 1}}
+            store.setLoaded({mainDevice: null, ports: [], slaves: [], prefs, panels: []})
+            expect(store.getPref(['ports', 'filter_type'])).toBe('all')
+            expect(store.getPref(['nope', 'deeper'])).toBeUndefined()
+
+            store.setPref(['dashboard', 'default_panel'], ['a', 'b'])
+            store.setPref(['new', 'key'], true)
+            expect(store.prefs).toEqual({ports: {filter_type: 'all'}, dashboard: {x: 1, default_panel: ['a', 'b']},
+                new: {key: true}})
+            expect(putPrefs).not.toHaveBeenCalled()
+            vi.advanceTimersByTime(1000)
+            expect(putPrefs).toHaveBeenCalledOnce()
+            expect(putPrefs).toHaveBeenCalledWith(store.prefs)
+        })
+    })
+
+    it('replaces the panels on dashboard-update', () => {
+        const store = useDataStore()
+        store.applyEvent({type: 'dashboard-update', params: {panels: [{type: 'panel', name: 'P'}]}})
+        expect(store.panels).toEqual([{type: 'panel', name: 'P'}])
     })
 })

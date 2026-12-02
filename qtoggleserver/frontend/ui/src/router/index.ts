@@ -3,7 +3,7 @@ import {createRouter, createWebHistory} from 'vue-router'
 
 import {config, uiBase} from '@/config'
 import ComingSoonPage from '@/pages/ComingSoonPage.vue'
-import HomePage from '@/pages/HomePage.vue'
+import DashboardPage from '@/pages/DashboardPage.vue'
 import LoginPage from '@/pages/LoginPage.vue'
 import NotFoundPage from '@/pages/NotFoundPage.vue'
 import SettingsPage from '@/pages/SettingsPage.vue'
@@ -14,7 +14,7 @@ import {strings} from '@/strings'
 import {checkAccess} from './access'
 
 /** Sections that have a page so far; the others show a placeholder. */
-const PAGES: Record<string, Component> = {home: HomePage, settings: SettingsPage}
+const PAGES: Record<string, Component> = {home: DashboardPage, settings: SettingsPage}
 
 export const router = createRouter({
     history: createWebHistory(uiBase),
@@ -26,6 +26,12 @@ export const router = createRouter({
             meta: {title: section.title, minLevel: section.minLevel}
         })),
         {path: '/login', name: 'login', component: LoginPage, meta: {public: true, title: strings.login.title}},
+        // `/` opens the default panel; these never redirect, so breadcrumbs can always go back.
+        {path: '/dashboard', name: 'dashboard', component: DashboardPage, meta: {title: strings.sections.dashboard}},
+        {
+            path: '/dashboard/:path+', name: 'dashboard-path', component: DashboardPage,
+            meta: {title: strings.sections.dashboard}
+        },
         {path: '/:path(.*)*', name: 'not-found', component: NotFoundPage}
     ]
 })
