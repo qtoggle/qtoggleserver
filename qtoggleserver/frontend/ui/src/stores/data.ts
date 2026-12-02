@@ -1,7 +1,7 @@
 import {defineStore} from 'pinia'
 import {ref, toRaw} from 'vue'
 
-import {putPrefs} from '@/api/endpoints'
+import {putDashboardPanels, putPrefs} from '@/api/endpoints'
 import type {DashboardNode, DeviceAttrs, Port, Prefs, ServerEvent, SlaveDevice} from '@/api/types'
 import {debounce} from '@/utils/debounce'
 import {deepEqual} from '@/utils/deep-equal'
@@ -136,6 +136,25 @@ export const useDataStore = defineStore('data', () => {
         return node
     }
 
+    let panelsSaving: Promise<unknown> = Promise.resolve()
+
+    /** Show a changed dashboard at once and save it, one save at a time; a failed save puts the old one back. */
+    async function savePanels(next: DashboardNode[]): Promise<void> {
+        const previous = panels.value
+        panels.value = next
+        const saving = panelsSaving.then(() => putDashboardPanels(next))
+        panelsSaving = saving.catch(() => undefined)
+        try {
+            await saving
+        }
+        catch (e) {
+            if (toRaw(panels.value) === next) {
+                panels.value = previous
+            }
+            throw e
+        }
+    }
+
     /** Set a pref by path, keeping all others, and save soon. */
     function setPref(path: string[], value: unknown): void {
         const root = structuredClone(toRaw(prefs.value))
@@ -151,7 +170,7 @@ export const useDataStore = defineStore('data', () => {
     }
 
     return {
-        loaded, fromServer, loadCount, mainDevice, ports, slaves, prefs, panels,
+        loaded, fromServer, loadCount, savePanels, mainDevice, ports, slaves, prefs, panels,
         setLoaded, toLoadedData, clear, applyEvent, getPref, setPref
     }
 })

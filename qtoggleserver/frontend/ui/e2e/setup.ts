@@ -11,6 +11,13 @@ export async function portValue(request: APIRequestContext, id: string): Promise
     return (await request.get(`/api/ports/${id}/value`)).json()
 }
 
+export const SAMPLE_PANELS = [{type: 'group', name: 'Home', children: [{
+    type: 'panel', name: 'Main', width: 4, height: 4, widgets: [
+        {type: 'OnOffButton', id: 'w1', label: 'Relay', left: 0, top: 0, config: {portId: 'relay1'}},
+        {type: 'TextIndicator', id: 'w2', label: 'Temp', left: 1, top: 0, config: {portId: 'temp1', unit: '°C'}}
+    ]
+}]}]
+
 /** Ports and a one-panel dashboard, made once per server. */
 export async function makeSampleDashboard(request: APIRequestContext): Promise<void> {
     const ports: {id: string}[] = await (await request.get('/api/ports')).json()
@@ -21,12 +28,7 @@ export async function makeSampleDashboard(request: APIRequestContext): Promise<v
     await api(request, 'POST', '/ports', {id: 'temp1', type: 'number', min: -20, max: 50})
     await api(request, 'PATCH', '/ports/relay1/value', false)
     await api(request, 'PATCH', '/ports/temp1/value', 21)
-    await api(request, 'PUT', '/frontend/dashboard/panels', [{type: 'group', name: 'Home', children: [{
-        type: 'panel', name: 'Main', width: 4, height: 4, widgets: [
-            {type: 'OnOffButton', id: 'w1', label: 'Relay', left: 0, top: 0, config: {portId: 'relay1'}},
-            {type: 'TextIndicator', id: 'w2', label: 'Temp', left: 1, top: 0, config: {portId: 'temp1', unit: '°C'}}
-        ]
-    }]}])
+    await api(request, 'PUT', '/frontend/dashboard/panels', SAMPLE_PANELS)
 }
 
 export async function login(page: Page, username = 'admin', password = ''): Promise<void> {
