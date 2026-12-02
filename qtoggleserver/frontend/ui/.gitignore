@@ -5,4 +5,5 @@
 # Playwright end-to-end test output and the test server's data.
 /test-results/
 /playwright-report/
-/e2e/.data.json
+/e2e/.data*.json
+!/e2e/server.conf
