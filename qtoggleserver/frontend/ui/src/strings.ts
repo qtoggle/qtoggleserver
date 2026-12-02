@@ -39,7 +39,8 @@ export const strings = {
         changed: 'The dashboard has been changed.',
         widgetNotSupported: 'Not part of the new UI yet',
         decrease: 'Decrease',
-        increase: 'Increase'
+        increase: 'Increase',
+        remaining: 'Remaining'
     },
     comingSoon: 'This page is not part of the new UI yet.',
     pageNotFound: 'Page not found.',
