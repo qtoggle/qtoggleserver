@@ -1,3 +1,8 @@
 # The repo root ignores these globally; this project needs them tracked.
 !*.json
 !*.css
+
+# Playwright end-to-end test output and the test server's data.
+/test-results/
+/playwright-report/
+/e2e/.data.json

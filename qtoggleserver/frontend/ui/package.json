@@ -8,7 +8,8 @@
         "build": "vue-tsc --build && vite build",
         "typecheck": "vue-tsc --build",
         "lint": "eslint .",
-        "test": "vitest run"
+        "test": "vitest run",
+        "e2e": "vite build && playwright test"
     },
     "dependencies": {
         "@noble/hashes": "^2.4.0",
@@ -22,6 +23,7 @@
     },
     "devDependencies": {
         "@iconify-json/lucide": "^1.2.156",
+        "@playwright/test": "1.65.1",
         "@stylistic/eslint-plugin": "^5.10.0",
         "@types/node": "^26.6.6",
         "@vitejs/plugin-vue": "^6.0.11",

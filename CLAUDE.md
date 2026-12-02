@@ -29,6 +29,7 @@ npm ci                 # install deps
 npm run dev            # dev server at http://localhost:5173/ui/, proxies /api to QTOGGLESERVER_URL (default 127.0.0.1:8888)
 npm run build          # type check, then build into dist/ (served by qtoggleserver/frontend/web.py)
 npm run lint && npm run typecheck && npm test
+npm run e2e            # build, then run the Playwright tests against a fresh server on port 8899
 ```
 
 ## Architecture

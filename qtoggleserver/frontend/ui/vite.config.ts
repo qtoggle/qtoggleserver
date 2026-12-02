@@ -3,7 +3,7 @@ import {fileURLToPath, URL} from 'node:url'
 import ui from '@nuxt/ui/vite'
 import vue from '@vitejs/plugin-vue'
 import {VitePWA} from 'vite-plugin-pwa'
-import {defineConfig} from 'vitest/config'
+import {configDefaults, defineConfig} from 'vitest/config'
 
 // The qtoggleserver that the dev server sends API requests to.
 const API_SERVER_URL = process.env.QTOGGLESERVER_URL ?? 'http://127.0.0.1:8888'
@@ -66,6 +66,8 @@ export default defineConfig(({command}) => ({
         }
     },
     test: {
-        environment: 'happy-dom'
+        environment: 'happy-dom',
+        // Playwright runs these.
+        exclude: [...configDefaults.exclude, 'e2e/**']
     }
 }))
