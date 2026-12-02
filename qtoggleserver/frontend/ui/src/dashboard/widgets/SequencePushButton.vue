@@ -2,6 +2,7 @@
 import {computed, ref} from 'vue'
 
 import type {DashboardWidget} from '@/api/types'
+import RoundButton from '@/components/dashboard/RoundButton.vue'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
 import {resolveColor} from '@/dashboard/colors'
 
@@ -43,22 +44,15 @@ function press(event: PointerEvent): void {
         :error-message="w.errorMessage.value"
         :interactive="w.interactive.value"
     >
-        <div class="flex size-full items-center justify-center">
-            <button
-                type="button"
-                class="aspect-square touch-none rounded-full transition-[background-color,transform] select-none"
-                :class="pressed ? 'scale-95' : ''"
-                :style="{
-                    width: '70cqmin',
-                    border: `3cqmin solid ${color}`,
-                    backgroundColor: pressed ? color : 'transparent'
-                }"
-                data-testid="sequence-button"
-                @pointerdown="press"
-                @pointerup="pressed = false"
-                @pointercancel="pressed = false"
-                @lostpointercapture="pressed = false"
-            />
-        </div>
+        <RoundButton
+            :color="color"
+            :pressed="pressed"
+            data-testid="sequence-button"
+            :data-pressed="pressed"
+            @pointerdown="press"
+            @pointerup="pressed = false"
+            @pointercancel="pressed = false"
+            @lostpointercapture="pressed = false"
+        />
     </WidgetFrame>
 </template>
