@@ -29,6 +29,32 @@ export const strings = {
     notAuthorized: 'You are not authorized to access this page!',
     adminPasswordWarning: 'Please go to Settings to set an administrator password.',
 
+    events: {
+        deviceEnabled: 'Device %(device)s has been enabled.',
+        deviceDisabled: 'Device %(device)s has been disabled.',
+        deviceOnline: 'Device %(device)s is now online.',
+        deviceOffline: 'Device %(device)s is offline.',
+        deviceAdded: 'Device %(device)s has been added.',
+        deviceRemoved: 'Device %(device)s has been removed.',
+        portEnabled: 'Port %(port)s has been enabled.',
+        portDisabled: 'Port %(port)s has been disabled.',
+        portOnline: 'Port %(port)s is now online.',
+        portsOnline: '%(count)s ports are now online.',
+        portOffline: 'Port %(port)s is offline.',
+        portsOffline: '%(count)s ports are offline.',
+        portAdded: 'Port %(port)s has been added.',
+        portsAdded: '%(count)s ports have been added.',
+        portRemoved: 'Port %(port)s has been removed.',
+        portsRemoved: '%(count)s ports have been removed.'
+    },
+    reconnecting: 'Reconnecting...',
+    status: {
+        ok: 'Connected',
+        syncing: 'Syncing...',
+        error: 'The last request failed.',
+        disconnected: 'Disconnected'
+    },
+
     connection: {
         idle: 'Not connected',
         connecting: 'Connecting...',

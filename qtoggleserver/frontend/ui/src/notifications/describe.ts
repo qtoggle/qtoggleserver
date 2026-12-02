@@ -1,0 +1,181 @@
+import type {Port, ServerEvent, SlaveDevice} from '@/api/types'
+import {isExpectedEvent} from '@/sync/expected'
+import {strings} from '@/strings'
+import {deepEqual} from '@/utils/deep-equal'
+import {formatText} from '@/utils/format'
+
+export interface EventMessage {
+    text: string
+    type: 'info' | 'warning'
+}
+
+/** Changes to these alone are not worth telling the user about, as in the old UI. */
+const IGNORED_PORT_ATTRS = new Set(['value'])
+const IGNORED_DEVICE_ATTRS = new Set(['uptime', 'date', 'battery_level'])
+const IGNORED_SLAVE_FIELDS = new Set(['last_seen', 'attrs'])
+
+const E = strings.events
+
+/** The slave owning a port: its id starts with the slave's name and a dot, and names can't contain dots. */
+function findPortSlave(portId: string, slaves: Record<string, SlaveDevice>): SlaveDevice | null {
+    const dot = portId.indexOf('.')
+
+    return dot < 0 ? null : slaves[portId.substring(0, dot)] ?? null
+}
+
+function changedBesides(oldObj: object, newObj: object, ignored: Set<string>): boolean {
+    const oldRecord = oldObj as Record<string, unknown>
+    const newRecord = newObj as Record<string, unknown>
+
+    return Object.keys(oldRecord).some(key => !ignored.has(key) && !deepEqual(oldRecord[key], newRecord[key]))
+}
+
+/** Ports changed together in a batch, by owning device, so "N ports ..." can replace one message per port. */
+class PortGroups {
+
+    private groups = new Map<string, Map<SlaveDevice | null, Set<string>>>()
+
+    add(kind: string, device: SlaveDevice | null, portId: string): void {
+        let byDevice = this.groups.get(kind)
+        if (!byDevice) {
+            byDevice = new Map()
+            this.groups.set(kind, byDevice)
+        }
+        let ids = byDevice.get(device)
+        if (!ids) {
+            ids = new Set()
+            byDevice.set(device, ids)
+        }
+        ids.add(portId)
+    }
+
+    count(kind: string, device: SlaveDevice | null): number {
+        return this.groups.get(kind)?.get(device)?.size ?? 0
+    }
+
+}
+
+/**
+ * Messages for a batch of events, compared with the state before they are applied. Unlike the old UI, which kept
+ * only the last message of a batch, every distinct message is returned.
+ */
+export function describeEvents(
+    events: ServerEvent[], ports: Record<string, Port>, slaves: Record<string, SlaveDevice>
+): EventMessage[] {
+    // Changes this session made itself are not news to the user.
+    const relevant = events.filter(e => !(isExpectedEvent(e) &&
+        (e.type === 'port-update' || e.type === 'device-update' || e.type === 'slave-device-update')))
+
+    const groups = new PortGroups()
+    for (const event of relevant) {
+        if (event.type === 'port-update') {
+            const port = ports[event.params.id]
+            if (port) {
+                const device = findPortSlave(port.id, slaves)
+                if (!port.online && event.params.online) {
+                    groups.add('online', device, port.id)
+                }
+                else if (port.online && !event.params.online) {
+                    groups.add('offline', device, port.id)
+                }
+            }
+        }
+        else if (event.type === 'port-add') {
+            groups.add('added', findPortSlave(event.params.id, slaves), event.params.id)
+        }
+        else if (event.type === 'port-remove') {
+            groups.add('removed', findPortSlave(event.params.id, slaves), event.params.id)
+        }
+    }
+
+    const messages = new Map<string, EventMessage>()
+    function add(text: string, type: EventMessage['type'], values: Record<string, unknown>): void {
+        const formatted = formatText(text, values)
+        messages.set(formatted, {text: formatted, type})
+    }
+    function addGrouped(kind: string, device: SlaveDevice | null, label: string, one: string, many: string,
+        type: EventMessage['type']): void {
+        const count = groups.count(kind, device)
+        add(count > 1 ? many : one, type, {port: label, count})
+    }
+
+    for (const event of relevant) {
+        switch (event.type) {
+            case 'slave-device-update': {
+                const device = slaves[event.params.name]
+                if (!device || (!changedBesides(device, event.params, IGNORED_SLAVE_FIELDS) &&
+                    !changedBesides(device.attrs, event.params.attrs, IGNORED_DEVICE_ATTRS))) {
+                    break
+                }
+
+                const label = event.params.attrs.display_name || event.params.name
+                if (!device.enabled && event.params.enabled) {
+                    add(E.deviceEnabled, 'info', {device: label})
+                }
+                else if (device.enabled && !event.params.enabled) {
+                    add(E.deviceDisabled, 'info', {device: label})
+                }
+                else if (!device.online && event.params.online) {
+                    add(E.deviceOnline, 'info', {device: label})
+                }
+                else if (device.online && !event.params.online) {
+                    add(E.deviceOffline, 'warning', {device: label})
+                }
+                break
+            }
+            case 'slave-device-add':
+                add(E.deviceAdded, 'info', {device: event.params.attrs.display_name || event.params.name})
+                break
+            case 'slave-device-remove': {
+                const device = slaves[event.params.name]
+                if (device) {
+                    add(E.deviceRemoved, 'info', {device: device.attrs.display_name || device.name})
+                }
+                break
+            }
+            case 'port-update': {
+                const port = ports[event.params.id]
+                if (!port || !changedBesides(port, event.params, IGNORED_PORT_ATTRS)) {
+                    break
+                }
+
+                const device = findPortSlave(port.id, slaves)
+                // Slaves that are neither listened to nor polled send many events through webhooks; stay quiet.
+                if (device && !device.listen_enabled && !device.poll_interval) {
+                    break
+                }
+
+                const label = event.params.display_name || event.params.id
+                if (!port.enabled && event.params.enabled) {
+                    add(E.portEnabled, 'info', {port: label})
+                }
+                else if (port.enabled && !event.params.enabled) {
+                    add(E.portDisabled, 'info', {port: label})
+                }
+                else if (!port.online && event.params.online) {
+                    addGrouped('online', device, label, E.portOnline, E.portsOnline, 'info')
+                }
+                else if (port.online && !event.params.online) {
+                    addGrouped('offline', device, label, E.portOffline, E.portsOffline, 'warning')
+                }
+                break
+            }
+            case 'port-add': {
+                const device = findPortSlave(event.params.id, slaves)
+                const label = event.params.display_name || event.params.id
+                addGrouped('added', device, label, E.portAdded, E.portsAdded, 'info')
+                break
+            }
+            case 'port-remove': {
+                const port = ports[event.params.id]
+                if (port) {
+                    addGrouped('removed', findPortSlave(port.id, slaves), port.display_name || port.id,
+                        E.portRemoved, E.portsRemoved, 'info')
+                }
+                break
+            }
+        }
+    }
+
+    return [...messages.values()]
+}
