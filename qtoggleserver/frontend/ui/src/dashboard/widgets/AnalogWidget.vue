@@ -124,18 +124,13 @@ const valueColor = computed(() => {
 const position = computed(() => (shown.value?.factor ?? 0) * usefulLength.value)
 const text = computed(() => shown.value ? analogText(config.value, shown.value.value, shown.value.tick) : '')
 
-const direction = computed(() => vertical.value ? 'to top' : 'to right')
-const minColor = computed(() => colorAt(config.value, config.value.min))
-
 const trackStyle = computed(() => ({
     width: vertical.value ? `${trackThickness.value}px` : '100%',
     height: vertical.value ? '100%' : `${trackThickness.value}px`,
     margin: vertical.value ? '0 auto' : undefined,
     border: `${bezel.value}px solid var(--ui-border)`,
-    // Progress bars and multi-value sliders show color only up to the value, on a plain track.
-    background: props.ticksOnly || props.readonly
-        ? 'var(--ui-bg-accented)'
-        : `linear-gradient(${direction.value}, ${minColor.value}, ${colorAt(config.value, config.value.max)})`
+    // A plain track, with a solid fill in the value's color; the old UI showed a gradient.
+    background: 'var(--ui-bg-accented)'
 }))
 
 const ticksStyle = computed(() => {
@@ -158,15 +153,11 @@ function tickStyle(tick: Tick): Record<string, string | undefined> {
 
 const fillStyle = computed(() => {
     // At the end, fill all of it, avoiding rounding gaps, as before.
-    const size = shown.value && shown.value.factor >= 1 ? '100%' : `${position.value}px`
-    const background = `linear-gradient(${direction.value}, ${minColor.value}, ${valueColor.value})`
+    // A slider's fill runs on to the middle of its handle.
+    const end = position.value + (props.readonly ? 0 : trackThickness.value / 2)
+    const size = shown.value && shown.value.factor >= 1 ? '100%' : `${end}px`
+    const background = valueColor.value
     return vertical.value ? {width: '100%', height: size, background} : {height: '100%', width: size, background}
-})
-
-/** Covers the track beyond the handle, so the gradient shows only up to the value. */
-const coverStyle = computed(() => {
-    const start = `${position.value + trackThickness.value / 2}px`
-    return vertical.value ? {left: 0, right: 0, top: 0, bottom: start} : {top: 0, bottom: 0, right: 0, left: start}
 })
 
 const handleStyle = computed(() => ({
@@ -279,13 +270,12 @@ async function onPointerUp(): Promise<void> {
                     @pointercancel="drag = null"
                 >
                     <div
-                        v-if="readonly"
+                        v-if="!ticksOnly"
                         class="absolute bottom-0 left-0"
                         :class="drag ? '' : 'transition-all'"
                         :style="fillStyle"
                         data-testid="analog-fill"
                     />
-                    <div v-else-if="!ticksOnly" class="absolute bg-elevated" :style="coverStyle" />
                     <div
                         v-if="!readonly"
                         class="absolute flex items-center justify-center rounded-full shadow"
