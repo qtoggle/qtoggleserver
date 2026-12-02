@@ -13,7 +13,6 @@ export const strings = {
     },
     comingSoon: 'This page is not part of the new UI yet.',
     pageNotFound: 'Page not found.',
-    menu: 'Menu',
 
     login: {
         title: 'Login',
