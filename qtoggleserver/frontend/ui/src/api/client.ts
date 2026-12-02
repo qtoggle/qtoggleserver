@@ -20,7 +20,7 @@ export interface APICallOptions {
     slave?: string | null
 }
 
-const DEFAULT_TIMEOUT = 10
+export const DEFAULT_TIMEOUT = 10
 
 /** The server's default `core.max_client_time_skew`, in milliseconds. */
 const MAX_TIME_SKEW = 300 * 1000

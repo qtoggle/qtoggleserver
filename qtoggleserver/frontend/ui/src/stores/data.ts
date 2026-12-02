@@ -1,0 +1,92 @@
+import {defineStore} from 'pinia'
+import {ref} from 'vue'
+
+import type {DeviceAttrs, Port, Prefs, ServerEvent, SlaveDevice} from '@/api/types'
+import {deepEqual} from '@/utils/deep-equal'
+
+/** Make `target` hold `items`, replacing only entries that changed, so views of unchanged ones don't redraw. */
+function reconcile<T>(target: Record<string, T>, items: T[], keyOf: (item: T) => string): void {
+    const keys = new Set<string>()
+    for (const item of items) {
+        const key = keyOf(item)
+        keys.add(key)
+        if (!deepEqual(target[key], item)) {
+            target[key] = item
+        }
+    }
+
+    for (const key of Object.keys(target)) {
+        if (!keys.has(key)) {
+            delete target[key]
+        }
+    }
+}
+
+export interface LoadedData {
+    mainDevice: DeviceAttrs | null
+    ports: Port[]
+    slaves: SlaveDevice[]
+    prefs: Prefs
+}
+
+/** What the server told us about the main device, its ports and its slaves. */
+export const useDataStore = defineStore('data', () => {
+    const loaded = ref(false)
+    /** Only loaded for admins. */
+    const mainDevice = ref<DeviceAttrs | null>(null)
+    const ports = ref<Record<string, Port>>({})
+    /** Only loaded for admins, when slaves are enabled. */
+    const slaves = ref<Record<string, SlaveDevice>>({})
+    const prefs = ref<Prefs>({})
+
+    function setLoaded(data: LoadedData): void {
+        if (!deepEqual(mainDevice.value, data.mainDevice)) {
+            mainDevice.value = data.mainDevice
+        }
+        reconcile(ports.value, data.ports, port => port.id)
+        reconcile(slaves.value, data.slaves, slave => slave.name)
+        if (!deepEqual(prefs.value, data.prefs)) {
+            prefs.value = data.prefs
+        }
+        loaded.value = true
+    }
+
+    function clear(): void {
+        loaded.value = false
+        mainDevice.value = null
+        ports.value = {}
+        slaves.value = {}
+        prefs.value = {}
+    }
+
+    function applyEvent(event: ServerEvent): void {
+        switch (event.type) {
+            case 'value-change': {
+                const port = ports.value[event.params.id]
+                if (port) {
+                    port.value = event.params.value
+                }
+                break
+            }
+            case 'port-add':
+            case 'port-update':
+                ports.value[event.params.id] = event.params
+                break
+            case 'port-remove':
+                delete ports.value[event.params.id]
+                break
+            case 'device-update':
+                mainDevice.value = event.params
+                break
+            case 'slave-device-add':
+            case 'slave-device-update':
+                slaves.value[event.params.name] = event.params
+                break
+            case 'slave-device-remove':
+                delete slaves.value[event.params.name]
+                break
+        }
+    }
+
+    return {loaded, mainDevice, ports, slaves, prefs, setLoaded, clear, applyEvent}
+})
