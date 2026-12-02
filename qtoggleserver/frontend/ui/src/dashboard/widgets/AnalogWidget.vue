@@ -44,7 +44,12 @@ const port = computed(() => w.port(config.value.portId))
 // Geometry in pixels, from the content box; one cell is the grid's font size.
 const content = useTemplateRef<HTMLElement>('content')
 const {width, height} = useElementSize(content)
-const cell = computed(() => content.value ? parseFloat(getComputedStyle(content.value).fontSize) : 0)
+const cell = computed(() => {
+    // The font size isn't reactive; reading the size makes this recompute when the panel resizes.
+    void width.value
+    void height.value
+    return content.value ? parseFloat(getComputedStyle(content.value).fontSize) : 0
+})
 const vertical = computed(() => width.value <= height.value)
 const length = computed(() => vertical.value ? height.value : width.value)
 
