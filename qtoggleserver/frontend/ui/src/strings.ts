@@ -1,8 +1,6 @@
 /** All user-facing text, kept in one place so translations can be added later. API error texts are in `api/`. */
 export const strings = {
     appName: 'qToggleServer',
-    ports: 'Ports',
-    noPorts: 'No ports.',
 
     sections: {
         dashboard: 'Dashboard',
@@ -31,6 +29,15 @@ export const strings = {
         install: 'Install',
         installApp: 'Install app',
         installDescription: 'Adds the app to this device, to run in its own window.'
+    },
+    dashboard: {
+        search: 'Search...',
+        empty: 'No panels yet.',
+        noMatches: 'Nothing matches.',
+        setDefault: 'Set as default',
+        isDefault: 'Default panel',
+        changed: 'The dashboard has been changed.',
+        widgetNotSupported: 'Not part of the new UI yet'
     },
     comingSoon: 'This page is not part of the new UI yet.',
     pageNotFound: 'Page not found.',

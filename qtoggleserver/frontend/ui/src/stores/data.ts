@@ -1,7 +1,9 @@
 import {defineStore} from 'pinia'
-import {ref} from 'vue'
+import {ref, toRaw} from 'vue'
 
-import type {DeviceAttrs, Port, Prefs, ServerEvent, SlaveDevice} from '@/api/types'
+import {putPrefs} from '@/api/endpoints'
+import type {DashboardNode, DeviceAttrs, Port, Prefs, ServerEvent, SlaveDevice} from '@/api/types'
+import {debounce} from '@/utils/debounce'
 import {deepEqual} from '@/utils/deep-equal'
 
 /** Make `target` hold `items`, replacing only entries that changed, so views of unchanged ones don't redraw. */
@@ -27,7 +29,11 @@ export interface LoadedData {
     ports: Port[]
     slaves: SlaveDevice[]
     prefs: Prefs
+    panels: DashboardNode[]
 }
+
+/** Prefs are saved at most every second, as in the old UI. */
+const PREFS_SAVE_DELAY = 1000
 
 /** What the server told us about the main device, its ports and its slaves. */
 export const useDataStore = defineStore('data', () => {
@@ -38,6 +44,12 @@ export const useDataStore = defineStore('data', () => {
     /** Only loaded for admins, when slaves are enabled. */
     const slaves = ref<Record<string, SlaveDevice>>({})
     const prefs = ref<Prefs>({})
+    /** The dashboard's top level groups and panels. */
+    const panels = ref<DashboardNode[]>([])
+
+    const prefsSaver = debounce(() => {
+        putPrefs(prefs.value).catch(e => console.error('saving prefs failed', e))
+    }, PREFS_SAVE_DELAY)
 
     function setLoaded(data: LoadedData): void {
         if (!deepEqual(mainDevice.value, data.mainDevice)) {
@@ -48,6 +60,9 @@ export const useDataStore = defineStore('data', () => {
         if (!deepEqual(prefs.value, data.prefs)) {
             prefs.value = data.prefs
         }
+        if (!deepEqual(panels.value, data.panels)) {
+            panels.value = data.panels
+        }
         loaded.value = true
     }
 
@@ -56,7 +71,8 @@ export const useDataStore = defineStore('data', () => {
             mainDevice: mainDevice.value,
             ports: Object.values(ports.value),
             slaves: Object.values(slaves.value),
-            prefs: prefs.value
+            prefs: prefs.value,
+            panels: panels.value
         }
     }
 
@@ -66,6 +82,7 @@ export const useDataStore = defineStore('data', () => {
         ports.value = {}
         slaves.value = {}
         prefs.value = {}
+        panels.value = []
     }
 
     function applyEvent(event: ServerEvent): void {
@@ -94,8 +111,37 @@ export const useDataStore = defineStore('data', () => {
             case 'slave-device-remove':
                 delete slaves.value[event.params.name]
                 break
+            case 'dashboard-update':
+                panels.value = event.params.panels
+                break
         }
     }
 
-    return {loaded, mainDevice, ports, slaves, prefs, setLoaded, toLoadedData, clear, applyEvent}
+    /** Read a pref by path, as in the old UI's `dashboard.default_panel`. */
+    function getPref(path: string[]): unknown {
+        let node: unknown = prefs.value
+        for (const key of path) {
+            node = node && typeof node === 'object' ? (node as Record<string, unknown>)[key] : undefined
+        }
+
+        return node
+    }
+
+    /** Set a pref by path, keeping all others, and save soon. */
+    function setPref(path: string[], value: unknown): void {
+        const root = structuredClone(toRaw(prefs.value))
+        let node = root
+        for (const key of path.slice(0, -1)) {
+            const child = node[key]
+            node[key] = child && typeof child === 'object' && !Array.isArray(child) ? child : {}
+            node = node[key] as Prefs
+        }
+        node[path.at(-1)!] = value
+        prefs.value = root
+        prefsSaver.call()
+    }
+
+    return {
+        loaded, mainDevice, ports, slaves, prefs, panels, setLoaded, toLoadedData, clear, applyEvent, getPref, setPref
+    }
 })

@@ -49,6 +49,42 @@ export interface SlaveDevice {
 
 export type Prefs = Record<string, unknown>
 
+// Dashboard panels, as the old UI stores them. Unknown fields must be kept and written back unchanged.
+
+export interface DashboardWidget {
+    type: string
+    id: string
+    label?: string
+    /** Position and size, in panel cells. */
+    left: number
+    top: number
+    width?: number
+    height?: number
+    /** Seconds to wait for a written value to take effect. */
+    requestTimeout?: number
+    config?: Record<string, unknown>
+    [field: string]: unknown
+}
+
+export interface DashboardPanel {
+    type: 'panel'
+    name: string
+    /** In cells. */
+    width?: number
+    height?: number
+    widgets?: DashboardWidget[]
+    [field: string]: unknown
+}
+
+export interface DashboardGroup {
+    type: 'group'
+    name: string
+    children?: DashboardNode[]
+    [field: string]: unknown
+}
+
+export type DashboardNode = DashboardPanel | DashboardGroup
+
 export type ServerEvent =
     | {type: 'value-change', params: {id: string, value: PortValue, old_value?: PortValue}}
     | {type: 'port-add' | 'port-update', params: Port}
@@ -57,4 +93,4 @@ export type ServerEvent =
     | {type: 'full-update', params: Record<string, never>}
     | {type: 'slave-device-add' | 'slave-device-update', params: SlaveDevice}
     | {type: 'slave-device-remove', params: {name: string}}
-    | {type: 'dashboard-update', params: {panels: unknown[]}}
+    | {type: 'dashboard-update', params: {panels: DashboardNode[]}, session_id?: string}

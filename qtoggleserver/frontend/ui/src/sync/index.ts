@@ -1,6 +1,6 @@
 import {AccessLevel} from '@/api/access'
 import {getCredentials} from '@/api/credentials'
-import {getDevice, getPorts, getPrefs, getSlaveDevices} from '@/api/endpoints'
+import {getDashboardPanels, getDevice, getPorts, getPrefs, getSlaveDevices} from '@/api/endpoints'
 import type {APIError} from '@/api/errors'
 import type {ServerEvent} from '@/api/types'
 import {config} from '@/config'
@@ -212,17 +212,18 @@ async function load(): Promise<void> {
     loading = true
 
     try {
-        const [mainDevice, ports, slaves, prefs] = await Promise.all([
+        const [mainDevice, ports, slaves, prefs, panels] = await Promise.all([
             isAdmin ? getDevice() : null,
             canView ? getPorts() : [],
             isAdmin && config.slaves_enabled ? getSlaveDevices() : [],
-            canView ? getPrefs() : {}
+            canView ? getPrefs() : {},
+            canView ? getDashboardPanels() : []
         ])
         if (loadGeneration !== generation) {
             return
         }
 
-        useDataStore().setLoaded({mainDevice, ports, slaves, prefs: prefs ?? {}})
+        useDataStore().setLoaded({mainDevice, ports, slaves, prefs: prefs ?? {}, panels: panels ?? []})
     }
     catch (e) {
         if (loadGeneration !== generation) {
