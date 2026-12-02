@@ -7,7 +7,7 @@ import type {DashboardWidget} from '@/api/types'
 import UPlotChart from '@/components/dashboard/UPlotChart.vue'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
 import {config as serverConfig} from '@/config'
-import {cssColor, cssColorAlpha} from '@/dashboard/chart-colors'
+import {chartAxis, cssColor, cssColorAlpha} from '@/dashboard/chart-colors'
 import {resolveColor} from '@/dashboard/colors'
 import {fetchHistory} from '@/dashboard/history'
 import {useDataStore} from '@/stores/data'
@@ -88,11 +88,7 @@ const plotData = computed<uPlot.AlignedData>(() => {
 const options = computed<Omit<uPlot.Options, 'width' | 'height'>>(() => {
     const c = config.value
     const color = resolveColor(c.color)
-    const muted = (): string => cssColor('var(--ui-text-muted)')
-    const lines = {stroke: (): string => cssColor('var(--ui-border)'), width: 1}
-    const fontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.75
-    const font = `${fontSize}px ${getComputedStyle(document.body).fontFamily}`
-    const axis = {stroke: muted, grid: lines, ticks: lines, font}
+    const {fontSize, ...axis} = chartAxis()
     const yRange: uPlot.Scale.Range | undefined = boolean.value
         ? [-0.05, 1.05]
         : c.min == null && c.max == null ? undefined : (_u, min, max) => [c.min ?? min, c.max ?? max]
