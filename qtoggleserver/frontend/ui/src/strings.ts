@@ -24,6 +24,14 @@ export const strings = {
         device: 'Device',
         deviceComingSoon: 'Device settings are not part of the new UI yet.'
     },
+    pwa: {
+        updateAvailable: 'A new version is available.',
+        reload: 'Reload',
+        installPrompt: 'Install the app?',
+        install: 'Install',
+        installApp: 'Install app',
+        installDescription: 'Adds the app to this device, to run in its own window.'
+    },
     comingSoon: 'This page is not part of the new UI yet.',
     pageNotFound: 'Page not found.',
 

@@ -5,6 +5,7 @@ import {RouterView, useRoute, useRouter} from 'vue-router'
 import {AccessLevel} from '@/api/access'
 import AppLayout from '@/components/AppLayout.vue'
 import {useEventToasts} from '@/notifications/use-notifications'
+import {applyUpdate, install, installAvailable, updateAvailable} from '@/pwa'
 import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
@@ -41,6 +42,29 @@ const stopPasswordCheck = watch(() => data.loaded && data.mainDevice, (device) =
             color: 'warning',
             icon: 'i-lucide-triangle-alert',
             actions: [{label: strings.sections.settings, to: '/settings'}]
+        })
+    }
+})
+
+watch(updateAvailable, (available) => {
+    if (available) {
+        toast.add({
+            title: strings.pwa.updateAvailable,
+            icon: 'i-lucide-download',
+            duration: 0,
+            actions: [{label: strings.pwa.reload, onClick: applyUpdate}]
+        })
+    }
+}, {immediate: true})
+
+// Offered once per page load on small screens, as in the old UI; Settings has an install button too.
+const stopInstallOffer = watch(installAvailable, (available) => {
+    if (available && matchMedia('(max-width: 1023.98px)').matches) {
+        stopInstallOffer()
+        toast.add({
+            title: strings.pwa.installPrompt,
+            icon: 'i-lucide-smartphone',
+            actions: [{label: strings.pwa.install, onClick: () => void install()}]
         })
     }
 })

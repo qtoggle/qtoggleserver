@@ -12,8 +12,10 @@ import {router} from '@/router'
 import {useConnectionStore} from '@/stores/connection'
 import {useSessionStore} from '@/stores/session'
 import {flushSnapshot, pauseWhileHidden} from '@/sync'
+import {initPWA} from '@/pwa'
 
 applyClientSettings()
+initPWA()
 
 const app = createApp(App)
 app.use(createPinia())
