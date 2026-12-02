@@ -6,6 +6,21 @@ export const strings = {
     ports: 'Ports',
     noPorts: 'No ports.',
 
+    login: {
+        title: 'Login',
+        username: 'Username',
+        password: 'Password',
+        rememberMe: 'Remember me',
+        submit: 'Login',
+        failed: 'Login failed!',
+        usernameRequired: 'Username is required.',
+        authenticating: 'Authenticating...',
+        authFailed: 'Authentication failed',
+        logout: 'Logout'
+    },
+    notAuthorized: 'You are not authorized to access this page!',
+    adminPasswordWarning: 'Please go to Settings to set an administrator password.',
+
     connection: {
         idle: 'Not connected',
         connecting: 'Connecting...',
