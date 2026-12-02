@@ -1,13 +1,16 @@
 import {createPinia, setActivePinia} from 'pinia'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import {putPrefs} from '@/api/endpoints'
+import {putDashboardPanels, putPrefs} from '@/api/endpoints'
 
 import type {Port} from '@/api/types'
 
 import {useDataStore} from './data'
 
-vi.mock('@/api/endpoints', () => ({putPrefs: vi.fn(async () => {})}))
+vi.mock('@/api/endpoints', () => ({
+    putPrefs: vi.fn(async () => {}),
+    putDashboardPanels: vi.fn(async () => {})
+}))
 
 function makePort(id: string, extra: Partial<Port> = {}): Port {
     return {id, type: 'boolean', display_name: '', writable: true, enabled: true, value: false, ...extra}
@@ -89,5 +92,21 @@ describe('data store', () => {
         const store = useDataStore()
         store.applyEvent({type: 'dashboard-update', params: {panels: [{type: 'panel', name: 'P'}]}})
         expect(store.panels).toEqual([{type: 'panel', name: 'P'}])
+    })
+
+    it('shows saved panels at once and puts the old ones back when saving fails', async () => {
+        const store = useDataStore()
+        const old = [{type: 'panel' as const, name: 'A'}]
+        const next = [{type: 'panel' as const, name: 'B'}]
+        store.panels = old
+        await store.savePanels(next)
+        expect(store.panels).toEqual(next)
+        expect(putDashboardPanels).toHaveBeenCalledWith(next)
+
+        vi.mocked(putDashboardPanels).mockRejectedValueOnce(new Error('no'))
+        const saving = store.savePanels(old)
+        expect(store.panels).toEqual(old)
+        await expect(saving).rejects.toThrow('no')
+        expect(store.panels).toEqual(next)
     })
 })

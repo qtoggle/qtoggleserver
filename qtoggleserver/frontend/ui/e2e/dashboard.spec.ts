@@ -27,6 +27,7 @@ test('turns a port on from an on/off button', async ({page, request}) => {
 })
 
 test('shows values changed on the server', async ({page, request}) => {
+    await api(request, 'PATCH', '/ports/temp1/value', 21)
     await login(page)
     await page.goto('/ui/dashboard/home/main')
     const text = page.locator('[data-widget="w2"]').getByTestId('text')

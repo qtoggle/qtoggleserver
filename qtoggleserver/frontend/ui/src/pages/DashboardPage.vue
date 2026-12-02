@@ -1,17 +1,24 @@
 <script setup lang="ts">
-import {computed, watch} from 'vue'
+import {computed, ref, watch} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 
+import {AccessLevel} from '@/api/access'
+import {APIError} from '@/api/errors'
+import type {DashboardPanel} from '@/api/types'
 import GroupList from '@/components/dashboard/GroupList.vue'
+import PanelSettings from '@/components/dashboard/PanelSettings.vue'
 import PanelView from '@/components/dashboard/PanelView.vue'
-import {DEFAULT_PANEL_PREF, defaultPanelPath, isPanel, pathOf, resolvePath} from '@/dashboard/tree'
+import {changeNode, nameTaken} from '@/dashboard/edit'
+import {DEFAULT_PANEL_PREF, defaultPanelPath, isPanel, nameToId, pathOf, resolvePath} from '@/dashboard/tree'
 import {useDataStore} from '@/stores/data'
+import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
 
 const data = useDataStore()
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
+const session = useSessionStore()
 
 const ids = computed(() => {
     const param = route.params.path
@@ -30,6 +37,36 @@ const breadcrumbs = computed(() => [
 
 const defaultPath = computed(() => defaultPanelPath(data.panels, data.getPref(DEFAULT_PANEL_PREF)))
 const isDefault = computed(() => JSON.stringify(defaultPath.value) === JSON.stringify(panelPath.value))
+
+// Only admins change the dashboard, which all users share. Edit mode ends when leaving the panel.
+const canEdit = computed(() => session.accessLevel >= AccessLevel.Admin && isPanel(resolved.value?.node ?? null))
+const editing = ref(false)
+const settingsOpen = ref(false)
+// By its string, since `panelPath` is a new array whenever the panels change, such as after each save.
+watch(() => panelPath.value.join('/'), () => {
+    editing.value = false
+})
+
+async function saveSettings(changes: {name: string, width: number, height: number}): Promise<void> {
+    settingsOpen.value = false
+    const path = panelPath.value
+    const newPath = [...path.slice(0, -1), nameToId(changes.name)]
+    const wasDefault = isDefault.value
+    try {
+        await data.savePanels(changeNode(data.panels, path, node => ({...node, ...changes})))
+    }
+    catch (e) {
+        toast.add({title: strings.dashboard.saveFailed, description: e instanceof APIError ? e.pretty : String(e),
+            color: 'error'})
+        return
+    }
+    if (newPath.join('/') !== path.join('/')) {
+        if (wasDefault) {
+            data.setPref(DEFAULT_PANEL_PREF, newPath)
+        }
+        void router.replace(`/dashboard/${newPath.join('/')}`)
+    }
+}
 
 function setDefault(): void {
     data.setPref(DEFAULT_PANEL_PREF, panelPath.value)
@@ -55,22 +92,54 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
     <div class="flex h-full flex-col gap-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <UBreadcrumb :items="breadcrumbs" data-testid="breadcrumbs" />
-            <UButton
-                v-if="isPanel(resolved?.node ?? null)"
-                :icon="isDefault ? 'i-lucide-star' : 'i-lucide-star-off'"
-                :label="isDefault ? strings.dashboard.isDefault : strings.dashboard.setDefault"
-                :disabled="isDefault"
-                variant="ghost"
-                size="sm"
-                data-testid="set-default"
-                @click="setDefault"
-            />
+            <div class="flex flex-wrap items-center gap-1">
+                <template v-if="editing">
+                    <UModal v-model:open="settingsOpen" :title="strings.dashboard.panelSettings">
+                        <UButton
+                            icon="i-lucide-settings-2"
+                            :label="strings.dashboard.panelSettings"
+                            variant="ghost"
+                            size="sm"
+                            data-testid="panel-settings-open"
+                        />
+                        <template #body>
+                            <PanelSettings
+                                :panel="resolved!.node as DashboardPanel"
+                                :name-taken="name => nameTaken(data.panels, panelPath, name)"
+                                @save="saveSettings"
+                                @cancel="settingsOpen = false"
+                            />
+                        </template>
+                    </UModal>
+                </template>
+                <UButton
+                    v-if="canEdit"
+                    :icon="editing ? 'i-lucide-check' : 'i-lucide-pencil'"
+                    :label="editing ? strings.dashboard.done : strings.dashboard.edit"
+                    :variant="editing ? 'solid' : 'ghost'"
+                    size="sm"
+                    data-testid="edit-toggle"
+                    @click="editing = !editing"
+                />
+                <UButton
+                    v-if="isPanel(resolved?.node ?? null)"
+                    :icon="isDefault ? 'i-lucide-star' : 'i-lucide-star-off'"
+                    :label="isDefault ? strings.dashboard.isDefault : strings.dashboard.setDefault"
+                    :disabled="isDefault"
+                    variant="ghost"
+                    size="sm"
+                    data-testid="set-default"
+                    @click="setDefault"
+                />
+            </div>
         </div>
         <template v-if="data.loaded && resolved">
             <PanelView
                 v-if="isPanel(resolved.node)"
                 :key="panelPath.join('/')"
                 :panel="resolved.node"
+                :path="panelPath"
+                :editing="editing"
                 class="flex-1"
             />
             <!-- Keyed by path, so the search starts empty in each group. -->

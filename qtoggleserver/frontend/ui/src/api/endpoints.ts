@@ -56,6 +56,11 @@ export function getPortHistoryAt(id: string, timestamps: number[]): Promise<(His
     return apiCall({path: `/ports/${id}/history`, query: {timestamps: timestamps.join(',')}, timeout: LONG_TIMEOUT})
 }
 
+/** Replaces the whole dashboard; the server tells other sessions with a `dashboard-update` event. */
+export function putDashboardPanels(panels: DashboardNode[]): Promise<void> {
+    return apiCall({method: 'PUT', path: '/frontend/dashboard/panels', body: panels})
+}
+
 /** The dashboard's top level groups and panels. */
 export function getDashboardPanels(): Promise<DashboardNode[]> {
     return apiCall({path: '/frontend/dashboard/panels'})
