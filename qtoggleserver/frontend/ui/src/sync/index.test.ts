@@ -1,0 +1,173 @@
+import {createPinia, setActivePinia} from 'pinia'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+
+import {AccessLevel} from '@/api/access'
+import {getDevice, getPorts, getPrefs, getSlaveDevices, listen} from '@/api/endpoints'
+import {APIError} from '@/api/errors'
+import type {Port, ServerEvent} from '@/api/types'
+import {useConnectionStore} from '@/stores/connection'
+import {useDataStore} from '@/stores/data'
+
+import {startSync, stopSync, subscribe} from './index'
+
+vi.mock('@/api/endpoints', () => ({
+    listen: vi.fn(),
+    getDevice: vi.fn(),
+    getPorts: vi.fn(),
+    getSlaveDevices: vi.fn(),
+    getPrefs: vi.fn()
+}))
+
+function makePort(id: string, value: Port['value'] = false): Port {
+    return {id, type: 'boolean', display_name: '', writable: true, enabled: true, value}
+}
+
+describe('sync', () => {
+    let listenQueue: {resolve(events: ServerEvent[]): void, reject(error: Error): void}[]
+
+    beforeEach(() => {
+        vi.useFakeTimers()
+        setActivePinia(createPinia())
+        listenQueue = []
+        vi.mocked(listen).mockImplementation(() => new Promise((resolve, reject) => {
+            listenQueue.push({resolve, reject})
+        }))
+        vi.mocked(getDevice).mockResolvedValue({name: 'main', display_name: '', version: '1', api_version: '1.4',
+            flags: []})
+        vi.mocked(getPorts).mockResolvedValue([makePort('a')])
+        vi.mocked(getSlaveDevices).mockResolvedValue([])
+        vi.mocked(getPrefs).mockResolvedValue({theme: 'dark'})
+    })
+
+    afterEach(() => {
+        stopSync()
+        vi.useRealTimers()
+        vi.clearAllMocks()
+    })
+
+    async function answerListen(events: ServerEvent[] = []): Promise<void> {
+        listenQueue.shift()!.resolve(events)
+        await vi.advanceTimersByTimeAsync(0)
+    }
+
+    it('loads everything an admin may see after the first listen response', async () => {
+        startSync(AccessLevel.Admin)
+        expect(useConnectionStore().status).toBe('connecting')
+        expect(getPorts).not.toHaveBeenCalled()
+
+        await answerListen()
+        const data = useDataStore()
+        expect(useConnectionStore().status).toBe('connected')
+        expect(data.loaded).toBe(true)
+        expect(data.mainDevice?.name).toBe('main')
+        expect(Object.keys(data.ports)).toEqual(['a'])
+        expect(data.prefs).toEqual({theme: 'dark'})
+        expect(getSlaveDevices).toHaveBeenCalledOnce()
+    })
+
+    it('does not load admin data for lower levels', async () => {
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+        expect(getDevice).not.toHaveBeenCalled()
+        expect(getSlaveDevices).not.toHaveBeenCalled()
+        expect(useDataStore().loaded).toBe(true)
+    })
+
+    it('applies events that arrive while loading after the loaded data', async () => {
+        let resolvePorts!: (ports: Port[]) => void
+        vi.mocked(getPorts).mockImplementationOnce(() => new Promise((resolve) => {
+            resolvePorts = resolve
+        }))
+
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+        await answerListen([{type: 'value-change', params: {id: 'a', value: true}}])
+        expect(useDataStore().loaded).toBe(false)
+
+        resolvePorts([makePort('a', false)])
+        await vi.advanceTimersByTimeAsync(0)
+        expect(useDataStore().ports.a!.value).toBe(true)
+    })
+
+    it('reloads after reconnecting', async () => {
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+        expect(getPorts).toHaveBeenCalledOnce()
+
+        listenQueue.shift()!.reject(new APIError('disconnected', 0, 'lost'))
+        await vi.advanceTimersByTimeAsync(0)
+        expect(useConnectionStore().status).toBe('disconnected')
+        expect(useConnectionStore().retrySeconds).toBe(1)
+
+        await vi.advanceTimersByTimeAsync(1000)
+        await answerListen()
+        expect(useConnectionStore().status).toBe('connected')
+        expect(getPorts).toHaveBeenCalledTimes(2)
+    })
+
+    it('reloads on full-update and passes events to subscribers', async () => {
+        const seen: string[] = []
+        const unsubscribe = subscribe(event => seen.push(event.type))
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+
+        await answerListen([{type: 'full-update', params: {}}, {type: 'value-change', params: {id: 'a', value: true}}])
+        expect(getPorts).toHaveBeenCalledTimes(2)
+        expect(seen).toEqual(['full-update', 'value-change'])
+
+        unsubscribe()
+        await answerListen([{type: 'port-remove', params: {id: 'a'}}])
+        expect(seen).toHaveLength(2)
+    })
+
+    it('retries a failed load', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        vi.mocked(getPorts).mockRejectedValueOnce(new APIError('busy', 503, 'busy'))
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+        expect(useDataStore().loaded).toBe(false)
+
+        await vi.advanceTimersByTimeAsync(3000)
+        expect(getPorts).toHaveBeenCalledTimes(2)
+        expect(useDataStore().loaded).toBe(true)
+    })
+
+    it('does not listen without view-only access', () => {
+        startSync(AccessLevel.None)
+        expect(listen).not.toHaveBeenCalled()
+        expect(useConnectionStore().status).toBe('idle')
+    })
+
+    it('clears data loaded for another access level', async () => {
+        startSync(AccessLevel.Admin)
+        await answerListen()
+        expect(useDataStore().mainDevice).not.toBeNull()
+
+        startSync(AccessLevel.None)
+        const data = useDataStore()
+        expect(data.loaded).toBe(false)
+        expect(data.mainDevice).toBeNull()
+        expect(data.ports).toEqual({})
+    })
+
+    it('keeps data when restarting with the same access level', async () => {
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+        startSync(AccessLevel.ViewOnly)
+        expect(Object.keys(useDataStore().ports)).toEqual(['a'])
+    })
+
+    it('drops a load that finishes after stopping', async () => {
+        let resolvePorts!: (ports: Port[]) => void
+        vi.mocked(getPorts).mockImplementationOnce(() => new Promise((resolve) => {
+            resolvePorts = resolve
+        }))
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+        stopSync()
+
+        resolvePorts([makePort('a')])
+        await vi.advanceTimersByTimeAsync(0)
+        expect(useDataStore().loaded).toBe(false)
+    })
+})
