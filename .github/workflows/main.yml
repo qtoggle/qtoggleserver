@@ -43,6 +43,33 @@ jobs:
         run: npm test
       - name: Build
         run: npx vite build
+  ui-e2e:
+    name: Test UI end to end
+    runs-on: ubuntu-latest
+    steps:
+      - name: Source code checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v6
+      - name: Install Python deps
+        run: uv sync
+      - name: Setup NodeJS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Install deps
+        working-directory: qtoggleserver/frontend/ui
+        run: npm ci
+      - name: Install Chromium
+        working-directory: qtoggleserver/frontend/ui
+        run: npx playwright install --with-deps chromium
+      - name: Run end-to-end tests
+        working-directory: qtoggleserver/frontend/ui
+        run: npm run e2e
   test:
     name: Run Tests
     runs-on: ubuntu-latest
