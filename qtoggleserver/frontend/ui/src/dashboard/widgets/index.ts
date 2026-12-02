@@ -8,6 +8,7 @@ import PieChart from './PieChart.vue'
 import PushButton from './PushButton.vue'
 import {radioSize} from './radio-buttons'
 import RadioButtons from './RadioButtons.vue'
+import LineChart from './LineChart.vue'
 import {registerWidget} from './registry'
 import SequencePushButton from './SequencePushButton.vue'
 import SliderWidget from './SliderWidget.vue'
@@ -26,4 +27,5 @@ registerWidget({
     type: 'RadioButtons', component: RadioButtons, category: 'pushButtons', size: widget => radioSize(widget.config)
 })
 registerWidget({type: 'MJPEGVideo', component: MJPEGVideo, category: 'media'})
+registerWidget({type: 'LineChart', component: LineChart, category: 'charts'})
 registerWidget({type: 'PieChart', component: PieChart, category: 'charts'})
