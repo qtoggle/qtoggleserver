@@ -19,7 +19,7 @@
         "vue-router": "^5.5.1"
     },
     "devDependencies": {
-        "@iconify-json/lucide": "^1.2.163",
+        "@iconify-json/lucide": "^1.2.156",
         "@stylistic/eslint-plugin": "^5.10.0",
         "@types/node": "^26.6.6",
         "@vitejs/plugin-vue": "^6.0.11",
