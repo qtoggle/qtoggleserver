@@ -38,7 +38,7 @@ const cellSize = computed(() => {
         <!-- Everything inside is sized in em, one em being a cell, as in the old UI. -->
         <div
             v-if="cellSize > 0"
-            class="relative shrink-0 rounded-lg bg-elevated/50"
+            class="relative shrink-0"
             :style="{fontSize: `${cellSize}px`, width: `${columns}em`, height: `${rows}em`}"
             data-testid="panel-grid"
             :data-cell-size="cellSize"
