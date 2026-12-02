@@ -8,6 +8,8 @@ declare module 'vue-router' {
         minLevel?: AccessLevel
         /** Reachable without logging in. */
         public?: boolean
+        /** Shown after the display name in the page title, and in the navbar. */
+        title?: string
     }
 }
 

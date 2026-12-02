@@ -61,6 +61,7 @@ class TestUI:
         config = get_config(response.body)
         assert config["base_prefix"] == "/"
         assert config["history_enabled"] is True
+        assert config["display_name"] == "qToggleServer"
         assert b'<base href="/ui/">' in response.body
 
     async def test_client_routes_get_index(self, base_url):

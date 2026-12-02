@@ -40,6 +40,7 @@ def get_base_prefix(handler: RequestHandler) -> str:
 def make_server_config(base_prefix: str) -> dict:
     return {
         "version": version.VERSION,
+        "display_name": settings.frontend.display_name,
         "debug": settings.frontend.debug,
         "base_prefix": base_prefix,
         "slaves_enabled": settings.slaves.enabled,
