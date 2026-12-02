@@ -1,0 +1,108 @@
+import datetime
+import html
+import json
+import logging
+import re
+
+from pathlib import Path
+
+from tornado.web import HTTPError, RequestHandler, StaticFileHandler, URLSpec
+
+from qtoggleserver import system, version
+from qtoggleserver.conf import settings
+from qtoggleserver.core import history
+from qtoggleserver.slaves.discover import is_enabled as is_discover_enabled
+
+
+DIST_DIR = Path(__file__).parent / "ui" / "dist"
+BASE_PREFIX_HEADER = "X-Forwarded-Path"
+ASSET_CACHE_TIME = 365 * 24 * 3600
+
+_SAFE_PREFIX_RE = re.compile(r"^[A-Za-z0-9._~/-]*$")
+_BASE_RE = re.compile(r'<base href="[^"]*">')
+_CONFIG_RE = re.compile(r'(<script id="server-config" type="application/json">).*?(</script>)', re.DOTALL)
+
+logger = logging.getLogger(__name__)
+
+
+def get_base_prefix(handler: RequestHandler) -> str:
+    """Return the sub-path a reverse proxy serves us under, always starting and ending with `/`."""
+
+    prefix = handler.request.headers.get(BASE_PREFIX_HEADER, "")
+    # The value ends up in the page, so only plain path characters are accepted.
+    if not _SAFE_PREFIX_RE.match(prefix):
+        return "/"
+
+    prefix = prefix.strip("/")
+    return f"/{prefix}/" if prefix else "/"
+
+
+def make_server_config(base_prefix: str) -> dict:
+    return {
+        "version": version.VERSION,
+        "debug": settings.frontend.debug,
+        "base_prefix": base_prefix,
+        "slaves_enabled": settings.slaves.enabled,
+        "discover_enabled": is_discover_enabled(),
+        "history_enabled": history.is_enabled(),
+        "setup_mode": system.is_setup_mode(),
+    }
+
+
+class UIRedirectHandler(RequestHandler):
+    def get(self) -> None:
+        # Relative, so it works under any proxy sub-path.
+        self.redirect("ui/")
+
+
+class UIHandler(StaticFileHandler):
+    """Serve the built UI; paths that are not files get `index.html`, so client-side routes work on reload."""
+
+    async def get(self, path: str, include_body: bool = True) -> None:
+        if path.startswith("assets/") or (path not in ("", "index.html") and (DIST_DIR / path).is_file()):
+            await super().get(path, include_body)
+            return
+
+        self.serve_index(include_body)
+
+    def serve_index(self, include_body: bool) -> None:
+        try:
+            content = (DIST_DIR / "index.html").read_text()
+        except OSError as e:
+            raise HTTPError(404) from e
+
+        base_prefix = get_base_prefix(self)
+        config_json = json.dumps(make_server_config(base_prefix)).replace("<", "\\u003c")
+        content = _BASE_RE.sub(f'<base href="{html.escape(base_prefix)}ui/">', content, count=1)
+        content = _CONFIG_RE.sub(lambda m: m.group(1) + config_json + m.group(2), content, count=1)
+
+        self.set_header("Content-Type", "text/html; charset=UTF-8")
+        self.set_header("Cache-Control", "no-cache")
+        if include_body:
+            self.write(content)
+
+    def compute_etag(self) -> str | None:
+        # The generated index has no file path, so hash its body like a normal handler.
+        if getattr(self, "absolute_path", None) is None:
+            return RequestHandler.compute_etag(self)
+
+        return super().compute_etag()
+
+    def get_cache_time(self, path: str, modified: datetime.datetime | None, mime_type: str) -> int:
+        # Vite puts a content hash in every file name under assets/.
+        return ASSET_CACHE_TIME if path.startswith("assets/") else 0
+
+    def set_extra_headers(self, path: str) -> None:
+        if not path.startswith("assets/"):
+            self.set_header("Cache-Control", "no-cache")
+
+
+def make_routing_table() -> list[URLSpec]:
+    if not DIST_DIR.is_dir():
+        logger.warning("new UI is not built, /ui/ is disabled")
+        return []
+
+    return [
+        URLSpec(r"^/ui$", UIRedirectHandler),
+        URLSpec(r"^/ui/(.*)$", UIHandler, {"path": str(DIST_DIR)}),
+    ]
