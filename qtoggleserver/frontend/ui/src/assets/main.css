@@ -1,2 +1,10 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
+
+/* "Disable effects": no transitions and no blur, as in the old UI. Spinners keep turning. */
+.effects-disabled *,
+.effects-disabled *::before,
+.effects-disabled *::after {
+    transition: none !important;
+    backdrop-filter: none !important;
+}

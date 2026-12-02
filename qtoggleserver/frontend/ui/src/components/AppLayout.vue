@@ -3,6 +3,7 @@ import type {NavigationMenuItem} from '@nuxt/ui'
 import {computed} from 'vue'
 import {RouterView, useRoute} from 'vue-router'
 
+import {mobileScreenMode} from '@/client-settings'
 import LogoutButton from '@/components/LogoutButton.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import {config} from '@/config'
@@ -21,12 +22,25 @@ const items = computed<NavigationMenuItem[]>(() => SECTIONS
     .filter(section => session.accessLevel >= section.minLevel)
     .map(section => ({label: section.title, icon: section.icon, to: section.path})))
 
+// The layout switches through Tailwind's `lg` classes; "always" and "never" override them.
+const sidebarUi = computed(() => {
+    switch (mobileScreenMode.value) {
+        case 'always':
+            return {root: 'lg:hidden', content: 'lg:flex', overlay: 'lg:block'}
+        case 'never':
+            return {root: 'flex', content: 'hidden', overlay: 'hidden'}
+        default:
+            return {}
+    }
+})
+const toggleClass = computed(() => ({always: 'lg:inline-flex', never: 'hidden', auto: ''})[mobileScreenMode.value])
+
 const authorized = computed(() => session.accessLevel >= requiredLevel(route))
 </script>
 
 <template>
     <UDashboardGroup storage="local" storage-key="qtoggleserver-ui">
-        <UDashboardSidebar collapsible :ui="{footer: 'flex-col items-stretch gap-1'}">
+        <UDashboardSidebar collapsible :ui="{footer: 'flex-col items-stretch gap-1', ...sidebarUi}">
             <template #header="{collapsed}">
                 <span v-if="!collapsed" class="truncate font-semibold">{{ config.display_name }}</span>
             </template>
@@ -46,7 +60,7 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
 
         <UDashboardPanel>
             <template #header>
-                <UDashboardNavbar :title="route.meta.title">
+                <UDashboardNavbar :title="route.meta.title" :toggle="{class: toggleClass}">
                     <template #right>
                         <StatusIndicator />
                     </template>
