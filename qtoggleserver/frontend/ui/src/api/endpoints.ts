@@ -1,5 +1,5 @@
-import {apiCall} from './client'
-import type {DashboardNode, DeviceAttrs, Port, Prefs, ServerEvent, SlaveDevice} from './types'
+import {apiCall, DEFAULT_TIMEOUT} from './client'
+import type {DashboardNode, DeviceAttrs, Port, PortValue, Prefs, ServerEvent, SlaveDevice} from './types'
 
 export function getDevice(): Promise<DeviceAttrs> {
     return apiCall({path: '/device'})
@@ -19,6 +19,26 @@ export function getPrefs(): Promise<Prefs> {
 
 export function putPrefs(prefs: Prefs): Promise<void> {
     return apiCall({method: 'PUT', path: '/frontend/prefs', body: prefs})
+}
+
+/** Seconds to wait for slow calls, as the old UI's `LONG_SERVER_TIMEOUT`. */
+const LONG_TIMEOUT = 60
+
+/** Write a port's value. With `confirmTimeout`, the server waits up to that many seconds for it to take effect. */
+export function patchPortValue(id: string, value: PortValue, confirmTimeout?: number): Promise<void> {
+    return apiCall({
+        method: 'PATCH',
+        path: `/ports/${id}/value`,
+        body: value,
+        query: confirmTimeout == null ? undefined : {timeout: confirmTimeout},
+        // Wait at least as long as the server may, plus a margin.
+        timeout: Math.max(LONG_TIMEOUT, (confirmTimeout ?? 0) + DEFAULT_TIMEOUT)
+    })
+}
+
+/** Play `values` on a port, waiting `delays` milliseconds after each; `repeat` 0 means forever. */
+export function patchPortSequence(id: string, values: PortValue[], delays: number[], repeat: number): Promise<void> {
+    return apiCall({method: 'PATCH', path: `/ports/${id}/sequence`, body: {values, delays, repeat}})
 }
 
 /** The dashboard's top level groups and panels. */

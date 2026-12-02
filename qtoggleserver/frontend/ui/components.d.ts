@@ -36,6 +36,8 @@ declare module 'vue' {
     UNavigationMenu: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/NavigationMenu.vue')['default']
     USelect: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Select.vue')['default']
     USwitch: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Switch.vue')['default']
+    WidgetFrame: typeof import('./src/components/dashboard/WidgetFrame.vue')['default']
+    WidgetHost: typeof import('./src/components/dashboard/WidgetHost.vue')['default']
     WidgetPlaceholder: typeof import('./src/components/dashboard/WidgetPlaceholder.vue')['default']
   }
 }
