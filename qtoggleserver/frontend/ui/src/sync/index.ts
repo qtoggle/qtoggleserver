@@ -1,14 +1,23 @@
 import {AccessLevel} from '@/api/access'
+import {getCredentials} from '@/api/credentials'
 import {getDevice, getPorts, getPrefs, getSlaveDevices} from '@/api/endpoints'
 import type {APIError} from '@/api/errors'
 import type {ServerEvent} from '@/api/types'
 import {config} from '@/config'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
+import {debounce} from '@/utils/debounce'
+import type {Debounced} from '@/utils/debounce'
 
 import {Listener, RETRY_INTERVAL} from './listener'
+import {readSnapshot, snapshotKey, writeSnapshot} from './snapshot'
 
 export type EventSubscriber = (event: ServerEvent) => void
+
+/** Milliseconds between snapshot saves, at most. */
+const SNAPSHOT_SAVE_DELAY = 5000
+/** Store actions that change data worth saving. */
+const SAVED_ACTIONS = new Set(['setLoaded', 'applyEvent'])
 
 let listener: Listener | null = null
 let accessLevel = AccessLevel.None
@@ -20,6 +29,8 @@ let reloadNeeded = false
 let pendingEvents: ServerEvent[] = []
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 const subscribers = new Set<EventSubscriber>()
+let snapshotSaver: Debounced | null = null
+let stopWatchingStore: (() => void) | null = null
 
 /** Get every server event, after the data store has applied it. Returns a function that unsubscribes. */
 export function subscribe(subscriber: EventSubscriber): () => void {
@@ -47,9 +58,45 @@ export function startSync(level: AccessLevel): void {
     useConnectionStore().setStatus('connecting')
     listener = new Listener({onConnected, onEvents, onError})
     listener.start()
+    useSnapshot(snapshotKey(config.base_prefix, getCredentials()?.username ?? '', level))
+}
+
+/** Show the saved snapshot until the server answers, and keep saving the data as it changes. */
+function useSnapshot(key: string): void {
+    const startGeneration = generation
+    const data = useDataStore()
+
+    void readSnapshot(key).then((snapshot) => {
+        // Data from the server is newer; never replace it with the snapshot.
+        if (snapshot && startGeneration === generation && !data.loaded) {
+            data.setLoaded(snapshot)
+        }
+    })
+
+    const saver = debounce(() => {
+        if (data.loaded) {
+            void writeSnapshot(key, data.toLoadedData())
+        }
+    }, SNAPSHOT_SAVE_DELAY)
+    snapshotSaver = saver
+    // Not `$subscribe()`: its deep watch walks the whole store on every value change.
+    stopWatchingStore = data.$onAction(({name, after}) => {
+        if (SAVED_ACTIONS.has(name)) {
+            after(() => saver.call())
+        }
+    }, true)
+}
+
+/** Save now, for example before the page goes away. */
+export function flushSnapshot(): void {
+    snapshotSaver?.flush()
 }
 
 export function stopSync(): void {
+    flushSnapshot()
+    snapshotSaver = null
+    stopWatchingStore?.()
+    stopWatchingStore = null
     generation++
     listener?.stop()
     listener = null
