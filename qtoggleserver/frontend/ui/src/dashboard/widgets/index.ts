@@ -4,6 +4,7 @@ import MultiValueSlider from './MultiValueSlider.vue'
 import OnOffButton from './OnOffButton.vue'
 import OnOffIndicator from './OnOffIndicator.vue'
 import ProgressBar from './ProgressBar.vue'
+import PieChart from './PieChart.vue'
 import PushButton from './PushButton.vue'
 import {radioSize} from './radio-buttons'
 import RadioButtons from './RadioButtons.vue'
@@ -25,3 +26,4 @@ registerWidget({
     type: 'RadioButtons', component: RadioButtons, category: 'pushButtons', size: widget => radioSize(widget.config)
 })
 registerWidget({type: 'MJPEGVideo', component: MJPEGVideo, category: 'media'})
+registerWidget({type: 'PieChart', component: PieChart, category: 'charts'})
