@@ -3,7 +3,7 @@ import {computed} from 'vue'
 
 import type {DashboardWidget} from '@/api/types'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
-import {resolveColor} from '@/dashboard/colors'
+import {resolveColor, tint} from '@/dashboard/colors'
 
 import {cfgBoolean, cfgString} from './config'
 import {activeRadioIndex, radioButtons, radioColors} from './radio-buttons'
@@ -31,9 +31,11 @@ function buttonStyle(index: number): Record<string, string> {
     const colors = radioColors(config.value, buttons.value[index]!)
     const active = resolveColor(colors.active)
 
-    return index === activeIndex.value
-        ? {backgroundColor: active, border: '0'}
-        : {backgroundColor: resolveColor(colors.normal), border: `3cqmin solid ${active}`}
+    if (index === activeIndex.value) {
+        return {backgroundColor: active, border: `1.5cqmin solid ${active}`}
+    }
+    const normal = colors.normal ? resolveColor(colors.normal) : tint(active)
+    return {backgroundColor: normal, border: `1.5cqmin solid ${tint(active, 45)}`}
 }
 
 async function press(index: number): Promise<void> {
