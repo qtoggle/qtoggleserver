@@ -35,6 +35,10 @@ export const useSessionStore = defineStore('session', () => {
         if (loadStoredCredentials()) {
             try {
                 level = await getAccess()
+                // Outdated, for example after a password change elsewhere. Unlike a network error, retrying won't help.
+                if (level <= AccessLevel.None) {
+                    clearCredentials()
+                }
             }
             catch (e) {
                 startError.value = e instanceof APIError ? e : null

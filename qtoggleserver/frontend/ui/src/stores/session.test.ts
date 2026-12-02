@@ -45,6 +45,17 @@ describe('session store', () => {
         expect(startSync).toHaveBeenCalledWith(AccessLevel.Admin)
     })
 
+    it('forgets stored credentials the server rejects', async () => {
+        setCredentials('admin', 'outdated')
+        storeCredentials()
+        vi.mocked(getAccess).mockResolvedValueOnce(AccessLevel.None)
+        const session = useSessionStore()
+        await session.start()
+        expect(session.accessLevel).toBe(AccessLevel.None)
+        expect(getCredentials()).toBeNull()
+        expect(document.cookie).not.toContain('qToggleServerUsername=admin')
+    })
+
     it('starts logged out and reports the error when checking stored credentials fails', async () => {
         setCredentials('admin', 'x')
         storeCredentials()
@@ -54,6 +65,8 @@ describe('session store', () => {
         expect(session.accessLevel).toBe(AccessLevel.None)
         expect(session.startError?.code).toBe('disconnected')
         expect(session.ready).toBe(true)
+        // The server may just be down; the credentials can still be right.
+        expect(getCredentials()).not.toBeNull()
     })
 
     it('logs in, remembering the credentials only when asked', async () => {
