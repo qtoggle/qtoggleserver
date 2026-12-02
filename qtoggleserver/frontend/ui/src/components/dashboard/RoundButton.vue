@@ -1,0 +1,21 @@
+<script setup lang="ts">
+// The round button face of PushButton and SequencePushButton; pointer handlers pass through to the button.
+defineOptions({inheritAttrs: false})
+defineProps<{color: string, pressed: boolean}>()
+</script>
+
+<template>
+    <div class="flex size-full items-center justify-center">
+        <button
+            type="button"
+            class="aspect-square touch-none rounded-full transition-[background-color,transform] select-none"
+            :class="pressed ? 'scale-95' : ''"
+            :style="{
+                width: '70cqmin',
+                border: `3cqmin solid ${color}`,
+                backgroundColor: pressed ? color : 'transparent'
+            }"
+            v-bind="$attrs"
+        />
+    </div>
+</template>
