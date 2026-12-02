@@ -10,8 +10,8 @@ import {useDataStore} from '@/stores/data'
 
 import {setCredentials} from '@/api/credentials'
 
-import {flushSnapshot, startSync, stopSync, subscribe} from './index'
-import {readSnapshot, writeSnapshot} from './snapshot'
+import {flushSnapshot, startSync, stopSync, stopSyncAndForget, subscribe} from './index'
+import {deleteSnapshot, readSnapshot, writeSnapshot} from './snapshot'
 
 vi.mock('@/api/endpoints', () => ({
     listen: vi.fn(),
@@ -24,7 +24,8 @@ vi.mock('@/api/endpoints', () => ({
 vi.mock('./snapshot', async importOriginal => ({
     ...await importOriginal<typeof import('./snapshot')>(),
     readSnapshot: vi.fn(async () => null),
-    writeSnapshot: vi.fn(async () => {})
+    writeSnapshot: vi.fn(async () => {}),
+    deleteSnapshot: vi.fn(async () => {})
 }))
 
 function makePort(id: string, value: Port['value'] = false): Port {
@@ -232,6 +233,21 @@ describe('sync', () => {
         await answerListen([{type: 'value-change', params: {id: 'a', value: true}}])
         stopSync()
         expect(writeSnapshot).toHaveBeenCalledTimes(2)
+    })
+
+    it('deletes the snapshot after saving pending changes, on forget', async () => {
+        setCredentials('admin', 'x')
+        startSync(AccessLevel.Admin)
+        await answerListen()
+        await stopSyncAndForget()
+        expect(writeSnapshot).toHaveBeenCalledOnce()
+        expect(deleteSnapshot).toHaveBeenCalledWith(`/|admin|${AccessLevel.Admin}`)
+        expect(vi.mocked(deleteSnapshot).mock.invocationCallOrder[0]!)
+            .toBeGreaterThan(vi.mocked(writeSnapshot).mock.invocationCallOrder[0]!)
+
+        vi.mocked(deleteSnapshot).mockClear()
+        await stopSyncAndForget()
+        expect(deleteSnapshot).not.toHaveBeenCalled()
     })
 
     it('drops a load that finishes after stopping', async () => {

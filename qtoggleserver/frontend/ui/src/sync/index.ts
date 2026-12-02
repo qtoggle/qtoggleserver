@@ -10,7 +10,7 @@ import {debounce} from '@/utils/debounce'
 import type {Debounced} from '@/utils/debounce'
 
 import {Listener, RETRY_INTERVAL} from './listener'
-import {readSnapshot, snapshotKey, writeSnapshot} from './snapshot'
+import {deleteSnapshot, readSnapshot, snapshotKey, writeSnapshot} from './snapshot'
 
 export type EventSubscriber = (event: ServerEvent) => void
 
@@ -30,6 +30,7 @@ let pendingEvents: ServerEvent[] = []
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 const subscribers = new Set<EventSubscriber>()
 let snapshotSaver: Debounced | null = null
+let currentSnapshotKey: string | null = null
 let stopWatchingStore: (() => void) | null = null
 
 /** Get every server event, after the data store has applied it. Returns a function that unsubscribes. */
@@ -63,6 +64,7 @@ export function startSync(level: AccessLevel): void {
 
 /** Show the saved snapshot until the server answers, and keep saving the data as it changes. */
 function useSnapshot(key: string): void {
+    currentSnapshotKey = key
     const startGeneration = generation
     const data = useDataStore()
 
@@ -92,9 +94,19 @@ export function flushSnapshot(): void {
     snapshotSaver?.flush()
 }
 
+/** Stop syncing and delete the snapshot, so no data stays behind after logout. */
+export async function stopSyncAndForget(): Promise<void> {
+    const key = currentSnapshotKey
+    stopSync()
+    if (key) {
+        await deleteSnapshot(key)
+    }
+}
+
 export function stopSync(): void {
     flushSnapshot()
     snapshotSaver = null
+    currentSnapshotKey = null
     stopWatchingStore?.()
     stopWatchingStore = null
     generation++
