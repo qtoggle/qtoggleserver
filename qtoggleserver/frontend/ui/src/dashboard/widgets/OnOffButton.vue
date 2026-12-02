@@ -44,7 +44,8 @@ const thickness = computed(() => length.value / 2)
 const travel = computed(() => length.value - thickness.value)
 
 // Dragging: past halfway switches, as in the old UI; a near-still press is a tap.
-const drag = ref<{start: number, offset: number, passed: boolean} | null>(null)
+/** `moved` is the pointer's own travel, unclamped: a tap is a press that barely moves, in any direction. */
+const drag = ref<{start: number, offset: number, moved: number, passed: boolean} | null>(null)
 
 function axisPosition(event: PointerEvent): number {
     return horizontal.value ? event.clientX : -event.clientY
@@ -52,7 +53,7 @@ function axisPosition(event: PointerEvent): number {
 
 function onPointerDown(event: PointerEvent): void {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    drag.value = {start: axisPosition(event), offset: 0, passed: false}
+    drag.value = {start: axisPosition(event), offset: 0, moved: 0, passed: false}
 }
 
 function onPointerMove(event: PointerEvent): void {
@@ -60,12 +61,13 @@ function onPointerMove(event: PointerEvent): void {
         return
     }
     const direction = on.shown.value ? -1 : 1
-    const offset = Math.max(0, Math.min(travel.value, (axisPosition(event) - drag.value.start) * direction))
+    const delta = axisPosition(event) - drag.value.start
+    const offset = Math.max(0, Math.min(travel.value, delta * direction))
     const passed = offset > travel.value / 2
     if (passed !== drag.value.passed) {
         w.vibrate()
     }
-    drag.value = {...drag.value, offset, passed}
+    drag.value = {...drag.value, offset, moved: Math.max(drag.value.moved, Math.abs(delta)), passed}
 }
 
 function onPointerUp(): void {
@@ -74,7 +76,7 @@ function onPointerUp(): void {
     if (!ended) {
         return
     }
-    if (ended.offset < thickness.value * 0.05 || ended.passed) {
+    if (ended.moved < thickness.value * 0.05 || ended.passed) {
         void switchTo(!on.shown.value)
     }
 }
