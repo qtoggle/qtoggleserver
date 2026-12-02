@@ -22,7 +22,8 @@ export default defineConfig(({command}) => ({
             // Bundle every icon we use. Devices often have no internet, so the online icon API is not an option.
             icon: {
                 clientBundle: {
-                    scan: true
+                    // The default scan skips `.ts` files, where icons such as the menu's are named.
+                    scan: {globInclude: ['src/**/*.{vue,ts}']}
                 }
             }
         })

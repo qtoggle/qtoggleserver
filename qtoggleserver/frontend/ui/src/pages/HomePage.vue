@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 
-import {config} from '@/config'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
@@ -12,19 +11,16 @@ const ports = computed(() => Object.values(data.ports).sort((a, b) => a.id.local
 </script>
 
 <template>
-    <UContainer class="flex min-h-screen flex-col items-center gap-4 py-16">
-        <h1 class="text-2xl font-semibold">
-            {{ strings.appName }}
-        </h1>
-        <p class="text-muted">
-            {{ strings.newUIPreview }} &middot; {{ strings.version }} {{ config.version }}
-        </p>
-        <UBadge data-testid="connection" :color="connection.status === 'connected' ? 'success' : 'neutral'">
+    <div class="mx-auto flex max-w-md flex-col gap-4">
+        <UBadge
+            data-testid="connection"
+            class="self-start"
+            :color="connection.status === 'connected' ? 'success' : 'neutral'"
+        >
             {{ strings.connection[connection.status] }}
         </UBadge>
-        <UColorModeButton />
 
-        <section v-if="data.loaded" class="w-full max-w-md">
+        <section v-if="data.loaded">
             <h2 class="mb-2 font-medium">
                 {{ strings.ports }}
             </h2>
@@ -43,5 +39,5 @@ const ports = computed(() => Object.values(data.ports).sort((a, b) => a.id.local
                 </li>
             </ul>
         </section>
-    </UContainer>
+    </div>
 </template>

@@ -1,6 +1,8 @@
 /** Server settings that the Tornado handler puts into `index.html`. */
 export interface ServerConfig {
     version: string
+    /** `frontend.display_name` from the server config; starts every page title. */
+    display_name: string
     debug: boolean
     /** Sub-path a reverse proxy serves us under, always starting and ending with `/`. */
     base_prefix: string
@@ -13,6 +15,7 @@ export interface ServerConfig {
 /** Used for missing values, such as when the Vite dev server serves the page. */
 const DEFAULT_CONFIG: ServerConfig = {
     version: 'unknown',
+    display_name: 'qToggleServer',
     debug: true,
     base_prefix: '/',
     slaves_enabled: true,
