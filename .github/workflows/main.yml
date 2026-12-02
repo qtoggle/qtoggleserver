@@ -20,6 +20,29 @@ jobs:
         with:
           work-dir: qtoggleserver/frontend
           source-dir: js
+  check-ui:
+    name: Check UI
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: qtoggleserver/frontend/ui
+    steps:
+      - name: Source code checkout
+        uses: actions/checkout@v4
+      - name: Setup NodeJS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Install deps
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Run tests
+        run: npm test
+      - name: Build
+        run: npx vite build
   test:
     name: Run Tests
     runs-on: ubuntu-latest
@@ -48,6 +71,7 @@ jobs:
     needs:
       - lint-python
       - lint-js
+      - check-ui
       - test
     runs-on: ubuntu-latest
     steps:
@@ -58,7 +82,7 @@ jobs:
       - name: Setup NodeJS
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '26'
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -69,6 +93,8 @@ jobs:
           files: qtoggleserver/frontend/package.json
       - name: Build frontend
         run: cd qtoggleserver/frontend && npm install && npx webpack --mode=production
+      - name: Build UI
+        run: cd qtoggleserver/frontend/ui && npm ci && npm run build
       - name: Install UV
         uses: astral-sh/setup-uv@v6
       - name: Build Python package

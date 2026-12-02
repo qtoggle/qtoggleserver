@@ -23,6 +23,14 @@ npx eslint js/                  # lint JS
 QUI_PATH=/path/to/qui npx webpack --mode development  # dev build with local QUI checkout
 ```
 
+New UI (Vue 3 + TypeScript, run from `qtoggleserver/frontend/ui/`), served at `/ui/` next to the old one:
+```bash
+npm ci                 # install deps
+npm run dev            # dev server at http://localhost:5173/ui/, proxies /api to QTOGGLESERVER_URL (default 127.0.0.1:8888)
+npm run build          # type check, then build into dist/ (served by qtoggleserver/frontend/web.py)
+npm run lint && npm run typecheck && npm test
+```
+
 ## Architecture
 
 qToggleServer is a [qToggle protocol](https://github.com/qtoggle/docs) server. The HTTP API implementation derives largely from the [qToggle API 1.4 spec](https://github.com/qtoggle/docs/wiki/The-qToggle-API-1.4). The main concepts:

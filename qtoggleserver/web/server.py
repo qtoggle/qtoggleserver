@@ -8,6 +8,7 @@ from tornado.web import Application, HTTPServer, RequestHandler, URLSpec
 from qtoggleserver import system
 from qtoggleserver.conf import settings
 from qtoggleserver.core import history
+from qtoggleserver.frontend import web as frontend_web
 from qtoggleserver.slaves.discover import is_enabled as is_discover_enabled
 from qtoggleserver.web import handlers
 
@@ -37,6 +38,7 @@ def _make_routing_table() -> list[URLSpec]:
 
     if settings.frontend.enabled:
         handlers_list += qui_tornado.make_routing_table()
+        handlers_list += frontend_web.make_routing_table()
 
         handlers_list += [
             URLSpec(r"^/api/frontend/dashboard/panels/?$", handlers.DashboardPanelsHandler),
