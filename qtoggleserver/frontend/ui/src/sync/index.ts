@@ -16,6 +16,8 @@ export type EventSubscriber = (event: ServerEvent) => void
 
 /** Milliseconds between snapshot saves, at most. */
 const SNAPSHOT_SAVE_DELAY = 5000
+/** Store actions that change data worth saving. */
+const SAVED_ACTIONS = new Set(['setLoaded', 'applyEvent'])
 
 let listener: Listener | null = null
 let accessLevel = AccessLevel.None
@@ -77,7 +79,12 @@ function useSnapshot(key: string): void {
         }
     }, SNAPSHOT_SAVE_DELAY)
     snapshotSaver = saver
-    stopWatchingStore = data.$subscribe(() => saver.call(), {detached: true})
+    // Not `$subscribe()`: its deep watch walks the whole store on every value change.
+    stopWatchingStore = data.$onAction(({name, after}) => {
+        if (SAVED_ACTIONS.has(name)) {
+            after(() => saver.call())
+        }
+    }, true)
 }
 
 /** Save now, for example before the page goes away. */

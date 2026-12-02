@@ -204,6 +204,10 @@ describe('sync', () => {
         const [key, data] = vi.mocked(writeSnapshot).mock.lastCall!
         expect(key).toContain(`|${AccessLevel.ViewOnly}`)
         expect(data.ports).toEqual([makePort('a', true)])
+
+        // Saving must not schedule another save.
+        await vi.advanceTimersByTimeAsync(20000)
+        expect(writeSnapshot).toHaveBeenCalledOnce()
     })
 
     it('does not overwrite the snapshot with partial data while loading fails', async () => {
