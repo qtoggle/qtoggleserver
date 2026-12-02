@@ -63,7 +63,8 @@ export function initPWA(): void {
         installAvailable.value = false
     })
 
-    if (!window.isSecureContext || !('serviceWorker' in navigator)) {
+    // The Vite dev server has no service worker to register.
+    if (import.meta.env.DEV || !window.isSecureContext || !('serviceWorker' in navigator)) {
         return
     }
 
