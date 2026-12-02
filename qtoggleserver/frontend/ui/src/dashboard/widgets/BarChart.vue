@@ -94,6 +94,10 @@ const plotData = computed<uPlot.AlignedData>(() => {
     return [values.map((_, i) => i), values]
 })
 
+function tooltip(index: number): string {
+    return `${labels.value[index]}: ${plotData.value[1]![index]}${config.value.unit}`
+}
+
 const options = computed<Omit<uPlot.Options, 'width' | 'height'>>(() => {
     const c = config.value
     const color = resolveColor(c.color)
@@ -144,7 +148,12 @@ const options = computed<Omit<uPlot.Options, 'width' | 'height'>>(() => {
         has-frame
     >
         <div class="absolute inset-0 p-[3cqmin]" data-testid="bar-chart">
-            <UPlotChart v-if="valid" :options="options" :data="plotData" />
+            <UPlotChart
+                v-if="valid"
+                :options="options"
+                :data="plotData"
+                :tooltip="tooltip"
+            />
         </div>
     </WidgetFrame>
 </template>

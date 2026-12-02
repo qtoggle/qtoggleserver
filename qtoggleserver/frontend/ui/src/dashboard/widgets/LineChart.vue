@@ -85,6 +85,13 @@ const plotData = computed<uPlot.AlignedData>(() => {
     return [points.map(p => p.x / 1000), points.map(p => p.y)]
 })
 
+function tooltip(index: number): string {
+    const [xs, ys] = plotData.value
+    const y = ys![index]
+    const value = boolean.value ? (y ? strings.dashboard.on : strings.dashboard.off) : `${y}${config.value.unit}`
+    return `${new Date(xs[index]! * 1000).toLocaleString()}: ${value}`
+}
+
 const options = computed<Omit<uPlot.Options, 'width' | 'height'>>(() => {
     const c = config.value
     const color = resolveColor(c.color)
@@ -130,6 +137,7 @@ const options = computed<Omit<uPlot.Options, 'width' | 'height'>>(() => {
                 :options="options"
                 :data="plotData"
                 :x-range="xRange"
+                :tooltip="tooltip"
             />
         </div>
     </WidgetFrame>
