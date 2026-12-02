@@ -34,10 +34,6 @@ export class Listener {
         this.callbacks = callbacks
     }
 
-    get isRunning(): boolean {
-        return this.running
-    }
-
     start(): void {
         if (this.running) {
             return
