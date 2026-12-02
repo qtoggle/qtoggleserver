@@ -15,6 +15,7 @@ declare module 'vue' {
     GroupList: typeof import('./src/components/dashboard/GroupList.vue')['default']
     LogoutButton: typeof import('./src/components/LogoutButton.vue')['default']
     PanelView: typeof import('./src/components/dashboard/PanelView.vue')['default']
+    RoundButton: typeof import('./src/components/dashboard/RoundButton.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     StatusIndicator: typeof import('./src/components/StatusIndicator.vue')['default']
