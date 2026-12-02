@@ -87,6 +87,11 @@ class UIHandler(StaticFileHandler):
         if getattr(self, "absolute_path", None) is None:
             return RequestHandler.compute_etag(self)
 
+        # Tornado caches file hashes until restart. Files outside assets/ (sw.js, the manifest) keep their names
+        # across versions, so a stale hash would hide a rebuilt file, such as a new service worker.
+        if not self.path.startswith("assets/"):
+            return f'"{self.get_content_version(self.absolute_path)}"'
+
         return super().compute_etag()
 
     def get_cache_time(self, path: str, modified: datetime.datetime | None, mime_type: str) -> int:

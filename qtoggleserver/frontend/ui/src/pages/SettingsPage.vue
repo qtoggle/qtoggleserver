@@ -4,6 +4,7 @@ import {
 } from '@/client-settings'
 import type {MobileScreenMode, ThemeChoice} from '@/client-settings'
 import {config} from '@/config'
+import {install, installAvailable} from '@/pwa'
 import {strings} from '@/strings'
 
 const S = strings.settings
@@ -63,6 +64,15 @@ const scalingItems = SCALING_FACTORS.map(value => ({label: `${Math.round(value *
                     />
                 </UFormField>
                 <USwitch v-model="effectsDisabled" :label="S.effectsDisabled" data-testid="effects" />
+                <UFormField v-if="installAvailable" :description="strings.pwa.installDescription">
+                    <UButton
+                        icon="i-lucide-smartphone"
+                        :label="strings.pwa.installApp"
+                        variant="outline"
+                        data-testid="install"
+                        @click="install"
+                    />
+                </UFormField>
                 <UFormField :label="S.appVersion">
                     <span class="font-mono" data-testid="app-version">{{ config.version }}</span>
                 </UFormField>

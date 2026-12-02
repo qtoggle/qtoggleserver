@@ -84,6 +84,14 @@ class TestUI:
         assert response.code == 200
         assert response.headers["Cache-Control"] == "no-cache"
 
+    async def test_etag_follows_rebuilt_files(self, base_url, dist_dir):
+        first = await fetch(f"{base_url}/ui/favicon.svg")
+        (dist_dir / "favicon.svg").write_text("<svg>new</svg>")
+        second = await fetch(f"{base_url}/ui/favicon.svg", headers={"If-None-Match": first.headers["Etag"]})
+        assert second.code == 200
+        assert second.body == b"<svg>new</svg>"
+        assert second.headers["Etag"] != first.headers["Etag"]
+
     async def test_uses_proxy_prefix(self, base_url):
         response = await fetch(f"{base_url}/ui/", headers={"X-Forwarded-Path": "/proxy/sub"})
         assert get_config(response.body)["base_prefix"] == "/proxy/sub/"

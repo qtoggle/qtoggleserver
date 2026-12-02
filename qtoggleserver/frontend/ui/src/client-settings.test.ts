@@ -47,6 +47,21 @@ describe('client settings', () => {
         expect(localStorage.getItem('client-settings.scaling-factor')).toBe('1.5')
     })
 
+    it('tells small screens apart, following the mobile screen mode', async () => {
+        const settings = await load()
+        const matchMedia = vi.fn(() => ({matches: true}))
+        vi.stubGlobal('matchMedia', matchMedia)
+        expect(settings.isSmallScreen()).toBe(true)
+        settings.mobileScreenMode.value = 'never'
+        expect(settings.isSmallScreen()).toBe(false)
+        matchMedia.mockReturnValue({matches: false})
+        settings.mobileScreenMode.value = 'always'
+        expect(settings.isSmallScreen()).toBe(true)
+        settings.mobileScreenMode.value = 'auto'
+        expect(settings.isSmallScreen()).toBe(false)
+        vi.unstubAllGlobals()
+    })
+
     it('applies scaling and effects to the page', async () => {
         const settings = await load()
         settings.applyClientSettings()
