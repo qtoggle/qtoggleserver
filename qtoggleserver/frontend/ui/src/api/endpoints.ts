@@ -1,5 +1,5 @@
 import {apiCall} from './client'
-import type {DeviceAttrs, Port, Prefs, ServerEvent, SlaveDevice} from './types'
+import type {DashboardNode, DeviceAttrs, Port, Prefs, ServerEvent, SlaveDevice} from './types'
 
 export function getDevice(): Promise<DeviceAttrs> {
     return apiCall({path: '/device'})
@@ -19,6 +19,11 @@ export function getPrefs(): Promise<Prefs> {
 
 export function putPrefs(prefs: Prefs): Promise<void> {
     return apiCall({method: 'PUT', path: '/frontend/prefs', body: prefs})
+}
+
+/** The dashboard's top level groups and panels. */
+export function getDashboardPanels(): Promise<DashboardNode[]> {
+    return apiCall({path: '/frontend/dashboard/panels'})
 }
 
 /** Wait up to `timeout` seconds for server events. An empty list means nothing happened. */

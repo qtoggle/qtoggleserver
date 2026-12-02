@@ -11,7 +11,8 @@ const DATA: LoadedData = {
     mainDevice: null,
     ports: [{id: 'a', type: 'boolean', display_name: '', writable: true, enabled: true, value: true}],
     slaves: [],
-    prefs: {theme: 'dark'}
+    prefs: {theme: 'dark'},
+    panels: []
 }
 
 describe('snapshot', () => {

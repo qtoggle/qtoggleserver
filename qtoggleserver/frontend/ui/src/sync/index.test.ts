@@ -2,7 +2,7 @@ import {createPinia, setActivePinia} from 'pinia'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {AccessLevel} from '@/api/access'
-import {getDevice, getPorts, getPrefs, getSlaveDevices, listen} from '@/api/endpoints'
+import {getDashboardPanels, getDevice, getPorts, getPrefs, getSlaveDevices, listen} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
 import type {Port, ServerEvent} from '@/api/types'
 import {useConnectionStore} from '@/stores/connection'
@@ -20,7 +20,8 @@ vi.mock('@/api/endpoints', () => ({
     getDevice: vi.fn(),
     getPorts: vi.fn(),
     getSlaveDevices: vi.fn(),
-    getPrefs: vi.fn()
+    getPrefs: vi.fn(),
+    getDashboardPanels: vi.fn()
 }))
 
 vi.mock('./snapshot', async importOriginal => ({
@@ -49,6 +50,7 @@ describe('sync', () => {
         vi.mocked(getPorts).mockResolvedValue([makePort('a')])
         vi.mocked(getSlaveDevices).mockResolvedValue([])
         vi.mocked(getPrefs).mockResolvedValue({theme: 'dark'})
+        vi.mocked(getDashboardPanels).mockResolvedValue([{type: 'panel', name: 'Lights'}])
     })
 
     afterEach(() => {
@@ -75,6 +77,7 @@ describe('sync', () => {
         expect(data.mainDevice?.name).toBe('main')
         expect(Object.keys(data.ports)).toEqual(['a'])
         expect(data.prefs).toEqual({theme: 'dark'})
+        expect(data.panels).toEqual([{type: 'panel', name: 'Lights'}])
         expect(getSlaveDevices).toHaveBeenCalledOnce()
     })
 
@@ -172,15 +175,17 @@ describe('sync', () => {
 
     it('shows the snapshot until the server answers', async () => {
         vi.mocked(readSnapshot).mockResolvedValueOnce({mainDevice: null, ports: [makePort('old', true)], slaves: [],
-            prefs: {}})
+            prefs: {}, panels: []})
         setCredentials('viewer', 'x')
         startSync(AccessLevel.ViewOnly)
         await vi.advanceTimersByTimeAsync(0)
         expect(readSnapshot).toHaveBeenCalledWith(`/|viewer|${AccessLevel.ViewOnly}`)
         expect(Object.keys(useDataStore().ports)).toEqual(['old'])
+        expect(useDataStore().fromServer).toBe(false)
 
         await answerListen()
         expect(Object.keys(useDataStore().ports)).toEqual(['a'])
+        expect(useDataStore().fromServer).toBe(true)
     })
 
     it('never replaces server data with a late snapshot', async () => {
@@ -191,7 +196,7 @@ describe('sync', () => {
         startSync(AccessLevel.ViewOnly)
         await answerListen()
 
-        resolveSnapshot({mainDevice: null, ports: [makePort('old')], slaves: [], prefs: {}})
+        resolveSnapshot({mainDevice: null, ports: [makePort('old')], slaves: [], prefs: {}, panels: []})
         await vi.advanceTimersByTimeAsync(0)
         expect(Object.keys(useDataStore().ports)).toEqual(['a'])
     })
