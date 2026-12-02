@@ -6,7 +6,9 @@ import type {DashboardPanel} from '@/api/types'
 import {isSmallScreen, mobileScreenMode} from '@/client-settings'
 import {CELL_SPACING, computeCellSize, DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH} from '@/dashboard/layout'
 
-import WidgetPlaceholder from './WidgetPlaceholder.vue'
+import '@/dashboard/widgets'
+
+import WidgetHost from './WidgetHost.vue'
 
 const props = defineProps<{panel: DashboardPanel}>()
 
@@ -47,7 +49,7 @@ const cellSize = computed(() => {
                 }"
                 :data-widget="widget.id"
             >
-                <WidgetPlaceholder :widget="widget" />
+                <WidgetHost :widget="widget" />
             </div>
         </div>
     </div>
