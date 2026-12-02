@@ -2,11 +2,12 @@
 import {useElementSize} from '@vueuse/core'
 import {computed, useTemplateRef} from 'vue'
 
-import type {DashboardPanel} from '@/api/types'
+import type {DashboardPanel, DashboardWidget} from '@/api/types'
 import {isSmallScreen, mobileScreenMode} from '@/client-settings'
 import {CELL_SPACING, computeCellSize, DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH} from '@/dashboard/layout'
 
 import '@/dashboard/widgets'
+import {findWidget} from '@/dashboard/widgets/registry'
 
 import WidgetHost from './WidgetHost.vue'
 
@@ -17,6 +18,11 @@ const {width, height} = useElementSize(room)
 
 const columns = computed(() => props.panel.width ?? DEFAULT_PANEL_WIDTH)
 const rows = computed(() => props.panel.height ?? DEFAULT_PANEL_HEIGHT)
+// Fixed-size widgets, such as RadioButtons, get their size from the type, not from the stored one.
+function sizeOf(widget: DashboardWidget): {width: number, height: number} {
+    return findWidget(widget.type)?.size?.(widget) ?? {width: widget.width ?? 1, height: widget.height ?? 1}
+}
+
 const cellSize = computed(() => {
     // Read so a changed setting recomputes the size.
     void mobileScreenMode.value
@@ -44,8 +50,8 @@ const cellSize = computed(() => {
                 :style="{
                     left: `${widget.left + CELL_SPACING}em`,
                     top: `${widget.top + CELL_SPACING}em`,
-                    width: `${(widget.width ?? 1) - 2 * CELL_SPACING}em`,
-                    height: `${(widget.height ?? 1) - 2 * CELL_SPACING}em`
+                    width: `${sizeOf(widget).width - 2 * CELL_SPACING}em`,
+                    height: `${sizeOf(widget).height - 2 * CELL_SPACING}em`
                 }"
                 :data-widget="widget.id"
             >

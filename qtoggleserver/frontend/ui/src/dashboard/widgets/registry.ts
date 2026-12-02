@@ -1,5 +1,7 @@
 import type {Component} from 'vue'
 
+import type {DashboardWidget} from '@/api/types'
+
 export type WidgetCategory = 'charts' | 'displays' | 'media' | 'pushButtons' | 'slidersKnobs'
 
 export interface WidgetDefinition {
@@ -9,6 +11,8 @@ export interface WidgetDefinition {
     category: WidgetCategory
     /** Frame and spacing, as the old `hasFrame`. */
     hasFrame?: boolean
+    /** Size in cells for widgets that are not resizable and size themselves from their config. */
+    size?(widget: DashboardWidget): {width: number, height: number}
 }
 
 const definitions = new Map<string, WidgetDefinition>()
