@@ -10,7 +10,9 @@ import {useDataStore} from '@/stores/data'
 
 import {setCredentials} from '@/api/credentials'
 
-import {flushSnapshot, startSync, stopSync, stopSyncAndForget, subscribe} from './index'
+import {
+    flushSnapshot, pauseWhileHidden, startSync, stopSync, stopSyncAndForget, subscribe, subscribeBeforeApply
+} from './index'
 import {deleteSnapshot, readSnapshot, writeSnapshot} from './snapshot'
 
 vi.mock('@/api/endpoints', () => ({
@@ -248,6 +250,51 @@ describe('sync', () => {
         vi.mocked(deleteSnapshot).mockClear()
         await stopSyncAndForget()
         expect(deleteSnapshot).not.toHaveBeenCalled()
+    })
+
+    it('passes live batches to before-apply subscribers before the store changes', async () => {
+        const seen: unknown[] = []
+        const unsubscribe = subscribeBeforeApply(() => {
+            seen.push(useDataStore().ports.a?.value ?? null)
+        })
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+        await answerListen([{type: 'value-change', params: {id: 'a', value: true}}])
+        unsubscribe()
+        expect(seen).toEqual([false])
+        expect(useDataStore().ports.a!.value).toBe(true)
+    })
+
+    it('skips before-apply subscribers for events that arrive while loading', async () => {
+        const subscriber = vi.fn()
+        const unsubscribe = subscribeBeforeApply(subscriber)
+        vi.mocked(getPorts).mockImplementationOnce(() => new Promise(() => {}))
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+        await answerListen([{type: 'value-change', params: {id: 'a', value: true}}])
+        unsubscribe()
+        expect(subscriber).not.toHaveBeenCalled()
+    })
+
+    it('pauses while the tab is hidden and reloads when it is back', async () => {
+        const stopWatching = pauseWhileHidden(() => AccessLevel.ViewOnly)
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+        expect(getPorts).toHaveBeenCalledOnce()
+
+        const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+        document.dispatchEvent(new Event('visibilitychange'))
+        expect(listenQueue).toHaveLength(1)
+        listenQueue.shift()!.resolve([])
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(listenQueue).toHaveLength(0)
+
+        hidden.mockReturnValue(false)
+        document.dispatchEvent(new Event('visibilitychange'))
+        await answerListen()
+        expect(getPorts).toHaveBeenCalledTimes(2)
+        stopWatching()
+        hidden.mockRestore()
     })
 
     it('drops a load that finishes after stopping', async () => {

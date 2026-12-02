@@ -4,13 +4,16 @@ import {computed} from 'vue'
 import {RouterView, useRoute} from 'vue-router'
 
 import LogoutButton from '@/components/LogoutButton.vue'
+import StatusIndicator from '@/components/StatusIndicator.vue'
 import {config} from '@/config'
 import {requiredLevel} from '@/router/access'
 import {SECTIONS} from '@/sections'
+import {useConnectionStore} from '@/stores/connection'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
 
 const session = useSessionStore()
+const connection = useConnectionStore()
 const route = useRoute()
 
 // Sections above the user's level are left out of the menu, as in the old UI.
@@ -43,7 +46,22 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
 
         <UDashboardPanel>
             <template #header>
-                <UDashboardNavbar :title="route.meta.title" />
+                <UDashboardNavbar :title="route.meta.title">
+                    <template #right>
+                        <StatusIndicator />
+                    </template>
+                </UDashboardNavbar>
+                <!-- Only after the fast retries fail, so short blips don't flash it, as in the old UI. -->
+                <UAlert
+                    v-if="connection.status === 'disconnected' && connection.retrySeconds > 1"
+                    :title="strings.reconnecting"
+                    :description="connection.error?.pretty"
+                    color="warning"
+                    variant="subtle"
+                    icon="i-lucide-wifi-off"
+                    class="rounded-none"
+                    data-testid="reconnect-banner"
+                />
             </template>
             <template #body>
                 <RouterView v-if="authorized" />

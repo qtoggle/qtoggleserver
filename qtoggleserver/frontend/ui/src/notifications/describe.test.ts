@@ -1,0 +1,84 @@
+import {describe, expect, it} from 'vitest'
+
+import type {Port, ServerEvent, SlaveDevice} from '@/api/types'
+import {expectEvent, matchExpectedEvent} from '@/sync/expected'
+
+import {describeEvents} from './describe'
+
+function port(id: string, extra: Partial<Port> = {}): Port {
+    return {id, type: 'boolean', display_name: '', writable: true, enabled: true, online: true, value: false, ...extra}
+}
+
+function slave(name: string, extra: Partial<SlaveDevice> = {}): SlaveDevice {
+    return {name, enabled: true, online: true, scheme: 'http', host: 'h', port: 80, path: '/', poll_interval: 0,
+        listen_enabled: true, attrs: {name, display_name: '', version: '1', api_version: '1.4', flags: []}, ...extra}
+}
+
+function texts(events: ServerEvent[], ports: Record<string, Port>, slaves: Record<string, SlaveDevice> = {}): string[] {
+    return describeEvents(events, ports, slaves).map(m => `${m.type}: ${m.text}`)
+}
+
+describe('describeEvents', () => {
+    it('tells about port state changes', () => {
+        const ports = {a: port('a'), b: port('b', {display_name: 'Bee', enabled: false})}
+        expect(texts([
+            {type: 'port-update', params: port('a', {online: false})},
+            {type: 'port-update', params: port('b', {display_name: 'Bee'})}
+        ], ports)).toEqual(['warning: Port a is offline.', 'info: Port Bee has been enabled.'])
+    })
+
+    it('ignores value changes and value-only updates', () => {
+        const ports = {a: port('a')}
+        expect(texts([
+            {type: 'value-change', params: {id: 'a', value: true}},
+            {type: 'port-update', params: port('a', {value: true})}
+        ], ports)).toEqual([])
+    })
+
+    it('groups ports of one device into one message', () => {
+        const slaves = {hub: slave('hub')}
+        const ports = {'hub.a': port('hub.a'), 'hub.b': port('hub.b'), 'c': port('c')}
+        expect(texts([
+            {type: 'port-update', params: port('hub.a', {online: false})},
+            {type: 'port-update', params: port('hub.b', {online: false})},
+            {type: 'port-update', params: port('c', {online: false})},
+            {type: 'port-add', params: port('hub.x')},
+            {type: 'port-add', params: port('hub.y')}
+        ], ports, slaves)).toEqual([
+            'warning: 2 ports are offline.', 'warning: Port c is offline.', 'info: 2 ports have been added.'
+        ])
+    })
+
+    it('uses the old state for removed ports', () => {
+        expect(texts([{type: 'port-remove', params: {id: 'a'}}], {a: port('a', {display_name: 'Lamp'})}))
+            .toEqual(['info: Port Lamp has been removed.'])
+        expect(texts([{type: 'port-remove', params: {id: 'gone'}}], {})).toEqual([])
+    })
+
+    it('stays quiet for ports of slaves that are neither listened to nor polled', () => {
+        const slaves = {hub: slave('hub', {listen_enabled: false, poll_interval: 0})}
+        expect(texts([{type: 'port-update', params: port('hub.a', {online: false})}], {'hub.a': port('hub.a')}, slaves))
+            .toEqual([])
+
+        const polled = {hub: slave('hub', {listen_enabled: false, poll_interval: 10})}
+        expect(texts([{type: 'port-update', params: port('hub.a', {online: false})}], {'hub.a': port('hub.a')}, polled))
+            .toEqual(['warning: Port hub.a is offline.'])
+    })
+
+    it('tells about slave devices, ignoring last_seen and uptime', () => {
+        const slaves = {hub: slave('hub')}
+        expect(texts([{type: 'slave-device-update', params: slave('hub', {last_seen: 5})}], {}, slaves)).toEqual([])
+        expect(texts([{type: 'slave-device-update', params: slave('hub', {online: false})}], {}, slaves))
+            .toEqual(['warning: Device hub is offline.'])
+        expect(texts([{type: 'slave-device-add', params: slave('new')}, {type: 'slave-device-remove',
+            params: {name: 'hub'}}], {}, slaves)).toEqual(['info: Device new has been added.',
+            'info: Device hub has been removed.'])
+    })
+
+    it('leaves out changes this session expected', () => {
+        expectEvent('port-update', {id: 'a'})
+        const event: ServerEvent = {type: 'port-update', params: port('a', {enabled: false})}
+        matchExpectedEvent(event)
+        expect(texts([event], {a: port('a')})).toEqual([])
+    })
+})

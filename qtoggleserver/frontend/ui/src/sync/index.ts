@@ -9,10 +9,12 @@ import {useDataStore} from '@/stores/data'
 import {debounce} from '@/utils/debounce'
 import type {Debounced} from '@/utils/debounce'
 
+import {matchExpectedEvent} from './expected'
 import {Listener, RETRY_INTERVAL} from './listener'
 import {deleteSnapshot, readSnapshot, snapshotKey, writeSnapshot} from './snapshot'
 
 export type EventSubscriber = (event: ServerEvent) => void
+export type BatchSubscriber = (events: ServerEvent[]) => void
 
 /** Milliseconds between snapshot saves, at most. */
 const SNAPSHOT_SAVE_DELAY = 5000
@@ -29,6 +31,7 @@ let reloadNeeded = false
 let pendingEvents: ServerEvent[] = []
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 const subscribers = new Set<EventSubscriber>()
+const batchSubscribers = new Set<BatchSubscriber>()
 let snapshotSaver: Debounced | null = null
 let currentSnapshotKey: string | null = null
 let stopWatchingStore: (() => void) | null = null
@@ -38,6 +41,16 @@ export function subscribe(subscriber: EventSubscriber): () => void {
     subscribers.add(subscriber)
 
     return () => subscribers.delete(subscriber)
+}
+
+/**
+ * Get each batch of live events before the data store applies them, so the old state can be compared with the new.
+ * Events that arrive while loading are left out: the loaded data already has their changes.
+ */
+export function subscribeBeforeApply(subscriber: BatchSubscriber): () => void {
+    batchSubscribers.add(subscriber)
+
+    return () => batchSubscribers.delete(subscriber)
 }
 
 /** Load all data the access level allows, then keep it in sync. Restarts if already running. */
@@ -94,6 +107,29 @@ export function flushSnapshot(): void {
     snapshotSaver?.flush()
 }
 
+/**
+ * Stop syncing while the tab is hidden, and start again (with a full reload) when it's back, as in the old UI.
+ * `getLevel` returns the access level to sync with, or null before the session is known.
+ */
+export function pauseWhileHidden(getLevel: () => AccessLevel | null): () => void {
+    function onChange(): void {
+        const level = getLevel()
+        if (level == null) {
+            return
+        }
+        if (document.hidden) {
+            stopSync()
+        }
+        else {
+            startSync(level)
+        }
+    }
+
+    document.addEventListener('visibilitychange', onChange)
+
+    return () => document.removeEventListener('visibilitychange', onChange)
+}
+
 /** Stop syncing and delete the snapshot, so no data stays behind after logout. */
 export async function stopSyncAndForget(): Promise<void> {
     const key = currentSnapshotKey
@@ -135,6 +171,13 @@ function onError(error: APIError, retrySeconds: number): void {
 }
 
 function onEvents(events: ServerEvent[]): void {
+    events.forEach(matchExpectedEvent)
+    if (!loading && useDataStore().loaded) {
+        for (const subscriber of batchSubscribers) {
+            subscriber(events)
+        }
+    }
+
     for (const event of events) {
         if (loading) {
             pendingEvents.push(event)

@@ -4,6 +4,7 @@ import {RouterView, useRoute, useRouter} from 'vue-router'
 
 import {AccessLevel} from '@/api/access'
 import AppLayout from '@/components/AppLayout.vue'
+import {useEventToasts} from '@/notifications/use-notifications'
 import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
@@ -19,6 +20,7 @@ void router.isReady().then(() => {
     routerReady.value = true
 })
 const toast = useToast()
+useEventToasts()
 
 watch(() => session.startError, (error) => {
     if (error) {
