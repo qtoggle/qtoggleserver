@@ -39,6 +39,9 @@ export const strings = {
         changed: 'The dashboard has been changed.',
         widgetNotSupported: 'Not part of the new UI yet',
         decrease: 'Decrease',
+        tooMuchHistory: 'Please choose a smaller interval of time!',
+        on: 'On',
+        off: 'Off',
         increase: 'Increase',
         remaining: 'Remaining'
     },

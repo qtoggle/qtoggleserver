@@ -40,6 +40,8 @@ export const useDataStore = defineStore('data', () => {
     const loaded = ref(false)
     /** False while showing a snapshot, until the server's data has loaded. */
     const fromServer = ref(false)
+    /** Counts loads from the server, so views that fetch their own data, such as charts, know when to refetch. */
+    const loadCount = ref(0)
     /** Only loaded for admins. */
     const mainDevice = ref<DeviceAttrs | null>(null)
     const ports = ref<Record<string, Port>>({})
@@ -67,6 +69,9 @@ export const useDataStore = defineStore('data', () => {
         }
         loaded.value = true
         fromServer.value = source === 'server'
+        if (source === 'server') {
+            loadCount.value++
+        }
     }
 
     function toLoadedData(): LoadedData {
@@ -146,7 +151,7 @@ export const useDataStore = defineStore('data', () => {
     }
 
     return {
-        loaded, fromServer, mainDevice, ports, slaves, prefs, panels,
+        loaded, fromServer, loadCount, mainDevice, ports, slaves, prefs, panels,
         setLoaded, toLoadedData, clear, applyEvent, getPref, setPref
     }
 })

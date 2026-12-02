@@ -39,6 +39,8 @@ export interface WidgetContext {
     port(id: unknown): Port | null
     write(portId: string, value: PortValue): Promise<boolean>
     writeSequence(portId: string, values: PortValue[], delays: number[], repeat: number): Promise<boolean>
+    /** Show progress while loading, and the error state (without a toast) if it fails, as charts did. */
+    track<T>(loading: Promise<T>): Promise<T | null>
     vibrate(): void
 }
 
@@ -124,11 +126,26 @@ export function useWidget(widget: () => DashboardWidget, options: WidgetOptions)
         return run(() => patchPortSequence(portId, values, delays, repeat))
     }
 
+    async function track<T>(loading: Promise<T>): Promise<T | null> {
+        pending.value++
+        errorMessage.value = null
+        try {
+            return await loading
+        }
+        catch (e) {
+            errorMessage.value = e instanceof Error ? (e instanceof APIError ? e.pretty : e.message) : String(e)
+            return null
+        }
+        finally {
+            pending.value--
+        }
+    }
+
     function vibrate(): void {
         navigator.vibrate?.(VIBRATION_MS)
     }
 
-    return {state, errorMessage, interactive, port, write, writeSequence, vibrate}
+    return {state, errorMessage, interactive, port, write, writeSequence, track, vibrate}
 }
 
 /** How long a value shown ahead of the server waits for it to agree, in milliseconds. */
