@@ -34,8 +34,7 @@ function buttonStyle(index: number): Record<string, string> {
     if (index === activeIndex.value) {
         return {backgroundColor: active, border: `1.5cqmin solid ${active}`}
     }
-    // The old default gray means "unset" here: idle buttons get a tint of their own color instead.
-    const normal = colors.normal === '@gray-color' ? tint(active) : resolveColor(colors.normal)
+    const normal = colors.normal ? resolveColor(colors.normal) : tint(active)
     return {backgroundColor: normal, border: `1.5cqmin solid ${tint(active, 45)}`}
 }
 

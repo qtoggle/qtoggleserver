@@ -36,10 +36,11 @@ export function activeRadioIndex(buttons: RadioButton[], value: PortValue | null
     return value == null ? -1 : buttons.findIndex(b => b.value === value)
 }
 
-/** The stored color names: the resting fill, and the ring or fill of a button. */
-export function radioColors(config: Config, button: RadioButton): {normal: string, active: string} {
+/** The inactive color is null when unset, meaning a tint of the active one; the old default gray counts as unset. */
+export function radioColors(config: Config, button: RadioButton): {normal: string | null, active: string} {
     const separate = cfgBoolean(config, 'separateColors')
-    const normal = cfgString(config, 'normalColor') || '@gray-color'
+    const stored = cfgString(config, 'normalColor')
+    const normal = stored && stored !== '@gray-color' ? stored : null
     const shared = cfgString(config, 'activeColor') || '@blue-color'
 
     return {normal, active: separate ? button.color : shared}
