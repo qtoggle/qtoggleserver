@@ -9,6 +9,9 @@ import {strings} from '@/strings'
 
 import {describeEvents} from './describe'
 
+/** Routes that show the dashboard; `home` does when there's no default panel. */
+const DASHBOARD_ROUTES = new Set(['home', 'dashboard', 'dashboard-path'])
+
 /** Show toasts for server events. Call once, from a component inside `UApp`. */
 export function useEventToasts(): void {
     const toast = useToast()
@@ -22,7 +25,7 @@ export function useEventToasts(): void {
 
         // Another client changed the dashboard while it's shown, as in the old UI. Our own saves carry our session id.
         const dashboardChanged = events.some(e => e.type === 'dashboard-update' && e.session_id !== sessionId)
-        if (dashboardChanged && String(route.name).startsWith('dashboard')) {
+        if (dashboardChanged && DASHBOARD_ROUTES.has(String(route.name))) {
             toast.add({title: strings.dashboard.changed, color: 'info'})
         }
     })
