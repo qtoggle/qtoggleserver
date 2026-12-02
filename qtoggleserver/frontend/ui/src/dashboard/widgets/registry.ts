@@ -24,3 +24,8 @@ export function registerWidget(definition: WidgetDefinition): void {
 export function findWidget(type: string): WidgetDefinition | null {
     return definitions.get(type) ?? null
 }
+
+/** A widget's size in cells: from its type for fixed-size widgets, such as RadioButtons, else as stored. */
+export function widgetSize(widget: DashboardWidget): {width: number, height: number} {
+    return findWidget(widget.type)?.size?.(widget) ?? {width: widget.width ?? 1, height: widget.height ?? 1}
+}

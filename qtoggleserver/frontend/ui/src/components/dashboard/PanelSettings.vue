@@ -3,7 +3,7 @@ import {computed, ref} from 'vue'
 
 import type {DashboardPanel} from '@/api/types'
 import {DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH} from '@/dashboard/layout'
-import {findWidget} from '@/dashboard/widgets/registry'
+import {widgetSize} from '@/dashboard/widgets/registry'
 import {strings} from '@/strings'
 
 const props = defineProps<{panel: DashboardPanel, nameTaken: (name: string) => boolean}>()
@@ -15,7 +15,7 @@ const height = ref(props.panel.height ?? DEFAULT_PANEL_HEIGHT)
 
 // The smallest size that still holds every widget, so shrinking can't cut one off.
 const needed = computed(() => (props.panel.widgets ?? []).reduce((size, w) => {
-    const own = findWidget(w.type)?.size?.(w) ?? {width: w.width ?? 1, height: w.height ?? 1}
+    const own = widgetSize(w)
     return {width: Math.max(size.width, w.left + own.width), height: Math.max(size.height, w.top + own.height)}
 }, {width: 1, height: 1}))
 

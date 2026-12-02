@@ -12,7 +12,7 @@ import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 
 import '@/dashboard/widgets'
-import {findWidget} from '@/dashboard/widgets/registry'
+import {findWidget, widgetSize} from '@/dashboard/widgets/registry'
 
 import WidgetHost from './WidgetHost.vue'
 
@@ -25,12 +25,9 @@ const {width, height} = useElementSize(room)
 
 const columns = computed(() => props.panel.width ?? DEFAULT_PANEL_WIDTH)
 const rows = computed(() => props.panel.height ?? DEFAULT_PANEL_HEIGHT)
-// Fixed-size widgets, such as RadioButtons, get their size from the type, not from the stored one.
+// Fixed-size widgets, such as RadioButtons, can't be resized.
 function fixedSize(widget: DashboardWidget): {width: number, height: number} | undefined {
     return findWidget(widget.type)?.size?.(widget)
-}
-function sizeOf(widget: DashboardWidget): {width: number, height: number} {
-    return fixedSize(widget) ?? {width: widget.width ?? 1, height: widget.height ?? 1}
 }
 
 const cellSize = computed(() => {
@@ -58,7 +55,7 @@ function rectOf(widget: DashboardWidget): Rect {
     if (drag.value?.id === widget.id) {
         return drag.value.rect
     }
-    return {left: widget.left, top: widget.top, ...sizeOf(widget)}
+    return {left: widget.left, top: widget.top, ...widgetSize(widget)}
 }
 
 function begin(event: PointerEvent, widget: DashboardWidget, mode: Drag['mode']): void {
