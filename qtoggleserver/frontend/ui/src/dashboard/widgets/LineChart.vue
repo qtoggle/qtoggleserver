@@ -28,11 +28,14 @@ const boolean = computed(() => port.value?.type === 'boolean')
 const samples = shallowRef<HistorySample[]>([])
 const now = ref(Date.now())
 const loading = ref(false)
+// Kept apart from the widget's error, which a value change clears; this one lasts until the next load.
+const loadError = ref<string | null>(null)
 let generation = 0
 
 async function load(): Promise<void> {
     const current = ++generation
     samples.value = []
+    loadError.value = null
     if (!valid.value) {
         return
     }
@@ -44,6 +47,7 @@ async function load(): Promise<void> {
         loading.value = false
         now.value = to
         samples.value = result ?? []
+        loadError.value = result ? null : w.errorMessage.value
     }
 }
 
@@ -52,7 +56,7 @@ watch([() => config.value.portId, () => config.value.interval, valid, () => data
 
 watch(() => port.value?.value, (value) => {
     const timestamp = Date.now()
-    if (loading.value || value == null || !valid.value ||
+    if (loading.value || loadError.value || value == null || !valid.value ||
         !acceptLiveSample(samples.value.at(-1), timestamp, Number(port.value?.history_interval) || 0)) {
         return
     }
@@ -119,8 +123,8 @@ const options = computed<Omit<uPlot.Options, 'width' | 'height'>>(() => {
 <template>
     <WidgetFrame
         :label="widget.label"
-        :state="w.state.value"
-        :error-message="w.errorMessage.value"
+        :state="loadError ? 'error' : w.state.value"
+        :error-message="loadError ?? w.errorMessage.value"
         :interactive="w.interactive.value"
         has-frame
     >
