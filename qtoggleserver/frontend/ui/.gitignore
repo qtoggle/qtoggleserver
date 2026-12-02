@@ -1,6 +1,3 @@
 # The repo root ignores these globally; this project needs them tracked.
 !*.json
 !*.css
-
-dist
-node_modules
