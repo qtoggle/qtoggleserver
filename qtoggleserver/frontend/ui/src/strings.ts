@@ -3,6 +3,15 @@ export const strings = {
     appName: 'qToggleServer',
     newUIPreview: 'New UI preview',
     version: 'Version',
+    ports: 'Ports',
+    noPorts: 'No ports.',
+
+    connection: {
+        idle: 'Not connected',
+        connecting: 'Connecting...',
+        connected: 'Connected',
+        disconnected: 'Disconnected'
+    },
 
     errors: {
         disconnected: 'Connection with the server was lost.',
