@@ -31,7 +31,18 @@ export function subscribe(subscriber: EventSubscriber): () => void {
 /** Load all data the access level allows, then keep it in sync. Restarts if already running. */
 export function startSync(level: AccessLevel): void {
     stopSync()
+    // Never show data loaded for another access level.
+    if (level !== accessLevel) {
+        useDataStore().clear()
+    }
     accessLevel = level
+
+    // Listening needs at least view-only access.
+    if (level < AccessLevel.ViewOnly) {
+        useConnectionStore().setStatus('idle')
+        return
+    }
+
     reloadNeeded = true
     useConnectionStore().setStatus('connecting')
     listener = new Listener({onConnected, onEvents, onError})

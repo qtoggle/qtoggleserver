@@ -132,6 +132,31 @@ describe('sync', () => {
         expect(useDataStore().loaded).toBe(true)
     })
 
+    it('does not listen without view-only access', () => {
+        startSync(AccessLevel.None)
+        expect(listen).not.toHaveBeenCalled()
+        expect(useConnectionStore().status).toBe('idle')
+    })
+
+    it('clears data loaded for another access level', async () => {
+        startSync(AccessLevel.Admin)
+        await answerListen()
+        expect(useDataStore().mainDevice).not.toBeNull()
+
+        startSync(AccessLevel.None)
+        const data = useDataStore()
+        expect(data.loaded).toBe(false)
+        expect(data.mainDevice).toBeNull()
+        expect(data.ports).toEqual({})
+    })
+
+    it('keeps data when restarting with the same access level', async () => {
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+        startSync(AccessLevel.ViewOnly)
+        expect(Object.keys(useDataStore().ports)).toEqual(['a'])
+    })
+
     it('drops a load that finishes after stopping', async () => {
         let resolvePorts!: (ports: Port[]) => void
         vi.mocked(getPorts).mockImplementationOnce(() => new Promise((resolve) => {
