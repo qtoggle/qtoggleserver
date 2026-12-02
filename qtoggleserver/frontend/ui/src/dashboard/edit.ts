@@ -1,0 +1,82 @@
+// Pure rules for editing the dashboard tree: they return changed copies and never touch the original.
+import type {DashboardNode, DashboardPanel, DashboardWidget} from '@/api/types'
+
+import {nameToId} from './tree'
+
+export interface Rect {
+    left: number
+    top: number
+    width: number
+    height: number
+}
+
+/** A copy of the tree with the node at `path` (ids) replaced by `change`'s result, or removed when it gives null. */
+export function changeNode(
+    roots: DashboardNode[], path: string[], change: (node: DashboardNode) => DashboardNode | null
+): DashboardNode[] {
+    const [id, ...rest] = path
+    return roots.flatMap((node) => {
+        if (nameToId(node.name) !== id) {
+            return [node]
+        }
+        if (!rest.length) {
+            const next = change(node)
+            return next ? [next] : []
+        }
+        return node.type === 'group' ? [{...node, children: changeNode(node.children ?? [], rest, change)}] : [node]
+    })
+}
+
+/** Whether another node next to the one at `path` already uses `name`, compared by id as paths are. */
+export function nameTaken(roots: DashboardNode[], path: string[], name: string): boolean {
+    let siblings = roots
+    for (const id of path.slice(0, -1)) {
+        const group = siblings.find(n => nameToId(n.name) === id)
+        siblings = group?.type === 'group' ? group.children ?? [] : []
+    }
+    const own = path.at(-1)
+    return siblings.some(n => nameToId(n.name) !== own && nameToId(n.name) === nameToId(name))
+}
+
+/** A copy of the panel with one widget replaced by `change`'s result, or removed when it gives null. */
+export function changeWidget(
+    panel: DashboardPanel, id: string, change: (widget: DashboardWidget) => DashboardWidget | null
+): DashboardPanel {
+    return {...panel, widgets: (panel.widgets ?? []).flatMap((w) => {
+        if (w.id !== id) {
+            return [w]
+        }
+        const next = change(w)
+        return next ? [next] : []
+    })}
+}
+
+function overlaps(a: Rect, b: Rect): boolean {
+    return a.left < b.left + b.width && b.left < a.left + a.width &&
+        a.top < b.top + b.height && b.top < a.top + a.height
+}
+
+/** Whether `rect` lies inside a panel of the given size without covering any of `others`. */
+export function fits(rect: Rect, columns: number, rows: number, others: Rect[]): boolean {
+    return rect.left >= 0 && rect.top >= 0 && rect.left + rect.width <= columns && rect.top + rect.height <= rows &&
+        !others.some(o => overlaps(rect, o))
+}
+
+/** The rect after dragging by whole cells: moving keeps it inside the panel, resizing keeps at least one cell. */
+export function dragRect(start: Rect, dx: number, dy: number, mode: 'move' | 'resize', columns: number,
+    rows: number): Rect {
+    const clamp = (v: number, min: number, max: number): number => Math.max(min, Math.min(max, v))
+    if (mode === 'move') {
+        return {
+            ...start,
+            left: clamp(start.left + dx, 0, Math.max(0, columns - start.width)),
+            top: clamp(start.top + dy, 0, Math.max(0, rows - start.height))
+        }
+    }
+
+    return {
+        ...start,
+        width: clamp(start.width + dx, 1, Math.max(1, columns - start.left)),
+        height: clamp(start.height + dy, 1, Math.max(1, rows - start.top))
+    }
+}
