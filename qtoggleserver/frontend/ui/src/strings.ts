@@ -37,7 +37,9 @@ export const strings = {
         setDefault: 'Set as default',
         isDefault: 'Default panel',
         changed: 'The dashboard has been changed.',
-        widgetNotSupported: 'Not part of the new UI yet'
+        widgetNotSupported: 'Not part of the new UI yet',
+        decrease: 'Decrease',
+        increase: 'Increase'
     },
     comingSoon: 'This page is not part of the new UI yet.',
     pageNotFound: 'Page not found.',
