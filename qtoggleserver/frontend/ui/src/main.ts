@@ -6,11 +6,14 @@ import {createApp} from 'vue'
 
 import {setRequestObserver} from '@/api/client'
 import App from '@/App.vue'
+import {applyClientSettings} from '@/client-settings'
 import {config} from '@/config'
 import {router} from '@/router'
 import {useConnectionStore} from '@/stores/connection'
 import {useSessionStore} from '@/stores/session'
 import {flushSnapshot, pauseWhileHidden} from '@/sync'
+
+applyClientSettings()
 
 const app = createApp(App)
 app.use(createPinia())
