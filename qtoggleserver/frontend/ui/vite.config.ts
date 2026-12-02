@@ -22,7 +22,9 @@ export default defineConfig(({command}) => ({
             // Bundle every icon we use. Devices often have no internet, so the online icon API is not an option.
             icon: {
                 clientBundle: {
-                    scan: true
+                    scan: true,
+                    // The scan misses icon names outside templates, such as in `src/sections.ts`.
+                    icons: ['lucide:layout-dashboard', 'lucide:plug', 'lucide:server', 'lucide:cpu', 'lucide:settings']
                 }
             }
         })

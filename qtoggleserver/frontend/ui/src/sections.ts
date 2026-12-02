@@ -1,0 +1,27 @@
+import {AccessLevel} from '@/api/access'
+import {config} from '@/config'
+import {strings} from '@/strings'
+
+export interface Section {
+    /** Also the route name. */
+    name: string
+    path: string
+    title: string
+    icon: string
+    minLevel: AccessLevel
+}
+
+/** The app's main sections, in menu order, as in the old UI. */
+export const SECTIONS: Section[] = [
+    {name: 'home', path: '/', title: strings.sections.dashboard, icon: 'i-lucide-layout-dashboard',
+        minLevel: AccessLevel.ViewOnly},
+    {name: 'ports', path: '/ports', title: strings.sections.ports, icon: 'i-lucide-plug', minLevel: AccessLevel.Admin},
+    ...(config.slaves_enabled
+        ? [{name: 'devices', path: '/devices', title: strings.sections.devices, icon: 'i-lucide-server',
+                minLevel: AccessLevel.Admin}]
+        : []),
+    {name: 'peripherals', path: '/peripherals', title: strings.sections.peripherals, icon: 'i-lucide-cpu',
+        minLevel: AccessLevel.Admin},
+    {name: 'settings', path: '/settings', title: strings.sections.settings, icon: 'i-lucide-settings',
+        minLevel: AccessLevel.Admin}
+]
