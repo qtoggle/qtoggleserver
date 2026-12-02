@@ -54,7 +54,7 @@ export function makeResponseError(status: number, body: ErrorParams): APIError {
 
     let pretty: string | null = null
     for (const known of KNOWN_ERRORS) {
-        if (known.code === code && known.status === status) {
+        if (known.code === code && (known.status == null || known.status === status)) {
             pretty = formatText(known.text, body)
             if (pretty) {
                 break

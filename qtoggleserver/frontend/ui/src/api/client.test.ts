@@ -107,6 +107,8 @@ describe('apiCall', () => {
         [403, {error: 'forbidden', required_level: 'admin'}, 'forbidden', 'Administrator access level required.'],
         [500, {error: 'port-error', message: 'boom'}, 'port-error', 'Port communication error: boom.'],
         [500, {error: 'weird', message: 'Oops'}, 'weird', 'Oops'],
+        [500, {error: 'unexpected-error', message: 'boom'}, 'unexpected-error', 'Unexpected error: boom.'],
+        [502, {error: 'timeout'}, 'timeout', 'Timeout waiting for a response from the device.'],
         [502, {}, 'unexpected-error', 'Unexpected error while communicating with the server.']
     ])('turns HTTP %i %o into an error', async (status, body, code, pretty) => {
         fetchMock.mockResolvedValueOnce(jsonResponse(status, body))

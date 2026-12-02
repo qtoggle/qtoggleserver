@@ -1,8 +1,8 @@
 /**
  * Texts for error codes the API returns. An entry only matches when the response has a value for every `%(name)s`
- * placeholder in its text, so more specific entries come first.
+ * placeholder in its text, so more specific entries come first. Entries without a status match any status.
  */
-export const KNOWN_ERRORS: {status: number, code: string, text: string}[] = [
+export const KNOWN_ERRORS: {status?: number, code: string, text: string}[] = [
     {status: 400, code: 'malformed-request', text: 'Communication error (%(error)s).'},
     {status: 400, code: 'malformed-body', text: 'Communication error (%(error)s).'},
     {status: 400, code: 'invalid-request', text: 'Invalid request: %(details)s.'},
@@ -49,5 +49,8 @@ export const KNOWN_ERRORS: {status: number, code: string, text: string}[] = [
     {status: 503, code: 'device-offline', text: 'Device is offline.'},
     {status: 504, code: 'port-timeout', text: 'Timeout while communicating with the port.'},
     {status: 504, code: 'device-timeout', text: 'Timeout waiting for a response from the device.'},
-    {status: 504, code: 'value-timeout', text: 'Timeout waiting for value to take effect.'}
+    {status: 504, code: 'value-timeout', text: 'Timeout waiting for value to take effect.'},
+    {code: 'timeout', text: 'Timeout waiting for a response from the device.'},
+    {code: 'other-error', text: 'Error communicating with device (%(message)s).'},
+    {code: 'unexpected-error', text: 'Unexpected error: %(message)s.'}
 ]
