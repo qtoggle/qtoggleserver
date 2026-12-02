@@ -51,6 +51,11 @@ export function getPortHistory(id: string, from: number, to: number, limit: numb
     return apiCall({path: `/ports/${id}/history`, query: {from, to, limit}, timeout: LONG_TIMEOUT})
 }
 
+/** The last value at or before each of the given times, in milliseconds. */
+export function getPortHistoryAt(id: string, timestamps: number[]): Promise<(HistorySample | null)[]> {
+    return apiCall({path: `/ports/${id}/history`, query: {timestamps: timestamps.join(',')}, timeout: LONG_TIMEOUT})
+}
+
 /** The dashboard's top level groups and panels. */
 export function getDashboardPanels(): Promise<DashboardNode[]> {
     return apiCall({path: '/frontend/dashboard/panels'})

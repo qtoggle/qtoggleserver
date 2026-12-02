@@ -1,3 +1,4 @@
+import BarChart from './BarChart.vue'
 import IncDecButtons from './IncDecButtons.vue'
 import MJPEGVideo from './MJPEGVideo.vue'
 import MultiValueSlider from './MultiValueSlider.vue'
@@ -27,5 +28,6 @@ registerWidget({
     type: 'RadioButtons', component: RadioButtons, category: 'pushButtons', size: widget => radioSize(widget.config)
 })
 registerWidget({type: 'MJPEGVideo', component: MJPEGVideo, category: 'media'})
+registerWidget({type: 'BarChart', component: BarChart, category: 'charts'})
 registerWidget({type: 'LineChart', component: LineChart, category: 'charts'})
 registerWidget({type: 'PieChart', component: PieChart, category: 'charts'})
