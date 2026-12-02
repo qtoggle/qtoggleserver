@@ -28,15 +28,16 @@ const status = computed(() => ({
 </script>
 
 <template>
+    <!-- Every widget is a card, inset so neighbors keep a gap; framed ones (charts, video) get a stronger edge. -->
     <div
-        class="relative flex size-full flex-col"
-        :class="hasFrame ? 'rounded-[0.05em] bg-elevated ring-1 ring-default' : ''"
+        class="relative m-[0.03em] flex h-[calc(100%-0.06em)] flex-col rounded-[0.08em] bg-elevated/60 ring-1"
+        :class="hasFrame ? 'ring-accented' : 'ring-default'"
         :data-state="state"
     >
         <!-- Plain text, not HTML as in the old UI. -->
         <div
             v-if="label"
-            class="shrink-0 truncate text-center text-muted"
+            class="shrink-0 truncate px-[0.06em] text-center font-medium text-toned"
             :style="labelStyle"
             data-testid="widget-label"
         >
@@ -48,7 +49,7 @@ const status = computed(() => ({
         </div>
         <span
             v-if="status"
-            class="absolute right-0 top-0 flex"
+            class="absolute right-[0.04em] top-[0.04em] flex"
             :style="{fontSize: '0.15em'}"
             :title="errorMessage ?? undefined"
             data-testid="widget-status"
