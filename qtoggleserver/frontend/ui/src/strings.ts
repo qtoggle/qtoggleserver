@@ -1,6 +1,15 @@
-/** All user-facing text, kept in one place so translations can be added later. */
+/** All user-facing text, kept in one place so translations can be added later. API error texts are in `api/`. */
 export const strings = {
     appName: 'qToggleServer',
     newUIPreview: 'New UI preview',
-    version: 'Version'
+    version: 'Version',
+
+    errors: {
+        disconnected: 'Connection with the server was lost.',
+        timeout: 'Timeout waiting for a response from the server.',
+        unexpected: 'Unexpected error while communicating with the server.',
+        adminRequired: 'Administrator access level required.',
+        normalRequired: 'Normal access level or higher required.',
+        viewonlyRequired: 'View-only access level or higher required.'
+    }
 }
