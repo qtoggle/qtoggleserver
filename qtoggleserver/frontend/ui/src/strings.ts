@@ -11,6 +11,19 @@ export const strings = {
         peripherals: 'Peripherals',
         settings: 'Settings'
     },
+    settings: {
+        browser: 'This browser',
+        browserDescription: 'These settings are kept in this browser only.',
+        theme: 'Theme',
+        themes: {light: 'Light', dark: 'Dark', auto: 'System'},
+        mobileScreenMode: 'Mobile screen mode',
+        mobileScreenModes: {auto: 'Auto', always: 'Always', never: 'Never'},
+        scalingFactor: 'UI scaling factor',
+        effectsDisabled: 'Disable effects',
+        appVersion: 'App version',
+        device: 'Device',
+        deviceComingSoon: 'Device settings are not part of the new UI yet.'
+    },
     comingSoon: 'This page is not part of the new UI yet.',
     pageNotFound: 'Page not found.',
 

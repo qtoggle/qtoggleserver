@@ -1,0 +1,42 @@
+// Per-browser settings. Apart from the theme, they use the old UI's local storage keys and JSON format, so both
+// UIs share them while they run side by side.
+import {useColorMode, useLocalStorage} from '@vueuse/core'
+import type {Ref} from 'vue'
+import {watchEffect} from 'vue'
+
+export type MobileScreenMode = 'auto' | 'always' | 'never'
+export type ThemeChoice = 'light' | 'dark' | 'auto'
+
+export const SCALING_FACTORS = [0.5, 0.75, 1, 1.25, 1.5, 2]
+
+const json = {read: (raw: string) => JSON.parse(raw), write: (value: unknown) => JSON.stringify(value)}
+
+export const mobileScreenMode: Ref<MobileScreenMode> = useLocalStorage<MobileScreenMode>(
+    'client-settings.mobile-screen-mode', 'auto', {serializer: json}
+)
+
+export const scalingFactor: Ref<number> = useLocalStorage<number>('client-settings.scaling-factor', 1, {
+    // The old UI may have stored it as a string.
+    serializer: {read: raw => Number(JSON.parse(raw)) || 1, write: json.write}
+})
+
+export const effectsDisabled: Ref<boolean> = useLocalStorage<boolean>(
+    'client-settings.effects-disabled', false, {serializer: json}
+)
+
+/** The same store as Nuxt UI's color mode button. */
+export function useTheme(): Ref<ThemeChoice> {
+    return useColorMode().store as Ref<ThemeChoice>
+}
+
+/**
+ * Keep the page's scaling and effects in line with the settings. Scaling sets the root font size, since the UI is
+ * sized in `rem`; CSS `zoom`, as the old UI used, makes Floating UI place popovers off by the zoom factor.
+ */
+export function applyClientSettings(): void {
+    watchEffect(() => {
+        const factor = scalingFactor.value
+        document.documentElement.style.fontSize = factor === 1 ? '' : `${factor * 100}%`
+        document.documentElement.classList.toggle('effects-disabled', effectsDisabled.value)
+    })
+}
