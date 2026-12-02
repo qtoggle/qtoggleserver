@@ -10,9 +10,12 @@ const props = defineProps<{
     data: uPlot.AlignedData
     /** The x range to show, in seconds; uPlot fits the data otherwise. */
     xRange?: [number, number]
+    /** The hover text for a data point; no tooltip without it. */
+    tooltip?: (index: number) => string
 }>()
 
 const box = ref<HTMLElement | null>(null)
+const tip = ref<{text: string, left: number, top: number} | null>(null)
 let chart: uPlot | null = null
 let resize: ResizeObserver | null = null
 let theme: MutationObserver | null = null
@@ -26,7 +29,18 @@ function applyRange(): void {
 function create(): void {
     chart?.destroy()
     const {width, height} = box.value!.getBoundingClientRect()
-    chart = new uPlot({...props.options, width, height}, props.data, box.value!)
+    const setCursor = (u: uPlot): void => {
+        const index = u.cursor.idx
+        tip.value = props.tooltip && index != null && u.cursor.left! >= 0
+            ? {
+                    text: props.tooltip(index),
+                    left: u.cursor.left! + u.over.offsetLeft,
+                    top: u.cursor.top! + u.over.offsetTop
+                }
+            : null
+    }
+    const hooks = {...props.options.hooks, setCursor: [...props.options.hooks?.setCursor ?? [], setCursor]}
+    chart = new uPlot({...props.options, hooks, width, height}, props.data, box.value!)
     applyRange()
 }
 
@@ -57,5 +71,16 @@ watch(() => props.xRange, applyRange)
 </script>
 
 <template>
-    <div ref="box" class="size-full overflow-hidden" />
+    <div class="relative size-full">
+        <div ref="box" class="size-full overflow-hidden" />
+        <div
+            v-if="tip"
+            class="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[130%] whitespace-nowrap rounded-md
+                bg-inverted px-2 py-1 text-xs text-inverted shadow"
+            :style="{left: `${tip.left}px`, top: `${tip.top}px`}"
+            data-testid="chart-tooltip"
+        >
+            {{ tip.text }}
+        </div>
+    </div>
 </template>
