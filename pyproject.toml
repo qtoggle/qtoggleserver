@@ -61,11 +61,13 @@ include = [
 ]
 exclude = [
     "qtoggleserver.frontend.node_modules*",
+    "qtoggleserver.frontend.ui*",
 ]
 
 [tool.setuptools.package-data]
 qtoggleserver = [
     "frontend/dist/**",
+    "frontend/ui/dist/**",
 ]
 
 [tool.uv]
