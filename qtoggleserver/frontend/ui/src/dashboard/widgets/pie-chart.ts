@@ -3,6 +3,7 @@ import type {Port} from '@/api/types'
 import {strings} from '@/strings'
 
 import {cfgBoolean, cfgNumber, cfgString} from './config'
+import {portUsable} from './use-widget'
 
 type Config = Record<string, unknown> | undefined
 type PortLookup = (id: string) => Port | null
@@ -59,10 +60,7 @@ export function pieChartConfig(config: Config): PieConfig {
 
 /** Valid when there is at least one port and every one exists, is enabled, online and numeric. */
 export function pieChartValid(config: PieConfig, port: PortLookup): boolean {
-    return config.portIds.length > 0 && config.portIds.every((id) => {
-        const p = port(id)
-        return !!p && p.enabled && p.online !== false && p.type === 'number'
-    })
+    return config.portIds.length > 0 && config.portIds.every(id => portUsable(port(id), {type: 'number'}))
 }
 
 /** Whether the chart shows a single port with no value, which dims it. */
