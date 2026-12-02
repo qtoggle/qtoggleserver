@@ -42,8 +42,8 @@ watch(() => [route.name, data.loaded, defaultPath.value] as const, ([name, loade
     }
 }, {immediate: true})
 
-// A path that no longer exists, such as an old bookmark.
-watch(() => data.loaded && !resolved.value, (missing) => {
+// A path that no longer exists, such as an old bookmark. A snapshot may predate a newer panel, so wait for the server.
+watch(() => data.fromServer && !resolved.value, (missing) => {
     if (missing) {
         toast.add({title: strings.pageNotFound, color: 'error'})
         void router.replace('/dashboard')

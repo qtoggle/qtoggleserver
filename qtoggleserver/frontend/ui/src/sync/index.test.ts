@@ -181,9 +181,11 @@ describe('sync', () => {
         await vi.advanceTimersByTimeAsync(0)
         expect(readSnapshot).toHaveBeenCalledWith(`/|viewer|${AccessLevel.ViewOnly}`)
         expect(Object.keys(useDataStore().ports)).toEqual(['old'])
+        expect(useDataStore().fromServer).toBe(false)
 
         await answerListen()
         expect(Object.keys(useDataStore().ports)).toEqual(['a'])
+        expect(useDataStore().fromServer).toBe(true)
     })
 
     it('never replaces server data with a late snapshot', async () => {

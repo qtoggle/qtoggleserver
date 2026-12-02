@@ -84,7 +84,7 @@ function useSnapshot(key: string): void {
     void readSnapshot(key).then((snapshot) => {
         // Data from the server is newer; never replace it with the snapshot.
         if (snapshot && startGeneration === generation && !data.loaded) {
-            data.setLoaded(snapshot)
+            data.setLoaded(snapshot, 'snapshot')
         }
     })
 

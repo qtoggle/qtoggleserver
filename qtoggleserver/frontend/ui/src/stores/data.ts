@@ -38,6 +38,8 @@ const PREFS_SAVE_DELAY = 1000
 /** What the server told us about the main device, its ports and its slaves. */
 export const useDataStore = defineStore('data', () => {
     const loaded = ref(false)
+    /** False while showing a snapshot, until the server's data has loaded. */
+    const fromServer = ref(false)
     /** Only loaded for admins. */
     const mainDevice = ref<DeviceAttrs | null>(null)
     const ports = ref<Record<string, Port>>({})
@@ -51,7 +53,7 @@ export const useDataStore = defineStore('data', () => {
         putPrefs(prefs.value).catch(e => console.error('saving prefs failed', e))
     }, PREFS_SAVE_DELAY)
 
-    function setLoaded(data: LoadedData): void {
+    function setLoaded(data: LoadedData, source: 'server' | 'snapshot' = 'server'): void {
         if (!deepEqual(mainDevice.value, data.mainDevice)) {
             mainDevice.value = data.mainDevice
         }
@@ -64,6 +66,7 @@ export const useDataStore = defineStore('data', () => {
             panels.value = data.panels
         }
         loaded.value = true
+        fromServer.value = source === 'server'
     }
 
     function toLoadedData(): LoadedData {
@@ -78,6 +81,7 @@ export const useDataStore = defineStore('data', () => {
 
     function clear(): void {
         loaded.value = false
+        fromServer.value = false
         mainDevice.value = null
         ports.value = {}
         slaves.value = {}
@@ -142,6 +146,7 @@ export const useDataStore = defineStore('data', () => {
     }
 
     return {
-        loaded, mainDevice, ports, slaves, prefs, panels, setLoaded, toLoadedData, clear, applyEvent, getPref, setPref
+        loaded, fromServer, mainDevice, ports, slaves, prefs, panels,
+        setLoaded, toLoadedData, clear, applyEvent, getPref, setPref
     }
 })
