@@ -8,6 +8,7 @@ import PushButton from './PushButton.vue'
 import {radioSize} from './radio-buttons'
 import RadioButtons from './RadioButtons.vue'
 import {registerWidget} from './registry'
+import SequencePushButton from './SequencePushButton.vue'
 import SliderWidget from './SliderWidget.vue'
 import TextIndicator from './TextIndicator.vue'
 
@@ -15,6 +16,7 @@ registerWidget({type: 'OnOffButton', component: OnOffButton, category: 'slidersK
 registerWidget({type: 'OnOffIndicator', component: OnOffIndicator, category: 'displays'})
 registerWidget({type: 'TextIndicator', component: TextIndicator, category: 'displays'})
 registerWidget({type: 'PushButton', component: PushButton, category: 'pushButtons'})
+registerWidget({type: 'SequencePushButton', component: SequencePushButton, category: 'pushButtons'})
 registerWidget({type: 'Slider', component: SliderWidget, category: 'slidersKnobs'})
 registerWidget({type: 'MultiValueSlider', component: MultiValueSlider, category: 'slidersKnobs'})
 registerWidget({type: 'ProgressBar', component: ProgressBar, category: 'displays'})
