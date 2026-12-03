@@ -74,26 +74,35 @@ watch([() => panelPath.value.join('/'), canEdit], () => {
     editing.value = canEdit.value && node?.type === 'panel' && !node.widgets?.length
 }, {immediate: true})
 
-// Set while a change moves this page to another path, so its old path going missing is not an error.
+// Set while a change saves and moves this page, so a path going missing on the way is not an error.
 let moving = false
 
 /** Saves the tree and opens `to`. A renamed `from` keeps the default panel pref pointing at the same panel. */
 async function changeTree(roots: DashboardNode[], to: string[], from?: string[]): Promise<void> {
     const def = defaultPath.value
+    const back = panelPath.value
+    const followed = from && def && from.every((id, i) => def[i] === id)
     moving = true
     // The store shows the change at once, so the page can move before the server answers.
     const saving = data.savePanels(roots)
-    if (from && def && from.every((id, i) => def[i] === id)) {
+    if (followed) {
         data.setPref(DEFAULT_PANEL_PREF, [...to, ...def.slice(from.length)])
     }
     await router.replace(['/dashboard', ...to].join('/'))
-    moving = false
     try {
         await saving
     }
     catch (e) {
         toast.add({title: strings.dashboard.saveFailed, description: e instanceof APIError ? e.pretty : String(e),
             color: 'error'})
+        // The store has put the old tree back; follow it.
+        if (followed) {
+            data.setPref(DEFAULT_PANEL_PREF, def)
+        }
+        await router.replace(['/dashboard', ...back].join('/'))
+    }
+    finally {
+        moving = false
     }
 }
 

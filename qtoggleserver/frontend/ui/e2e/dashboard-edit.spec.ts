@@ -188,3 +188,15 @@ test('moves a widget to another panel and keeps its id', async ({page, request})
         .toMatchObject([{id: 's2', label: 'Two', left: 0, top: 0}])
     expect((await panel(request, 'Scratch'))?.widgets?.map(w => w.id)).toEqual(['s1'])
 })
+
+test('stays on the panel when a rename fails to save', async ({page}) => {
+    await page.route('**/api/frontend/dashboard/panels', route => route.request().method() === 'PUT'
+        ? route.fulfill({status: 500, contentType: 'application/json', body: '{"error": "boom"}'})
+        : route.continue())
+    await page.getByTestId('panel-settings-open').click()
+    await page.getByLabel('Name').fill('Other')
+    await page.getByTestId('panel-settings-save').click()
+    await expect(page.getByText('The dashboard could not be saved.')).toBeVisible()
+    await expect(page).toHaveURL(/\/ui\/dashboard\/scratch$/)
+    await expect(page.getByText('Page not found.')).toHaveCount(0)
+})
