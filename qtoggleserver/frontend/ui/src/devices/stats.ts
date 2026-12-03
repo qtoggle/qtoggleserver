@@ -31,12 +31,12 @@ export const STAT_ATTRS = [
     'cpu_usage', 'mem_usage', 'storage_usage', 'battery_level', 'temperature', 'wifi_signal_strength'
 ]
 
-/** Usage above this is amber, and above the second one red. For the battery it is the other way round. */
+/** Usage above this is orange, and above the second one red. For the battery it is the other way round. */
 export const USAGE_WARNING = 75
 export const USAGE_ERROR = 90
 export const BATTERY_WARNING = 25
 export const BATTERY_ERROR = 10
-/** Device temperatures in °C: cool below 45, normal below 60, then amber, then red from 75. */
+/** Device temperatures in °C: cool below 45, normal below 60, then orange, then red from 75. */
 export const TEMP_COOL = 45
 export const TEMP_WARNING = 60
 export const TEMP_ERROR = 75

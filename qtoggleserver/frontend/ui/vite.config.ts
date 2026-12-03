@@ -27,7 +27,11 @@ export default defineConfig(({command}) => ({
             ui: {
                 colors: {
                     primary: 'blue',
-                    warning: 'amber',
+                    secondary: 'blue',
+                    info: 'blue',
+                    success: 'green',
+                    warning: 'orange',
+                    error: 'red',
                     neutral: 'mist'
                 },
                 // Floating layers get a clear shadow. The ring keeps their edge visible in dark mode, where shadows

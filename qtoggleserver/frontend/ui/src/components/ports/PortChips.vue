@@ -14,7 +14,7 @@ defineProps<{
     <IconChip
         v-if="type === 'boolean'"
         icon="i-bi-toggle-on"
-        color="amber"
+        color="yellow"
         :size="size"
         :tooltip="strings.ports.filters.boolean"
         data-chip="boolean"
@@ -22,7 +22,7 @@ defineProps<{
     <IconChip
         v-else-if="type === 'number'"
         icon="i-bi-hash"
-        color="sky"
+        color="blue"
         :size="size"
         :tooltip="strings.ports.filters.number"
         data-chip="number"
@@ -30,7 +30,7 @@ defineProps<{
     <IconChip
         v-if="writable"
         icon="i-bi-pencil"
-        color="teal"
+        color="cyan"
         :size="size"
         :tooltip="strings.ports.writable"
         data-badge="W"
@@ -38,7 +38,7 @@ defineProps<{
     <IconChip
         v-if="virtual"
         icon="i-bi-braces"
-        color="purple"
+        color="magenta"
         :size="size"
         :tooltip="strings.ports.virtual"
         data-badge="V"

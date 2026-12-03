@@ -9,12 +9,12 @@ const props = defineProps<{status: DeviceStatus | PortStatus}>()
 
 const colors: Record<string, string> = {
     'main': 'bg-primary',
-    'online': 'bg-green-500',
-    'permanently-offline': 'bg-orange-500',
-    'offline': 'bg-neutral-400 dark:bg-neutral-600',
-    'disabled': 'bg-neutral-300 dark:bg-neutral-500'
+    'online': 'bg-(--qt-green)',
+    'permanently-offline': 'bg-(--qt-orange)',
+    'offline': 'bg-(--qt-gray)',
+    'disabled': 'bg-(--qt-lightgray)'
 }
-const color = computed(() => colors[props.status] ?? 'bg-neutral-400')
+const color = computed(() => colors[props.status] ?? 'bg-(--qt-gray)')
 </script>
 
 <template>
