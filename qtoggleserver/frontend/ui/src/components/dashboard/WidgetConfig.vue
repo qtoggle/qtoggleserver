@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import {computed, provide} from 'vue'
+import {computed, provide, ref} from 'vue'
 
 import type {DashboardWidget, Port} from '@/api/types'
 import {PORT_PICKED} from '@/dashboard/widgets/forms/context'
 import NumberField from '@/dashboard/widgets/forms/NumberField.vue'
 import {findWidget} from '@/dashboard/widgets/registry'
 import {DEFAULT_REQUEST_TIMEOUT} from '@/dashboard/widgets/use-widget'
+import MoveDialog from './MoveDialog.vue'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 
@@ -16,6 +17,7 @@ const widget = defineModel<DashboardWidget & {config: Record<string, unknown>}>(
 defineProps<{moveTargets: {value: string, label: string}[]}>()
 const emit = defineEmits<{duplicate: [], move: [target: string], remove: [], done: []}>()
 
+const moveOpen = ref(false)
 const data = useDataStore()
 const definition = computed(() => findWidget(widget.value.type))
 
@@ -80,27 +82,15 @@ provide(PORT_PICKED, (port) => {
                     data-testid="widget-duplicate"
                     @click="emit('duplicate')"
                 />
-                <UPopover v-if="moveTargets.length">
-                    <UButton
-                        icon="i-lucide-move"
-                        :label="strings.dashboard.move"
-                        color="neutral"
-                        variant="outline"
-                        data-testid="widget-move"
-                    />
-                    <template #content>
-                        <div class="flex w-72 flex-col gap-2 p-2">
-                            <span class="text-sm">{{ strings.dashboard.moveTo }}</span>
-                            <USelectMenu
-                                :items="moveTargets"
-                                value-key="value"
-                                class="w-full"
-                                data-testid="move-target"
-                                @update:model-value="emit('move', $event)"
-                            />
-                        </div>
-                    </template>
-                </UPopover>
+                <UButton
+                    v-if="moveTargets.length"
+                    icon="i-lucide-move"
+                    :label="strings.dashboard.move"
+                    color="neutral"
+                    variant="outline"
+                    data-testid="widget-move"
+                    @click="moveOpen = true"
+                />
                 <UButton
                     icon="i-lucide-trash-2"
                     :label="strings.dashboard.remove"
@@ -112,5 +102,11 @@ provide(PORT_PICKED, (port) => {
             </div>
             <UButton type="submit" :label="strings.dashboard.done" data-testid="widget-config-done" />
         </div>
+        <MoveDialog
+            v-model:open="moveOpen"
+            :label="label || (definition ? strings.widgets.names[widget.type] : '') || widget.type"
+            :targets="moveTargets"
+            @move="moveOpen = false; emit('move', $event)"
+        />
     </form>
 </template>

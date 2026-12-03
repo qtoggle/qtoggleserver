@@ -139,10 +139,14 @@ function saveSettings({makeDefault, ...changes}: {name: string, width: number, h
 ): void {
     settingsOpen.value = false
     const path = panelPath.value
+    const wasDefault = isDefault.value
     void changeTree(changeNode(data.panels, path, node => ({...node, ...changes})), rename(changes.name), path)
     // After the rename has moved the pref along, so that the new path is what is left.
     if (makeDefault) {
         data.setPref(DEFAULT_PANEL_PREF, rename(changes.name))
+    }
+    else if (wasDefault) {
+        data.removePref(DEFAULT_PANEL_PREF)
     }
 }
 
