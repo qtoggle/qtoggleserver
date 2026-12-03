@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {strings} from '@/strings'
 
-defineProps<{question: string | null}>()
+defineProps<{question: string | null, danger?: boolean}>()
 const emit = defineEmits<{answer: [yes: boolean]}>()
 
 const f = strings.devices.form
@@ -22,7 +22,12 @@ const f = strings.devices.form
                     variant="ghost"
                     @click="emit('answer', false)"
                 />
-                <UButton :label="f.confirm" data-testid="device-confirm-yes" @click="emit('answer', true)" />
+                <UButton
+                    :label="f.confirm"
+                    :color="danger ? 'error' : 'primary'"
+                    data-testid="device-confirm-yes"
+                    @click="emit('answer', true)"
+                />
             </div>
         </template>
     </UModal>
