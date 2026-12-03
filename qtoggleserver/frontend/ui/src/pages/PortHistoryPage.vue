@@ -208,7 +208,11 @@ watch(() => port.value?.value, (value) => {
         !acceptLiveSample(samples.value.at(-1), timestamp, Number(port.value?.history_interval) || 0)) {
         return
     }
-    samples.value = [...samples.value, {timestamp, value}]
+    // Samples that slid out of view go, so a page left open for days doesn't keep growing. The last one before the
+    // range stays, as the line starts from it.
+    const inView = samples.value.findIndex(sample => sample.timestamp >= range.value.from)
+    const first = inView < 0 ? samples.value.length - 1 : inView - 1
+    samples.value = [...samples.value.slice(Math.max(0, first)), {timestamp, value}]
 })
 
 const plotted = computed(() => {
