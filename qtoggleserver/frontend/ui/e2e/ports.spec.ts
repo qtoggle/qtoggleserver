@@ -143,3 +143,33 @@ test('links a port to its page', async ({page}) => {
     await page.locator('[data-port="relay1"]').click()
     await expect(page).toHaveURL(/\/ui\/ports\/[^/]+\/relay1$/)
 })
+
+test('closes the add port dialog with Back or Escape, and submits it with Enter', async ({page, request}) => {
+    await page.getByTestId('add-port').click()
+    await expect(page.getByTestId('add-port-form')).toBeVisible()
+    await page.goBack()
+    await expect(page.getByTestId('add-port-form')).toBeHidden()
+    await expect(page).toHaveURL(/\/ui\/ports\/[^/]+$/)
+
+    await page.getByTestId('add-port').click()
+    await page.getByTestId('add-port-id').press('Escape')
+    await expect(page.getByTestId('add-port-form')).toBeHidden()
+
+    await page.getByTestId('add-port').click()
+    await page.getByTestId('add-port-id').fill('added1')
+    await page.getByTestId('add-port-id').press('Enter')
+    await expect(page).toHaveURL(/\/ui\/ports\/[^/]+\/added1$/)
+    // Back from the new port is the list, not the dialog that added it.
+    await page.goBack()
+    await expect(page).toHaveURL(/\/ui\/ports\/[^/]+$/)
+    await expect(page.getByTestId('add-port-form')).toBeHidden()
+    await request.delete('/api/ports/added1')
+})
+
+test('says that hyphens are allowed in a port id', async ({page}) => {
+    await page.getByTestId('add-port').click()
+    await page.getByTestId('add-port-id').fill('1bad id')
+    await expect(page.getByTestId('add-port-id-error')).toContainText('hyphens')
+    await page.getByTestId('add-port-id').fill('with-hyphen')
+    await expect(page.getByTestId('add-port-id-error')).toBeHidden()
+})

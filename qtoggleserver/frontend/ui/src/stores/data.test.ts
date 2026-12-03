@@ -1,6 +1,7 @@
 import {createPinia, setActivePinia} from 'pinia'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {sessionId} from '@/api/client'
 import {putDashboardPanels, putPrefs} from '@/api/endpoints'
 
 import type {Port} from '@/api/types'
@@ -103,12 +104,36 @@ describe('data store', () => {
             expect(putPrefs).toHaveBeenCalledOnce()
             expect(putPrefs).toHaveBeenCalledWith(store.prefs)
         })
+
+        it('removes a pref, keeping the others, and does nothing for a missing one', () => {
+            const store = useDataStore()
+            store.setLoaded({mainDevice: null, ports: [], slaves: [], peripherals: [],
+                prefs: {devices: {a: 1, b: 2}}, panels: []})
+            store.removePref(['devices', 'x'])
+            store.removePref(['nope', 'deeper'])
+            vi.advanceTimersByTime(1000)
+            expect(putPrefs).not.toHaveBeenCalled()
+
+            store.removePref(['devices', 'a'])
+            expect(store.prefs).toEqual({devices: {b: 2}})
+            vi.advanceTimersByTime(1000)
+            expect(putPrefs).toHaveBeenCalledWith({devices: {b: 2}})
+        })
     })
 
     it('replaces the panels on dashboard-update', () => {
         const store = useDataStore()
         store.applyEvent({type: 'dashboard-update', params: {panels: [{type: 'panel', name: 'P'}]}})
         expect(store.panels).toEqual([{type: 'panel', name: 'P'}])
+    })
+
+    it('counts dashboard changes by other clients, but not its own', () => {
+        const store = useDataStore()
+        store.applyEvent({type: 'dashboard-update', params: {panels: []}, session_id: sessionId})
+        expect(store.externalDashboardChanges).toBe(0)
+        store.applyEvent({type: 'dashboard-update', params: {panels: []}, session_id: 'other'})
+        store.applyEvent({type: 'dashboard-update', params: {panels: []}})
+        expect(store.externalDashboardChanges).toBe(2)
     })
 
     it('shows saved panels at once and puts the old ones back when saving fails', async () => {

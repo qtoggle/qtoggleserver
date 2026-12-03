@@ -20,6 +20,7 @@ import SettingsPage from '@/pages/SettingsPage.vue'
 import {SECTIONS} from '@/sections'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
+import {closeAllDialogs} from '@/utils/dialog-history'
 
 import {checkAccess} from './access'
 
@@ -76,13 +77,12 @@ export const router = createRouter({
     ]
 })
 
+// Dialogs leave their history entries behind otherwise.
+router.beforeEach(closeAllDialogs)
+
 router.beforeEach(async (to) => {
     const session = useSessionStore()
     await session.whenReady
 
     return checkAccess(to, session.accessLevel)
-})
-
-router.afterEach((to) => {
-    document.title = to.meta.title ? `${config.display_name} - ${to.meta.title}` : config.display_name
 })

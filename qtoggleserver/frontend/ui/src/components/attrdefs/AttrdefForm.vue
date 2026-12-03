@@ -137,11 +137,22 @@ function markApplied(names: string[]): void {
     }
 }
 
+const emit = defineEmits<{submit: []}>()
+const NOT_TEXT = ['checkbox', 'radio', 'button']
+
+/** Enter in a one-line field submits, as in a real form; textareas keep it for new lines. */
+function onEnter(event: KeyboardEvent): void {
+    const target = event.target
+    if (!event.isComposing && target instanceof HTMLInputElement && !NOT_TEXT.includes(target.type)) {
+        emit('submit')
+    }
+}
+
 defineExpose({dirty, changes, validate, setError, markApplied})
 </script>
 
 <template>
-    <div class="flex flex-col gap-5" data-testid="attrdef-form">
+    <div class="flex flex-col gap-5" data-testid="attrdef-form" @keydown.enter="onEnter">
         <template v-for="(entry, index) in defs" :key="entry.name">
             <USeparator v-if="entry.def.separator && index > 0" />
             <AttrdefField

@@ -8,6 +8,7 @@ import {canAddVirtualPort, devicePorts, localId, portEntry, sortEntries} from '@
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {searchRegExp} from '@/utils/search'
+import {useDialogHistory} from '@/utils/dialog-history'
 
 import AddPortForm from './AddPortForm.vue'
 import StatusDot from './StatusDot.vue'
@@ -19,6 +20,9 @@ const toast = useToast()
 const router = useRouter()
 const search = ref('')
 const addOpen = ref(false)
+useDialogHistory(() => addOpen.value, () => {
+    addOpen.value = false
+})
 
 const filterValues = computed(() => Object.fromEntries(
     PORT_FILTERS.map(filter => [filter.name, data.getPref(filterPref(filter))])

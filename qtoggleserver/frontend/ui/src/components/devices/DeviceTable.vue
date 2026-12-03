@@ -9,6 +9,7 @@ import {deviceRows, rowSearchText, SHOW_DISABLED_PREF, SHOW_OFFLINE_PREF, showBy
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {searchRegExp} from '@/utils/search'
+import {useDialogHistory} from '@/utils/dialog-history'
 
 import AddDeviceForm from './AddDeviceForm.vue'
 
@@ -18,6 +19,9 @@ const data = useDataStore()
 const router = useRouter()
 const search = ref('')
 const addOpen = ref(false)
+useDialogHistory(() => addOpen.value, () => {
+    addOpen.value = false
+})
 
 const showOffline = computed({
     get: () => showByPref(data.getPref(SHOW_OFFLINE_PREF)),

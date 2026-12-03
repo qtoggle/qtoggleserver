@@ -4,7 +4,6 @@ import {computed, ref, watch} from 'vue'
 import {useRouter} from 'vue-router'
 
 import {deletePort, getPort, patchPort, patchPortValue} from '@/api/endpoints'
-import {APIError} from '@/api/errors'
 import type {Port, SlaveDevice} from '@/api/types'
 import {invalidFieldError} from '@/attrdefs/expressions'
 import {buildPortAttrdefs, provisioningNames, valueAttrdef} from '@/attrdefs/port'
@@ -16,6 +15,8 @@ import {localId} from '@/ports/ports'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {expectEvent} from '@/sync/expected'
+import {useErrorToast} from '@/utils/use-error-toast'
 import {useLeaveGuard} from '@/utils/use-leave-guard'
 
 const props = defineProps<{port: Port, slave: SlaveDevice | null}>()
@@ -29,11 +30,13 @@ const data = useDataStore()
 const connection = useConnectionStore()
 const router = useRouter()
 const toast = useToast()
+const showError = useErrorToast()
 
 const form = ref<InstanceType<typeof AttrdefForm> | null>(null)
 const busy = ref(false)
 const leaving = ref(false)
 
+const canApply = computed(() => !!form.value?.dirty && connection.canWrite)
 const deviceName = computed(() => props.slave?.name ?? data.mainDevice?.name ?? '')
 const listPath = computed(() => `/ports/${encodeURIComponent(deviceName.value)}`)
 const portPath = computed(() => `${listPath.value}/${encodeURIComponent(localId(props.port.id, props.slave))}`)
@@ -81,10 +84,6 @@ useIntervalFn(async () => {
     }
 }, LAST_READ_REFRESH)
 
-function showError(error: unknown): void {
-    toast.add({title: error instanceof APIError ? error.pretty : String(error), color: 'error'})
-}
-
 async function apply(): Promise<void> {
     const current = form.value
     if (!current || busy.value || !current.validate()) {
@@ -95,10 +94,13 @@ async function apply(): Promise<void> {
     busy.value = true
     try {
         if (Object.keys(changed).length) {
+            // Our own change must not show up as news.
+            const expected = expectEvent('port-update', {id: props.port.id})
             try {
                 await patchPort(props.port.id, changed)
             }
             catch (e) {
+                expected.cancel()
                 const invalid = invalidFieldError(e)
                 if (invalid && current.setError(invalid.field, invalid.message)) {
                     return
@@ -163,10 +165,11 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
             :attrs="attrs"
             :provisioning="provisioning"
             :clock="clock"
+            @submit="canApply && apply()"
         >
             <template #after="{attr}">
                 <UFormField
-                    v-if="attr === lastHistoryName"
+                    v-if="attr === lastHistoryName && config.history_enabled"
                     :label="strings.ports.form.historyLabel"
                     :description="strings.ports.form.historyDescription"
                 >
@@ -203,7 +206,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
             />
             <UButton
                 :label="strings.ports.form.apply"
-                :disabled="!form?.dirty || !connection.canWrite"
+                :disabled="!canApply"
                 :loading="busy"
                 data-testid="port-apply"
                 @click="apply"

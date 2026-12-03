@@ -3,7 +3,6 @@ import {computed, ref, useTemplateRef, watch} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 
 import {AccessLevel} from '@/api/access'
-import {APIError} from '@/api/errors'
 import type {DashboardNode, DashboardPanel} from '@/api/types'
 import ConfirmButton from '@/components/ConfirmButton.vue'
 import GroupList from '@/components/dashboard/GroupList.vue'
@@ -17,11 +16,15 @@ import {DEFAULT_PANEL_PREF, defaultPanelPath, isPanel, nameToId, pathOf, resolve
 import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
+import {usePageTitle} from '@/utils/page-title'
+import {useErrorToast} from '@/utils/use-error-toast'
+import {useDialogHistory} from '@/utils/dialog-history'
 
 const data = useDataStore()
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
+const showError = useErrorToast()
 const session = useSessionStore()
 
 const ids = computed(() => {
@@ -30,6 +33,7 @@ const ids = computed(() => {
 })
 const resolved = computed(() => resolvePath(data.panels, ids.value))
 const panelPath = computed(() => pathOf(resolved.value?.trail ?? []))
+usePageTitle(() => resolved.value?.trail.at(-1)?.name)
 
 const breadcrumbs = computed(() => [
     {label: strings.sections.dashboard, icon: 'i-lucide-layout-dashboard', to: '/dashboard'},
@@ -52,6 +56,24 @@ const addOpen = ref(false)
 const renameOpen = ref(false)
 const parentPath = computed(() => panelPath.value.slice(0, -1))
 const pickerOpen = ref(false)
+// As in the old UI, another client's change to the dashboard ends editing.
+watch(() => data.externalDashboardChanges, () => {
+    editing.value = false
+    pickerOpen.value = false
+    settingsOpen.value = false
+})
+useDialogHistory(() => pickerOpen.value, () => {
+    pickerOpen.value = false
+})
+useDialogHistory(() => settingsOpen.value, () => {
+    settingsOpen.value = false
+})
+useDialogHistory(() => addOpen.value, () => {
+    addOpen.value = false
+})
+useDialogHistory(() => renameOpen.value, () => {
+    renameOpen.value = false
+})
 const panelView = useTemplateRef<InstanceType<typeof PanelView>>('panelView')
 
 // Added once the picker has closed: its closing gives focus back to the page, which would close the config again.
@@ -93,8 +115,7 @@ async function changeTree(roots: DashboardNode[], to: string[], from?: string[])
         await saving
     }
     catch (e) {
-        toast.add({title: strings.dashboard.saveFailed, description: e instanceof APIError ? e.pretty : String(e),
-            color: 'error'})
+        showError(e, strings.dashboard.saveFailed)
         // The store has put the old tree back; follow it.
         if (followed) {
             data.setPref(DEFAULT_PANEL_PREF, def)

@@ -3,7 +3,6 @@ import {computed, ref, watch} from 'vue'
 
 import {updateAdminPassword} from '@/api/credentials'
 import {patchDevice} from '@/api/endpoints'
-import {APIError} from '@/api/errors'
 import type {DeviceAttrs} from '@/api/types'
 import {orderedAttrdefs} from '@/attrdefs/build'
 import {deviceAttrdefs, NO_EVENT_DEVICE_ATTRS, preprocessDeviceAttrs} from '@/attrdefs/device'
@@ -21,6 +20,7 @@ import {trackOccurrence} from '@/devices/wait'
 import {useConnectionStore} from '@/stores/connection'
 import {strings} from '@/strings'
 import {expectEvent} from '@/sync/expected'
+import {useErrorToast} from '@/utils/use-error-toast'
 import {useLeaveGuard} from '@/utils/use-leave-guard'
 
 const props = defineProps<{device: DeviceAttrs}>()
@@ -29,12 +29,14 @@ const f = strings.devices.form
 
 const connection = useConnectionStore()
 const toast = useToast()
+const showError = useErrorToast()
 
 const form = ref<InstanceType<typeof AttrdefForm> | null>(null)
 const busy = ref(false)
 const {pending: confirmation, confirm, answer: answerConfirmation} = useConfirmation()
 const {progress, errorMessage, waitReconnect, stop: stopWaiting} = useDeviceWaiting()
 
+const canApply = computed(() => !!form.value?.dirty && connection.canWrite && !progress.value)
 const attrdefs = computed(() => deviceAttrdefs(props.device))
 const defs = computed(() => orderedAttrdefs(attrdefs.value))
 const attrs = computed(() => preprocessDeviceAttrs(props.device))
@@ -76,7 +78,7 @@ async function apply(): Promise<void> {
     catch (e) {
         const invalid = invalidFieldError(e)
         if (!invalid || !current.setError(invalid.field, invalid.message)) {
-            toast.add({title: e instanceof APIError ? e.pretty : String(e), color: 'error'})
+            showError(e)
         }
     }
     finally {
@@ -106,13 +108,14 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty)
                 :defs="defs"
                 :attrs="attrs"
                 :no-updated="NO_EVENT_DEVICE_ATTRS"
+                @submit="canApply && apply()"
             />
         </div>
         <USeparator />
         <div class="flex justify-end">
             <UButton
                 :label="f.apply"
-                :disabled="!form?.dirty || !connection.canWrite || !!progress"
+                :disabled="!canApply"
                 :loading="busy && !progress"
                 data-testid="device-apply"
                 @click="apply"

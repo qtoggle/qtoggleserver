@@ -1,6 +1,7 @@
 import {defineStore} from 'pinia'
 import {ref, toRaw} from 'vue'
 
+import {sessionId} from '@/api/client'
 import {putDashboardPanels, putPrefs} from '@/api/endpoints'
 import type {DashboardNode, DeviceAttrs, Peripheral, Port, Prefs, ServerEvent, SlaveDevice} from '@/api/types'
 import {debounce} from '@/utils/debounce'
@@ -51,6 +52,8 @@ export const useDataStore = defineStore('data', () => {
     /** Only loaded for admins. */
     const peripherals = ref<Record<string, Peripheral>>({})
     const prefs = ref<Prefs>({})
+    /** Counts dashboard changes made by other clients, so edits in progress can be dropped. */
+    const externalDashboardChanges = ref(0)
     /** The dashboard's top level groups and panels. */
     const panels = ref<DashboardNode[]>([])
 
@@ -162,6 +165,9 @@ export const useDataStore = defineStore('data', () => {
                 break
             case 'dashboard-update':
                 panels.value = event.params.panels
+                if (event.session_id !== sessionId) {
+                    externalDashboardChanges.value++
+                }
                 break
         }
     }
@@ -222,9 +228,25 @@ export const useDataStore = defineStore('data', () => {
         prefsSaver.call()
     }
 
+    /** Remove a pref by path, keeping all others, and save soon. Nothing happens if it is not there. */
+    function removePref(path: string[]): void {
+        if (getPref(path) === undefined) {
+            return
+        }
+        const root = structuredClone(toRaw(prefs.value))
+        let node = root
+        for (const key of path.slice(0, -1)) {
+            node = node[key] as Prefs
+        }
+        delete node[path.at(-1)!]
+        prefs.value = root
+        prefsSaver.call()
+    }
+
     return {
-        loaded, fromServer, loadCount, savePanels, mainDevice, ports, slaves, peripherals, prefs, panels,
+        loaded, fromServer, loadCount, externalDashboardChanges, savePanels, mainDevice, ports, slaves, peripherals,
+        prefs, panels,
         setPeripheral, setPeripherals, setLoaded, toLoadedData, clear, applyEvent, getPref, setPref,
-        onFlush, flushSaves
+        removePref, onFlush, flushSaves
     }
 })

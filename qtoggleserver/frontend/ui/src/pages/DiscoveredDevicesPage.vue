@@ -13,10 +13,13 @@ import {useOpenNewDevice} from '@/devices/open-new'
 import {expectEvent} from '@/sync/expected'
 import {strings} from '@/strings'
 import {searchRegExp} from '@/utils/search'
+import {useErrorToast} from '@/utils/use-error-toast'
+import {useDialogHistory} from '@/utils/dialog-history'
 
 const t = strings.devices.discover
 
 const toast = useToast()
+const showError = useErrorToast()
 const openNewDevice = useOpenNewDevice()
 
 const devices = ref<DiscoveredDevice[]>([])
@@ -40,6 +43,9 @@ const adoptOpen = computed({
             adoptTarget.value = null
         }
     }
+})
+useDialogHistory(() => adoptOpen.value, () => {
+    adoptOpen.value = false
 })
 
 const errorText = (e: unknown): string => e instanceof APIError ? e.pretty : String(e)
@@ -116,7 +122,7 @@ async function adopt(row: DiscoveredRow, settings: AdoptSettings): Promise<void>
     }
     catch (e) {
         expected?.cancel()
-        toast.add({title: t.adoptFailed, description: errorText(e), color: 'error'})
+        showError(e, t.adoptFailed)
     }
     finally {
         const left = new Set(adopting.value)

@@ -7,6 +7,7 @@ import {peripheralRows, rowSearchText} from '@/peripherals/peripherals'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {searchRegExp} from '@/utils/search'
+import {useDialogHistory} from '@/utils/dialog-history'
 
 import AddPeripheralForm from './AddPeripheralForm.vue'
 
@@ -16,6 +17,9 @@ const data = useDataStore()
 const router = useRouter()
 const search = ref('')
 const addOpen = ref(false)
+useDialogHistory(() => addOpen.value, () => {
+    addOpen.value = false
+})
 
 const rows = computed(() => {
     const re = searchRegExp(search.value)

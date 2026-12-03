@@ -2,7 +2,9 @@ import {describe, expect, it} from 'vitest'
 
 import type {DeviceAttrs, Port, SlaveDevice} from '@/api/types'
 
-import {canAddVirtualPort, devicePorts, localId, portEntry, portSlave, portStatus, sortEntries} from './ports'
+import {
+    canAddVirtualPort, devicePorts, localId, portEntry, portPath, portSlave, portStatus, sortEntries
+} from './ports'
 
 function port(id: string, extra: Partial<Port> = {}): Port {
     return {id, type: 'boolean', display_name: '', writable: false, enabled: true, value: null, ...extra}
@@ -31,6 +33,14 @@ describe('device ports', () => {
     it('drops the slave prefix', () => {
         expect(localId('s1.a.b', SLAVES.s1)).toBe('a.b')
         expect(localId('a', null)).toBe('a')
+    })
+})
+
+describe('portPath', () => {
+    it('goes through the port\'s own device', () => {
+        expect(portPath('a b', SLAVES, 'main')).toBe('/ports/main/a%20b')
+        expect(portPath('s1.a', SLAVES, 'main')).toBe('/ports/s1/a')
+        expect(portPath('unknown.c', SLAVES, 'main')).toBe('/ports/main/unknown.c')
     })
 })
 

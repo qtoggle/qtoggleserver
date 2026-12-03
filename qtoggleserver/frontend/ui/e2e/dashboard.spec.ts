@@ -50,3 +50,14 @@ test('keeps view-only users from changing values', async ({page, request}) => {
         await api(request, 'PATCH', '/device', {viewonly_password: ''})
     }
 })
+
+test('shows that data is loading until the server has answered', async ({page}) => {
+    await page.route('**/api/ports', async (route) => {
+        await new Promise(resolve => setTimeout(resolve, 1500))
+        await route.continue()
+    })
+    await login(page)
+    await expect(page.getByTestId('loading')).toBeVisible()
+    await expect(page.getByTestId('loading')).toBeHidden()
+    await expect(page.getByTestId('breadcrumbs')).toBeVisible()
+})
