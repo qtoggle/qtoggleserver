@@ -58,12 +58,12 @@ describe('STD_DEVICE_ATTRDEFS', () => {
         expect(validateAttr(STD_DEVICE_ATTRDEFS.name!, 'good-name_1')).toBeNull()
     })
 
-    it('shows the Wi-Fi strength and the usage figures as text', () => {
-        expect(valueToUI(STD_DEVICE_ATTRDEFS.wifi_signal_strength!, 2)).toBe('good (2/3)')
-        expect(valueToUI(STD_DEVICE_ATTRDEFS.wifi_signal_strength!, 9)).toBe('excellent (3/3)')
-        expect(valueToUI(STD_DEVICE_ATTRDEFS.cpu_usage!, 12)).toBe('12')
+    it('shows the status attributes as meters', () => {
+        expect(fieldKind(STD_DEVICE_ATTRDEFS.wifi_signal_strength!)).toBe('meter')
+        expect(valueToUI(STD_DEVICE_ATTRDEFS.cpu_usage!, 12)).toBe(12)
         expect(STD_DEVICE_ATTRDEFS.cpu_usage!.unit).toBe('%')
-        expect(STD_DEVICE_ATTRDEFS.temperature!.unit).toBe('\u00b0C')
+        expect(STD_DEVICE_ATTRDEFS.battery_level!.meter).toBe('battery')
+        expect(STD_DEVICE_ATTRDEFS.temperature!.meter).toBe('temperature')
     })
 
     it('flags the attributes that make the device reconnect', () => {

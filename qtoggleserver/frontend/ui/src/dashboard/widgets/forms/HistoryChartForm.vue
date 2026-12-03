@@ -165,13 +165,13 @@ watch(isNumber, () => {
             />
         </UFormField>
     </template>
-    <UCheckbox
+    <USwitch
         v-else
         v-model="inverted"
         :label="strings.widgets.chart.inverted"
     />
     <template v-if="!bar">
-        <UCheckbox v-model="fillArea" :label="strings.widgets.chart.fillArea" />
-        <UCheckbox v-model="showDataPoints" :label="strings.widgets.chart.showDataPoints" />
+        <USwitch v-model="fillArea" :label="strings.widgets.chart.fillArea" />
+        <USwitch v-model="showDataPoints" :label="strings.widgets.chart.showDataPoints" />
     </template>
 </template>

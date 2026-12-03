@@ -37,7 +37,7 @@ async function downloadBackup(
     await tool(page, 'backup').click()
     await expect(page.getByTestId('endpoint-device')).toBeVisible()
     for (const endpoint of skip) {
-        await page.getByTestId(`endpoint-${endpoint}`).getByRole('checkbox').uncheck()
+        await page.getByTestId(`endpoint-${endpoint}`).getByRole('switch').uncheck()
     }
     const download = page.waitForEvent('download')
     await page.getByTestId('backup-create').click()
@@ -115,7 +115,7 @@ test('restores a backup on a slave device and shows each part done', async ({pag
     await expect(page.getByTestId('endpoint-device')).toBeVisible()
     await expect(page.getByTestId('endpoint-ports')).toHaveCount(0)
     // Restoring the system configuration would rewrite the slave's config file in the repository.
-    await page.getByTestId('endpoint-system').getByRole('checkbox').uncheck()
+    await page.getByTestId('endpoint-system').getByRole('switch').uncheck()
     await page.getByTestId('restore-reboot').click()
     await page.getByTestId('restore-start').click()
 

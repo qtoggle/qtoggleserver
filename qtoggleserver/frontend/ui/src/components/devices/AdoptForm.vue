@@ -71,13 +71,13 @@ function submit(): void {
                 data-testid="adopt-key"
             />
         </UFormField>
-        <UCheckbox
+        <USwitch
             v-model="useIpAddresses"
             :label="t.useIpAddresses"
             :description="t.useIpAddressesDescription"
             data-testid="adopt-use-ip"
         />
-        <UCheckbox
+        <USwitch
             v-model="useCustomPassword"
             :label="t.useCustomPassword"
             :description="t.useCustomPasswordDescription"

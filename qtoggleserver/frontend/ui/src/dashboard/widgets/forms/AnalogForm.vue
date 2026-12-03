@@ -108,14 +108,14 @@ function newTick(): Tick {
             </UFormField>
         </div>
     </template>
-    <UCheckbox
+    <USwitch
         v-else
         v-model="negativeProgress"
         :label="strings.widgets.analog.negativeProgress"
         :description="strings.widgets.analog.negativeProgressHelp"
     />
-    <UCheckbox v-model="displayValue" :label="strings.widgets.analog.displayValue" />
-    <UCheckbox
+    <USwitch v-model="displayValue" :label="strings.widgets.analog.displayValue" />
+    <USwitch
         v-if="showValueFields"
         v-model="displayUnit"
         :label="strings.widgets.textIndicator.displayUnit"
@@ -142,14 +142,14 @@ function newTick(): Tick {
             class="w-full"
         />
     </UFormField>
-    <UCheckbox v-model="displayTicks" :label="strings.widgets.analog.displayTicks" />
+    <USwitch v-model="displayTicks" :label="strings.widgets.analog.displayTicks" />
     <template v-if="displayTicks">
-        <UCheckbox
+        <USwitch
             v-if="!hasCustomTicks"
             v-model="displayTicksUnits"
             :label="strings.widgets.analog.displayTicksUnits"
         />
-        <UCheckbox v-model="colorTicks" :label="strings.widgets.analog.colorTicks" />
+        <USwitch v-model="colorTicks" :label="strings.widgets.analog.colorTicks" />
         <UFormField v-if="!ticksOnly" :label="strings.widgets.analog.ticksStep">
             <NumberField
                 v-model="ticksStep"
@@ -167,7 +167,7 @@ function newTick(): Tick {
             :step="1"
         />
     </UFormField>
-    <UCheckbox
+    <USwitch
         v-if="hasTicks && !ticksOnly"
         v-model="customTicks"
         :label="strings.widgets.analog.customTicks"

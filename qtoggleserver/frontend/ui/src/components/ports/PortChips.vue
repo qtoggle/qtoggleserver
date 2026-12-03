@@ -6,7 +6,6 @@ defineProps<{
     type?: 'boolean' | 'number'
     writable?: boolean
     virtual?: boolean
-    size?: 'sm' | 'md'
 }>()
 </script>
 
@@ -15,7 +14,6 @@ defineProps<{
         v-if="type === 'boolean'"
         icon="i-bi-toggle-on"
         color="yellow"
-        :size="size"
         :tooltip="strings.ports.filters.boolean"
         data-chip="boolean"
     />
@@ -23,7 +21,6 @@ defineProps<{
         v-else-if="type === 'number'"
         icon="i-bi-hash"
         color="blue"
-        :size="size"
         :tooltip="strings.ports.filters.number"
         data-chip="number"
     />
@@ -31,7 +28,6 @@ defineProps<{
         v-if="writable"
         icon="i-bi-pencil"
         color="cyan"
-        :size="size"
         :tooltip="strings.ports.writable"
         data-badge="W"
     />
@@ -39,7 +35,6 @@ defineProps<{
         v-if="virtual"
         icon="i-bi-braces"
         color="magenta"
-        :size="size"
         :tooltip="strings.ports.virtual"
         data-badge="V"
     />

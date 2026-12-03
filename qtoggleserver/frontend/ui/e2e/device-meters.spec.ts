@@ -51,37 +51,30 @@ test.afterEach(async ({page, request}) => {
     await removeSlaves(request)
 })
 
-test('shows the status of the main device as tiles, not as fields', async ({page}) => {
+test('shows the status of the main device as meters in the form', async ({page}) => {
     await fakeStats(page, STATS)
     await page.goto('/ui/settings')
-    await expect(page.getByTestId('device-stats')).toBeVisible()
 
-    await expect(page.getByTestId('stat-cpu_usage').getByTestId('stat-value')).toHaveText('42')
-    await expect(page.getByTestId('stat-temperature').getByTestId('stat-dot')).toBeVisible()
-    await expect(page.getByTestId('stat-wifi_signal_strength').getByTestId('stat-bars')).toBeVisible()
-    await expect(page.getByTestId('stat-wifi_signal_strength').getByTestId('stat-value')).toHaveText('good')
-    await expect(page.getByTestId('stat-storage_usage').getByTestId('stat-meter')).toBeVisible()
-    await expect(page.getByTestId('attr-cpu_usage')).toHaveCount(0)
-    await expect(page.getByTestId('attr-wifi_signal_strength')).toHaveCount(0)
+    const cpu = page.getByTestId('attr-cpu_usage')
+    await expect(cpu.getByTestId('meter-text')).toHaveText('42 %')
+    await expect(cpu.getByTestId('meter-bar').locator('.bg-primary')).toBeVisible()
+    await expect(page.getByTestId('attr-mem_usage').getByTestId('meter-bar').locator('.bg-warning')).toBeVisible()
+    await expect(page.getByTestId('attr-storage_usage').getByTestId('meter-bar').locator('.bg-error')).toBeVisible()
+    await expect(page.getByTestId('attr-battery_level').getByTestId('meter-bar').locator('.bg-warning'))
+        .toBeVisible()
+    await expect(page.getByTestId('attr-temperature').getByTestId('meter-text')).toHaveText('52.5 °C')
+    await expect(page.getByTestId('attr-temperature').getByTestId('meter-dot')).toBeVisible()
+    await expect(page.getByTestId('attr-wifi_signal_strength').getByTestId('meter-bars')).toBeVisible()
+    await expect(page.getByTestId('attr-wifi_signal_strength').getByTestId('meter-text')).toHaveText('good')
 })
 
-test('hides the tiles when the device reports no status', async ({page}) => {
-    // The real test server reports some of them, so they are blanked out.
-    await fakeStats(page, Object.fromEntries(Object.keys(STATS).map(name => [name, null])))
-    await page.goto('/ui/settings')
-    await expect(page.getByTestId('main-device-form')).toBeVisible()
-    await expect(page.getByTestId('device-stats')).toHaveCount(0)
-})
-
-test('shows the status of a slave device as tiles', async ({page, request, slave}) => {
+test('shows the status of a slave device as meters in the form', async ({page, request, slave}) => {
     await prepareSlave(request, slave)
     await removeSlaves(request)
     await addSlave(request, slave)
     await fakeStats(page, STATS)
     await page.goto(`/ui/devices/${SLAVE_NAME}`)
-    await expect(page.getByTestId('device-stats')).toBeVisible()
 
-    await expect(page.getByTestId('stat-mem_usage').getByTestId('stat-value')).toHaveText('80')
-    await expect(page.getByTestId('stat-battery_level').getByTestId('stat-value')).toHaveText('20')
-    await expect(page.getByTestId('attr-mem_usage')).toHaveCount(0)
+    await expect(page.getByTestId('attr-mem_usage').getByTestId('meter-text')).toHaveText('80 %')
+    await expect(page.getByTestId('attr-battery_level').getByTestId('meter-text')).toHaveText('20 %')
 })

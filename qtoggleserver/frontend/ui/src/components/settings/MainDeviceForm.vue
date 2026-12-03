@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import {useIntervalFn} from '@vueuse/core'
 import {computed, ref, watch} from 'vue'
 
 import {updateAdminPassword} from '@/api/credentials'
-import {getDevice, patchDevice} from '@/api/endpoints'
+import {patchDevice} from '@/api/endpoints'
 import type {DeviceAttrs} from '@/api/types'
 import {orderedAttrdefs} from '@/attrdefs/build'
 import {deviceAttrdefs, NO_EVENT_DEVICE_ATTRS, preprocessDeviceAttrs} from '@/attrdefs/device'
@@ -12,11 +11,9 @@ import {loadConfigsFor} from '@/attrdefs/provisioning'
 import AttrdefForm from '@/components/attrdefs/AttrdefForm.vue'
 import FormActionBar from '@/components/FormActionBar.vue'
 import DeviceProgress from '@/components/devices/DeviceProgress.vue'
-import DeviceStats from '@/components/devices/DeviceStats.vue'
 import DeviceTools from '@/components/devices/DeviceTools.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
 import {confirmQuestion, willReconnect} from '@/devices/form'
-import {isStatAttr} from '@/devices/stats'
 import {useDeviceWaiting} from '@/devices/use-device-form'
 import {mainTarget} from '@/devices/tools/target'
 import {trackOccurrence} from '@/devices/wait'
@@ -41,36 +38,12 @@ const {progress, errorMessage, waitReconnect, stop: stopWaiting} = useDeviceWait
 
 const canApply = computed(() => !!form.value?.dirty && connection.canWrite && !progress.value)
 const attrdefs = computed(() => deviceAttrdefs(props.device))
-const defs = computed(() => orderedAttrdefs(attrdefs.value).filter(entry => !isStatAttr(entry.name)))
+const defs = computed(() => orderedAttrdefs(attrdefs.value))
 const attrs = computed(() => preprocessDeviceAttrs(props.device))
 const target = computed(() => mainTarget(props.device))
 const portsPath = computed(() => `/ports/${encodeURIComponent(props.device.name)}`)
 
 watch(() => props.device.vendor, loadConfigsFor, {immediate: true})
-
-/** Refresh the status tiles this often, in milliseconds, as these values may come without events. */
-const STATS_REFRESH = 10 * 1000
-const liveAttrs = ref<Record<string, unknown>>(props.device)
-watch(() => props.device, (value) => {
-    liveAttrs.value = value
-})
-
-let refreshing = false
-useIntervalFn(async () => {
-    if (refreshing) {
-        return
-    }
-    refreshing = true
-    try {
-        liveAttrs.value = await getDevice()
-    }
-    catch {
-        // Keep showing the last known values; the next refresh tries again.
-    }
-    finally {
-        refreshing = false
-    }
-}, STATS_REFRESH)
 
 async function apply(): Promise<void> {
     const current = form.value
@@ -143,11 +116,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty)
                 :attrs="attrs"
                 :no-updated="NO_EVENT_DEVICE_ATTRS"
                 @submit="canApply && apply()"
-            >
-                <template #before>
-                    <DeviceStats :attrs="liveAttrs" />
-                </template>
-            </AttrdefForm>
+            />
         </div>
         <DeviceTools :target="target" :ports-path="portsPath" />
         <slot />

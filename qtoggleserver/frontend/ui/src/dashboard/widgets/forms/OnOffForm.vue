@@ -38,7 +38,7 @@ const isNumber = computed(() => data.ports[portId.value]?.type === 'number')
             <NumberField v-model="onValue" data-testid="on-value" />
         </UFormField>
     </div>
-    <UCheckbox
+    <USwitch
         v-else
         v-model="inverted"
         :label="strings.widgets.invertedLogic"
