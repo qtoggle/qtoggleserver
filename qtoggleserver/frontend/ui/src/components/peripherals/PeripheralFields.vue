@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 
+import SegmentedControl from '@/components/SegmentedControl.vue'
 import type {ForceEnabledChoice, PeripheralFormValues} from '@/peripherals/peripherals'
 import {strings} from '@/strings'
 
@@ -71,11 +72,10 @@ function set<K extends keyof PeripheralFormValues>(key: K, value: PeripheralForm
         />
     </UFormField>
     <UFormField v-if="!hideForceEnabled" :label="t.forceEnabled" :description="t.forceEnabledDescription">
-        <URadioGroup
+        <SegmentedControl
             :model-value="values.forceEnabled"
             :items="choices"
             :disabled="props.readonly"
-            orientation="horizontal"
             :data-testid="`${testPrefix}-force-enabled`"
             @update:model-value="set('forceEnabled', $event as ForceEnabledChoice)"
         />

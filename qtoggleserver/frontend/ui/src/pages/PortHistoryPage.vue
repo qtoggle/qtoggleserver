@@ -4,6 +4,7 @@ import {computed, onBeforeUnmount, ref, shallowRef, watch, watchEffect} from 'vu
 import {useRoute, useRouter} from 'vue-router'
 
 import type {HistorySample} from '@/api/endpoints'
+import SegmentedControl from '@/components/SegmentedControl.vue'
 import UPlotChart from '@/components/dashboard/UPlotChart.vue'
 import StatusDot from '@/components/ports/StatusDot.vue'
 import {config} from '@/config'
@@ -417,10 +418,9 @@ function onPointerUp(event: PointerEvent): void {
                                         @update:model-value="setOption('fillArea', $event)"
                                     />
                                     <UFormField :label="t.showDataPoints">
-                                        <URadioGroup
+                                        <SegmentedControl
                                             v-model="pointMode"
                                             :items="pointModes"
-                                            orientation="horizontal"
                                             data-testid="history-option-points"
                                         />
                                     </UFormField>

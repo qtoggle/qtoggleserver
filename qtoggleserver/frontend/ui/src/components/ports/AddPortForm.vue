@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, ref} from 'vue'
 
+import SegmentedControl from '@/components/SegmentedControl.vue'
 import {postPort} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
 import type {SlaveDevice} from '@/api/types'
@@ -67,12 +68,7 @@ async function submit(): Promise<void> {
             {{ idError }}
         </p>
         <UFormField :label="strings.ports.add.type">
-            <URadioGroup
-                v-model="type"
-                :items="types"
-                orientation="horizontal"
-                data-testid="add-port-type"
-            />
+            <SegmentedControl v-model="type" :items="types" data-testid="add-port-type" />
         </UFormField>
         <template v-if="type === 'number'">
             <div class="flex gap-4">

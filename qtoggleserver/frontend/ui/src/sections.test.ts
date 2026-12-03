@@ -28,3 +28,21 @@ describe('SECTIONS', () => {
         expect(SECTIONS.map(s => s.name)).toEqual(['home', 'ports', 'peripherals', 'settings'])
     })
 })
+
+describe('sectionOfRoute', () => {
+    it.each([
+        ['home', 'home'], ['dashboard', 'home'], ['dashboard-path', 'home'],
+        ['ports', 'ports'], ['ports-device', 'ports'], ['ports-port', 'ports'], ['ports-port-history', 'ports'],
+        ['devices', 'devices'], ['devices-discover', 'devices'], ['devices-device', 'devices'],
+        ['peripherals', 'peripherals'], ['peripherals-peripheral', 'peripherals'],
+        ['settings', 'settings']
+    ])('puts route %s in %s', async (route, section) => {
+        const {sectionOfRoute} = await loadSections(true)
+        expect(sectionOfRoute(route)).toBe(section)
+    })
+
+    it('has no section for a missing route name', async () => {
+        const {sectionOfRoute} = await loadSections(true)
+        expect(sectionOfRoute(undefined)).toBeNull()
+    })
+})

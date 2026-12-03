@@ -1,4 +1,4 @@
-import type {APIRequestContext, Page} from '@playwright/test'
+import type {APIRequestContext, Locator, Page} from '@playwright/test'
 
 import {expect, test} from './fixtures'
 import {api, portValue} from './setup'
@@ -79,12 +79,13 @@ test('changes the value of a number port', async ({page, request}) => {
 test('changes the value of a boolean port with the On and Off buttons', async ({page, request}) => {
     await api(request, 'PATCH', `/ports/${BOOL}/value`, false)
     await openPort(page, request, BOOL)
-    await expect(page.getByTestId('attr-value-off')).toHaveAttribute('aria-pressed', 'true')
-    await page.getByTestId('attr-value-on').click()
+    const valueTab = (name: string): Locator => page.getByTestId('attr-value-buttons').getByRole('tab', {name})
+    await expect(valueTab('Off')).toHaveAttribute('aria-selected', 'true')
+    await valueTab('On').click()
     await page.getByTestId('port-apply').click()
     await expect(page.getByText('Port has been updated.').first()).toBeVisible()
     await expect.poll(() => portValue(request, BOOL)).toBe(true)
-    await expect(page.getByTestId('attr-value-on')).toHaveAttribute('aria-pressed', 'true')
+    await expect(valueTab('On')).toHaveAttribute('aria-selected', 'true')
 })
 
 test('refuses a value that is not an integer', async ({page, request}) => {

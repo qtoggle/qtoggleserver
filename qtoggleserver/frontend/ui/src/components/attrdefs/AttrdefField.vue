@@ -6,6 +6,8 @@ import type {Attrdef} from '@/attrdefs/types'
 import OptionalNumberField from '@/dashboard/widgets/forms/OptionalNumberField.vue'
 import {strings} from '@/strings'
 
+import SegmentedControl from '@/components/SegmentedControl.vue'
+
 import ComboField from './ComboField.vue'
 
 const props = defineProps<{
@@ -75,6 +77,11 @@ function setTick(index: number | number[] | undefined): void {
 }
 
 /** A read-only field shows its value as text. */
+const onOffItems = [
+    {value: false, label: strings.attrdefs.off},
+    {value: true, label: strings.attrdefs.on}
+]
+
 const staticText = computed(() => {
     const value = model.value
     if (value == null || value === '') {
@@ -131,18 +138,13 @@ const staticText = computed(() => {
             :maxlength="def.maxLength"
         />
         <USwitch v-else-if="kind === 'checkbox'" v-model="boolModel" />
-        <div v-else-if="kind === 'buttons'" class="flex gap-1">
-            <UButton
-                v-for="on in [false, true]"
-                :key="String(on)"
-                :label="on ? strings.attrdefs.on : strings.attrdefs.off"
-                :color="model === on ? 'primary' : 'neutral'"
-                :variant="model === on ? 'solid' : 'outline'"
-                :aria-pressed="model === on"
-                :data-testid="`attr-${name}-${on ? 'on' : 'off'}`"
-                @click="model = on"
-            />
-        </div>
+        <SegmentedControl
+            v-else-if="kind === 'buttons'"
+            :model-value="model as boolean"
+            :items="onOffItems"
+            :data-testid="`attr-${name}-buttons`"
+            @update:model-value="model = $event"
+        />
         <div v-else-if="kind === 'slider'" class="flex items-center gap-3">
             <USlider
                 :model-value="tickIndex"
