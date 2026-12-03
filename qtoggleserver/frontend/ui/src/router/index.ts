@@ -11,6 +11,8 @@ import DevicePage from '@/pages/DevicePage.vue'
 import DevicesPage from '@/pages/DevicesPage.vue'
 import LoginPage from '@/pages/LoginPage.vue'
 import NotFoundPage from '@/pages/NotFoundPage.vue'
+import PeripheralPage from '@/pages/PeripheralPage.vue'
+import PeripheralsPage from '@/pages/PeripheralsPage.vue'
 import PortHistoryPage from '@/pages/PortHistoryPage.vue'
 import PortPage from '@/pages/PortPage.vue'
 import PortsPage from '@/pages/PortsPage.vue'
@@ -23,7 +25,7 @@ import {checkAccess} from './access'
 
 /** Sections that have a page so far; the others show a placeholder. */
 const PAGES: Record<string, Component> = {
-    home: DashboardPage, ports: PortsPage, devices: DevicesPage, settings: SettingsPage
+    home: DashboardPage, ports: PortsPage, devices: DevicesPage, peripherals: PeripheralsPage, settings: SettingsPage
 }
 
 export const router = createRouter({
@@ -66,6 +68,10 @@ export const router = createRouter({
                     meta: {title: strings.sections.devices, minLevel: AccessLevel.Admin}
                 }]
             : []),
+        {
+            path: '/peripherals/:peripheral', name: 'peripherals-peripheral', component: PeripheralPage,
+            meta: {title: strings.sections.peripherals, minLevel: AccessLevel.Admin}
+        },
         {path: '/:path(.*)*', name: 'not-found', component: NotFoundPage}
     ]
 })

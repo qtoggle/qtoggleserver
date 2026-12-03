@@ -1,6 +1,6 @@
 import {AccessLevel} from '@/api/access'
 import {getCredentials} from '@/api/credentials'
-import {getDashboardPanels, getDevice, getPorts, getPrefs, getSlaveDevices} from '@/api/endpoints'
+import {getDashboardPanels, getDevice, getPeripherals, getPorts, getPrefs, getSlaveDevices} from '@/api/endpoints'
 import type {APIError} from '@/api/errors'
 import type {ServerEvent} from '@/api/types'
 import {config} from '@/config'
@@ -196,11 +196,30 @@ function applyEvent(event: ServerEvent): void {
         }
     }
     else {
-        useDataStore().applyEvent(event)
+        const data = useDataStore()
+        // A renamed peripheral comes as an update under its new name, with nothing to say the old one is gone.
+        const renamed = event.type === 'peripheral-update' && !data.peripherals[event.params.id]
+        data.applyEvent(event)
+        if (renamed) {
+            void refreshPeripherals()
+        }
     }
 
     for (const subscriber of subscribers) {
         subscriber(event)
+    }
+}
+
+async function refreshPeripherals(): Promise<void> {
+    const startGeneration = generation
+    try {
+        const peripherals = await getPeripherals()
+        if (startGeneration === generation) {
+            useDataStore().setPeripherals(peripherals)
+        }
+    }
+    catch (e) {
+        console.error('loading peripherals failed', e)
     }
 }
 
@@ -212,10 +231,11 @@ async function load(): Promise<void> {
     loading = true
 
     try {
-        const [mainDevice, ports, slaves, prefs, panels] = await Promise.all([
+        const [mainDevice, ports, slaves, peripherals, prefs, panels] = await Promise.all([
             isAdmin ? getDevice() : null,
             canView ? getPorts() : [],
             isAdmin && config.slaves_enabled ? getSlaveDevices() : [],
+            isAdmin ? getPeripherals() : [],
             canView ? getPrefs() : {},
             canView ? getDashboardPanels() : []
         ])
@@ -223,7 +243,7 @@ async function load(): Promise<void> {
             return
         }
 
-        useDataStore().setLoaded({mainDevice, ports, slaves, prefs: prefs ?? {}, panels: panels ?? []})
+        useDataStore().setLoaded({mainDevice, ports, slaves, peripherals, prefs: prefs ?? {}, panels: panels ?? []})
     }
     catch (e) {
         if (loadGeneration !== generation) {

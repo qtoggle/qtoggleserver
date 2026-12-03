@@ -21,24 +21,27 @@ describe('data store', () => {
 
     it('keeps unchanged ports on reload, so their views do not redraw', () => {
         const store = useDataStore()
-        store.setLoaded({mainDevice: null, ports: [makePort('a'), makePort('b')], slaves: [], prefs: {}, panels: []})
+        store.setLoaded({mainDevice: null, ports: [makePort('a'), makePort('b')], slaves: [], peripherals: [],
+            prefs: {}, panels: []})
         const portA = store.ports.a
         const portB = store.ports.b
 
         const ports = [makePort('a'), makePort('b', {value: true}), makePort('c')]
-        store.setLoaded({mainDevice: null, ports, slaves: [], prefs: {}, panels: []})
+        store.setLoaded({mainDevice: null, ports, slaves: [], peripherals: [], prefs: {}, panels: []})
         expect(store.ports.a).toBe(portA)
         expect(store.ports.b).not.toBe(portB)
         expect(store.ports.b!.value).toBe(true)
         expect(Object.keys(store.ports)).toEqual(['a', 'b', 'c'])
 
-        store.setLoaded({mainDevice: null, ports: [makePort('c')], slaves: [], prefs: {}, panels: []})
+        store.setLoaded({mainDevice: null, ports: [makePort('c')], slaves: [], peripherals: [], prefs: {},
+            panels: []})
         expect(Object.keys(store.ports)).toEqual(['c'])
     })
 
     it('applies events', () => {
         const store = useDataStore()
-        store.setLoaded({mainDevice: null, ports: [makePort('a')], slaves: [], prefs: {}, panels: []})
+        store.setLoaded({mainDevice: null, ports: [makePort('a')], slaves: [], peripherals: [], prefs: {},
+            panels: []})
 
         store.applyEvent({type: 'value-change', params: {id: 'a', value: true}})
         expect(store.ports.a!.value).toBe(true)
@@ -63,6 +66,20 @@ describe('data store', () => {
         expect(store.slaves).toEqual({})
     })
 
+    it('applies peripheral events and answers', () => {
+        const store = useDataStore()
+        const peripheral = {id: 'p', name: 'p', display_name: '', driver: 'a.B', params: {}, force_enabled: null,
+            enabled: true, online: true, static: false}
+        store.applyEvent({type: 'peripheral-add', params: peripheral})
+        expect(store.peripherals.p).toEqual(peripheral)
+        store.applyEvent({type: 'peripheral-update', params: {...peripheral, online: false}})
+        expect(store.peripherals.p!.online).toBe(false)
+        store.setPeripheral({...peripheral, id: 'q', name: 'q'}, 'p')
+        expect(Object.keys(store.peripherals)).toEqual(['q'])
+        store.applyEvent({type: 'peripheral-remove', params: {id: 'q'}})
+        expect(store.peripherals).toEqual({})
+    })
+
     describe('prefs', () => {
         beforeEach(() => vi.useFakeTimers())
         afterEach(() => {
@@ -73,7 +90,7 @@ describe('data store', () => {
         it('reads and sets nested prefs, keeping the others, and saves after a second', () => {
             const store = useDataStore()
             const prefs = {ports: {filter_type: 'all'}, dashboard: {x: 1}}
-            store.setLoaded({mainDevice: null, ports: [], slaves: [], prefs, panels: []})
+            store.setLoaded({mainDevice: null, ports: [], slaves: [], peripherals: [], prefs, panels: []})
             expect(store.getPref(['ports', 'filter_type'])).toBe('all')
             expect(store.getPref(['nope', 'deeper'])).toBeUndefined()
 

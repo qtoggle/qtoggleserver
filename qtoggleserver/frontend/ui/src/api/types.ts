@@ -49,6 +49,21 @@ export interface SlaveDevice {
     [field: string]: unknown
 }
 
+export interface Peripheral {
+    /** The name, or one made from the driver and params when there is no name. */
+    id: string
+    name: string | null
+    display_name: string
+    driver: string
+    params: Record<string, unknown>
+    /** `true` and `false` force the state; `null` follows the ports. */
+    force_enabled: boolean | null
+    enabled: boolean
+    online: boolean
+    /** Defined in the server configuration: cannot be changed or removed. */
+    static: boolean
+}
+
 export interface FirmwareInfo {
     version: string
     latest_version?: string
@@ -112,4 +127,6 @@ export type ServerEvent =
     | {type: 'full-update', params: Record<string, never>}
     | {type: 'slave-device-add' | 'slave-device-update', params: SlaveDevice}
     | {type: 'slave-device-remove', params: {name: string}}
+    | {type: 'peripheral-add' | 'peripheral-update', params: Peripheral}
+    | {type: 'peripheral-remove', params: {id: string}}
     | {type: 'dashboard-update', params: {panels: DashboardNode[]}, session_id?: string}

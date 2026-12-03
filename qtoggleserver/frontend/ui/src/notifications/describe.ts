@@ -1,4 +1,5 @@
-import type {Port, ServerEvent, SlaveDevice} from '@/api/types'
+import type {Peripheral, Port, ServerEvent, SlaveDevice} from '@/api/types'
+import {peripheralLabel} from '@/peripherals/peripherals'
 import {isExpectedEvent} from '@/sync/expected'
 import {strings} from '@/strings'
 import {deepEqual} from '@/utils/deep-equal'
@@ -12,6 +13,7 @@ export interface EventMessage {
 /** Changes to these alone are not worth telling the user about, as in the old UI. */
 const IGNORED_PORT_ATTRS = new Set(['value'])
 const IGNORED_DEVICE_ATTRS = new Set(['uptime', 'date', 'battery_level'])
+const PERIPHERAL_STATE_FIELDS = new Set(['enabled', 'online'])
 const IGNORED_SLAVE_FIELDS = new Set(['last_seen', 'attrs'])
 
 const E = strings.events
@@ -60,7 +62,8 @@ class PortGroups {
  * only the last message of a batch, every distinct message is returned.
  */
 export function describeEvents(
-    events: ServerEvent[], ports: Record<string, Port>, slaves: Record<string, SlaveDevice>
+    events: ServerEvent[], ports: Record<string, Port>, slaves: Record<string, SlaveDevice>,
+    peripherals: Record<string, Peripheral> = {}
 ): EventMessage[] {
     // Changes this session made itself are not news to the user.
     const relevant = events.filter(e => !(isExpectedEvent(e) &&
@@ -130,6 +133,35 @@ export function describeEvents(
                 const device = slaves[event.params.name]
                 if (device) {
                     add(E.deviceRemoved, 'info', {device: device.attrs.display_name || device.name})
+                }
+                break
+            }
+            case 'peripheral-add':
+                add(E.peripheralAdded, 'info', {peripheral: peripheralLabel(event.params)})
+                break
+            case 'peripheral-remove': {
+                const peripheral = peripherals[event.params.id]
+                const label = peripheral ? peripheralLabel(peripheral) : event.params.id
+                add(E.peripheralRemoved, 'info', {peripheral: label})
+                break
+            }
+            case 'peripheral-update': {
+                const peripheral = peripherals[event.params.id]
+                const label = peripheralLabel(event.params)
+                if (!peripheral || changedBesides(peripheral, event.params, PERIPHERAL_STATE_FIELDS)) {
+                    add(E.peripheralUpdated, 'info', {peripheral: label})
+                }
+                else if (!peripheral.enabled && event.params.enabled) {
+                    add(E.peripheralEnabled, 'info', {peripheral: label})
+                }
+                else if (peripheral.enabled && !event.params.enabled) {
+                    add(E.peripheralDisabled, 'info', {peripheral: label})
+                }
+                else if (!peripheral.online && event.params.online) {
+                    add(E.peripheralOnline, 'info', {peripheral: label})
+                }
+                else if (peripheral.online && !event.params.online) {
+                    add(E.peripheralOffline, 'warning', {peripheral: label})
                 }
                 break
             }

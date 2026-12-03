@@ -1,7 +1,8 @@
 import {apiCall, DEFAULT_TIMEOUT} from './client'
 import type {Method} from './client'
 import type {
-    BackupEndpointInfo, DashboardNode, DeviceAttrs, FirmwareInfo, Port, PortValue, Prefs, ServerEvent, SlaveDevice
+    BackupEndpointInfo, DashboardNode, DeviceAttrs, FirmwareInfo, Peripheral, Port, PortValue, Prefs, ServerEvent,
+    SlaveDevice
 } from './types'
 import {roundPortValue} from './values'
 
@@ -90,6 +91,24 @@ export function patchDiscoveredDevice(name: string, attrs: Record<string, unknow
     return apiCall({
         method: 'PATCH', path: `/discovered/${encodeURIComponent(name)}`, body: {attrs}, timeout: LONG_TIMEOUT
     })
+}
+
+export function getPeripherals(): Promise<Peripheral[]> {
+    return apiCall({path: '/peripherals'})
+}
+
+/** Add a peripheral; the answer is the new one, and the server announces it with a `peripheral-add` event. */
+export function postPeripheral(body: Record<string, unknown>): Promise<Peripheral> {
+    return apiCall({method: 'POST', path: '/peripherals', body, timeout: LONG_TIMEOUT})
+}
+
+/** Change a peripheral, which the server may rebuild under a new id; the answer is the result. */
+export function patchPeripheral(id: string, body: Record<string, unknown>): Promise<Peripheral> {
+    return apiCall({method: 'PATCH', path: `/peripherals/${encodeURIComponent(id)}`, body, timeout: LONG_TIMEOUT})
+}
+
+export function deletePeripheral(id: string): Promise<void> {
+    return apiCall({method: 'DELETE', path: `/peripherals/${encodeURIComponent(id)}`, timeout: LONG_TIMEOUT})
 }
 
 export function getPrefs(): Promise<Prefs> {
