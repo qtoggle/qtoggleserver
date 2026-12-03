@@ -7,6 +7,7 @@ import type {HistorySample} from '@/api/endpoints'
 import ResponsivePopover from '@/components/ResponsivePopover.vue'
 import SegmentedControl from '@/components/SegmentedControl.vue'
 import UPlotChart from '@/components/dashboard/UPlotChart.vue'
+import PortChips from '@/components/ports/PortChips.vue'
 import StatusDot from '@/components/ports/StatusDot.vue'
 import {config} from '@/config'
 import {chartAxis, cssColor, cssColorAlpha} from '@/dashboard/chart-colors'
@@ -330,6 +331,12 @@ function onPointerUp(event: PointerEvent): void {
         <template v-if="port">
             <h1 class="flex items-center gap-2 text-xl font-semibold" data-testid="port-title">
                 <StatusDot :status="portStatus(port, slave)" />
+                <PortChips
+                    :type="port.type"
+                    :writable="!!port.writable"
+                    :virtual="!!port.virtual"
+                    size="md"
+                />
                 <span class="min-w-0 truncate">{{ title }}</span>
             </h1>
             <p v-if="!config.history_enabled" class="py-16 text-center text-muted" data-testid="no-history">
