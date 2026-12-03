@@ -11,13 +11,17 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AddDeviceForm: typeof import('./src/components/devices/AddDeviceForm.vue')['default']
     AddPortForm: typeof import('./src/components/ports/AddPortForm.vue')['default']
     AppLayout: typeof import('./src/components/AppLayout.vue')['default']
     AttrdefField: typeof import('./src/components/attrdefs/AttrdefField.vue')['default']
     AttrdefForm: typeof import('./src/components/attrdefs/AttrdefForm.vue')['default']
     ConfirmButton: typeof import('./src/components/ConfirmButton.vue')['default']
+    DeviceForm: typeof import('./src/components/devices/DeviceForm.vue')['default']
     DeviceList: typeof import('./src/components/ports/DeviceList.vue')['default']
+    DeviceTable: typeof import('./src/components/devices/DeviceTable.vue')['default']
     GroupList: typeof import('./src/components/dashboard/GroupList.vue')['default']
+    LeaveModal: typeof import('./src/components/LeaveModal.vue')['default']
     LogoutButton: typeof import('./src/components/LogoutButton.vue')['default']
     NodeForm: typeof import('./src/components/dashboard/NodeForm.vue')['default']
     PanelSettings: typeof import('./src/components/dashboard/PanelSettings.vue')['default']

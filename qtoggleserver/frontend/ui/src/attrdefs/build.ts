@@ -74,6 +74,7 @@ export function sliderTicks(def: Attrdef): TickMark[] {
 
 export function fieldKind(def: Attrdef): FieldKind {
     switch (def.widget) {
+        case 'text':
         case 'textarea':
         case 'password':
         case 'slider':

@@ -5,6 +5,8 @@ import {AccessLevel} from '@/api/access'
 import {config, uiBase} from '@/config'
 import ComingSoonPage from '@/pages/ComingSoonPage.vue'
 import DashboardPage from '@/pages/DashboardPage.vue'
+import DevicePage from '@/pages/DevicePage.vue'
+import DevicesPage from '@/pages/DevicesPage.vue'
 import LoginPage from '@/pages/LoginPage.vue'
 import NotFoundPage from '@/pages/NotFoundPage.vue'
 import PortHistoryPage from '@/pages/PortHistoryPage.vue'
@@ -18,7 +20,9 @@ import {strings} from '@/strings'
 import {checkAccess} from './access'
 
 /** Sections that have a page so far; the others show a placeholder. */
-const PAGES: Record<string, Component> = {home: DashboardPage, ports: PortsPage, settings: SettingsPage}
+const PAGES: Record<string, Component> = {
+    home: DashboardPage, ports: PortsPage, devices: DevicesPage, settings: SettingsPage
+}
 
 export const router = createRouter({
     history: createWebHistory(uiBase),
@@ -48,6 +52,12 @@ export const router = createRouter({
             path: '/ports/:device/:port/history', name: 'ports-port-history', component: PortHistoryPage,
             meta: {title: strings.sections.ports, minLevel: AccessLevel.Admin}
         },
+        ...(config.slaves_enabled
+            ? [{
+                    path: '/devices/:device', name: 'devices-device', component: DevicePage,
+                    meta: {title: strings.sections.devices, minLevel: AccessLevel.Admin}
+                }]
+            : []),
         {path: '/:path(.*)*', name: 'not-found', component: NotFoundPage}
     ]
 })

@@ -15,6 +15,8 @@ const props = defineProps<{
     attrs: Record<string, unknown>
     /** Names of attributes that wait for the device to come back online. */
     provisioning?: string[]
+    /** Attributes that change all the time, so an edited one does not warn about it. */
+    noUpdated?: string[]
     /** Changes when time dependent values, such as "5 s ago", need to be worked out again. */
     clock?: number
 }>()
@@ -51,7 +53,7 @@ function sync(): void {
         else if (deepEqual(values[name], ui)) {
             delete updatedWarnings.value[name]
         }
-        else {
+        else if (!props.noUpdated?.includes(name)) {
             updatedWarnings.value[name] = strings.attrdefs.updatedMeanwhile
         }
     }

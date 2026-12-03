@@ -1,0 +1,404 @@
+import {strings} from '@/strings'
+import {netmaskFromLen, netmaskToLen} from '@/utils/network'
+
+import {combineAttrdefs, orderedAttrdefs} from './build'
+import {TIMEZONES} from './timezones'
+import type {Attrdef, Attrdefs, OrderedAttrdef} from './types'
+
+const d = strings.attrdefs.device
+
+const IP_ADDRESS_PATTERN = /^([0-9]{1,3}\.){3}[0-9]{1,3}$/
+const BSSID_PATTERN = /^[a-fA-F0-9]{2}(:[a-fA-F0-9]{2}){5}$/
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/
+
+/** Attributes that change often and don't normally come with events; a change to them is not news. */
+export const NO_EVENT_DEVICE_ATTRS = ['uptime', 'date']
+
+/** What a set password shows as; the real one is never sent. */
+export const PASSWORD_MASK = '*****'
+
+const pad = (n: number): string => String(n).padStart(2, '0')
+
+function formatDate(seconds: number): string {
+    const date = new Date(seconds * 1000)
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
+        `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+}
+
+function passwordDef(
+    name: string, description: string, order: number, extra: Attrdef = {}
+): Attrdef {
+    return {
+        display_name: name,
+        description,
+        type: 'string',
+        max: 32,
+        modifiable: true,
+        standard: true,
+        showAnyway: true,
+        order,
+        widget: 'password',
+        maxLength: 32,
+        placeholder: d.unset,
+        checkWarning: value => value ? null : d.passwordDescription,
+        ...extra
+    }
+}
+
+/** The read-only text of a percentage or a temperature; the unit shows beside the label. */
+const asText = (value: unknown): unknown => value == null ? null : String(value)
+
+const WIFI_LEVELS = d.wifiSignal.levels
+
+function wifiSignalText(value: unknown): string | null {
+    if (typeof value !== 'number') {
+        return null
+    }
+    const level = Math.min(3, Math.max(0, value))
+
+    return `${WIFI_LEVELS[level]} (${level}/3)`
+}
+
+const STD_DEFS: Attrdefs = {
+    name: {
+        display_name: d.name.name,
+        description: d.name.description,
+        type: 'string',
+        max: 32,
+        required: true,
+        modifiable: true,
+        standard: true,
+        separator: true,
+        order: 100,
+        maxLength: 32,
+        pattern: /^[_a-zA-Z][_a-zA-Z0-9-]*$/
+    },
+    display_name: {
+        display_name: d.displayName.name,
+        description: d.displayName.description,
+        type: 'string',
+        max: 64,
+        modifiable: true,
+        standard: true,
+        order: 110
+    },
+    version: {display_name: d.version.name, type: 'string', modifiable: false, standard: true, order: 120},
+    firmware_auto_update: {
+        display_name: d.firmwareAutoUpdate.name,
+        description: d.firmwareAutoUpdate.description,
+        type: 'boolean',
+        modifiable: true,
+        optional: true,
+        standard: true,
+        order: 121
+    },
+    api_version: {
+        display_name: d.apiVersion.name,
+        description: d.apiVersion.description,
+        type: 'string',
+        modifiable: false,
+        standard: true,
+        order: 130
+    },
+    vendor: {display_name: d.vendor.name, type: 'string', modifiable: false, standard: true, order: 140},
+    admin_password: passwordDef(d.adminPassword.name, d.adminPassword.description, 150, {separator: true}),
+    normal_password: passwordDef(d.normalPassword.name, d.normalPassword.description, 151, {optional: true}),
+    viewonly_password: passwordDef(d.viewonlyPassword.name, d.viewonlyPassword.description, 152, {optional: true}),
+    date: {
+        display_name: d.date.name,
+        description: d.date.description,
+        type: 'string',
+        modifiable: true,
+        optional: true,
+        standard: true,
+        separator: true,
+        order: 160,
+        pattern: DATE_PATTERN,
+        valueToUI: value => typeof value === 'number' ? formatDate(value) : null,
+        valueFromUI: value => Math.round(Date.parse(String(value)) / 1000)
+    },
+    timezone: {
+        display_name: d.timezone.name,
+        type: 'string',
+        choices: TIMEZONES.map(zone => ({display_name: zone, value: zone})),
+        modifiable: true,
+        optional: true,
+        standard: true,
+        separator: false,
+        order: 161
+    },
+    uptime: {
+        display_name: d.uptime.name,
+        description: d.uptime.description,
+        type: 'number',
+        unit: d.uptime.unit,
+        integer: true,
+        modifiable: false,
+        optional: true,
+        standard: true,
+        order: 162
+    },
+    wifi_ssid: {
+        display_name: d.wifiSsid.name,
+        description: d.wifiSsid.description,
+        separator: true,
+        type: 'string',
+        modifiable: true,
+        reconnect: true,
+        max: 32,
+        optional: true,
+        standard: true,
+        order: 170
+    },
+    wifi_key: {
+        display_name: d.wifiKey.name,
+        description: d.wifiKey.description,
+        type: 'string',
+        modifiable: true,
+        reconnect: true,
+        max: 64,
+        optional: true,
+        standard: true,
+        order: 171,
+        widget: 'password',
+        maxLength: 64
+    },
+    wifi_bssid: {
+        display_name: d.wifiBssid.name,
+        description: d.wifiBssid.description,
+        type: 'string',
+        modifiable: true,
+        reconnect: true,
+        optional: true,
+        standard: true,
+        order: 172,
+        placeholder: 'AA:BB:CC:DD:EE:FF',
+        pattern: BSSID_PATTERN
+    },
+    wifi_bssid_current: {
+        display_name: d.wifiBssidCurrent.name,
+        description: d.wifiBssidCurrent.description,
+        type: 'string',
+        modifiable: false,
+        optional: true,
+        standard: true,
+        order: 173
+    },
+    wifi_signal_strength: {
+        display_name: d.wifiSignal.name,
+        description: d.wifiSignal.description,
+        type: 'number',
+        modifiable: false,
+        optional: true,
+        standard: true,
+        order: 174,
+        valueToUI: wifiSignalText
+    },
+    ip_address: {
+        display_name: d.ipAddress.name,
+        description: d.ipAddress.description,
+        separator: true,
+        type: 'string',
+        modifiable: true,
+        reconnect: true,
+        optional: true,
+        standard: true,
+        order: 180,
+        placeholder: '192.168.1.2',
+        pattern: IP_ADDRESS_PATTERN
+    },
+    ip_netmask: {
+        display_name: d.ipNetmask.name,
+        description: d.ipNetmask.description,
+        type: 'number',
+        modifiable: true,
+        integer: true,
+        reconnect: true,
+        optional: true,
+        standard: true,
+        order: 181,
+        widget: 'text',
+        placeholder: '255.255.255.0',
+        pattern: IP_ADDRESS_PATTERN,
+        valueToUI: value => typeof value === 'number' && value ? netmaskFromLen(value) : '',
+        valueFromUI: value => value ? netmaskToLen(String(value)) : 0
+    },
+    ip_gateway: {
+        display_name: d.ipGateway.name,
+        description: d.ipGateway.description,
+        type: 'string',
+        modifiable: true,
+        reconnect: true,
+        optional: true,
+        standard: true,
+        order: 182,
+        placeholder: '192.168.1.1',
+        pattern: IP_ADDRESS_PATTERN
+    },
+    ip_dns: {
+        display_name: d.ipDns.name,
+        description: d.ipDns.description,
+        type: 'string',
+        modifiable: true,
+        reconnect: true,
+        optional: true,
+        standard: true,
+        order: 183,
+        placeholder: '192.168.1.1',
+        pattern: IP_ADDRESS_PATTERN
+    },
+    ip_address_current: {
+        display_name: d.ipAddressCurrent.name,
+        type: 'string',
+        modifiable: false,
+        optional: true,
+        standard: true,
+        order: 184
+    },
+    ip_netmask_current: {
+        display_name: d.ipNetmaskCurrent.name,
+        type: 'number',
+        modifiable: false,
+        optional: true,
+        standard: true,
+        order: 185,
+        widget: 'text',
+        valueToUI: value => typeof value === 'number' && value ? netmaskFromLen(value) : ''
+    },
+    ip_gateway_current: {
+        display_name: d.ipGatewayCurrent.name,
+        type: 'string',
+        modifiable: false,
+        optional: true,
+        standard: true,
+        order: 186
+    },
+    ip_dns_current: {
+        display_name: d.ipDnsCurrent.name,
+        type: 'string',
+        modifiable: false,
+        optional: true,
+        standard: true,
+        order: 187
+    },
+    cpu_usage: {
+        display_name: d.cpuUsage.name,
+        unit: '%',
+        type: 'number',
+        modifiable: false,
+        optional: true,
+        standard: true,
+        order: 190,
+        valueToUI: asText
+    },
+    mem_usage: {
+        display_name: d.memUsage.name,
+        unit: '%',
+        type: 'number',
+        modifiable: false,
+        optional: true,
+        standard: true,
+        order: 191,
+        valueToUI: asText
+    },
+    storage_usage: {
+        display_name: d.storageUsage.name,
+        unit: '%',
+        type: 'number',
+        modifiable: false,
+        optional: true,
+        standard: true,
+        order: 192,
+        valueToUI: asText
+    },
+    temperature: {
+        display_name: d.temperature.name,
+        unit: '°C',
+        type: 'number',
+        modifiable: false,
+        optional: true,
+        standard: true,
+        order: 193,
+        valueToUI: asText
+    },
+    battery_level: {
+        display_name: d.batteryLevel.name,
+        unit: '%',
+        type: 'number',
+        modifiable: false,
+        optional: true,
+        standard: true,
+        order: 194,
+        valueToUI: asText
+    },
+    low_battery: {
+        display_name: d.lowBattery.name,
+        type: 'boolean',
+        modifiable: false,
+        optional: true,
+        standard: true,
+        order: 195
+    },
+    flags: {
+        display_name: d.flags.name,
+        description: d.flags.description,
+        separator: true,
+        type: 'flags',
+        standard: true,
+        order: 200
+    },
+    config_name: {
+        display_name: d.configName.name,
+        description: d.configName.description,
+        type: 'string',
+        modifiable: true,
+        optional: true,
+        standard: true,
+        order: 210
+    },
+    virtual_ports: {
+        display_name: d.virtualPorts.name,
+        description: d.virtualPorts.description,
+        type: 'number',
+        integer: true,
+        modifiable: false,
+        optional: true,
+        standard: true,
+        order: 220
+    }
+}
+
+/** Standard definitions, all known, so own ones that the device adds come after them. */
+export const STD_DEVICE_ATTRDEFS: Attrdefs = Object.fromEntries(
+    Object.entries(STD_DEFS).map(([name, def]) => [name, {...def, known: true}])
+)
+
+/** Definitions of attributes that devices don't declare themselves but that are known. */
+export const ADDITIONAL_DEVICE_ATTRDEFS: Attrdefs = {}
+
+/** Passwords that are set show as a mask, so the real ones are never kept in the page. */
+export function preprocessDeviceAttrs(attrs: Record<string, unknown>): Record<string, unknown> {
+    const result: Record<string, unknown> = {}
+    for (const [name, value] of Object.entries(attrs)) {
+        result[name] = name.endsWith('_password') && value ? PASSWORD_MASK : value
+    }
+
+    return result
+}
+
+/** The definitions that apply to a device: standard and own combined, without those it does not have. */
+export function deviceAttrdefs(attrs: Record<string, unknown>): Attrdefs {
+    const own = attrs.definitions && typeof attrs.definitions === 'object' ? attrs.definitions as Attrdefs : {}
+    const defs = combineAttrdefs(STD_DEVICE_ATTRDEFS, combineAttrdefs(own, ADDITIONAL_DEVICE_ATTRDEFS))
+
+    return Object.fromEntries(Object.entries(defs).filter(([name, def]) => {
+        const showAnyway = typeof def.showAnyway === 'function' ? def.showAnyway(attrs, defs) : def.showAnyway
+
+        return def.common || showAnyway || name in attrs
+    }))
+}
+
+/** The definitions to show for a device, in display order. */
+export function buildDeviceAttrdefs(attrs: Record<string, unknown>): OrderedAttrdef[] {
+    return orderedAttrdefs(deviceAttrdefs(attrs))
+}

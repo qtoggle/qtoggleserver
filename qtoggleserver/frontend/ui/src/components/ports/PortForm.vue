@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import {useEventListener, useIntervalFn} from '@vueuse/core'
+import {useIntervalFn} from '@vueuse/core'
 import {computed, ref, watch} from 'vue'
-import {onBeforeRouteLeave, onBeforeRouteUpdate, useRouter} from 'vue-router'
+import {useRouter} from 'vue-router'
 
 import {deletePort, getPort, patchPort, patchPortValue} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
@@ -10,11 +10,13 @@ import {invalidFieldError} from '@/attrdefs/expressions'
 import {buildPortAttrdefs, provisioningNames, valueAttrdef} from '@/attrdefs/port'
 import AttrdefForm from '@/components/attrdefs/AttrdefForm.vue'
 import ConfirmButton from '@/components/ConfirmButton.vue'
+import LeaveModal from '@/components/LeaveModal.vue'
 import {config} from '@/config'
 import {localId} from '@/ports/ports'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {useLeaveGuard} from '@/utils/use-leave-guard'
 
 const props = defineProps<{port: Port, slave: SlaveDevice | null}>()
 const emit = defineEmits<{removing: [removing: boolean]}>()
@@ -134,30 +136,7 @@ async function remove(): Promise<void> {
     }
 }
 
-const leaveAnswer = ref<((leave: boolean) => void) | null>(null)
-
-function answerLeave(leave: boolean): void {
-    leaveAnswer.value?.(leave)
-    leaveAnswer.value = null
-}
-
-function askLeave(): boolean | Promise<boolean> {
-    if (!form.value?.dirty || leaving.value) {
-        return true
-    }
-
-    return new Promise((resolve) => {
-        leaveAnswer.value = resolve
-    })
-}
-
-onBeforeRouteLeave(askLeave)
-onBeforeRouteUpdate(askLeave)
-useEventListener(window, 'beforeunload', (event) => {
-    if (form.value?.dirty && !leaving.value) {
-        event.preventDefault()
-    }
-})
+const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
 </script>
 
 <template>
@@ -230,23 +209,6 @@ useEventListener(window, 'beforeunload', (event) => {
                 @click="apply"
             />
         </div>
-        <UModal
-            :open="!!leaveAnswer"
-            :title="strings.ports.form.leaveTitle"
-            :description="strings.ports.form.leaveQuestion"
-            @update:open="open => !open && answerLeave(false)"
-        >
-            <template #footer>
-                <div class="flex w-full justify-end gap-2">
-                    <UButton
-                        :label="strings.ports.form.stay"
-                        color="neutral"
-                        variant="ghost"
-                        @click="answerLeave(false)"
-                    />
-                    <UButton :label="strings.ports.form.leave" data-testid="leave-confirm" @click="answerLeave(true)" />
-                </div>
-            </template>
-        </UModal>
+        <LeaveModal :open="leaveGuard.pending()" @answer="leaveGuard.respond" />
     </div>
 </template>
