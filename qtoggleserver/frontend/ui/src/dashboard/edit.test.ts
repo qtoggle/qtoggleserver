@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 
 import type {DashboardNode, DashboardPanel} from '@/api/types'
 
-import {changeNode, changeWidget, dragRect, findPlace, fits, nameTaken, newWidgetId} from './edit'
+import {addNode, allPanels, changeNode, changeWidget, dragRect, findPlace, fits, nameTaken, newWidgetId} from './edit'
 
 const roots: DashboardNode[] = [
     {type: 'group', name: 'Home', children: [
@@ -23,9 +23,27 @@ describe('changeNode', () => {
 
 describe('nameTaken', () => {
     it('checks siblings only, by id, ignoring the node itself', () => {
-        expect(nameTaken(roots, ['home', 'kitchen'], 'living room')).toBe(true)
-        expect(nameTaken(roots, ['home', 'kitchen'], 'Kitchen')).toBe(false)
-        expect(nameTaken(roots, ['home', 'kitchen'], 'Garden')).toBe(false)
+        expect(nameTaken(roots, ['home'], 'living room', 'kitchen')).toBe(true)
+        expect(nameTaken(roots, ['home'], 'Kitchen', 'kitchen')).toBe(false)
+        expect(nameTaken(roots, ['home'], 'Kitchen')).toBe(true)
+        expect(nameTaken(roots, ['home'], 'Garden')).toBe(false)
+        expect(nameTaken(roots, [], 'garden')).toBe(true)
+    })
+})
+
+describe('addNode and allPanels', () => {
+    it('adds at the top or into a group', () => {
+        const panel = {type: 'panel', name: 'New'} as const
+        expect(addNode(roots, [], panel).at(-1)).toBe(panel)
+        expect(addNode(roots, ['home'], panel)[0]).toMatchObject({children: [{}, {}, {name: 'New'}]})
+    })
+
+    it('lists every panel with its path and names', () => {
+        expect(allPanels(roots)).toEqual([
+            {path: ['home', 'living-room'], names: ['Home', 'Living Room']},
+            {path: ['home', 'kitchen'], names: ['Home', 'Kitchen']},
+            {path: ['garden'], names: ['Garden']}
+        ])
     })
 })
 

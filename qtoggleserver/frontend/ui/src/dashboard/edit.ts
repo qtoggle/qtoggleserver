@@ -27,15 +27,33 @@ export function changeNode(
     })
 }
 
-/** Whether another node next to the one at `path` already uses `name`, compared by id as paths are. */
-export function nameTaken(roots: DashboardNode[], path: string[], name: string): boolean {
+/** Whether a node in the group at `parent` (ids) other than `own` already uses `name`, compared by id as paths are. */
+export function nameTaken(roots: DashboardNode[], parent: string[], name: string, own?: string): boolean {
     let siblings = roots
-    for (const id of path.slice(0, -1)) {
+    for (const id of parent) {
         const group = siblings.find(n => nameToId(n.name) === id)
         siblings = group?.type === 'group' ? group.children ?? [] : []
     }
-    const own = path.at(-1)
     return siblings.some(n => nameToId(n.name) !== own && nameToId(n.name) === nameToId(name))
+}
+
+/** A copy of the tree with `node` added to the group at `parent`, or at the top when `parent` is empty. */
+export function addNode(roots: DashboardNode[], parent: string[], node: DashboardNode): DashboardNode[] {
+    if (!parent.length) {
+        return [...roots, node]
+    }
+    return changeNode(roots, parent, g => g.type === 'group' ? {...g, children: [...g.children ?? [], node]} : g)
+}
+
+/** Every panel with its path (ids) and the names along it. */
+export function allPanels(roots: DashboardNode[]): {path: string[], names: string[]}[] {
+    return roots.flatMap((node) => {
+        const id = nameToId(node.name)
+        if (node.type === 'panel') {
+            return [{path: [id], names: [node.name]}]
+        }
+        return allPanels(node.children ?? []).map(p => ({path: [id, ...p.path], names: [node.name, ...p.names]}))
+    })
 }
 
 /** A copy of the panel with one widget replaced by `change`'s result, or removed when it gives null. */

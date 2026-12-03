@@ -3,10 +3,10 @@ import {useElementSize} from '@vueuse/core'
 import {computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch} from 'vue'
 
 import {APIError} from '@/api/errors'
-import type {DashboardPanel, DashboardWidget} from '@/api/types'
+import type {DashboardNode, DashboardPanel, DashboardWidget} from '@/api/types'
 import {isSmallScreen, mobileScreenMode} from '@/client-settings'
 import type {Rect} from '@/dashboard/edit'
-import {changeNode, changeWidget, dragRect, findPlace, fits, newWidgetId} from '@/dashboard/edit'
+import {allPanels, changeNode, changeWidget, dragRect, findPlace, fits, newWidgetId} from '@/dashboard/edit'
 import {CELL_SPACING, computeCellSize, DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH} from '@/dashboard/layout'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
@@ -14,6 +14,8 @@ import {debounce} from '@/utils/debounce'
 
 import '@/dashboard/widgets'
 import {findWidget, widgetSize} from '@/dashboard/widgets/registry'
+
+import ConfirmButton from '@/components/ConfirmButton.vue'
 
 import WidgetConfig from './WidgetConfig.vue'
 import WidgetHost from './WidgetHost.vue'
@@ -95,8 +97,12 @@ function move(event: PointerEvent): void {
 }
 
 async function save(panel: DashboardPanel): Promise<void> {
+    await saveTree(changeNode(data.panels, props.path, () => panel))
+}
+
+async function saveTree(roots: DashboardNode[]): Promise<void> {
     try {
-        await data.savePanels(changeNode(data.panels, props.path, () => panel))
+        await data.savePanels(roots)
     }
     catch (e) {
         const message = e instanceof APIError ? e.pretty : String(e)
@@ -231,6 +237,22 @@ function duplicate(): void {
     void place(panel, {...JSON.parse(JSON.stringify(current)) as DashboardWidget, id: newWidgetId(data.panels)})
 }
 
+// Other panels, by their names along the path, as the old UI's panel picker showed them.
+const moveTargets = computed(() => allPanels(data.panels)
+    .filter(p => p.path.join('/') !== props.path.join('/'))
+    .map(p => ({value: p.path.join('/'), label: p.names.join(' ▸ ')}))
+    .sort((a, b) => a.label.localeCompare(b.label)))
+
+/** Moves the configured widget to the first free spot of another panel, keeping its id. */
+function moveTo(target: string): void {
+    const source = draft.value!
+    saveDraft.cancel()
+    draft.value = null
+    const widget = {...props.panel.widgets?.find(w => w.id === source.id) ?? source, ...configOf(source)}
+    const roots = changeNode(data.panels, props.path, () => changeWidget(props.panel, source.id, () => null))
+    void saveTree(changeNode(roots, target.split('/'), p => p.type === 'panel' ? withPlaced(p, widget) : p))
+}
+
 defineExpose({add})
 </script>
 
@@ -268,30 +290,18 @@ defineExpose({add})
                     data-testid="widget-edit"
                     @pointerdown="begin($event, widget, 'move')"
                 >
-                    <UPopover>
-                        <UButton
-                            icon="i-lucide-trash-2"
-                            color="error"
-                            variant="soft"
-                            size="xs"
-                            class="absolute top-1 right-1"
-                            :aria-label="strings.dashboard.remove"
-                            data-testid="widget-remove"
-                            @pointerdown.stop
-                        />
-                        <template #content>
-                            <div class="flex items-center gap-2 p-2 text-sm">
-                                {{ strings.dashboard.removeWidget }}
-                                <UButton
-                                    color="error"
-                                    size="xs"
-                                    :label="strings.dashboard.remove"
-                                    data-testid="widget-remove-confirm"
-                                    @click="remove(widget)"
-                                />
-                            </div>
-                        </template>
-                    </UPopover>
+                    <ConfirmButton
+                        :question="strings.dashboard.removeWidget"
+                        :action="strings.dashboard.remove"
+                        variant="soft"
+                        size="xs"
+                        class="absolute top-1 right-1"
+                        :aria-label="strings.dashboard.remove"
+                        data-testid="widget-remove"
+                        confirm-testid="widget-remove-confirm"
+                        @pointerdown.stop
+                        @confirm="remove(widget)"
+                    />
                     <div
                         v-if="!fixedSize(widget)"
                         class="absolute right-0 bottom-0 size-5 cursor-se-resize touch-none rounded-tl-md bg-primary/60"
@@ -314,8 +324,10 @@ defineExpose({add})
                     v-if="draft"
                     :key="draft.id"
                     v-model="draft"
+                    :move-targets="moveTargets"
                     @done="closeConfig"
                     @duplicate="duplicate"
+                    @move="moveTo"
                     @remove="remove(draft)"
                 />
             </template>
