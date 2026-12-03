@@ -1,3 +1,5 @@
+import type {MeterKind} from '@/devices/stats'
+
 export type AttrType = 'boolean' | 'number' | 'string' | 'flags'
 
 export interface AttrChoice {
@@ -40,6 +42,8 @@ export interface Attrdef {
     widget?: 'text' | 'textarea' | 'password' | 'slider' | 'buttons'
     /** The values a slider steps through; without it, they come from `min`, `max` and `step`. */
     ticks?: TickMark[]
+    /** Shows a read-only number as a meter, a dot or a signal glyph, depending on the value. */
+    meter?: MeterKind
     pattern?: RegExp
     placeholder?: string
     /** Changing the attribute makes the device reconnect, so the user must confirm it. */

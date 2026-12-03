@@ -234,7 +234,6 @@ onUnmounted(() => stopWaiting?.())
                     </td>
                     <td class="min-w-0 px-3 py-3">
                         <div class="flex items-center gap-2">
-                            <PortChips :type="item.type" />
                             <div class="min-w-0">
                                 <RouterLink
                                     :to="portPath(item)"
@@ -258,7 +257,7 @@ onUnmounted(() => stopWaiting?.())
                     </td>
                     <td class="px-3 py-3">
                         <span class="flex gap-1">
-                            <PortChips :writable="item.writable" :virtual="item.virtual" />
+                            <PortChips :type="item.type" :writable="item.writable" :virtual="item.virtual" />
                         </span>
                     </td>
                 </tr>
@@ -275,7 +274,6 @@ onUnmounted(() => stopWaiting?.())
                 :data-port="item.id"
             >
                 <StatusDot :status="item.status" />
-                <PortChips :type="item.type" />
                 <span class="flex min-w-0 flex-1 flex-col">
                     <span class="truncate font-normal">{{ item.label }}</span>
                     <span v-if="item.subLabel" class="truncate text-xs text-muted">{{ item.subLabel }}</span>
@@ -284,7 +282,7 @@ onUnmounted(() => stopWaiting?.())
                     {{ item.valueText }}
                 </span>
                 <span class="flex shrink-0 gap-1">
-                    <PortChips :writable="item.writable" :virtual="item.virtual" />
+                    <PortChips :type="item.type" :writable="item.writable" :virtual="item.virtual" />
                 </span>
             </RouterLink>
         </nav>

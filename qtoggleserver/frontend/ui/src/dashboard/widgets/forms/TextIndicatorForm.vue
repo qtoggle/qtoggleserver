@@ -92,7 +92,7 @@ function newRow(): CustomValue {
         </div>
     </template>
     <template v-else>
-        <UCheckbox
+        <USwitch
             v-if="showUnit"
             v-model="displayUnit"
             :label="strings.widgets.textIndicator.displayUnit"
@@ -123,7 +123,7 @@ function newRow(): CustomValue {
                 :step="1"
             />
         </UFormField>
-        <UCheckbox
+        <USwitch
             v-if="!customValues"
             v-model="customText"
             :label="strings.widgets.textIndicator.customText"
@@ -135,7 +135,7 @@ function newRow(): CustomValue {
         >
             <UInput v-model="text" class="w-full" />
         </UFormField>
-        <UCheckbox
+        <USwitch
             v-model="customValues"
             :label="strings.widgets.textIndicator.customValues"
             data-testid="custom-values"

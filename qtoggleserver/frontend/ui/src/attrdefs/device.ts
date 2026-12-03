@@ -47,20 +47,6 @@ function passwordDef(
     }
 }
 
-/** The read-only text of a percentage or a temperature; the unit shows beside the label. */
-const asText = (value: unknown): unknown => value == null ? null : String(value)
-
-const WIFI_LEVELS = d.wifiSignal.levels
-
-function wifiSignalText(value: unknown): string | null {
-    if (typeof value !== 'number') {
-        return null
-    }
-    const level = Math.min(3, Math.max(0, value))
-
-    return `${WIFI_LEVELS[level]} (${level}/3)`
-}
-
 const STD_DEFS: Attrdefs = {
     name: {
         section: 'general',
@@ -216,7 +202,7 @@ const STD_DEFS: Attrdefs = {
         optional: true,
         standard: true,
         order: 174,
-        valueToUI: wifiSignalText
+        meter: 'wifi'
     },
     ip_address: {
         section: 'network',
@@ -321,7 +307,7 @@ const STD_DEFS: Attrdefs = {
         optional: true,
         standard: true,
         order: 190,
-        valueToUI: asText
+        meter: 'usage'
     },
     mem_usage: {
         section: 'system',
@@ -332,7 +318,7 @@ const STD_DEFS: Attrdefs = {
         optional: true,
         standard: true,
         order: 191,
-        valueToUI: asText
+        meter: 'usage'
     },
     storage_usage: {
         section: 'system',
@@ -343,7 +329,7 @@ const STD_DEFS: Attrdefs = {
         optional: true,
         standard: true,
         order: 192,
-        valueToUI: asText
+        meter: 'usage'
     },
     temperature: {
         section: 'system',
@@ -354,7 +340,7 @@ const STD_DEFS: Attrdefs = {
         optional: true,
         standard: true,
         order: 193,
-        valueToUI: asText
+        meter: 'temperature'
     },
     battery_level: {
         section: 'system',
@@ -365,7 +351,7 @@ const STD_DEFS: Attrdefs = {
         optional: true,
         standard: true,
         order: 194,
-        valueToUI: asText
+        meter: 'battery'
     },
     low_battery: {
         section: 'system',

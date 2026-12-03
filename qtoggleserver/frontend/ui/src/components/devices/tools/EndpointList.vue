@@ -20,7 +20,7 @@ const selected = defineModel<Record<string, boolean>>({required: true})
             :data-status="states[endpointName(e.path)]?.status ?? 'pending'"
         >
             <div class="flex items-center gap-2">
-                <UCheckbox
+                <USwitch
                     v-model="selected[endpointName(e.path)]"
                     :label="e.displayName"
                     :disabled="disabled"

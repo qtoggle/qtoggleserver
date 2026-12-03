@@ -4,6 +4,10 @@ import {computed} from 'vue'
 import {attrLabel, choiceItems, fieldKind, sliderTicks} from '@/attrdefs/build'
 import type {Attrdef} from '@/attrdefs/types'
 import OptionalNumberField from '@/dashboard/widgets/forms/OptionalNumberField.vue'
+import type {DotTone, Tone} from '@/devices/stats'
+import {
+    batteryTone, clampPercent, temperatureDot, temperatureText, usageTone, wifiLevel, wifiText
+} from '@/devices/stats'
 import {strings} from '@/strings'
 
 import SegmentedControl from '@/components/SegmentedControl.vue'
@@ -49,6 +53,34 @@ const boolModel = computed({
     get: () => !!model.value,
     set: (value: boolean) => {
         model.value = value
+    }
+})
+
+// Full class names, so Tailwind can find them.
+const BAR: Record<Tone, string> = {primary: 'bg-primary', warning: 'bg-warning', error: 'bg-error'}
+const DOT: Record<DotTone, string> = {info: 'bg-info', success: 'bg-success', warning: 'bg-warning', error: 'bg-error'}
+const BAR_HEIGHTS = ['h-1', 'h-1.5', 'h-2.5', 'h-3.5']
+const WIFI_TONES: Tone[] = ['error', 'warning', 'primary', 'primary']
+
+/** The meter of a read-only status number, or null when the device gives no number. */
+const meter = computed(() => {
+    const value = model.value
+    if (kind.value !== 'meter' || typeof value !== 'number' || !Number.isFinite(value)) {
+        return null
+    }
+    const percent = clampPercent(value)
+    switch (props.def.meter) {
+        case 'usage':
+            return {text: `${Math.round(value)} %`, percent, tone: usageTone(percent)}
+        case 'battery':
+            return {text: `${Math.round(value)} %`, percent, tone: batteryTone(percent)}
+        case 'temperature':
+            return {text: `${temperatureText(value)} °C`, dot: temperatureDot(value)}
+        default: {
+            const level = wifiLevel(value)
+
+            return {text: wifiText(value), bars: level + 1, tone: WIFI_TONES[level]}
+        }
     }
 })
 const flags = computed(() => (Array.isArray(model.value) ? model.value.map(String) : []))
@@ -105,7 +137,7 @@ const staticText = computed(() => {
     <UFormField
         :label="label ?? attrLabel(name, def)"
         :description="def.description"
-        :hint="def.unit"
+        :hint="kind === 'meter' ? undefined : def.unit"
         :error="error || undefined"
         :required="def.required && !readonly"
         :orientation="compact ? 'horizontal' : 'vertical'"
@@ -121,6 +153,34 @@ const staticText = computed(() => {
                 variant="subtle"
             />
             <span v-if="!flags.length" class="text-sm text-muted">{{ strings.attrdefs.none }}</span>
+        </div>
+        <div v-else-if="readonly && meter" class="flex items-center justify-end gap-2 text-sm" data-static>
+            <span
+                v-if="meter.percent != null"
+                class="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-accented"
+                data-testid="meter-bar"
+            >
+                <span
+                    class="block h-full rounded-full transition-[width]"
+                    :class="BAR[meter.tone!]"
+                    :style="{width: `${meter.percent}%`}"
+                />
+            </span>
+            <span
+                v-if="meter.dot"
+                class="size-2 shrink-0 rounded-full"
+                :class="DOT[meter.dot]"
+                data-testid="meter-dot"
+            />
+            <span v-if="meter.bars" class="flex shrink-0 items-end gap-px" data-testid="meter-bars">
+                <span
+                    v-for="n in 4"
+                    :key="n"
+                    class="w-[3px] rounded-[1px]"
+                    :class="[BAR_HEIGHTS[n - 1], n <= meter.bars ? BAR[meter.tone!] : 'bg-accented']"
+                />
+            </span>
+            <span class="tabular-nums" data-testid="meter-text">{{ meter.text }}</span>
         </div>
         <p v-else-if="readonly" class="whitespace-pre-wrap wrap-break-word text-sm" data-static>
             {{ staticText }}
