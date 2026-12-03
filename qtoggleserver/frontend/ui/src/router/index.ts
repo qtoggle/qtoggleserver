@@ -1,11 +1,13 @@
 import type {Component} from 'vue'
 import {createRouter, createWebHistory} from 'vue-router'
 
+import {AccessLevel} from '@/api/access'
 import {config, uiBase} from '@/config'
 import ComingSoonPage from '@/pages/ComingSoonPage.vue'
 import DashboardPage from '@/pages/DashboardPage.vue'
 import LoginPage from '@/pages/LoginPage.vue'
 import NotFoundPage from '@/pages/NotFoundPage.vue'
+import PortsPage from '@/pages/PortsPage.vue'
 import SettingsPage from '@/pages/SettingsPage.vue'
 import {SECTIONS} from '@/sections'
 import {useSessionStore} from '@/stores/session'
@@ -14,7 +16,7 @@ import {strings} from '@/strings'
 import {checkAccess} from './access'
 
 /** Sections that have a page so far; the others show a placeholder. */
-const PAGES: Record<string, Component> = {home: DashboardPage, settings: SettingsPage}
+const PAGES: Record<string, Component> = {home: DashboardPage, ports: PortsPage, settings: SettingsPage}
 
 export const router = createRouter({
     history: createWebHistory(uiBase),
@@ -31,6 +33,15 @@ export const router = createRouter({
         {
             path: '/dashboard/:path+', name: 'dashboard-path', component: DashboardPage,
             meta: {title: strings.sections.dashboard}
+        },
+        {
+            path: '/ports/:device', name: 'ports-device', component: PortsPage,
+            meta: {title: strings.sections.ports, minLevel: AccessLevel.Admin}
+        },
+        {
+            // The port form comes later.
+            path: '/ports/:device/:port', name: 'ports-port', component: ComingSoonPage,
+            meta: {title: strings.sections.ports, minLevel: AccessLevel.Admin}
         },
         {path: '/:path(.*)*', name: 'not-found', component: NotFoundPage}
     ]

@@ -9,6 +9,11 @@ export function getPorts(): Promise<Port[]> {
     return apiCall({path: '/ports'})
 }
 
+/** Add a virtual port, on a slave device when `slave` is given. The server announces it with a `port-add` event. */
+export function postPort(body: Record<string, unknown>, slave: string | null): Promise<void> {
+    return apiCall({method: 'POST', path: '/ports', body, slave})
+}
+
 export function getSlaveDevices(): Promise<SlaveDevice[]> {
     return apiCall({path: '/devices'})
 }
