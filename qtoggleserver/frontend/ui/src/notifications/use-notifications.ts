@@ -19,7 +19,7 @@ export function useEventToasts(): void {
     const route = useRoute()
 
     const unsubscribe = subscribeBeforeApply((events) => {
-        for (const message of describeEvents(events, data.ports, data.slaves)) {
+        for (const message of describeEvents(events, data.ports, data.slaves, data.peripherals)) {
             toast.add({title: message.text, color: message.type})
         }
 

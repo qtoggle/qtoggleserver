@@ -42,7 +42,8 @@ function setup(requestTimeout?: number): WidgetContext {
 describe('useWidget', () => {
     beforeEach(() => {
         setActivePinia(createPinia())
-        useDataStore().setLoaded({mainDevice: null, ports: [port('a')], slaves: [], prefs: {}, panels: []})
+        useDataStore().setLoaded({mainDevice: null, ports: [port('a')], slaves: [], peripherals: [], prefs: {},
+            panels: []})
         useSessionStore().accessLevel = AccessLevel.Normal
         useConnectionStore().setStatus('connected')
     })

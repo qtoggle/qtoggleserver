@@ -763,6 +763,42 @@ export const strings = {
             day: '1 day'
         }
     },
+    peripherals: {
+        search: 'Search peripherals...',
+        add: 'Add peripheral',
+        none: 'No peripherals yet.',
+        noMatches: 'No peripherals match.',
+        columns: {peripheral: 'Peripheral', driver: 'Driver'},
+        statuses: {
+            online: 'Online',
+            offline: 'Offline',
+            disabled: 'Disabled'
+        },
+        form: {
+            id: 'ID',
+            name: 'Name',
+            namePlaceholder: 'my_peripheral',
+            nameInvalid: 'Only letters, digits, underscores and dots are permitted.',
+            nameReserved: 'This name is reserved for the ports of device "%(device)s".',
+            displayName: 'Display name',
+            driver: 'Driver',
+            driverPlaceholder: 'qtoggleserver.mypackage.MyPeripheral',
+            params: 'Parameters',
+            paramsDescription: 'A JSON object with the driver\'s settings.',
+            paramsInvalid: 'Enter a valid JSON',
+            paramsNotObject: 'Enter a JSON object, such as {"key": "value"}.',
+            forceEnabled: 'Force enabled',
+            forceEnabledDescription: 'Override the automatic enabled state. Auto follows the ports.',
+            forceEnabledChoices: {disabled: 'Disabled', auto: 'Auto', enabled: 'Enabled'},
+            static: 'This peripheral is defined in the server configuration, so it cannot be changed or removed.',
+            remove: 'Remove',
+            removeQuestion: 'Remove this peripheral?',
+            apply: 'Apply',
+            close: 'Close',
+            cancel: 'Cancel',
+            add: 'Add'
+        }
+    },
     leave: {
         title: 'Unapplied changes',
         question: 'There are changes that have not been applied. Leave anyway?',
@@ -803,7 +839,14 @@ export const strings = {
         portAdded: 'Port %(port)s has been added.',
         portsAdded: '%(count)s ports have been added.',
         portRemoved: 'Port %(port)s has been removed.',
-        portsRemoved: '%(count)s ports have been removed.'
+        portsRemoved: '%(count)s ports have been removed.',
+        peripheralAdded: 'Peripheral %(peripheral)s has been added.',
+        peripheralUpdated: 'Peripheral %(peripheral)s has been updated.',
+        peripheralRemoved: 'Peripheral %(peripheral)s has been removed.',
+        peripheralEnabled: 'Peripheral %(peripheral)s has been enabled.',
+        peripheralDisabled: 'Peripheral %(peripheral)s has been disabled.',
+        peripheralOnline: 'Peripheral %(peripheral)s is now online.',
+        peripheralOffline: 'Peripheral %(peripheral)s is offline.'
     },
     reconnecting: 'Reconnecting...',
     status: {

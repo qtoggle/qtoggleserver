@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import type {Port, ServerEvent, SlaveDevice} from '@/api/types'
+import type {Peripheral, Port, ServerEvent, SlaveDevice} from '@/api/types'
 import {expectEvent, matchExpectedEvent} from '@/sync/expected'
 
 import {describeEvents} from './describe'
@@ -14,8 +14,16 @@ function slave(name: string, extra: Partial<SlaveDevice> = {}): SlaveDevice {
         listen_enabled: true, attrs: {name, display_name: '', version: '1', api_version: '1.4', flags: []}, ...extra}
 }
 
-function texts(events: ServerEvent[], ports: Record<string, Port>, slaves: Record<string, SlaveDevice> = {}): string[] {
-    return describeEvents(events, ports, slaves).map(m => `${m.type}: ${m.text}`)
+function peripheral(id: string, extra: Partial<Peripheral> = {}): Peripheral {
+    return {id, name: id, display_name: '', driver: 'a.B', params: {}, force_enabled: null, enabled: true, online: true,
+        static: false, ...extra}
+}
+
+function texts(
+    events: ServerEvent[], ports: Record<string, Port>, slaves: Record<string, SlaveDevice> = {},
+    peripherals: Record<string, Peripheral> = {}
+): string[] {
+    return describeEvents(events, ports, slaves, peripherals).map(m => `${m.type}: ${m.text}`)
 }
 
 describe('describeEvents', () => {
@@ -80,5 +88,31 @@ describe('describeEvents', () => {
         const event: ServerEvent = {type: 'port-update', params: port('a', {enabled: false})}
         matchExpectedEvent(event)
         expect(texts([event], {a: port('a')})).toEqual([])
+    })
+
+    it('tells about peripherals being added, updated and removed', () => {
+        const known = {p1: peripheral('p1'), p2: peripheral('p2', {display_name: 'Heater'})}
+        expect(texts([
+            {type: 'peripheral-add', params: peripheral('p3', {display_name: 'New'})},
+            {type: 'peripheral-update', params: peripheral('p1', {params: {a: 1}})},
+            {type: 'peripheral-remove', params: {id: 'p2'}},
+            {type: 'peripheral-remove', params: {id: 'unknown'}}
+        ], {}, {}, known)).toEqual([
+            'info: Peripheral New has been added.',
+            'info: Peripheral p1 has been updated.',
+            'info: Peripheral Heater has been removed.',
+            'info: Peripheral unknown has been removed.'
+        ])
+    })
+
+    it('tells about peripheral state changes apart from updates', () => {
+        const known = {p1: peripheral('p1')}
+        expect(texts([{type: 'peripheral-update', params: peripheral('p1', {online: false})}], {}, {}, known))
+            .toEqual(['warning: Peripheral p1 is offline.'])
+        expect(texts([{type: 'peripheral-update', params: peripheral('p1', {enabled: false})}], {}, {}, known))
+            .toEqual(['info: Peripheral p1 has been disabled.'])
+        expect(texts([{type: 'peripheral-update', params: peripheral('p1')}], {}, {}, known)).toEqual([])
+        expect(texts([{type: 'peripheral-update', params: peripheral('new')}], {}, {}, known))
+            .toEqual(['info: Peripheral new has been updated.'])
     })
 })

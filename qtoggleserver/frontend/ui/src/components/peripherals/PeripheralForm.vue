@@ -1,0 +1,156 @@
+<script setup lang="ts">
+import {computed, ref, watch} from 'vue'
+import {useRouter} from 'vue-router'
+
+import {deletePeripheral, getPeripherals, patchPeripheral} from '@/api/endpoints'
+import {APIError} from '@/api/errors'
+import type {Peripheral} from '@/api/types'
+import ConfirmButton from '@/components/ConfirmButton.vue'
+import LeaveModal from '@/components/LeaveModal.vue'
+import {formErrors, formValuesEqual, formValuesFrom, patchBody} from '@/peripherals/peripherals'
+import {useConnectionStore} from '@/stores/connection'
+import {useDataStore} from '@/stores/data'
+import {strings} from '@/strings'
+import {useLeaveGuard} from '@/utils/use-leave-guard'
+
+import PeripheralFields from './PeripheralFields.vue'
+
+const props = defineProps<{peripheral: Peripheral}>()
+const emit = defineEmits<{leaving: [leaving: boolean]}>()
+
+const t = strings.peripherals.form
+
+const data = useDataStore()
+const connection = useConnectionStore()
+const router = useRouter()
+const toast = useToast()
+
+const base = ref(formValuesFrom(props.peripheral))
+const values = ref(formValuesFrom(props.peripheral))
+const busy = ref(false)
+const leaving = ref(false)
+const apiError = ref<string | null>(null)
+
+const readonly = computed(() => props.peripheral.static)
+const errors = computed(() => formErrors(values.value, data.slaves))
+const dirty = computed(() => !readonly.value && !formValuesEqual(values.value, base.value))
+
+// Changes from the server show up, unless the user is in the middle of editing.
+watch(() => formValuesFrom(props.peripheral), (next) => {
+    if (!dirty.value) {
+        values.value = next
+    }
+    base.value = next
+}, {deep: true})
+
+function setLeaving(value: boolean): void {
+    leaving.value = value
+    emit('leaving', value)
+}
+
+async function apply(): Promise<void> {
+    if (!dirty.value || !errors.value.valid || busy.value) {
+        return
+    }
+    busy.value = true
+    apiError.value = null
+    const sent = values.value
+    setLeaving(true)
+    try {
+        const peripheral = await patchPeripheral(props.peripheral.id, patchBody(sent))
+        // The server's event shows the change, and tells the user about it; a renamed one needs its new place now.
+        if (peripheral.id !== props.peripheral.id) {
+            data.setPeripheral(peripheral, props.peripheral.id)
+        }
+        base.value = formValuesFrom(peripheral)
+        values.value = base.value
+        if (peripheral.id !== props.peripheral.id) {
+            await router.replace(`/peripherals/${encodeURIComponent(peripheral.id)}`)
+        }
+    }
+    catch (e) {
+        apiError.value = e instanceof APIError ? e.pretty : String(e)
+        // The server may have rebuilt the peripheral before failing, so what the store holds can be out of date.
+        await getPeripherals().then(items => data.setPeripherals(items), () => undefined)
+    }
+    finally {
+        busy.value = false
+        setLeaving(false)
+    }
+}
+
+async function remove(): Promise<void> {
+    setLeaving(true)
+    try {
+        await deletePeripheral(props.peripheral.id)
+        await router.replace('/peripherals')
+    }
+    catch (e) {
+        setLeaving(false)
+        toast.add({title: e instanceof APIError ? e.pretty : String(e), color: 'error'})
+    }
+}
+
+const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
+</script>
+
+<template>
+    <form class="flex flex-col gap-5" data-testid="peripheral-form" @submit.prevent="apply">
+        <UAlert
+            v-if="readonly"
+            :description="t.static"
+            color="info"
+            variant="subtle"
+            icon="i-lucide-lock"
+            data-testid="peripheral-static"
+        />
+        <!-- The id comes from the server, so it shows as text, like the other forms' read-only fields. -->
+        <div class="flex items-center justify-between gap-4 text-sm">
+            <span class="font-medium">{{ t.id }}</span>
+            <span class="text-muted" data-testid="peripheral-id">{{ peripheral.id }}</span>
+        </div>
+        <PeripheralFields
+            v-model="values"
+            :errors="errors"
+            test-prefix="peripheral"
+            :readonly="readonly"
+        />
+        <UAlert
+            v-if="apiError"
+            :description="apiError"
+            color="error"
+            variant="subtle"
+            icon="i-lucide-triangle-alert"
+            data-testid="peripheral-error"
+        />
+        <template v-if="!readonly">
+            <USeparator />
+            <div class="flex flex-wrap items-center justify-end gap-2">
+                <ConfirmButton
+                    :label="t.remove"
+                    :question="t.removeQuestion"
+                    :action="t.remove"
+                    variant="subtle"
+                    class="mr-auto"
+                    data-testid="peripheral-remove"
+                    confirm-testid="peripheral-remove-confirm"
+                    @confirm="remove"
+                />
+                <UButton
+                    :label="t.close"
+                    color="neutral"
+                    variant="ghost"
+                    to="/peripherals"
+                />
+                <UButton
+                    type="submit"
+                    :label="t.apply"
+                    :disabled="!dirty || !errors.valid || !connection.canWrite"
+                    :loading="busy"
+                    data-testid="peripheral-apply"
+                />
+            </div>
+        </template>
+        <LeaveModal :open="leaveGuard.pending()" @answer="leaveGuard.respond" />
+    </form>
+</template>
