@@ -4,6 +4,7 @@ import {useRoute, useRouter} from 'vue-router'
 
 import PortForm from '@/components/ports/PortForm.vue'
 import PageContainer from '@/components/PageContainer.vue'
+import PortChips from '@/components/ports/PortChips.vue'
 import StatusDot from '@/components/ports/StatusDot.vue'
 import {config} from '@/config'
 import {localId, portStatus} from '@/ports/ports'
@@ -67,6 +68,12 @@ watch(() => data.fromServer && !port.value, (missing) => {
         <template v-if="port">
             <h1 class="flex items-center gap-2 text-xl font-semibold" data-testid="port-title">
                 <StatusDot :status="portStatus(port, slave)" />
+                <PortChips
+                    :type="port.type"
+                    :writable="!!port.writable"
+                    :virtual="!!port.virtual"
+                    size="md"
+                />
                 <span class="min-w-0 truncate">{{ title }}</span>
             </h1>
             <PortForm
