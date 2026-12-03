@@ -57,10 +57,7 @@ interface Drag {
 const drag = ref<Drag | null>(null)
 
 function rectOf(widget: DashboardWidget): Rect {
-    if (drag.value?.id === widget.id) {
-        return drag.value.rect
-    }
-    return {left: widget.left, top: widget.top, ...widgetSize(widget)}
+    return drag.value?.id === widget.id ? drag.value.rect : cellRect(widget)
 }
 
 function begin(event: PointerEvent, widget: DashboardWidget, mode: Drag['mode']): void {
@@ -142,9 +139,17 @@ type Draft = DashboardWidget & {config: Record<string, unknown>}
 // The widget being configured: a copy the form changes, saved shortly after each change.
 const draft = ref<Draft | null>(null)
 const saveDraft = debounce(() => {
-    if (draft.value) {
-        void save(changeWidget(props.panel, draft.value.id, w => ({...w, ...configOf(draft.value!)})))
+    const d = draft.value
+    if (!d) {
+        return
     }
+    const panel = changeWidget(props.panel, d.id, w => ({...w, ...configOf(d)}))
+    // Fixed-size widgets, such as RadioButtons, size themselves from their config. One that grew over others moves.
+    const widget = panel.widgets?.find(w => w.id === d.id)
+    const others = panel.widgets?.filter(w => w.id !== d.id).map(cellRect) ?? []
+    const stays = !widget || !fixedSize(widget) ||
+        fits(cellRect(widget), panel.width ?? DEFAULT_PANEL_WIDTH, panel.height ?? DEFAULT_PANEL_HEIGHT, others)
+    void save(stays ? panel : withPlaced(panel, widget))
 }, 500)
 watch(draft, (_, old) => {
     // Only changes to the same widget; opening one is not a change.
@@ -185,14 +190,28 @@ const configOpen = computed({
     }
 })
 
-/** Puts `widget` at the first free spot, whatever its position, growing the panel if needed. Then opens its config. */
-async function place(panel: DashboardPanel, widget: DashboardWidget): Promise<void> {
-    const others = (panel.widgets ?? []).map(w => ({left: w.left, top: w.top, ...widgetSize(w)}))
+function cellRect(widget: DashboardWidget): Rect {
+    return {left: widget.left, top: widget.top, ...widgetSize(widget)}
+}
+
+/** The panel with `widget`, new or already there, at the first free spot, whatever its position. Grows if needed. */
+function withPlaced(panel: DashboardPanel, widget: DashboardWidget): DashboardPanel {
+    const others = (panel.widgets ?? []).filter(w => w.id !== widget.id)
     const spot = findPlace(widgetSize(widget), panel.width ?? DEFAULT_PANEL_WIDTH,
-        panel.height ?? DEFAULT_PANEL_HEIGHT, others)
+        panel.height ?? DEFAULT_PANEL_HEIGHT, others.map(cellRect))
     const placed = {...widget, left: spot.left, top: spot.top}
+    const widgets = panel.widgets?.some(w => w.id === widget.id)
+        ? panel.widgets.map(w => w.id === widget.id ? placed : w)
+        : [...others, placed]
+    return {...panel, width: spot.columns, height: spot.rows, widgets}
+}
+
+/** Adds `widget` at the first free spot, then opens its config. */
+async function place(panel: DashboardPanel, widget: DashboardWidget): Promise<void> {
+    const next = withPlaced(panel, widget)
+    const placed = next.widgets!.at(-1)!
     configure(placed)
-    await save({...panel, width: spot.columns, height: spot.rows, widgets: [...panel.widgets ?? [], placed]})
+    await save(next)
     await nextTick()
     room.value?.querySelector(`[data-widget="${placed.id}"]`)?.scrollIntoView({block: 'nearest'})
 }

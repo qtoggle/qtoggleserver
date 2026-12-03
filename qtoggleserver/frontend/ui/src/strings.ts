@@ -102,6 +102,115 @@ export const strings = {
         releaseTimeout: 'Release timeout (milliseconds)',
         releaseTimeoutHelp: 'Sets the time after which the button is automatically released. ' +
             'Value 0 disables automatic release.',
+        unit: 'Unit',
+        decimals: 'Decimals',
+        minimumValue: 'Minimum value',
+        maximumValue: 'Maximum value',
+        minimumColor: 'Min color',
+        maximumColor: 'Max color',
+        automatic: 'Automatic',
+        add: 'Add',
+        remove: 'Remove',
+        value: 'Value',
+        text: 'Text',
+        delay: 'Delay (milliseconds)',
+        size: 'Size',
+        textIndicator: {
+            falseText: 'False text',
+            trueText: 'True text',
+            falseColor: 'False color',
+            trueColor: 'True color',
+            displayUnit: 'Display unit',
+            customText: 'Custom text',
+            customTextHelp: 'Use {{value}} as a placeholder for the current port value.',
+            customValues: 'Custom values',
+            customValue: 'Custom value'
+        },
+        analog: {
+            negativeProgress: 'Negative values progress',
+            negativeProgressHelp: 'The negatives of defined values will be shown as widget progress.',
+            displayValue: 'Display value',
+            snapping: 'Snapping',
+            snap: {none: 'None', loose: 'Loose', strict: 'Strict'},
+            displayTicks: 'Display ticks',
+            displayTicksUnits: 'Display ticks units',
+            colorTicks: 'Color tick labels',
+            ticksStep: 'Ticks step',
+            ticks: 'Ticks',
+            customTicks: 'Custom ticks',
+            tick: 'Tick',
+            tickLabel: 'Tick label',
+            tickColor: 'Tick color'
+        },
+        incDec: {
+            increment: 'Increment',
+            decreaseColor: 'Decrease color',
+            increaseColor: 'Increase color'
+        },
+        radio: {
+            normalColor: 'Normal color',
+            activeColor: 'Active color',
+            separateColors: 'Separate colors',
+            vertical: 'Vertical',
+            button: 'Button'
+        },
+        sequence: {
+            repeat: 'Repeat',
+            repeatForever: 'Repeat forever',
+            repeatCount: 'Repeat count (times)',
+            step: 'Step',
+            steps: 'Sequence'
+        },
+        video: {
+            url: 'URL',
+            backgroundColor: 'Background color',
+            preserveAspectRatio: 'Preserve aspect ratio'
+        },
+        chart: {
+            barInformation: 'Bar information',
+            barInfo: {
+                'difference': 'Difference',
+                'maximum': 'Maximum',
+                'minimum': 'Minimum',
+                'average': 'Average',
+                'changes': 'Changes',
+                'on-time': 'On time',
+                'off-time': 'Off time'
+            } as Record<string, string>,
+            timeInterval: 'Time interval',
+            timeGroups: 'Time groups',
+            minHelp: 'Lower chart limit. Leave empty for automatic adjustment.',
+            maxHelp: 'Upper chart limit. Leave empty for automatic adjustment.',
+            multiplier: 'Multiplier',
+            multiplierHelp: 'A multiplying factor for port values.',
+            inverted: 'Inverted logic',
+            smoothing: 'Smoothing',
+            smooth: ['Off', 'Slight', 'Medium', 'Strong'],
+            fillArea: 'Fill area',
+            showDataPoints: 'Show data points',
+            showTotal: 'Show total',
+            showLegend: 'Show legend',
+            ports: 'Ports',
+            port: 'Port',
+            maxHelpPie: 'The value that fills the whole chart. Used with a single port.',
+            every: {
+                second: 'every second',
+                minute: 'every minute',
+                hour: 'every hour',
+                day: 'every day',
+                weekDay: 'every day',
+                month: 'every month'
+            } as Record<string, string>,
+            spans: {
+                second: ['second', 'seconds'],
+                minute: ['minute', 'minutes'],
+                hour: ['hour', 'hours'],
+                day: ['day', 'days'],
+                week: ['week', 'weeks'],
+                month: ['month', 'months'],
+                year: ['year', 'years']
+            } as Record<string, string[]>
+        },
         colors: {
             darkgray: 'Dark Gray',
             gray: 'Gray',

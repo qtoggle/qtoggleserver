@@ -113,3 +113,17 @@ test('opens empty panels in edit mode', async ({page}) => {
     await page.goto('/ui/dashboard/empty')
     await expect(page.getByTestId('add-widget')).toBeVisible()
 })
+
+test('moves a radio widget that grows over the panel edge', async ({page, request}) => {
+    await page.getByTestId('add-widget').click()
+    await page.getByTestId('pick-RadioButtons').click()
+    const config = page.getByTestId('widget-config')
+    // Two buttons, 2×1: too wide for the gap between the widgets, so it goes on the next row.
+    await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.[2]).toMatchObject({left: 0, top: 1})
+    await config.getByTestId('list-add').click()
+    await config.getByLabel('Vertical').check()
+    // Three buttons, 1×3, don't fit from row 1 of 3; the first free spot is the gap at the top.
+    await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.[2]).toMatchObject({
+        left: 1, top: 0, config: {vertical: true, values: [0, 0, 1]}
+    })
+})

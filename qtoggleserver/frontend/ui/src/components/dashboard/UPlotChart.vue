@@ -28,7 +28,12 @@ function applyRange(): void {
 
 function create(): void {
     chart?.destroy()
-    const {width, height} = box.value!.getBoundingClientRect()
+    chart = null
+    // New options can arrive in the same tick the chart goes away, as when a widget's port changes.
+    if (!box.value) {
+        return
+    }
+    const {width, height} = box.value.getBoundingClientRect()
     const setCursor = (u: uPlot): void => {
         const index = u.cursor.idx
         tip.value = props.tooltip && index != null && u.cursor.left! >= 0
@@ -40,7 +45,7 @@ function create(): void {
             : null
     }
     const hooks = {...props.options.hooks, setCursor: [...props.options.hooks?.setCursor ?? [], setCursor]}
-    chart = new uPlot({...props.options, hooks, width, height}, props.data, box.value!)
+    chart = new uPlot({...props.options, hooks, width, height}, props.data, box.value)
     applyRange()
 }
 

@@ -9,8 +9,8 @@ export type GroupUnit = 'second' | 'minute' | 'hour' | 'day' | 'weekDay' | 'mont
 export type BarInfo = 'difference' | 'maximum' | 'minimum' | 'average' | 'changes' | 'on-time' | 'off-time'
 
 const UNITS: GroupUnit[] = ['second', 'minute', 'hour', 'day', 'weekDay', 'month']
-const NUMBER_INFOS: BarInfo[] = ['difference', 'maximum', 'minimum', 'average']
-const BOOLEAN_INFOS: BarInfo[] = ['changes', 'on-time', 'off-time']
+export const NUMBER_INFOS: BarInfo[] = ['difference', 'maximum', 'minimum', 'average']
+export const BOOLEAN_INFOS: BarInfo[] = ['changes', 'on-time', 'off-time']
 
 export interface BarChartConfig {
     portId: string
