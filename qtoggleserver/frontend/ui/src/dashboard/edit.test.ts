@@ -1,8 +1,11 @@
 import {describe, expect, it} from 'vitest'
 
-import type {DashboardNode, DashboardPanel} from '@/api/types'
+import type {DashboardNode, DashboardPanel, DashboardWidget} from '@/api/types'
 
-import {addNode, allPanels, changeNode, changeWidget, dragRect, findPlace, fits, nameTaken, newWidgetId} from './edit'
+import {
+    addNode, allPanels, changeNode, changeWidget, dragRect, findPlace, fits, locateNode, nameTaken, newWidgetId,
+    panelCount, restoreNode, restoreWidget
+} from './edit'
 
 const roots: DashboardNode[] = [
     {type: 'group', name: 'Home', children: [
@@ -94,5 +97,92 @@ describe('newWidgetId', () => {
         ]}]
         const values = [0, 0.5]
         expect(newWidgetId(panels, () => values.shift()!)).toBe('80000000')
+    })
+})
+
+describe('panelCount', () => {
+    it('counts panels at any depth, and none for a group without panels', () => {
+        expect(panelCount(roots[0]!)).toBe(2)
+        expect(panelCount(roots[1]!)).toBe(1)
+        expect(panelCount({type: 'group', name: 'A', children: [{type: 'group', name: 'B', children: []}]})).toBe(0)
+        expect(panelCount({type: 'group', name: 'Bare'})).toBe(0)
+    })
+})
+
+describe('locateNode', () => {
+    it('gives a node and its position among its siblings', () => {
+        expect(locateNode(roots, ['home', 'kitchen'])).toMatchObject({node: {name: 'Kitchen'}, index: 1})
+        expect(locateNode(roots, ['garden'])).toMatchObject({index: 1})
+        expect(locateNode(roots, ['home', 'nope'])).toBeNull()
+        expect(locateNode(roots, ['garden', 'x'])).toBeNull()
+        expect(locateNode(roots, [])).toBeNull()
+    })
+})
+
+describe('restoreNode', () => {
+    const removed = roots[0] as DashboardNode
+
+    it('puts a removed node back at its place, as it was', () => {
+        const without = changeNode(roots, ['home', 'living-room'], () => null)
+        const living = (roots[0] as {children: DashboardNode[]}).children[0]!
+        expect(restoreNode(without, ['home'], living, 0)).toEqual({roots})
+        const top = changeNode(roots, ['home'], () => null)
+        expect(restoreNode(top, [], removed, 0)).toEqual({roots})
+    })
+
+    it('keeps changes made meanwhile and clamps the position', () => {
+        const changed = [...changeNode(roots, ['home'], () => null), {type: 'panel', name: 'New'} as DashboardNode]
+        const result = restoreNode(changed, [], removed, 5)
+        expect(result).toEqual({roots: [{type: 'panel', name: 'Garden'}, {type: 'panel', name: 'New'}, removed]})
+    })
+
+    it('refuses when the group is gone or the name is taken now', () => {
+        expect(restoreNode([], ['home'], {type: 'panel', name: 'A'}, 0)).toEqual({error: 'group-gone'})
+        expect(restoreNode(roots, ['garden'], {type: 'panel', name: 'A'}, 0)).toEqual({error: 'group-gone'})
+        expect(restoreNode(roots, [], {type: 'panel', name: 'GARDEN'}, 0)).toEqual({error: 'name-taken'})
+    })
+})
+
+describe('restoreWidget', () => {
+    const widget = (id: string, left: number, top: number, extra = {}): DashboardWidget =>
+        ({type: 'TextIndicator', id, label: id, left, top, config: {portId: 'p'}, ...extra})
+    const tree = (widgets: DashboardWidget[], size = {width: 4, height: 3}): DashboardNode[] =>
+        [{type: 'panel', name: 'P', ...size, keep: 1, widgets} as DashboardNode]
+    const only = (result: ReturnType<typeof restoreWidget>): DashboardPanel => {
+        if ('error' in result) {
+            throw new Error(result.error)
+        }
+        return result.roots[0] as DashboardPanel
+    }
+
+    it('puts a removed widget back at its place and position, as it was', () => {
+        const [a, b, c] = [widget('a', 0, 0), widget('b', 1, 0), widget('c', 2, 0)]
+        const result = restoreWidget(tree([a!, c!]), ['p'], b!, 1)
+        expect(result).toEqual({roots: tree([a!, b!, c!])})
+        expect(only(result)).toMatchObject({keep: 1})
+    })
+
+    it('moves it to a free spot when its own is taken now, and grows the panel if full', () => {
+        const taken = restoreWidget(tree([widget('x', 0, 0)]), ['p'], widget('a', 0, 0), 0)
+        expect(only(taken).widgets?.map(w => [w.id, w.left, w.top])).toEqual([['a', 1, 0], ['x', 0, 0]])
+        const row = [widget('x', 0, 0, {width: 2, height: 1}), widget('y', 2, 0, {width: 2, height: 1})]
+        const full = tree(row, {width: 4, height: 1})
+        const grown = only(restoreWidget(full, ['p'], widget('a', 0, 0), 2))
+        expect(grown).toMatchObject({width: 4, height: 2})
+        expect(grown.widgets?.at(-1)).toMatchObject({id: 'a', left: 0, top: 1})
+    })
+
+    it('leaves the tree alone when the widget is already there, and refuses when the panel is gone', () => {
+        const there = tree([widget('a', 0, 0)])
+        expect(restoreWidget(there, ['p'], widget('a', 0, 0), 0)).toEqual({roots: there})
+        expect(only(restoreWidget(there, ['p'], widget('a', 0, 0), 0))).toBe(there[0])
+        expect(restoreWidget(there, ['q'], widget('a', 0, 0), 0)).toEqual({error: 'panel-gone'})
+        expect(restoreWidget(roots, ['home'], widget('a', 0, 0), 0)).toEqual({error: 'panel-gone'})
+    })
+
+    it('uses the given size for the widget and the others', () => {
+        const wide = (w: {id: string}): {width: number, height: number} => ({width: w.id === 'a' ? 3 : 1, height: 1})
+        const result = restoreWidget(tree([widget('x', 2, 0)]), ['p'], widget('a', 0, 0), 0, wide)
+        expect(only(result).widgets?.[0]).toMatchObject({id: 'a', left: 0, top: 1})
     })
 })

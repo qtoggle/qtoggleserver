@@ -8,7 +8,6 @@ import type {Port, SlaveDevice} from '@/api/types'
 import {invalidFieldError} from '@/attrdefs/expressions'
 import {buildPortAttrdefs, provisioningNames, valueAttrdef} from '@/attrdefs/port'
 import AttrdefForm from '@/components/attrdefs/AttrdefForm.vue'
-import ConfirmButton from '@/components/ConfirmButton.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
 import {config} from '@/config'
 import {localId} from '@/ports/ports'
@@ -16,6 +15,7 @@ import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {expectEvent} from '@/sync/expected'
+import {confirm} from '@/utils/use-confirm'
 import {useErrorToast} from '@/utils/use-error-toast'
 import {useLeaveGuard} from '@/utils/use-leave-guard'
 
@@ -123,6 +123,14 @@ async function apply(): Promise<void> {
     }
 }
 
+async function confirmRemove(): Promise<void> {
+    const f = strings.ports.form
+    const name = props.port.display_name || props.port.id
+    if (await confirm({title: f.removeTitle, name, description: f.removeText, action: f.removeAction, danger: true})) {
+        await remove()
+    }
+}
+
 async function remove(): Promise<void> {
     // The server's `port-remove` event may come before the answer; the page must not treat that as an error.
     leaving.value = true
@@ -186,16 +194,15 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
         </AttrdefForm>
         <USeparator />
         <div class="flex flex-wrap items-center justify-end gap-2">
-            <ConfirmButton
+            <UButton
                 v-if="canRemove"
                 :label="strings.ports.form.remove"
-                :question="strings.ports.form.removeQuestion"
-                :action="strings.ports.form.remove"
+                icon="i-lucide-trash-2"
+                color="error"
                 variant="subtle"
                 class="mr-auto"
                 data-testid="port-remove"
-                confirm-testid="port-remove-confirm"
-                @confirm="remove"
+                @click="confirmRemove"
             />
             <UButton
                 :label="strings.ports.form.close"

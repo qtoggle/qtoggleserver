@@ -5,8 +5,11 @@ import {computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch} from 'v
 import type {DashboardNode, DashboardPanel, DashboardWidget} from '@/api/types'
 import {isSmallScreen, mobileScreenMode} from '@/client-settings'
 import type {Rect} from '@/dashboard/edit'
-import {allPanels, changeNode, changeWidget, dragRect, findPlace, fits, newWidgetId} from '@/dashboard/edit'
+import {
+    allPanels, changeNode, changeWidget, dragRect, findPlace, fits, newWidgetId, restoreWidget
+} from '@/dashboard/edit'
 import {CELL_SPACING, computeCellSize, DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH} from '@/dashboard/layout'
+import {useUndoToast} from '@/dashboard/use-undo'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {debounce} from '@/utils/debounce'
@@ -15,7 +18,6 @@ import {useErrorToast} from '@/utils/use-error-toast'
 import '@/dashboard/widgets'
 import {findWidget, widgetSize} from '@/dashboard/widgets/registry'
 
-import ConfirmButton from '@/components/ConfirmButton.vue'
 import {useDialogHistory} from '@/utils/dialog-history'
 
 import WidgetConfig from './WidgetConfig.vue'
@@ -25,6 +27,7 @@ const props = defineProps<{panel: DashboardPanel, path: string[], editing?: bool
 
 const data = useDataStore()
 const showError = useErrorToast()
+const offerUndo = useUndoToast()
 const room = useTemplateRef<HTMLElement>('room')
 const {width, height} = useElementSize(room)
 
@@ -133,11 +136,22 @@ function end(event: PointerEvent): void {
 }
 
 function remove(widget: DashboardWidget): void {
+    const widgets = props.panel.widgets ?? []
+    const saved = widgets.find(w => w.id === widget.id)
+    if (!saved) {
+        return
+    }
+    // Unsaved config changes go with it, so Undo brings back what the user last saw.
+    const unsaved = draft.value?.id === widget.id ? configOf(draft.value) : {}
+    const removed = {...JSON.parse(JSON.stringify(saved)) as DashboardWidget, ...unsaved}
+    const index = widgets.indexOf(saved)
+    const path = [...props.path]
     if (draft.value?.id === widget.id) {
         draft.value = null
         saveDraft.cancel()
     }
     void save(changeWidget(props.panel, widget.id, () => null))
+    offerUndo(strings.dashboard.widgetRemoved, roots => restoreWidget(roots, path, removed, index, widgetSize))
 }
 
 type Draft = DashboardWidget & {config: Record<string, unknown>}
@@ -298,17 +312,16 @@ defineExpose({add})
                     data-testid="widget-edit"
                     @pointerdown="begin($event, widget, 'move')"
                 >
-                    <ConfirmButton
-                        :question="strings.dashboard.removeWidget"
-                        :action="strings.dashboard.remove"
+                    <UButton
+                        icon="i-lucide-trash-2"
+                        color="error"
                         variant="soft"
                         size="xs"
                         class="absolute top-1 right-1"
                         :aria-label="strings.dashboard.remove"
                         data-testid="widget-remove"
-                        confirm-testid="widget-remove-confirm"
                         @pointerdown.stop
-                        @confirm="remove(widget)"
+                        @click="remove(widget)"
                     />
                     <div
                         v-if="!fixedSize(widget)"

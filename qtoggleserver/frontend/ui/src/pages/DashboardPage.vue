@@ -4,19 +4,22 @@ import {useRoute, useRouter} from 'vue-router'
 
 import {AccessLevel} from '@/api/access'
 import type {DashboardNode, DashboardPanel} from '@/api/types'
-import ConfirmButton from '@/components/ConfirmButton.vue'
+import StarIcon from '@/components/StarIcon.vue'
 import GroupList from '@/components/dashboard/GroupList.vue'
 import NodeForm from '@/components/dashboard/NodeForm.vue'
 import PanelSettings from '@/components/dashboard/PanelSettings.vue'
 import PanelView from '@/components/dashboard/PanelView.vue'
 import WidgetPicker from '@/components/dashboard/WidgetPicker.vue'
-import {addNode, changeNode, nameTaken} from '@/dashboard/edit'
+import {addNode, changeNode, locateNode, nameTaken, panelCount, restoreNode} from '@/dashboard/edit'
 import {DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH} from '@/dashboard/layout'
 import {DEFAULT_PANEL_PREF, defaultPanelPath, isPanel, nameToId, pathOf, resolvePath} from '@/dashboard/tree'
+import {useUndoToast} from '@/dashboard/use-undo'
 import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
+import {formatText} from '@/utils/format'
 import {usePageTitle} from '@/utils/page-title'
+import {confirm} from '@/utils/use-confirm'
 import {useErrorToast} from '@/utils/use-error-toast'
 import {useDialogHistory} from '@/utils/dialog-history'
 
@@ -26,6 +29,7 @@ const router = useRouter()
 const toast = useToast()
 const showError = useErrorToast()
 const session = useSessionStore()
+const offerUndo = useUndoToast()
 
 const ids = computed(() => {
     const param = route.params.path
@@ -131,10 +135,15 @@ function rename(name: string): string[] {
     return [...parentPath.value, nameToId(name)]
 }
 
-function saveSettings(changes: {name: string, width: number, height: number}): void {
+function saveSettings({makeDefault, ...changes}: {name: string, width: number, height: number, makeDefault: boolean}
+): void {
     settingsOpen.value = false
     const path = panelPath.value
     void changeTree(changeNode(data.panels, path, node => ({...node, ...changes})), rename(changes.name), path)
+    // After the rename has moved the pref along, so that the new path is what is left.
+    if (makeDefault) {
+        data.setPref(DEFAULT_PANEL_PREF, rename(changes.name))
+    }
 }
 
 function renameGroup({name}: {name: string}): void {
@@ -151,8 +160,44 @@ function addChild({name, type}: {name: string, type: 'panel' | 'group'}): void {
     void changeTree(addNode(data.panels, panelPath.value, node), [...panelPath.value, nameToId(name)])
 }
 
-function removeNode(): void {
-    void changeTree(changeNode(data.panels, panelPath.value, () => null), parentPath.value)
+/** Groups with panels ask first, with the name typed. Anything else goes at once and can be undone. */
+async function removeNode(): Promise<void> {
+    const path = panelPath.value
+    const parent = parentPath.value
+    const located = locateNode(data.panels, path)
+    if (!located) {
+        return
+    }
+    const {node, index} = located
+    const count = panelCount(node)
+    if (node.type === 'group' && count) {
+        const d = strings.dashboard
+        const asked = await confirm({
+            title: d.removeGroupTitle, name: node.name, action: d.removeGroupAction, danger: true,
+            description: count === 1 ? d.removeGroupTextOne : formatText(d.removeGroupText, {count}),
+            typeName: node.name
+        })
+        if (asked) {
+            void changeTree(changeNode(data.panels, path, () => null), parent)
+        }
+        return
+    }
+
+    const removed = JSON.parse(JSON.stringify(node)) as DashboardNode
+    const route = (ids: string[]): string => router.resolve(['/dashboard', ...ids].join('/')).path
+    // Where the removal sends the user: the parent, or the default panel when the parent is the dashboard's top.
+    const rest = changeNode(data.panels, path, () => null)
+    const landing = [route(parent), route(defaultPanelPath(rest, data.getPref(DEFAULT_PANEL_PREF)) ?? [])]
+    const done = changeTree(rest, parent)
+    offerUndo(node.type === 'group' ? strings.dashboard.groupRemoved : strings.dashboard.panelRemoved,
+        roots => restoreNode(roots, parent, removed, index),
+        async () => {
+            await done
+            // Back to it, unless the user has gone somewhere else meanwhile.
+            if (landing.includes(router.currentRoute.value.path)) {
+                await router.replace(route(path))
+            }
+        })
 }
 
 function setDefault(): void {
@@ -204,21 +249,21 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                         <template #body>
                             <PanelSettings
                                 :panel="resolved!.node as DashboardPanel"
+                                :is-default="isDefault"
                                 :name-taken="name => nameTaken(data.panels, parentPath, name, panelPath.at(-1))"
                                 @save="saveSettings"
                                 @cancel="settingsOpen = false"
                             />
                         </template>
                     </UModal>
-                    <ConfirmButton
-                        :question="strings.dashboard.removePanel"
-                        :action="strings.dashboard.remove"
+                    <UButton
+                        icon="i-lucide-trash-2"
                         :label="strings.dashboard.remove"
+                        color="error"
                         variant="ghost"
                         size="sm"
                         data-testid="remove-node"
-                        confirm-testid="remove-node-confirm"
-                        @confirm="removeNode"
+                        @click="removeNode"
                     />
                 </template>
                 <template v-if="isAdmin && resolved && !isPanel(resolved.node)">
@@ -257,15 +302,14 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                                 />
                             </template>
                         </UModal>
-                        <ConfirmButton
-                            :question="strings.dashboard.removeGroup"
-                            :action="strings.dashboard.remove"
+                        <UButton
+                            icon="i-lucide-trash-2"
                             :label="strings.dashboard.remove"
+                            color="error"
                             variant="ghost"
                             size="sm"
                             data-testid="remove-node"
-                            confirm-testid="remove-node-confirm"
-                            @confirm="removeNode"
+                            @click="removeNode"
                         />
                     </template>
                 </template>
@@ -278,16 +322,23 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                     data-testid="edit-toggle"
                     @click="editing = !editing"
                 />
-                <UButton
+                <UTooltip
                     v-if="isPanel(resolved?.node ?? null)"
-                    :icon="isDefault ? 'i-lucide-star' : 'i-lucide-star-off'"
-                    :label="isDefault ? strings.dashboard.isDefault : strings.dashboard.setDefault"
-                    :disabled="isDefault"
-                    variant="ghost"
-                    size="sm"
-                    data-testid="set-default"
-                    @click="setDefault"
-                />
+                    :text="isDefault ? strings.dashboard.isDefaultTip : strings.dashboard.setDefaultTip"
+                >
+                    <UButton
+                        :color="isDefault ? 'primary' : 'neutral'"
+                        :aria-label="isDefault ? strings.dashboard.isDefault : strings.dashboard.setDefault"
+                        :aria-pressed="isDefault"
+                        variant="ghost"
+                        size="sm"
+                        data-testid="set-default"
+                        :data-default="isDefault"
+                        @click="setDefault"
+                    >
+                        <StarIcon :filled="isDefault" class="size-4" />
+                    </UButton>
+                </UTooltip>
             </div>
         </div>
         <template v-if="data.loaded && resolved">

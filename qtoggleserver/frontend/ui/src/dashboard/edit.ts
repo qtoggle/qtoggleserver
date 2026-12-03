@@ -1,6 +1,7 @@
 // Pure rules for editing the dashboard tree: they return changed copies and never touch the original.
 import type {DashboardNode, DashboardPanel, DashboardWidget} from '@/api/types'
 
+import {DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH} from './layout'
 import {nameToId} from './tree'
 
 export interface Rect {
@@ -100,13 +101,17 @@ export function dragRect(start: Rect, dx: number, dy: number, mode: 'move' | 're
 }
 
 /** Where a widget of `size` goes: the first free spot, else below the others. Grows the panel to hold it. */
-export function findPlace(size: {width: number, height: number}, columns: number, rows: number, others: Rect[]): {
+export function findPlace(size: {width: number, height: number}, columns: number, rows: number, others: Rect[],
+    preferred?: {left: number, top: number}): {
     left: number
     top: number
     columns: number
     rows: number
 } {
     columns = Math.max(columns, size.width)
+    if (preferred && fits({...preferred, ...size}, columns, rows, others)) {
+        return {...preferred, columns, rows}
+    }
     for (let top = 0; top < rows; top++) {
         for (let left = 0; left < columns; left++) {
             if (fits({left, top, ...size}, columns, rows, others)) {
@@ -142,4 +147,80 @@ export function newWidgetId(roots: DashboardNode[], random = Math.random): strin
             return id
         }
     }
+}
+
+/** How many panels are in `node`, itself included when it is one. */
+export function panelCount(node: DashboardNode): number {
+    return node.type === 'panel' ? 1 : (node.children ?? []).reduce((sum, child) => sum + panelCount(child), 0)
+}
+
+/** Where the node at `path` (ids) is: its parent's path and its position among the parent's children. */
+export function locateNode(roots: DashboardNode[], path: string[]): {node: DashboardNode, index: number} | null {
+    let siblings = roots
+    let found: {node: DashboardNode, index: number} | null = null
+    for (const id of path) {
+        const index = siblings.findIndex(n => nameToId(n.name) === id)
+        const node = siblings[index]
+        if (!node) {
+            return null
+        }
+        found = {node, index}
+        siblings = node.type === 'group' ? node.children ?? [] : []
+    }
+
+    return found
+}
+
+export type Restored = {roots: DashboardNode[]} | {error: 'panel-gone' | 'group-gone' | 'name-taken'}
+
+/** A copy of the tree with a removed node put back under `parent` (ids) at `index`, or why it cannot be. */
+export function restoreNode(roots: DashboardNode[], parent: string[], node: DashboardNode, index: number): Restored {
+    const container = parent.length ? locateNode(roots, parent)?.node : undefined
+    if (parent.length && container?.type !== 'group') {
+        return {error: 'group-gone'}
+    }
+    const siblings = container?.type === 'group' ? container.children ?? [] : roots
+    if (siblings.some(n => nameToId(n.name) === nameToId(node.name))) {
+        return {error: 'name-taken'}
+    }
+    const at = Math.min(index, siblings.length)
+    const next = [...siblings.slice(0, at), node, ...siblings.slice(at)]
+    if (!parent.length) {
+        return {roots: next}
+    }
+
+    return {roots: changeNode(roots, parent, g => g.type === 'group' ? {...g, children: next} : g)}
+}
+
+/**
+ * A copy of the tree with a removed widget put back into the panel at `path` (ids) at `index`, as it was. When its
+ * spot is taken or outside the panel now, it goes to the first free spot, growing the panel if needed.
+ */
+export function restoreWidget(
+    roots: DashboardNode[], path: string[], widget: DashboardWidget, index: number,
+    sizeOf: (widget: DashboardWidget) => {width: number, height: number} = w => ({width: w.width ?? 1,
+        height: w.height ?? 1})
+): Restored {
+    const found = locateNode(roots, path)?.node
+    if (found?.type !== 'panel') {
+        return {error: 'panel-gone'}
+    }
+    const widgets = found.widgets ?? []
+    if (widgets.some(w => w.id === widget.id)) {
+        return {roots}
+    }
+
+    const columns = found.width ?? DEFAULT_PANEL_WIDTH
+    const rows = found.height ?? DEFAULT_PANEL_HEIGHT
+    const size = sizeOf(widget)
+    const others = widgets.map(w => ({left: w.left, top: w.top, ...sizeOf(w)}))
+    const spot = findPlace(size, columns, rows, others, {left: widget.left, top: widget.top})
+    const placed = {...widget, left: spot.left, top: spot.top}
+    const at = Math.min(index, widgets.length)
+    const next = [...widgets.slice(0, at), placed, ...widgets.slice(at)]
+    const grown = spot.columns !== columns || spot.rows !== rows
+
+    return {roots: changeNode(roots, path, p => p.type === 'panel'
+        ? {...p, ...grown ? {width: spot.columns, height: spot.rows} : {}, widgets: next}
+        : p)}
 }

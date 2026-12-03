@@ -178,8 +178,10 @@ test('asks before renaming the device and follows it to its new name', async ({p
     await openForm(page)
     await field(page, 'name').locator('input').fill('e2e_renamed')
     await page.getByTestId('device-apply').click()
-    await expect(page.getByText('Are you sure you want to rename the device?')).toBeVisible()
-    await page.getByTestId('device-confirm-yes').click()
+    await expect(page.getByTestId('confirm-text')).toHaveText(
+        'Are you sure you want to rename the device?'
+    )
+    await page.getByTestId('confirm-yes').click()
 
     await expect(page).toHaveURL(/\/ui\/devices\/e2e_renamed$/)
     await expect(page.getByTestId('device-form')).toBeVisible()
@@ -194,8 +196,8 @@ test('does not rename the device when the question is answered with no', async (
     await openForm(page)
     await field(page, 'name').locator('input').fill('e2e_other')
     await page.getByTestId('device-apply').click()
-    await page.getByRole('button', {name: 'No'}).click()
-    await expect(page.getByTestId('device-confirm-yes')).toBeHidden()
+    await page.getByTestId('confirm-cancel').click()
+    await expect(page.getByTestId('confirm-yes')).toBeHidden()
     expect((await slaveDevices(request)).map(d => d.name)).toEqual([SLAVE_NAME])
     await expect(page.getByTestId('device-apply')).toBeEnabled()
 })
@@ -216,7 +218,7 @@ test('removes the device after asking and goes back to the table', async ({page,
     await addSlave(request, slave)
     await openForm(page)
     await page.getByTestId('device-remove').click()
-    await page.getByTestId('device-remove-confirm').click()
+    await page.getByTestId('confirm-yes').click()
     await expect(page).toHaveURL(/\/ui\/devices$/)
     await expect(page.getByTestId('no-devices')).toBeVisible()
     await expect(page.getByText('Page not found.')).toBeHidden()

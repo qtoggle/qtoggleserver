@@ -3,7 +3,6 @@ import {ref} from 'vue'
 
 import {postReset} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
-import ConfirmModal from '@/components/devices/ConfirmModal.vue'
 import DeviceProgress from '@/components/devices/DeviceProgress.vue'
 import BackupModal from '@/components/devices/tools/BackupModal.vue'
 import FirmwareModal from '@/components/devices/tools/FirmwareModal.vue'
@@ -12,12 +11,12 @@ import {GO_OFFLINE_TIMEOUT} from '@/devices/form'
 import {supportsFirmware} from '@/devices/tools/firmware'
 import {slaveOf} from '@/devices/tools/target'
 import type {ToolsTarget} from '@/devices/tools/target'
-import {useConfirmation, useDeviceWaiting} from '@/devices/use-device-form'
+import {useDeviceWaiting} from '@/devices/use-device-form'
 import {trackOccurrence} from '@/devices/wait'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
-import {formatText} from '@/utils/format'
+import {confirm} from '@/utils/use-confirm'
 
 const props = defineProps<{
     target: ToolsTarget
@@ -41,9 +40,7 @@ const busy = ref(false)
 const firmwareOpen = ref(false)
 const backupOpen = ref(false)
 const restoreOpen = ref(false)
-const {pending: confirmation, confirm, answer: answerConfirmation} = useConfirmation()
 const {progress, errorMessage, waitFor, waitReconnect, stop: stopWaiting} = useDeviceWaiting()
-const confirmDanger = ref(false)
 
 /** The main device is the one this browser talks to, so its own connection tells whether it is up. */
 const isOnline = (name: string): boolean => props.target.slave
@@ -78,17 +75,20 @@ async function reboot(name: string): Promise<void> {
 }
 
 async function confirmReboot(): Promise<void> {
-    confirmDanger.value = false
-    const question = formatText(t.confirmReboot, {name: props.target.displayName})
-    if (await confirm(question)) {
+    const asked = await confirm({
+        title: t.rebootTitle, name: props.target.displayName, description: t.rebootText, action: t.rebootAction
+    })
+    if (asked) {
         await reboot(props.target.name)
     }
 }
 
 async function confirmFactoryReset(): Promise<void> {
-    confirmDanger.value = true
-    const question = formatText(t.confirmFactoryReset, {name: props.target.displayName})
-    if (!await confirm(question)) {
+    const asked = await confirm({
+        title: t.factoryResetTitle, name: props.target.displayName, description: t.factoryResetText,
+        action: t.factoryResetAction, danger: true, typeName: props.target.displayName
+    })
+    if (!asked) {
         return
     }
 
@@ -207,7 +207,6 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
                 @click="confirmFactoryReset"
             />
         </div>
-        <ConfirmModal :question="confirmation?.question ?? null" :danger="confirmDanger" @answer="answerConfirmation" />
         <FirmwareModal v-model:open="firmwareOpen" :target="target" />
         <BackupModal v-model:open="backupOpen" :target="target" />
         <RestoreModal v-model:open="restoreOpen" :target="target" @restored="onRestored" />

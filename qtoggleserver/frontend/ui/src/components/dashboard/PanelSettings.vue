@@ -6,12 +6,16 @@ import {DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH} from '@/dashboard/layout'
 import {widgetSize} from '@/dashboard/widgets/registry'
 import {strings} from '@/strings'
 
-const props = defineProps<{panel: DashboardPanel, nameTaken: (name: string) => boolean}>()
-const emit = defineEmits<{save: [changes: {name: string, width: number, height: number}], cancel: []}>()
+const props = defineProps<{panel: DashboardPanel, nameTaken: (name: string) => boolean, isDefault: boolean}>()
+const emit = defineEmits<{
+    save: [changes: {name: string, width: number, height: number, makeDefault: boolean}]
+    cancel: []
+}>()
 
 const name = ref(props.panel.name)
 const width = ref(props.panel.width ?? DEFAULT_PANEL_WIDTH)
 const height = ref(props.panel.height ?? DEFAULT_PANEL_HEIGHT)
+const makeDefault = ref(props.isDefault)
 
 // The smallest size that still holds every widget, so shrinking can't cut one off.
 const needed = computed(() => (props.panel.widgets ?? []).reduce((size, w) => {
@@ -34,7 +38,9 @@ const error = computed(() => {
 
 function submit(): void {
     if (!error.value) {
-        emit('save', {name: name.value.trim(), width: width.value, height: height.value})
+        emit('save', {
+            name: name.value.trim(), width: width.value, height: height.value, makeDefault: makeDefault.value
+        })
     }
 }
 </script>
@@ -69,6 +75,14 @@ function submit(): void {
                 />
             </UFormField>
         </div>
+        <UFormField :help="strings.dashboard.defaultPanelHelp">
+            <UCheckbox
+                v-model="makeDefault"
+                :label="isDefault ? strings.dashboard.isDefault : strings.dashboard.setDefault"
+                :disabled="isDefault"
+                data-testid="panel-default"
+            />
+        </UFormField>
         <p v-if="error" class="text-sm text-error" data-testid="panel-settings-error">
             {{ error }}
         </p>

@@ -75,15 +75,17 @@ test('checks values before sending them', async ({page}) => {
     await input(page, 'name').fill('1 bad name')
     await expect(field(page, 'name')).toContainText('Value has an invalid format.')
     await page.getByTestId('device-apply').click()
-    await expect(page.getByTestId('device-confirm-yes')).toHaveCount(0)
+    await expect(page.getByTestId('confirm-yes')).toHaveCount(0)
 })
 
 test('asks before renaming the device, and goes on working', async ({page, request}) => {
     await openSettings(page)
     await input(page, 'name').fill('renamed_hub')
     await page.getByTestId('device-apply').click()
-    await expect(page.getByText('Are you sure you want to rename the device?')).toBeVisible()
-    await page.getByTestId('device-confirm-yes').click()
+    await expect(page.getByTestId('confirm-text')).toHaveText(
+        'Are you sure you want to rename the device?'
+    )
+    await page.getByTestId('confirm-yes').click()
     await expect(page.getByText('Device has been updated.').first()).toBeVisible()
     expect((await device(request)).name).toBe('renamed_hub')
     await expect(input(page, 'name')).toHaveValue('renamed_hub')
@@ -99,7 +101,7 @@ test('does not rename when the question is declined', async ({page, request}) =>
     await openSettings(page)
     await input(page, 'name').fill('renamed_hub')
     await page.getByTestId('device-apply').click()
-    await page.getByRole('button', {name: 'No'}).click()
+    await page.getByTestId('confirm-cancel').click()
     expect((await device(request)).name).toBe(original.name)
     await expect(input(page, 'name')).toHaveValue('renamed_hub')
 })
@@ -213,8 +215,10 @@ test('offers the configurations of the provisioning service', async ({page}) => 
     await expect(field(page, 'config_name').getByTestId('combo-custom')).toHaveCount(0)
 
     await page.getByTestId('device-apply').click()
-    await expect(page.getByText('Are you sure you want to change the device configuration?')).toBeVisible()
-    await page.getByTestId('device-confirm-yes').click()
+    await expect(page.getByTestId('confirm-text')).toHaveText(
+        'Are you sure you want to change the device configuration?'
+    )
+    await page.getByTestId('confirm-yes').click()
     await expect(page.getByText('Device has been updated.').first()).toBeVisible()
     expect(patches).toEqual([{config_name: 'dimmer'}])
     expect(requests).toEqual(['https://provisioning.qtoggle.io/config/available.json'])
@@ -232,7 +236,7 @@ test('lets the user type a custom configuration name', async ({page}) => {
     await page.getByRole('option', {name: 'custom...'}).click()
     await field(page, 'config_name').getByTestId('combo-custom').fill('mine')
     await page.getByTestId('device-apply').click()
-    await page.getByTestId('device-confirm-yes').click()
+    await page.getByTestId('confirm-yes').click()
     await expect(page.getByText('Device has been updated.').first()).toBeVisible()
     expect(patches).toEqual([{config_name: 'mine'}])
 })
@@ -247,7 +251,7 @@ test('falls back to a text field when the service fails', async ({page}) => {
     await expect(field(page, 'config_name').getByTestId('combo-select')).toHaveCount(0)
     await input(page, 'config_name').fill('typed')
     await page.getByTestId('device-apply').click()
-    await page.getByTestId('device-confirm-yes').click()
+    await page.getByTestId('confirm-yes').click()
     await expect(page.getByText('Device has been updated.').first()).toBeVisible()
     expect(patches).toEqual([{config_name: 'typed'}])
 })
@@ -290,8 +294,8 @@ test('waits for the connection to drop and come back after a Wi-Fi change', asyn
 
     await input(page, 'wifi_ssid').fill('office')
     await page.getByTestId('device-apply').click()
-    await expect(page.getByText('Device will reconnect. Are you sure?')).toBeVisible()
-    await page.getByTestId('device-confirm-yes').click()
+    await expect(page.getByTestId('confirm-text')).toBeVisible()
+    await page.getByTestId('confirm-yes').click()
     await expect(page.getByTestId('device-progress')).toHaveText(/Waiting for the device to reconnect/)
     await expect(page.getByText('Device has been updated.').first()).toBeVisible({timeout: 15000})
     await expect(page.getByTestId('device-progress')).toHaveCount(0)

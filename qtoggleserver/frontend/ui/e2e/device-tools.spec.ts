@@ -4,7 +4,7 @@ import type {APIRequestContext, Page, Route} from '@playwright/test'
 
 import type {Slave} from './fixtures'
 import {expect, test} from './fixtures'
-import {addSlave, prepareSlave, removeSlaves, SLAVE_NAME, slaveDevices} from './setup'
+import {addSlave, confirmTyped, prepareSlave, removeSlaves, SLAVE_NAME, slaveDevices} from './setup'
 
 // Routes cannot see requests that a service worker handles.
 test.use({serviceWorkers: 'block'})
@@ -175,8 +175,8 @@ test('reboots the main device after asking, and waits for it to drop and return'
     await fakeRestart(page, request, '**/api/reset', bodies)
     await openSettings(page)
     await tool(page, 'reboot').click()
-    await expect(page.getByText(/^Really reboot device .+\?$/)).toBeVisible()
-    await page.getByTestId('device-confirm-yes').click()
+    await expect(page.getByTestId('confirm-title')).toHaveText(/^Reboot device .+\?$/)
+    await page.getByTestId('confirm-yes').click()
 
     await expect(page.getByTestId('device-progress')).toHaveText(/Waiting for the device to reconnect/)
     await expect(page.getByText('Device has been rebooted.').first()).toBeVisible({timeout: 15000})
@@ -194,8 +194,8 @@ test('does not reboot when the question is declined', async ({page}) => {
     })
     await openSettings(page)
     await tool(page, 'reboot').click()
-    await page.getByRole('button', {name: 'No'}).click()
-    await expect(page.getByTestId('device-confirm-yes')).toBeHidden()
+    await page.getByTestId('confirm-cancel').click()
+    await expect(page.getByTestId('confirm-yes')).toBeHidden()
     await expect(page.getByTestId('device-progress')).toHaveCount(0)
     expect(bodies).toEqual([])
 })
@@ -206,8 +206,8 @@ test('resets the main device to factory defaults after a warning, until it disco
     await fakeRestart(page, request, '**/api/reset', bodies)
     await openSettings(page)
     await tool(page, 'factory-reset').click()
-    await expect(page.getByText(/Really reset device .+ to factory defaults\?/)).toBeVisible()
-    await page.getByTestId('device-confirm-yes').click()
+    await expect(page.getByTestId('confirm-title')).toHaveText(/^Reset device .+\?$/)
+    await confirmTyped(page)
 
     await expect(page.getByText('Device has been reset.').first()).toBeVisible({timeout: 15000})
     expect(bodies).toEqual([{factory: true}])
@@ -220,7 +220,7 @@ test('reports a device that never disconnects after a factory reset', async ({pa
     await page.route(`**/api/devices/${SLAVE_NAME}/forward/reset`, route => route.fulfill({status: 204}))
     await openSlave(page)
     await tool(page, 'factory-reset').click()
-    await page.getByTestId('device-confirm-yes').click()
+    await confirmTyped(page)
     await expect(page.getByTestId('device-progress')).toHaveText(/Waiting for the device to disconnect/)
     await page.clock.fastForward(21000)
     await expect(page.getByTestId('tools-error')).toHaveText('Timeout waiting for device to disconnect.')
@@ -245,7 +245,7 @@ test('reboots a slave device through the master and waits until it is back', asy
     })
     await openSlave(page)
     await tool(page, 'reboot').click()
-    await page.getByTestId('device-confirm-yes').click()
+    await page.getByTestId('confirm-yes').click()
     await expect(page.getByTestId('device-progress')).toHaveText(/Waiting for the device to reconnect/)
     await expect(page.getByText('Device has been rebooted.').first()).toBeVisible({timeout: 30000})
     expect(bodies).toEqual([{}])
