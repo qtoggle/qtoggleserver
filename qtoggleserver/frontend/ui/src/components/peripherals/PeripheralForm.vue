@@ -111,7 +111,12 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
 </script>
 
 <template>
-    <form class="flex flex-col" data-testid="peripheral-form" @submit.prevent="apply">
+    <form
+        autocomplete="off"
+        class="flex flex-col"
+        data-testid="peripheral-form"
+        @submit.prevent="apply"
+    >
         <UAlert
             v-if="readonly"
             :description="t.static"

@@ -46,7 +46,12 @@ function submit(): void {
 </script>
 
 <template>
-    <form class="flex flex-col gap-4" data-testid="adopt-form" @submit.prevent="submit">
+    <form
+        autocomplete="off"
+        class="flex flex-col gap-4"
+        data-testid="adopt-form"
+        @submit.prevent="submit"
+    >
         <UFormField
             :label="t.ssid"
             :description="t.ssidDescription"
@@ -66,7 +71,7 @@ function submit(): void {
                 v-model="key"
                 type="password"
                 :maxlength="MAX_KEY_LENGTH"
-                autocomplete="off"
+                autocomplete="new-password"
                 class="w-full"
                 data-testid="adopt-key"
             />
@@ -93,7 +98,7 @@ function submit(): void {
                 v-model="customPassword"
                 type="password"
                 :maxlength="MAX_PASSWORD_LENGTH"
-                autocomplete="off"
+                autocomplete="new-password"
                 class="w-full"
                 data-testid="adopt-custom-password"
             />
