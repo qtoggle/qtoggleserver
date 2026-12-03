@@ -25,6 +25,8 @@ export interface Attrdef {
     integer?: boolean
     step?: number
     choices?: AttrChoice[]
+    /** With `choices`, also allows typing a value that is not among them. */
+    allowCustom?: boolean
     /** Standard definitions are known; others come after them, behind a separator. */
     known?: boolean
     standard?: boolean

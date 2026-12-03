@@ -22,6 +22,22 @@ export function setCredentials(username: string, password: string): void {
     current = {username, passwordHash: sha256Hex(password)}
 }
 
+/**
+ * Follow a change of the admin password made by the admin who is logged in, so the session goes on. A remembered
+ * login is updated too, or the next visit would fail.
+ */
+export function updateAdminPassword(password: string): void {
+    if (current?.username !== 'admin') {
+        return
+    }
+
+    const remembered = getCookie(PASSWORD_HASH_COOKIE) != null
+    current = {...current, passwordHash: sha256Hex(password)}
+    if (remembered) {
+        storeCredentials()
+    }
+}
+
 /** Use the credentials stored in cookies, if any. */
 export function loadStoredCredentials(): Credentials | null {
     const username = getCookie(USERNAME_COOKIE)

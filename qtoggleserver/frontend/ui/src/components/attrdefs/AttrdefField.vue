@@ -6,6 +6,8 @@ import type {Attrdef} from '@/attrdefs/types'
 import OptionalNumberField from '@/dashboard/widgets/forms/OptionalNumberField.vue'
 import {strings} from '@/strings'
 
+import ComboField from './ComboField.vue'
+
 const props = defineProps<{
     name: string
     def: Attrdef
@@ -121,6 +123,12 @@ const staticText = computed(() => {
             v-model="choiceModel"
             :items="items"
             class="w-full"
+        />
+        <ComboField
+            v-else-if="kind === 'combo'"
+            v-model="textModel"
+            :items="items"
+            :maxlength="def.maxLength"
         />
         <USwitch v-else-if="kind === 'checkbox'" v-model="boolModel" />
         <div v-else-if="kind === 'buttons'" class="flex gap-1">

@@ -1,3 +1,5 @@
+import {createHmac, createHash} from 'node:crypto'
+
 import type {APIRequestContext, Page} from '@playwright/test'
 import {expect} from '@playwright/test'
 
@@ -86,4 +88,20 @@ export async function removeSlaves(request: APIRequestContext): Promise<void> {
         await request.delete(`/api/devices/${device.name}`)
     }
     await expect.poll(async () => (await slaveDevices(request)).length).toBe(0)
+}
+
+const b64 = (data: string | Buffer): string => Buffer.from(data).toString('base64url')
+
+/** Set the main device's admin password with a signed request, for tests that must leave it empty again. */
+export async function setAdminPassword(request: APIRequestContext, current: string, password: string): Promise<void> {
+    const key = createHash('sha256').update(current).digest('hex')
+    const claims = {usr: 'admin', ori: 'consumer', iss: 'qToggle', iat: Math.round(Date.now() / 1000)}
+    const input = `${b64(JSON.stringify({typ: 'JWT', alg: 'HS256'}))}.${b64(JSON.stringify(claims))}`
+    const token = `${input}.${createHmac('sha256', key).update(input).digest('base64url')}`
+    const response = await request.fetch('/api/device', {
+        method: 'PATCH',
+        headers: {Authorization: `Bearer ${token}`},
+        data: {admin_password: password}
+    })
+    expect(response.ok(), `PATCH /device: ${response.status()}`).toBe(true)
 }

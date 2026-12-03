@@ -20,7 +20,7 @@ export const strings = {
         effectsDisabled: 'Disable effects',
         appVersion: 'App version',
         device: 'Device',
-        deviceComingSoon: 'Device settings are not part of the new UI yet.'
+        deviceDescription: 'The settings of the device this app is served by.'
     },
     pwa: {
         updateAvailable: 'A new version is available.',
@@ -162,6 +162,9 @@ export const strings = {
         on: 'On',
         off: 'Off',
         none: '-',
+        custom: 'custom...',
+        customPlaceholder: 'custom configuration...',
+        choose: 'Choose...',
         value: 'Value',
         ticksOff: 'off',
         never: 'never',
