@@ -1,0 +1,169 @@
+import type {APIRequestContext, Page} from '@playwright/test'
+import {expect, test} from '@playwright/test'
+
+import {api, login, portValue} from './setup'
+
+const NUM = 'form_num'
+const BOOL = 'form_bool'
+
+async function deviceName(request: APIRequestContext): Promise<string> {
+    return (await (await request.get('/api/device')).json()).name
+}
+
+async function port(request: APIRequestContext, id: string): Promise<Record<string, unknown>> {
+    return (await request.get(`/api/ports/${id}`)).json()
+}
+
+async function openPort(page: Page, request: APIRequestContext, id: string): Promise<void> {
+    await page.goto(`/ui/ports/${await deviceName(request)}/${id}`)
+    await expect(page.getByTestId('port-form')).toBeVisible()
+}
+
+const field = (page: Page, name: string) => page.getByTestId(`attr-${name}`)
+
+test.beforeEach(async ({page, request}) => {
+    await api(request, 'POST', '/ports', {id: NUM, type: 'number', min: 0, max: 1000, integer: true})
+    await api(request, 'POST', '/ports', {id: BOOL, type: 'boolean'})
+    await login(page)
+})
+
+test.afterEach(async ({request}) => {
+    await request.delete(`/api/ports/${NUM}`)
+    await request.delete(`/api/ports/${BOOL}`)
+})
+
+test('opens a port from the list and shows its form', async ({page, request}) => {
+    await page.goto(`/ui/ports/${await deviceName(request)}`)
+    await page.locator(`[data-port="${NUM}"]`).click()
+    await expect(page).toHaveURL(new RegExp(`/ui/ports/[^/]+/${NUM}$`))
+    await expect(page.getByTestId('port-title')).toHaveText(NUM)
+    await expect(page.getByTestId('breadcrumbs').getByRole('link')).toHaveCount(2)
+    await expect(field(page, 'id').locator('[data-static]')).toHaveText(NUM)
+    await expect(field(page, 'virtual').locator('[data-static]')).toHaveText('Yes')
+    await expect(field(page, 'type').locator('[data-static]')).toHaveText('Number')
+    await expect(page.getByTestId('port-apply')).toBeDisabled()
+})
+
+test('saves a changed display name', async ({page, request}) => {
+    await openPort(page, request, NUM)
+    await field(page, 'display_name').locator('input').fill('Nice name')
+    await page.getByTestId('port-apply').click()
+    await expect(page.getByText('Port has been updated.').first()).toBeVisible()
+    expect((await port(request, NUM)).display_name).toBe('Nice name')
+    await expect(page.getByTestId('port-title')).toHaveText('Nice name')
+    await expect(page.getByTestId('port-apply')).toBeDisabled()
+})
+
+test('shows a friendly error for an invalid expression', async ({page, request}) => {
+    await openPort(page, request, NUM)
+    await field(page, 'expression').locator('textarea').fill('NO_SUCH_FUNC(1)')
+    await page.getByTestId('port-apply').click()
+    await expect(field(page, 'expression')).toContainText('Unknown function "NO_SUCH_FUNC".')
+    expect((await port(request, NUM)).expression).toBe('')
+
+    await field(page, 'expression').locator('textarea').fill('ADD(1, 2)')
+    await expect(field(page, 'expression')).not.toContainText('Unknown function')
+    await page.getByTestId('port-apply').click()
+    await expect(page.getByText('Port has been updated.').first()).toBeVisible()
+    expect((await port(request, NUM)).expression).toBe('ADD(1, 2)')
+})
+
+test('changes the value of a number port', async ({page, request}) => {
+    await openPort(page, request, NUM)
+    await field(page, 'value').locator('input').fill('42')
+    await field(page, 'value').locator('input').press('Tab')
+    await page.getByTestId('port-apply').click()
+    await expect(page.getByText('Port has been updated.').first()).toBeVisible()
+    await expect.poll(() => portValue(request, NUM)).toBe(42)
+})
+
+test('changes the value of a boolean port with the On and Off buttons', async ({page, request}) => {
+    await api(request, 'PATCH', `/ports/${BOOL}/value`, false)
+    await openPort(page, request, BOOL)
+    await expect(page.getByTestId('attr-value-off')).toHaveAttribute('aria-pressed', 'true')
+    await page.getByTestId('attr-value-on').click()
+    await page.getByTestId('port-apply').click()
+    await expect(page.getByText('Port has been updated.').first()).toBeVisible()
+    await expect.poll(() => portValue(request, BOOL)).toBe(true)
+    await expect(page.getByTestId('attr-value-on')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('refuses a value that is not an integer', async ({page, request}) => {
+    await openPort(page, request, NUM)
+    await field(page, 'value').locator('input').fill('4.5')
+    await field(page, 'value').locator('input').press('Tab')
+    await expect(field(page, 'value')).toContainText('Value must be a valid integer number.')
+    await page.getByTestId('port-apply').click()
+    expect(await portValue(request, NUM)).toBeNull()
+})
+
+test('shows only the id and enabled for a disabled port', async ({page, request}) => {
+    await api(request, 'PATCH', `/ports/${NUM}`, {enabled: false})
+    await openPort(page, request, NUM)
+    await expect(page.locator('[data-testid="attrdef-form"] > [data-testid^="attr-"]')).toHaveCount(2)
+    await expect(field(page, 'id')).toBeVisible()
+    await expect(field(page, 'enabled')).toBeVisible()
+    await expect(field(page, 'value')).toBeHidden()
+})
+
+test('removes a virtual port and goes back to the list', async ({page, request}) => {
+    await openPort(page, request, NUM)
+    await page.getByTestId('port-remove').click()
+    await page.getByTestId('port-remove-confirm').click()
+    await expect(page).toHaveURL(new RegExp(`/ui/ports/${await deviceName(request)}$`))
+    await expect(page.locator('[data-port]').first()).toBeVisible()
+    await expect(page.locator(`[data-port="${NUM}"]`)).toBeHidden()
+    await expect(page.getByText('Page not found.')).toBeHidden()
+    expect((await request.get(`/api/ports/${NUM}`)).status()).toBe(404)
+})
+
+test('warns about a field that changed on the server while edited, and follows the others', async ({page, request}) => {
+    await openPort(page, request, NUM)
+    await field(page, 'display_name').locator('input').fill('mine')
+    await api(request, 'PATCH', `/ports/${NUM}`, {display_name: 'theirs', unit: 'V'})
+    await expect(field(page, 'display_name')).toContainText('Value has been updated in the meantime.')
+    await expect(field(page, 'display_name').locator('input')).toHaveValue('mine')
+    await expect(field(page, 'unit').locator('input')).toHaveValue('V')
+    await expect(field(page, 'unit')).not.toContainText('in the meantime')
+})
+
+test('follows a value that changes on the server while it is not edited', async ({page, request}) => {
+    await openPort(page, request, NUM)
+    await api(request, 'PATCH', `/ports/${NUM}/value`, 7)
+    await expect(field(page, 'value').locator('input')).toHaveValue('7')
+    await expect(field(page, 'value')).not.toContainText('in the meantime')
+})
+
+test('asks before leaving with unapplied changes', async ({page, request}) => {
+    await openPort(page, request, NUM)
+    await field(page, 'display_name').locator('input').fill('draft')
+    await page.getByTestId('port-close').click()
+    await expect(page.getByText('There are changes that have not been applied.')).toBeVisible()
+    await page.getByRole('button', {name: 'Stay'}).click()
+    await expect(page).toHaveURL(new RegExp(`/${NUM}$`))
+    await expect(field(page, 'display_name').locator('input')).toHaveValue('draft')
+
+    await page.getByTestId('port-close').click()
+    await page.getByTestId('leave-confirm').click()
+    await expect(page).toHaveURL(new RegExp(`/ui/ports/${await deviceName(request)}$`))
+    expect((await port(request, NUM)).display_name).toBe('')
+})
+
+test('leaves without asking when nothing changed', async ({page, request}) => {
+    await openPort(page, request, NUM)
+    await page.getByTestId('port-close').click()
+    await expect(page).toHaveURL(new RegExp(`/ui/ports/${await deviceName(request)}$`))
+})
+
+test('sends a missing port back to the list', async ({page, request}) => {
+    await page.goto(`/ui/ports/${await deviceName(request)}/no_such_port`)
+    await expect(page.getByText('Page not found.').first()).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`/ui/ports/${await deviceName(request)}$`))
+})
+
+test('sends a user back when the port is removed elsewhere', async ({page, request}) => {
+    await openPort(page, request, NUM)
+    await request.delete(`/api/ports/${NUM}`)
+    await expect(page.getByText('Page not found.').first()).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`/ui/ports/${await deviceName(request)}$`))
+})

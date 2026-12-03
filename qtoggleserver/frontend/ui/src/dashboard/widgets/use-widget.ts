@@ -9,13 +9,12 @@ import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
 import {expectEvent} from '@/sync/expected'
+import {roundPortValue} from '@/api/values'
 
 export type WidgetState = 'normal' | 'progress' | 'error' | 'invalid'
 
 /** As the old UI's default request timeout, in seconds. */
 export const DEFAULT_REQUEST_TIMEOUT = 10
-/** Numbers are rounded to 6 decimals before writing, as in the old UI. */
-const ROUND_FACTOR = 1e6
 /** Haptic feedback length, in milliseconds. */
 const VIBRATION_MS = 10
 
@@ -110,7 +109,7 @@ export function useWidget(widget: () => DashboardWidget, options: WidgetOptions)
     function write(portId: string, value: PortValue): Promise<boolean> {
         const current = port(portId)
         if (current?.type === 'number' && typeof value === 'number') {
-            value = Math.round(value * ROUND_FACTOR) / ROUND_FACTOR
+            value = roundPortValue(value)
         }
 
         // Our own change must not show up as news.

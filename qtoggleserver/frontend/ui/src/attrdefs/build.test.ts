@@ -1,0 +1,166 @@
+import {describe, expect, it} from 'vitest'
+
+import {
+    attrLabel, choiceItems, combineAttrdefs, fieldKind, orderedAttrdefs, sliderTicks, validateAttr, valueToUI
+} from './build'
+import type {Attrdef} from './types'
+
+describe('combineAttrdefs', () => {
+    it('merges the second set over the first and leaves the inputs alone', () => {
+        const a = {x: {display_name: 'X', modifiable: false}, y: {type: 'string' as const}}
+        const b = {x: {modifiable: true}, z: {type: 'number' as const}}
+        const combined = combineAttrdefs(a, b)
+        expect(combined).toEqual({x: {display_name: 'X', modifiable: true}, y: {type: 'string'}, z: {type: 'number'}})
+        expect(a.x.modifiable).toBe(false)
+        combined.y!.separator = true
+        expect(a.y).toEqual({type: 'string'})
+    })
+})
+
+describe('orderedAttrdefs', () => {
+    it('sorts by order, then by name, and puts definitions without an order last', () => {
+        const names = orderedAttrdefs({
+            c: {known: true, order: 1}, b: {known: true, order: 2}, a: {known: true, order: 2}, z: {known: true}
+        }).map(e => e.name)
+        expect(names).toEqual(['c', 'a', 'b', 'z'])
+    })
+
+    it('adds a separator before the first unknown definition only', () => {
+        const entries = orderedAttrdefs({a: {known: true, order: 1}, b: {order: 2}, c: {order: 3}})
+        expect(entries.map(e => !!e.def.separator)).toEqual([false, true, false])
+    })
+
+    it('does not change the given definitions', () => {
+        const defs = {b: {}}
+        orderedAttrdefs(defs)
+        expect(defs).toEqual({b: {}})
+    })
+})
+
+describe('fieldKind', () => {
+    it('picks the kind from the type and the rest', () => {
+        expect(fieldKind({type: 'boolean'})).toBe('checkbox')
+        expect(fieldKind({type: 'string'})).toBe('text')
+        expect(fieldKind({type: 'string', choices: [{value: 'a'}]})).toBe('select')
+        expect(fieldKind({type: 'flags'})).toBe('flags')
+        expect(fieldKind({type: 'string', widget: 'textarea'})).toBe('textarea')
+        expect(fieldKind({type: 'string', widget: 'password'})).toBe('password')
+        expect(fieldKind({type: 'number', widget: 'slider'})).toBe('slider')
+    })
+
+    it('makes a slider of a modifiable number with at most 101 steps', () => {
+        expect(fieldKind({type: 'number', modifiable: true, min: 0, max: 100, integer: true})).toBe('slider')
+        expect(fieldKind({type: 'number', modifiable: true, min: 0, max: 101, integer: true})).toBe('number')
+        expect(fieldKind({type: 'number', modifiable: true, min: 0, max: 1})).toBe('slider')
+        expect(fieldKind({type: 'number', modifiable: true, min: 0, max: 2})).toBe('number')
+        expect(fieldKind({type: 'number', modifiable: true, min: 0, max: 10, step: 0.5})).toBe('slider')
+    })
+
+    it('keeps other numbers as number fields', () => {
+        expect(fieldKind({type: 'number', modifiable: false, min: 0, max: 10, integer: true})).toBe('number')
+        expect(fieldKind({type: 'number', modifiable: true, min: 0, integer: true})).toBe('number')
+        expect(fieldKind({type: 'number', modifiable: true})).toBe('number')
+    })
+})
+
+describe('sliderTicks', () => {
+    it('steps from min to max without float noise', () => {
+        const values = sliderTicks({type: 'number', min: 0, max: 1, step: 0.1}).map(t => t.value)
+        expect(values).toEqual([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1])
+    })
+
+    it('uses the given ticks', () => {
+        const ticks = [{value: 0, label: 'off'}, {value: 5, label: '5'}]
+        expect(sliderTicks({ticks})).toBe(ticks)
+    })
+})
+
+describe('validateAttr', () => {
+    it('checks integers', () => {
+        const def: Attrdef = {type: 'number', integer: true}
+        expect(validateAttr(def, 3)).toBeNull()
+        expect(validateAttr(def, 3.5)).toBe('Value must be a valid integer number.')
+        expect(validateAttr(def, '3')).toBeNull()
+        expect(validateAttr(def, '3.5')).toBe('Value must be a valid integer number.')
+    })
+
+    it('checks real numbers', () => {
+        expect(validateAttr({type: 'number'}, 3.5)).toBeNull()
+        expect(validateAttr({type: 'number'}, '-3.5')).toBeNull()
+        expect(validateAttr({type: 'number'}, 'abc')).toBe('Value must be a valid real number.')
+        expect(validateAttr({type: 'number'}, Number.NaN)).toBe('Value must be a valid real number.')
+    })
+
+    it('accepts an empty number unless required', () => {
+        expect(validateAttr({type: 'number'}, null)).toBeNull()
+        expect(validateAttr({type: 'number', required: true}, null)).toBe('This field is required.')
+    })
+
+    it('wants min plus a multiple of the step', () => {
+        const def: Attrdef = {type: 'number', min: 1, step: 0.1}
+        expect(validateAttr(def, 1.3)).toBeNull()
+        expect(validateAttr(def, 1.35)).toBe('Value must be 1 + a multiple of 0.1.')
+        expect(validateAttr({type: 'number', min: 1, step: 2}, 4)).toBe('Value must be 1 + a multiple of 2.')
+        expect(validateAttr({type: 'number', step: 2}, 3)).toBeNull()
+    })
+
+    it('checks text length', () => {
+        const def: Attrdef = {type: 'string', min: 2, max: 3}
+        expect(validateAttr(def, 'ab')).toBeNull()
+        expect(validateAttr(def, 'a')).toBe('Enter a text of at least 2 characters.')
+        expect(validateAttr(def, 'abcd')).toBe('Enter a text of at most 3 characters.')
+    })
+
+    it('checks the pattern and the custom validator', () => {
+        expect(validateAttr({type: 'string', pattern: /^a+$/}, 'b')).toBe('Value has an invalid format.')
+        expect(validateAttr({type: 'string', pattern: /^a+$/}, '')).toBeNull()
+        const def: Attrdef = {type: 'string', validate: (v, all) => (v === all.other ? 'same' : null)}
+        expect(validateAttr(def, 'x', {other: 'x'})).toBe('same')
+        expect(validateAttr(def, 'y', {other: 'x'})).toBeNull()
+    })
+
+    it('does not check select and checkbox values', () => {
+        expect(validateAttr({type: 'number', choices: [{value: 1}]}, 'junk')).toBeNull()
+        expect(validateAttr({type: 'boolean'}, true)).toBeNull()
+    })
+})
+
+describe('attrLabel', () => {
+    it('prefers the display name and else title-cases the name', () => {
+        expect(attrLabel('x', {display_name: 'Shown'})).toBe('Shown')
+        expect(attrLabel('write_retry-count', {})).toBe('Write Retry Count')
+    })
+})
+
+describe('choiceItems', () => {
+    it('labels choices and accepts older plain values', () => {
+        const def = {choices: [{value: 'a', display_name: 'A!'}, {value: 'two_words'}, 7 as never]}
+        expect(choiceItems(def)).toEqual([
+            {label: 'A!', value: 'a'}, {label: 'Two Words', value: 'two_words'}, {label: '7', value: 7}
+        ])
+    })
+})
+
+describe('valueToUI', () => {
+    it('fills in an empty value for the kind', () => {
+        expect(valueToUI({type: 'boolean'}, undefined)).toBe(false)
+        expect(valueToUI({type: 'string'}, undefined)).toBe('')
+        expect(valueToUI({type: 'number'}, undefined)).toBeNull()
+        expect(valueToUI({type: 'flags'}, undefined)).toEqual([])
+    })
+
+    it('uses valueToUI, and null when it throws', () => {
+        expect(valueToUI({type: 'number', valueToUI: v => (v as number) * 2}, 2)).toBe(4)
+        const failing: Attrdef = {type: 'string', valueToUI: () => {
+            throw new Error('x')
+        }}
+        const log = console.error
+        console.error = () => undefined
+        try {
+            expect(valueToUI(failing, 'a')).toBe('')
+        }
+        finally {
+            console.error = log
+        }
+    })
+})
