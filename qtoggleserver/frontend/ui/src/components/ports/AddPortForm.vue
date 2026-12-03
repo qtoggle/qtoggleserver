@@ -11,7 +11,7 @@ import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 
 const props = defineProps<{slave: SlaveDevice | null}>()
-const emit = defineEmits<{added: [], cancel: []}>()
+const emit = defineEmits<{added: [id: string], cancel: []}>()
 
 const data = useDataStore()
 const id = ref('')
@@ -41,7 +41,7 @@ async function submit(): Promise<void> {
         const port: NewPort = {id: id.value, type: type.value, min: min.value, max: max.value,
             integer: integer.value, step: step.value}
         await postPort(newPortBody(port), props.slave?.name ?? null)
-        emit('added')
+        emit('added', props.slave ? `${props.slave.name}.${id.value}` : id.value)
     }
     catch (e) {
         apiError.value = e instanceof APIError ? e.pretty : String(e)

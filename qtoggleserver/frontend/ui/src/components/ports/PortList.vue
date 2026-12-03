@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import {computed, ref} from 'vue'
+import {computed, onUnmounted, ref, watch} from 'vue'
+import {useRouter} from 'vue-router'
 
 import type {SlaveDevice} from '@/api/types'
 import {activeFilterCount, DEFAULT_FILTER, filterPorts, filterPref, PORT_FILTERS} from '@/ports/filters'
@@ -15,6 +16,7 @@ const props = defineProps<{slave: SlaveDevice | null}>()
 
 const data = useDataStore()
 const toast = useToast()
+const router = useRouter()
 const search = ref('')
 const addOpen = ref(false)
 
@@ -46,10 +48,38 @@ function resetFilters(): void {
     PORT_FILTERS.forEach(filter => data.setPref(filterPref(filter), DEFAULT_FILTER))
 }
 
-function added(): void {
+/** How long to wait for the server to announce a new port, in milliseconds. */
+const OPEN_NEW_PORT_TIMEOUT = 10 * 1000
+let stopWaiting: (() => void) | null = null
+
+// The port shows up in the store with the server's `port-add` event, which may come after the answer.
+function added(id: string): void {
     addOpen.value = false
     toast.add({title: strings.ports.add.added, color: 'success'})
+
+    stopWaiting?.()
+    const open = (): void => {
+        stopWaiting?.()
+        void router.push(`${deviceBase.value}/${encodeURIComponent(localId(id, props.slave))}`)
+    }
+    if (data.ports[id]) {
+        open()
+        return
+    }
+    const stopWatch = watch(() => data.ports[id], (port) => {
+        if (port) {
+            open()
+        }
+    })
+    const timer = setTimeout(() => stopWaiting?.(), OPEN_NEW_PORT_TIMEOUT)
+    stopWaiting = () => {
+        stopWatch()
+        clearTimeout(timer)
+        stopWaiting = null
+    }
 }
+
+onUnmounted(() => stopWaiting?.())
 </script>
 
 <template>
