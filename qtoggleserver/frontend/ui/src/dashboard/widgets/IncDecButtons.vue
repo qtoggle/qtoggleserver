@@ -4,7 +4,7 @@ import {computed, useTemplateRef} from 'vue'
 
 import type {DashboardWidget} from '@/api/types'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
-import {resolveColor} from '@/dashboard/colors'
+import {DISABLED_COLOR, resolveColor} from '@/dashboard/colors'
 import {strings} from '@/strings'
 
 import {cfgString} from './config'
@@ -15,13 +15,13 @@ const props = defineProps<{widget: DashboardWidget}>()
 
 const config = computed(() => props.widget.config)
 const portId = computed(() => cfgString(config.value, 'portId'))
-const decColor = computed(() => resolveColor(config.value?.decColor))
-const incColor = computed(() => resolveColor(config.value?.incColor))
 
 const w = useWidget(() => props.widget, {
     isValid: () => portUsable(w.port(portId.value), {writable: true, type: 'number'}),
     ports: () => [portId.value]
 })
+const decColor = computed(() => w.disabled.value ? DISABLED_COLOR : resolveColor(config.value?.decColor))
+const incColor = computed(() => w.disabled.value ? DISABLED_COLOR : resolveColor(config.value?.incColor))
 const port = computed(() => w.port(portId.value))
 
 const content = useTemplateRef<HTMLElement>('content')
@@ -53,8 +53,8 @@ function press(direction: 1 | -1): void {
             >
                 <button
                     type="button"
-                    class="flex flex-1 items-center justify-center text-default transition-[filter] select-none
-                        active:brightness-80"
+                    class="flex flex-1 items-center justify-center text-default select-none
+                        transition-[filter,background-color] active:brightness-80"
                     :class="vertical ? 'rounded-b-full' : 'rounded-l-full'"
                     :style="{backgroundColor: decColor}"
                     :aria-label="strings.dashboard.decrease"
@@ -65,8 +65,8 @@ function press(direction: 1 | -1): void {
                 </button>
                 <button
                     type="button"
-                    class="flex flex-1 items-center justify-center text-default transition-[filter] select-none
-                        active:brightness-80"
+                    class="flex flex-1 items-center justify-center text-default select-none
+                        transition-[filter,background-color] active:brightness-80"
                     :class="vertical ? 'rounded-t-full' : 'rounded-r-full'"
                     :style="{backgroundColor: incColor}"
                     :aria-label="strings.dashboard.increase"

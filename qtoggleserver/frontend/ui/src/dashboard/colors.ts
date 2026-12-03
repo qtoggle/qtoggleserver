@@ -20,6 +20,9 @@ const THEME: Record<string, string> = {
     error: 'var(--qt-error)'
 }
 
+/** What buttons show while they can't be used, instead of their own color: the old `@disabled-color`. */
+export const DISABLED_COLOR = THEME.disabled!
+
 const NAME_RE = /^@([a-z]+)-color$/
 
 /** The color names a form offers, in the old UI's order: standard ones first, then theme ones. */

@@ -4,7 +4,7 @@ import {computed, ref} from 'vue'
 import type {DashboardWidget} from '@/api/types'
 import RoundButton from '@/components/dashboard/RoundButton.vue'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
-import {resolveColor} from '@/dashboard/colors'
+import {DISABLED_COLOR, resolveColor} from '@/dashboard/colors'
 
 import {cfgString} from './config'
 import {sequenceConfig} from './sequence'
@@ -15,12 +15,12 @@ const props = defineProps<{widget: DashboardWidget}>()
 const config = computed(() => props.widget.config)
 const portId = computed(() => cfgString(config.value, 'portId'))
 const sequence = computed(() => sequenceConfig(config.value))
-const color = computed(() => resolveColor(config.value?.color))
 
 const w = useWidget(() => props.widget, {
     isValid: () => !!sequence.value && portUsable(w.port(portId.value), {writable: true}),
     ports: () => [portId.value]
 })
+const color = computed(() => w.disabled.value ? DISABLED_COLOR : resolveColor(config.value?.color))
 
 const pressed = ref(false)
 

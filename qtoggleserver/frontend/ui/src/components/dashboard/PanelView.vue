@@ -393,7 +393,7 @@ defineExpose({add})
                         color="error"
                         variant="soft"
                         size="xs"
-                        class="absolute top-1 right-1"
+                        class="absolute top-2 right-2"
                         :aria-label="strings.dashboard.remove"
                         data-testid="widget-remove"
                         @pointerdown.stop
@@ -402,24 +402,24 @@ defineExpose({add})
                     <!-- The hit area is bigger than the grip, which suits touch. -->
                     <div
                         v-if="!fixedSize(widget)"
-                        class="resize-hit absolute right-0 bottom-0 flex touch-none items-end justify-end p-1"
+                        class="resize-hit absolute right-0 bottom-0 flex touch-none items-end justify-end p-2"
                         :aria-label="strings.dashboard.resize"
                         data-testid="widget-resize"
                         @pointerdown.stop="begin($event, widget, 'resize')"
                     >
                         <span
-                            class="resize-grip flex size-5 items-center justify-center rounded-md bg-default
-                                text-primary shadow-sm ring-1 ring-primary transition-opacity group-hover:opacity-100"
+                            class="resize-grip flex size-6 items-center justify-center rounded-md bg-primary/10
+                                text-primary transition-opacity group-hover:opacity-100"
                             :class="draft?.id === widget.id || (drag?.id === widget.id && drag.mode === 'resize')
                                 ? 'opacity-100' : 'opacity-0'"
                         >
-                            <UIcon name="i-bi-arrows-angle-expand" class="size-3.5" />
+                            <UIcon name="i-bi-arrows-angle-expand" class="size-4" />
                         </span>
                     </div>
                     <span
                         v-if="drag?.id === widget.id && drag.mode === 'resize' && !drag.released"
-                        class="pointer-events-none absolute right-9 bottom-1 rounded-md bg-primary px-1.5 py-0.5 text-xs
-                            font-medium text-inverted tabular-nums"
+                        class="pointer-events-none absolute right-11 bottom-2 rounded-md bg-primary px-1.5 py-0.5
+                            text-xs font-medium text-inverted tabular-nums"
                         data-testid="resize-badge"
                     >
                         {{ drag.rect.width }} × {{ drag.rect.height }}
@@ -488,8 +488,8 @@ defineExpose({add})
 
 /* Big enough for a finger, but never covering the middle of a small widget, where a click opens the config. */
 .resize-hit {
-    width: min(2.25rem, 45%);
-    height: min(2.25rem, 45%);
+    width: min(2.75rem, 45%);
+    height: min(2.75rem, 45%);
     cursor: nwse-resize;
 }
 
