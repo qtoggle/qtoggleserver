@@ -55,9 +55,15 @@ jobs:
       - name: Install deps
         working-directory: qtoggleserver/frontend/ui
         run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('qtoggleserver/frontend/ui/package-lock.json') }}
       - name: Install Chromium
         working-directory: qtoggleserver/frontend/ui
-        run: npx playwright install --with-deps chromium
+        # The tests run headless, so the headless shell is all they need.
+        run: npx playwright install --with-deps --only-shell chromium
       - name: Run end-to-end tests
         working-directory: qtoggleserver/frontend/ui
         run: npm run e2e
