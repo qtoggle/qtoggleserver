@@ -15,6 +15,12 @@ const softVariant = {
     }
 }
 
+// Modal glass: the dark canvas color with a blur. Lighter in the light theme.
+const overlay = 'bg-(--app-canvas)/45 dark:bg-(--app-canvas)/60 backdrop-blur-sm'
+
+// The palette orange is light, so solid warning fills need dark text.
+const solidWarning = {color: 'warning', variant: 'solid', class: 'text-neutral-900'}
+
 // The qtoggleserver that the dev server sends API requests to.
 const API_SERVER_URL = process.env.QTOGGLESERVER_URL ?? 'http://127.0.0.1:8888'
 
@@ -34,18 +40,29 @@ export default defineConfig(({command}) => ({
                     error: 'red',
                     neutral: 'mist'
                 },
-                // Floating layers get a clear shadow. The ring keeps their edge visible in dark mode, where shadows
-                // hardly show.
-                modal: {slots: {content: 'shadow-2xl ring ring-default dark:ring-accented dark:bg-(--app-chrome)'}},
-                slideover: {slots: {content: 'shadow-2xl ring ring-default dark:ring-accented dark:bg-(--app-chrome)'}},
-                popover: {slots: {content: 'shadow-xl ring ring-default dark:ring-accented dark:bg-elevated'}},
-                dropdownMenu: {slots: {content: 'shadow-xl ring ring-default dark:ring-accented dark:bg-elevated'}},
+                // Floating layers get a clear all-around shadow (`shadow-float`, see main.css). The ring keeps their
+                // edge visible in dark mode. Modal overlays are the dark canvas color, blurred.
+                modal: {
+                    slots: {content: 'shadow-float ring ring-default dark:ring-accented dark:bg-(--app-chrome)'},
+                    variants: {overlay: {true: {overlay}}}
+                },
+                slideover: {
+                    slots: {
+                        overlay,
+                        content: 'shadow-float ring ring-default dark:ring-accented dark:bg-(--app-chrome)'
+                    },
+                    variants: {side: {right: {content: 'shadow-float-left'}}}
+                },
+                popover: {slots: {content: 'shadow-float ring ring-default dark:ring-accented dark:bg-elevated'}},
+                dropdownMenu: {slots: {content: 'shadow-float ring ring-default dark:ring-accented dark:bg-elevated'}},
                 select: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
                 selectMenu: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
                 inputMenu: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
+                button: {compoundVariants: [solidWarning]},
+                badge: {compoundVariants: [solidWarning]},
                 dashboardSidebar: {slots: {root: 'dark:bg-(--app-chrome)'}},
                 dashboardNavbar: {slots: {root: 'dark:bg-(--app-chrome)'}},
-                toast: {slots: {root: 'shadow-xl ring ring-default dark:ring-accented'}},
+                toast: {slots: {root: 'shadow-float ring ring-default dark:ring-accented'}},
                 icons: {
                     arrowDown: 'i-bi-arrow-down',
                     arrowLeft: 'i-bi-arrow-left',
