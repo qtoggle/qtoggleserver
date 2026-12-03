@@ -30,7 +30,8 @@ class NoSuchFunctionHandler(BaseHandler):
 
 class NotFoundHandler(BaseHandler):
     def get(self) -> None:
-        if system.is_setup_mode():
+        # Only to a UI that is there, and never from a UI path: that would redirect to itself, over and over.
+        if system.is_setup_mode() and frontend_web.is_ui_served() and not self.request.path.startswith("/ui/"):
             self.redirect(f"{frontend_web.get_base_prefix(self)}ui/settings")
         else:
             raise HTTPError(404)

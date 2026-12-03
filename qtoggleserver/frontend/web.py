@@ -110,6 +110,12 @@ class UIHandler(StaticFileHandler):
             self.set_header("Cache-Control", "no-cache")
 
 
+def is_ui_served() -> bool:
+    """Whether the server serves the UI at `/ui/`, as `make_routing_table()` decides."""
+
+    return settings.frontend.enabled and DIST_DIR.is_dir()
+
+
 def make_routing_table() -> list[URLSpec]:
     redirects = [
         URLSpec(r"^/$", UIRedirectHandler),
