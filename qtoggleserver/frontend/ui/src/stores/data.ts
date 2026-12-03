@@ -51,9 +51,36 @@ export const useDataStore = defineStore('data', () => {
     /** The dashboard's top level groups and panels. */
     const panels = ref<DashboardNode[]>([])
 
+    // Saves sent but not answered yet, and delayed saves that forms send on `flushSaves()`.
+    let savesPending = 0
+    const flushers = new Set<() => void>()
+
+    async function counted<T>(saving: Promise<T>): Promise<T> {
+        savesPending++
+        try {
+            return await saving
+        }
+        finally {
+            savesPending--
+        }
+    }
+
     const prefsSaver = debounce(() => {
-        putPrefs(prefs.value).catch(e => console.error('saving prefs failed', e))
+        counted(putPrefs(prefs.value)).catch(e => console.error('saving prefs failed', e))
     }, PREFS_SAVE_DELAY)
+
+    /** Registers a delayed save to send when the page is about to close; returns its removal. */
+    function onFlush(flush: () => void): () => void {
+        flushers.add(flush)
+        return () => flushers.delete(flush)
+    }
+
+    /** Sends all delayed saves now. True while any save is unanswered, when leaving the page would lose it. */
+    function flushSaves(): boolean {
+        flushers.forEach(flush => flush())
+        prefsSaver.flush()
+        return savesPending > 0
+    }
 
     function setLoaded(data: LoadedData, source: 'server' | 'snapshot' = 'server'): void {
         if (!deepEqual(mainDevice.value, data.mainDevice)) {
@@ -142,7 +169,7 @@ export const useDataStore = defineStore('data', () => {
     async function savePanels(next: DashboardNode[]): Promise<void> {
         const previous = panels.value
         panels.value = next
-        const saving = panelsSaving.then(() => putDashboardPanels(next))
+        const saving = counted(panelsSaving.then(() => putDashboardPanels(next)))
         panelsSaving = saving.catch(() => undefined)
         try {
             await saving
@@ -171,6 +198,6 @@ export const useDataStore = defineStore('data', () => {
 
     return {
         loaded, fromServer, loadCount, savePanels, mainDevice, ports, slaves, prefs, panels,
-        setLoaded, toLoadedData, clear, applyEvent, getPref, setPref
+        setLoaded, toLoadedData, clear, applyEvent, getPref, setPref, onFlush, flushSaves
     }
 })
