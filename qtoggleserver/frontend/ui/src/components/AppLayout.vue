@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type {NavigationMenuItem} from '@nuxt/ui'
 import {computed} from 'vue'
-import {RouterView, useRoute} from 'vue-router'
+import {RouterView, useRoute, useRouter} from 'vue-router'
 
 import {mobileScreenMode} from '@/client-settings'
 import AccountMenu from '@/components/AccountMenu.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import {config} from '@/config'
 import {requiredLevel} from '@/router/access'
+import {usePageKey} from '@/router/page-key'
 import {SECTIONS, sectionOfRoute} from '@/sections'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
@@ -18,6 +19,7 @@ const session = useSessionStore()
 const connection = useConnectionStore()
 const data = useDataStore()
 const route = useRoute()
+const pageKey = usePageKey(useRouter())
 
 // Sections above the user's level are left out of the menu, as in the old UI.
 const items = computed<NavigationMenuItem[]>(() => SECTIONS
@@ -96,7 +98,12 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
                     <UIcon name="i-bi-arrow-repeat" class="animate-spin" />
                     {{ strings.loadingData }}
                 </div>
-                <RouterView v-else />
+                <!-- A new page fades in. Query-only changes keep the page mounted. -->
+                <RouterView v-else v-slot="{Component}">
+                    <Transition name="page">
+                        <component :is="Component" :key="pageKey" />
+                    </Transition>
+                </RouterView>
             </template>
         </UDashboardPanel>
     </UDashboardGroup>
