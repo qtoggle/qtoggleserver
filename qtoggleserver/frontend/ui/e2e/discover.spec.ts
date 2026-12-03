@@ -174,8 +174,14 @@ test('checks the adopt form', async ({page}) => {
 test('adopts a device with a custom password and opens it', async ({page, request}) => {
     const state = await fake(page)
     state.next = [ok(SLAVE)]
+    // Secrets saved by the old UI are not used, and go away.
+    await request.put('/api/frontend/prefs', {data: {devices: {target_wifi_key: 'old', custom_password: 'old'}}})
     await page.goto('/ui/devices/add/discover')
     await page.getByTestId('discover-adopt').click()
+    await expect(page.getByTestId('adopt-key')).not.toHaveValue('old')
+    await page.getByTestId('adopt-use-custom-password').click()
+    await expect(page.getByTestId('adopt-custom-password')).toHaveValue('')
+    await page.getByTestId('adopt-use-custom-password').click()
     await page.getByTestId('adopt-ssid').fill('home-net')
     await page.getByTestId('adopt-key').fill('wifi-secret')
     await page.getByTestId('adopt-use-custom-password').click()
@@ -191,11 +197,13 @@ test('adopts a device with a custom password and opens it', async ({page, reques
     expect(state.posts).toEqual([
         {scheme: 'http', host: '127.0.0.1', port: 8897, path: '/api', admin_password: ''}
     ])
-    // The choices are kept, as in the old UI.
+    // The choices are kept, but not the secrets.
     await expect.poll(async () => (await (await request.get('/api/frontend/prefs')).json()).devices).toMatchObject({
-        target_wifi_ssid: 'home-net', target_wifi_key: 'wifi-secret', use_custom_password: true,
-        use_ip_addresses: false
+        target_wifi_ssid: 'home-net', use_custom_password: true, use_ip_addresses: false
     })
+    const saved = (await (await request.get('/api/frontend/prefs')).json()).devices
+    expect(saved).not.toHaveProperty('target_wifi_key')
+    expect(saved).not.toHaveProperty('custom_password')
 })
 
 test('sets a custom password on the other levels and can use IP addresses', async ({page}) => {

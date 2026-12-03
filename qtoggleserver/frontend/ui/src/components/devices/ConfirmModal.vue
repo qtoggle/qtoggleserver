@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import {strings} from '@/strings'
+import {useDialogHistory} from '@/utils/dialog-history'
 
-defineProps<{question: string | null, danger?: boolean}>()
+const props = defineProps<{question: string | null, danger?: boolean}>()
 const emit = defineEmits<{answer: [yes: boolean]}>()
+
+useDialogHistory(() => !!props.question, () => emit('answer', false))
 
 const f = strings.devices.form
 </script>

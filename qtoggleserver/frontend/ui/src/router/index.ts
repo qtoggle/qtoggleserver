@@ -4,7 +4,6 @@ import {createRouter, createWebHistory} from 'vue-router'
 import {AccessLevel} from '@/api/access'
 import {config, uiBase} from '@/config'
 import {DISCOVER_PATH} from '@/devices/discover'
-import ComingSoonPage from '@/pages/ComingSoonPage.vue'
 import DashboardPage from '@/pages/DashboardPage.vue'
 import DiscoveredDevicesPage from '@/pages/DiscoveredDevicesPage.vue'
 import DevicePage from '@/pages/DevicePage.vue'
@@ -20,10 +19,11 @@ import SettingsPage from '@/pages/SettingsPage.vue'
 import {SECTIONS} from '@/sections'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
+import {closeAllDialogs} from '@/utils/dialog-history'
 
 import {checkAccess} from './access'
 
-/** Sections that have a page so far; the others show a placeholder. */
+/** The page of each section in `SECTIONS`. */
 const PAGES: Record<string, Component> = {
     home: DashboardPage, ports: PortsPage, devices: DevicesPage, peripherals: PeripheralsPage, settings: SettingsPage
 }
@@ -34,7 +34,7 @@ export const router = createRouter({
         ...SECTIONS.map(section => ({
             path: section.path,
             name: section.name,
-            component: PAGES[section.name] ?? ComingSoonPage,
+            component: PAGES[section.name]!,
             meta: {title: section.title, minLevel: section.minLevel}
         })),
         {path: '/login', name: 'login', component: LoginPage, meta: {public: true, title: strings.login.title}},
@@ -76,13 +76,12 @@ export const router = createRouter({
     ]
 })
 
+// Dialogs leave their history entries behind otherwise.
+router.beforeEach(closeAllDialogs)
+
 router.beforeEach(async (to) => {
     const session = useSessionStore()
     await session.whenReady
 
     return checkAccess(to, session.accessLevel)
-})
-
-router.afterEach((to) => {
-    document.title = to.meta.title ? `${config.display_name} - ${to.meta.title}` : config.display_name
 })

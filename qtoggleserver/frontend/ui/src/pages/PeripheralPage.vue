@@ -8,6 +8,7 @@ import StatusDot from '@/components/ports/StatusDot.vue'
 import {peripheralLabel, peripheralStatus} from '@/peripherals/peripherals'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {usePageTitle} from '@/utils/page-title'
 
 const data = useDataStore()
 const route = useRoute()
@@ -37,6 +38,7 @@ const peripheral = computed(() => {
     return current ?? (leaving.value ? lastPeripheral.value : null)
 })
 const title = computed(() => peripheral.value ? peripheralLabel(peripheral.value) : '')
+usePageTitle(() => title.value)
 
 const breadcrumbs = computed(() => [
     {label: strings.sections.peripherals, icon: 'i-lucide-cpu', to: '/peripherals'},

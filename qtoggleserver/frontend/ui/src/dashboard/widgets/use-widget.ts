@@ -10,6 +10,7 @@ import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
 import {expectEvent} from '@/sync/expected'
 import {roundPortValue} from '@/api/values'
+import {useErrorToast} from '@/utils/use-error-toast'
 
 export type WidgetState = 'normal' | 'progress' | 'error' | 'invalid'
 
@@ -47,7 +48,7 @@ export function useWidget(widget: () => DashboardWidget, options: WidgetOptions)
     const data = useDataStore()
     const session = useSessionStore()
     const connection = useConnectionStore()
-    const toast = useToast()
+    const showError = useErrorToast()
 
     const pending = ref(0)
     const errorMessage = ref<string | null>(null)
@@ -95,10 +96,7 @@ export function useWidget(widget: () => DashboardWidget, options: WidgetOptions)
             onError?.()
             const error = e instanceof APIError ? e : null
             errorMessage.value = error?.pretty ?? String(e)
-            // While disconnected, the reconnect banner already says what's wrong, as in the old UI.
-            if (connection.status !== 'disconnected') {
-                toast.add({title: errorMessage.value, color: 'error'})
-            }
+            showError(e)
             return false
         }
         finally {

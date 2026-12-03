@@ -73,7 +73,7 @@ export const strings = {
             title: 'Add virtual port',
             id: 'Identifier',
             idPlaceholder: 'my_port_1',
-            invalidId: 'Only letters, digits, underscores and dots are permitted.',
+            invalidId: 'Only letters, digits, hyphens, underscores and dots are permitted.',
             reservedId: 'This identifier is reserved for the ports of device "%(device)s".',
             type: 'Type',
             min: 'Minimum value',
@@ -99,6 +99,7 @@ export const strings = {
         },
         history: {
             title: 'History',
+            pageTitle: '%(port)s History',
             noHistory: 'Port history is not available.',
             loading: 'Loading...',
             noData: 'No history in this period.',
@@ -450,6 +451,7 @@ export const strings = {
         label: 'Label',
         port: 'Port',
         pickPort: 'Pick a port',
+        openPort: 'Open the port page',
         color: 'Color',
         requestTimeout: 'Request timeout (seconds)',
         requestTimeoutHelp: 'How long to wait for the new port value to take effect, when setting it. ' +
@@ -778,7 +780,7 @@ export const strings = {
             id: 'ID',
             name: 'Name',
             namePlaceholder: 'my_peripheral',
-            nameInvalid: 'Only letters, digits, underscores and dots are permitted.',
+            nameInvalid: 'Only letters, digits, hyphens, underscores and dots are permitted.',
             nameReserved: 'This name is reserved for the ports of device "%(device)s".',
             displayName: 'Display name',
             driver: 'Driver',
@@ -805,7 +807,6 @@ export const strings = {
         leave: 'Leave',
         stay: 'Stay'
     },
-    comingSoon: 'This page is not part of the new UI yet.',
     pageNotFound: 'Page not found.',
 
     login: {
@@ -821,6 +822,7 @@ export const strings = {
         logout: 'Logout'
     },
     notAuthorized: 'You are not authorized to access this page!',
+    loadingData: 'Loading data...',
     adminPasswordWarning: 'Please go to Settings to set an administrator password.',
 
     events: {

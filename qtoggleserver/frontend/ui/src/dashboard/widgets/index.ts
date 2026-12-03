@@ -35,11 +35,13 @@ function register(definition: Omit<WidgetDefinition, 'label'>): void {
     registerWidget({...definition, label: strings.widgets.names[definition.type] ?? definition.type})
 }
 
-const chart = {category: 'charts', newSize: {width: 3, height: 2}, available: () => config.history_enabled} as const
+const chart = {category: 'charts', newSize: {width: 3, height: 2}} as const
+// Only the line and bar charts read the history.
+const historyChart = {...chart, available: () => config.history_enabled} as const
 
-register({type: 'BarChart', component: BarChart, icon: 'i-lucide-chart-column', ...chart, form: HistoryChartForm,
+register({type: 'BarChart', component: BarChart, icon: 'i-lucide-chart-column', ...historyChart, form: HistoryChartForm,
     formProps: {kind: 'bar'}, fromPort: historyChartFromPort})
-register({type: 'LineChart', component: LineChart, icon: 'i-lucide-chart-line', ...chart, form: HistoryChartForm,
+register({type: 'LineChart', component: LineChart, icon: 'i-lucide-chart-line', ...historyChart, form: HistoryChartForm,
     formProps: {kind: 'line'}, fromPort: historyChartFromPort})
 register({type: 'PieChart', component: PieChart, icon: 'i-lucide-chart-pie', ...chart, form: PieChartForm})
 

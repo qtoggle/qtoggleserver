@@ -90,6 +90,7 @@ test('opens from the port form and shows a day by default', async ({page, reques
     await page.goto(`/ui/ports/${await deviceName(request)}/${NUM}`)
     await expect(page.getByTestId('port-form')).toBeVisible()
     await openHistory(page, request, NUM)
+    await expect(page).toHaveTitle(new RegExp(`^.+ - ${NUM} History$`))
     await expect(page.getByTestId('history-chart').locator('canvas')).toBeVisible()
     await expect(page.getByTestId('history-window-86400')).toHaveClass(/bg-inverted/)
     await expect(page.getByTestId('history-now')).toBeDisabled()
@@ -99,6 +100,12 @@ test('fetches the chosen window and moves to the previous and next one', async (
     const queries = await fakeHistory(page, NUM)
     await openHistory(page, request, NUM)
     await expect.poll(() => queries.length).toBeGreaterThan(0)
+    // The server's data may arrive after a stored copy and load the history again; let that finish first.
+    await expect.poll(async () => {
+        const count = queries.length
+        await page.waitForTimeout(700)
+        return queries.length === count
+    }).toBe(true)
     const span = (q: Query): number => Math.round((q.to - q.from) / 1.2)
 
     queries.length = 0

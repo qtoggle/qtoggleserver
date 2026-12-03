@@ -20,6 +20,12 @@ export function localId(portId: string, slave: SlaveDevice | null): string {
     return slave ? portId.slice(slave.name.length + 1) : portId
 }
 
+/** The page of a port, given its full id and the main device's name. */
+export function portPath(portId: string, slaves: Record<string, SlaveDevice>, mainName: string): string {
+    const slave = portSlave(portId, slaves)
+    return `/ports/${encodeURIComponent(slave?.name ?? mainName)}/${encodeURIComponent(localId(portId, slave))}`
+}
+
 export function portStatus(port: Port, slave: SlaveDevice | null): PortStatus {
     if (!port.enabled) {
         return 'disabled'

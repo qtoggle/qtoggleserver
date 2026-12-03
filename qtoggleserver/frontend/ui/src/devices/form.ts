@@ -94,7 +94,7 @@ export function deviceFormAttrs(slave: SlaveDevice, lastSeen: unknown): Record<s
 }
 
 export interface SplitChanges {
-    /** All three patchable master fields, for the changed and the unchanged alike, as the old UI sent them. */
+    /** All three patchable master fields: the server rejects listening with polling only when both are in the body. */
     master: Record<string, unknown> | null
     attrs: Record<string, unknown>
 }

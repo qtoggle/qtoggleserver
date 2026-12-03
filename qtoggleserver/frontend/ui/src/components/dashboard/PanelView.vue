@@ -2,7 +2,6 @@
 import {useElementSize} from '@vueuse/core'
 import {computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch} from 'vue'
 
-import {APIError} from '@/api/errors'
 import type {DashboardNode, DashboardPanel, DashboardWidget} from '@/api/types'
 import {isSmallScreen, mobileScreenMode} from '@/client-settings'
 import type {Rect} from '@/dashboard/edit'
@@ -11,11 +10,13 @@ import {CELL_SPACING, computeCellSize, DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {debounce} from '@/utils/debounce'
+import {useErrorToast} from '@/utils/use-error-toast'
 
 import '@/dashboard/widgets'
 import {findWidget, widgetSize} from '@/dashboard/widgets/registry'
 
 import ConfirmButton from '@/components/ConfirmButton.vue'
+import {useDialogHistory} from '@/utils/dialog-history'
 
 import WidgetConfig from './WidgetConfig.vue'
 import WidgetHost from './WidgetHost.vue'
@@ -23,7 +24,7 @@ import WidgetHost from './WidgetHost.vue'
 const props = defineProps<{panel: DashboardPanel, path: string[], editing?: boolean}>()
 
 const data = useDataStore()
-const toast = useToast()
+const showError = useErrorToast()
 const room = useTemplateRef<HTMLElement>('room')
 const {width, height} = useElementSize(room)
 
@@ -105,8 +106,7 @@ async function saveTree(roots: DashboardNode[]): Promise<void> {
         await data.savePanels(roots)
     }
     catch (e) {
-        const message = e instanceof APIError ? e.pretty : String(e)
-        toast.add({title: strings.dashboard.saveFailed, description: message, color: 'error'})
+        showError(e, strings.dashboard.saveFailed)
     }
 }
 
@@ -181,6 +181,11 @@ function closeConfig(): void {
     draft.value = null
 }
 
+// Another client changed the dashboard: our unsent changes are not wanted, as they would overwrite theirs.
+watch(() => data.externalDashboardChanges, () => {
+    saveDraft.cancel()
+    draft.value = null
+})
 watch(() => props.editing, closeConfig)
 const stopFlush = data.onFlush(() => saveDraft.flush())
 onBeforeUnmount(() => {
@@ -197,6 +202,7 @@ const configOpen = computed({
         }
     }
 })
+useDialogHistory(() => configOpen.value, closeConfig)
 
 function cellRect(widget: DashboardWidget): Rect {
     return {left: widget.left, top: widget.top, ...widgetSize(widget)}

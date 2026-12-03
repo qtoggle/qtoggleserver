@@ -5,7 +5,6 @@ import {useRouter} from 'vue-router'
 
 import {DEFAULT_TIMEOUT} from '@/api/client'
 import {deleteSlaveDevice, getSlaveDevices, patchSlaveDevice, patchSlaveDeviceAttrs} from '@/api/endpoints'
-import {APIError} from '@/api/errors'
 import type {SlaveDevice} from '@/api/types'
 import {orderedAttrdefs} from '@/attrdefs/build'
 import {NO_EVENT_DEVICE_ATTRS} from '@/attrdefs/device'
@@ -28,6 +27,7 @@ import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {expectEvent} from '@/sync/expected'
+import {useErrorToast} from '@/utils/use-error-toast'
 import {useLeaveGuard} from '@/utils/use-leave-guard'
 
 const props = defineProps<{slave: SlaveDevice}>()
@@ -43,6 +43,7 @@ const data = useDataStore()
 const connection = useConnectionStore()
 const router = useRouter()
 const toast = useToast()
+const showError = useErrorToast()
 
 const form = ref<InstanceType<typeof AttrdefForm> | null>(null)
 const busy = ref(false)
@@ -50,6 +51,7 @@ const leaving = ref(false)
 const {pending: confirmation, confirm, answer: answerConfirmation} = useConfirmation()
 const {progress, errorMessage, waitFor, waitReconnect, stop: stopWaiting} = useDeviceWaiting()
 
+const canApply = computed(() => !!form.value?.dirty && connection.canWrite && !progress.value)
 const name = computed(() => props.slave.name)
 const attrdefs = computed(() => deviceFormAttrdefs(props.slave))
 const defs = computed(() => orderedAttrdefs(attrdefs.value))
@@ -91,10 +93,6 @@ useIntervalFn(async () => {
     }
 }, LAST_SEEN_REFRESH)
 
-function showError(error: unknown): void {
-    toast.add({title: error instanceof APIError ? error.pretty : String(error), color: 'error'})
-}
-
 const isOnline = (deviceName: string): boolean => data.slaves[deviceName]?.online === true
 
 /** A renamed device is removed and added again under its new name; follow it there. */
@@ -132,10 +130,13 @@ async function applyAttrs(newAttrs: Record<string, unknown>): Promise<boolean> {
     const offline = trackOccurrence(() => !isOnline(name.value))
     leaving.value = leaving.value || !!renamed
     emit('leaving', leaving.value)
+    // A renamed slave is removed and added again, so no update event comes.
+    const expected = renamed ? null : expectEvent('slave-device-update', {name: name.value})
     try {
         await patchSlaveDeviceAttrs(name.value, newAttrs)
     }
     catch (e) {
+        expected?.cancel()
         offline.stop()
         leaving.value = false
         emit('leaving', false)
@@ -235,6 +236,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
                 :provisioning="provisioning"
                 :no-updated="NO_EVENT_DEVICE_ATTRS"
                 :clock="clock"
+                @submit="canApply && apply()"
             />
         </div>
         <USeparator />
@@ -258,7 +260,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
             />
             <UButton
                 :label="f.apply"
-                :disabled="!form?.dirty || !connection.canWrite || !!progress"
+                :disabled="!canApply"
                 :loading="busy && !progress"
                 data-testid="device-apply"
                 @click="apply"

@@ -17,6 +17,8 @@ import {
 } from '@/ports/history'
 import {localId, portStatus} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
+import {formatText} from '@/utils/format'
+import {usePageTitle} from '@/utils/page-title'
 import {strings} from '@/strings'
 
 const t = strings.ports.history
@@ -51,6 +53,7 @@ const deviceLabel = computed(() => isMain.value
 const title = computed(() => port.value ? port.value.display_name || localId(port.value.id, slave.value) : '')
 const listPath = computed(() => deviceName.value ? `/ports/${encodeURIComponent(deviceName.value)}` : '/ports')
 const portPath = computed(() => `${listPath.value}/${encodeURIComponent(param('port') ?? '')}`)
+usePageTitle(() => title.value && formatText(t.pageTitle, {port: title.value}))
 
 const breadcrumbs = computed(() => [
     {label: strings.sections.ports, icon: 'i-lucide-plug', to: '/ports'},

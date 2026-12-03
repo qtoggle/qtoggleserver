@@ -214,3 +214,90 @@ test('saves a config change and asks first when the tab closes right after it', 
     await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.[0]?.label).toBe('Closing')
     expect(asked).toBe(true)
 })
+
+test('leaves edit mode and drops an unsent change when another client edits', async ({page, request}) => {
+    await page.locator('[data-widget="s1"] [data-testid="widget-edit"]').click()
+    const config = page.getByTestId('widget-config')
+    await config.getByTestId('widget-label').fill('Draft')
+
+    // The API request has no session of the page, so it is another client.
+    const theirs = {...SCRATCH, widgets: SCRATCH.widgets.map(w => w.id === 's2' ? {...w, label: 'Theirs'} : w)}
+    await api(request, 'PUT', '/frontend/dashboard/panels', [...SAMPLE_PANELS, theirs, {type: 'panel', name: 'Empty'}])
+    await expect(page.getByText('The dashboard has been changed.').first()).toBeVisible()
+    await expect(config).toBeHidden()
+    await expect(page.getByTestId('edit-toggle')).toHaveText('Edit')
+    await expect(page.locator('[data-widget="s2"]')).toContainText('Theirs')
+
+    // Longer than the delay before a config change is saved.
+    await page.waitForTimeout(1000)
+    expect((await panel(request, 'Scratch'))?.widgets?.map(w => w.label)).toEqual(['One', 'Theirs'])
+    await expect(page.locator('[data-widget="s1"]')).toContainText('One')
+})
+
+test('offers the pie chart without history, and the history charts not', async ({page}) => {
+    await page.getByTestId('add-widget').click()
+    await expect(page.getByTestId('pick-OnOffButton')).toBeVisible()
+    await expect(page.getByTestId('pick-PieChart')).toBeVisible()
+    await expect(page.getByTestId('pick-LineChart')).toBeHidden()
+    await expect(page.getByTestId('pick-BarChart')).toBeHidden()
+})
+
+test('closes the widget picker with Back, or Escape, without leaving the page', async ({page}) => {
+    await page.getByTestId('add-widget').click()
+    await expect(page.getByTestId('pick-OnOffButton')).toBeVisible()
+    await page.goBack()
+    await expect(page.getByTestId('pick-OnOffButton')).toBeHidden()
+    await expect(page).toHaveURL(/\/ui\/dashboard\/scratch$/)
+    await expect(page.getByTestId('edit-toggle')).toHaveText('Done')
+
+    await page.getByTestId('add-widget').click()
+    await expect(page.getByTestId('pick-OnOffButton')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('pick-OnOffButton')).toBeHidden()
+    // Its history entry is gone, so Back now leaves the panel.
+    await page.goBack()
+    await expect(page).not.toHaveURL(/scratch/)
+})
+
+test('closes the widget config with Back and keeps its change', async ({page, request}) => {
+    await page.locator('[data-widget="s1"] [data-testid="widget-edit"]').click()
+    const config = page.getByTestId('widget-config')
+    await config.getByTestId('widget-label').fill('Kept')
+    await page.goBack()
+    await expect(config).toBeHidden()
+    await expect(page).toHaveURL(/\/ui\/dashboard\/scratch$/)
+    await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.[0]?.label).toBe('Kept')
+})
+
+test('closes the widget config with Escape', async ({page}) => {
+    await page.locator('[data-widget="s1"] [data-testid="widget-edit"]').click()
+    await expect(page.getByTestId('widget-config')).toBeVisible()
+    await page.getByTestId('widget-config').getByTestId('widget-label').press('Escape')
+    await expect(page.getByTestId('widget-config')).toBeHidden()
+})
+
+test('closes the panel settings with Escape, and with Back', async ({page}) => {
+    await page.getByTestId('panel-settings-open').click()
+    await expect(page.getByTestId('panel-settings')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('panel-settings')).toBeHidden()
+
+    await page.getByTestId('panel-settings-open').click()
+    await expect(page.getByTestId('panel-settings')).toBeVisible()
+    await page.goBack()
+    await expect(page.getByTestId('panel-settings')).toBeHidden()
+    await expect(page).toHaveURL(/\/ui\/dashboard\/scratch$/)
+})
+
+test('links the picked port in the widget config to its page', async ({page}) => {
+    await page.locator('[data-widget="s2"] [data-testid="widget-edit"]').click()
+    const link = page.getByTestId('widget-config').getByTestId('port-link')
+    await expect(link).toHaveAttribute('href', /\/ui\/ports\/[^/]+\/temp1$/)
+    await link.click()
+    await expect(page).toHaveURL(/\/ui\/ports\/[^/]+\/temp1$/)
+    await expect(page.getByTestId('port-title')).toHaveText('temp1')
+})
+
+test('has the panel in the window title', async ({page}) => {
+    await expect(page).toHaveTitle(/^.+ - Scratch$/)
+})
