@@ -100,6 +100,53 @@ export const strings = {
             leave: 'Leave',
             stay: 'Stay',
             invalidValue: 'Invalid value.'
+        },
+        history: {
+            title: 'History',
+            noHistory: 'Port history is not available.',
+            loading: 'Loading...',
+            noData: 'No history in this period.',
+            loadFailed: 'Loading the history failed.',
+            retry: 'Retry',
+            window: 'Time window',
+            custom: 'Custom',
+            previous: 'Previous period',
+            next: 'Next period',
+            now: 'Now',
+            resetZoom: 'Last day',
+            zoomHint: 'Drag on the chart to zoom in time. Scroll to zoom, Shift and scroll to move.',
+            options: 'Options',
+            smooth: 'Smooth lines',
+            fillArea: 'Fill area',
+            showDataPoints: 'Show data points',
+            pointsOff: 'Off',
+            pointsAuto: 'Auto',
+            pointsOn: 'On',
+            max: 'Maximum value',
+            min: 'Minimum value',
+            limitDescription: 'Leave empty for automatic adjustment.',
+            on: 'On',
+            off: 'Off',
+            windows: {
+                60: '1 minute',
+                600: '10 minutes',
+                3600: '1 hour',
+                86400: '1 day',
+                604800: '1 week',
+                2678400: '1 month',
+                31622400: '1 year',
+                315532800: '10 years'
+            } as Record<number, string>,
+            windowsShort: {
+                60: '1m',
+                600: '10m',
+                3600: '1h',
+                86400: '1d',
+                604800: '1w',
+                2678400: '1M',
+                31622400: '1Y',
+                315532800: '10Y'
+            } as Record<number, string>
         }
     },
     attrdefs: {
