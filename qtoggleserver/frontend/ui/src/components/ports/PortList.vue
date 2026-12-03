@@ -18,6 +18,7 @@ import {searchRegExp} from '@/utils/search'
 import {useDialogHistory} from '@/utils/dialog-history'
 
 import AddPortForm from './AddPortForm.vue'
+import PortChips from './PortChips.vue'
 import StatusDot from './StatusDot.vue'
 
 const props = defineProps<{slave: SlaveDevice | null}>()
@@ -232,15 +233,22 @@ onUnmounted(() => stopWaiting?.())
                         <StatusDot :status="item.status" />
                     </td>
                     <td class="min-w-0 px-3 py-3">
-                        <RouterLink
-                            :to="portPath(item)"
-                            class="block truncate rounded font-normal outline-none focus-visible:ring-2
-                                focus-visible:ring-primary"
-                            @click.stop
-                        >
-                            {{ item.label }}
-                        </RouterLink>
-                        <span v-if="item.subLabel" class="block truncate text-xs text-muted">{{ item.subLabel }}</span>
+                        <div class="flex items-center gap-2">
+                            <PortChips :type="item.type" />
+                            <div class="min-w-0">
+                                <RouterLink
+                                    :to="portPath(item)"
+                                    class="block truncate rounded font-normal outline-none focus-visible:ring-2
+                                        focus-visible:ring-primary"
+                                    @click.stop
+                                >
+                                    {{ item.label }}
+                                </RouterLink>
+                                <span v-if="item.subLabel" class="block truncate text-xs text-muted">
+                                    {{ item.subLabel }}
+                                </span>
+                            </div>
+                        </div>
                     </td>
                     <td class="truncate px-3 py-3 tabular-nums" data-cell="value">
                         {{ item.valueText }}
@@ -250,18 +258,7 @@ onUnmounted(() => stopWaiting?.())
                     </td>
                     <td class="px-3 py-3">
                         <span class="flex gap-1">
-                            <span
-                                v-if="item.writable"
-                                class="rounded bg-orange-500 px-1.5 text-xs font-semibold text-white"
-                                :title="strings.ports.writable"
-                                data-badge="W"
-                            >W</span>
-                            <span
-                                v-if="item.virtual"
-                                class="rounded bg-fuchsia-500 px-1.5 text-xs font-semibold text-white"
-                                :title="strings.ports.virtual"
-                                data-badge="V"
-                            >V</span>
+                            <PortChips :writable="item.writable" :virtual="item.virtual" />
                         </span>
                     </td>
                 </tr>
@@ -277,6 +274,7 @@ onUnmounted(() => stopWaiting?.())
                 :data-port="item.id"
             >
                 <StatusDot :status="item.status" />
+                <PortChips :type="item.type" />
                 <span class="flex min-w-0 flex-1 flex-col">
                     <span class="truncate font-normal">{{ item.label }}</span>
                     <span v-if="item.subLabel" class="truncate text-xs text-muted">{{ item.subLabel }}</span>
@@ -284,19 +282,8 @@ onUnmounted(() => stopWaiting?.())
                 <span class="min-w-14 shrink-0 text-right text-sm tabular-nums text-toned" data-cell="value">
                     {{ item.valueText }}
                 </span>
-                <span class="flex w-11 shrink-0 gap-1">
-                    <span
-                        v-if="item.writable"
-                        class="rounded bg-orange-500 px-1.5 text-xs font-semibold text-white"
-                        :title="strings.ports.writable"
-                        data-badge="W"
-                    >W</span>
-                    <span
-                        v-if="item.virtual"
-                        class="rounded bg-fuchsia-500 px-1.5 text-xs font-semibold text-white"
-                        :title="strings.ports.virtual"
-                        data-badge="V"
-                    >V</span>
+                <span class="flex shrink-0 gap-1">
+                    <PortChips :writable="item.writable" :virtual="item.virtual" />
                 </span>
             </RouterLink>
         </nav>
