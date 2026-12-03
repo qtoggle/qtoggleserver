@@ -807,7 +807,6 @@ export const strings = {
         leave: 'Leave',
         stay: 'Stay'
     },
-    comingSoon: 'This page is not part of the new UI yet.',
     pageNotFound: 'Page not found.',
 
     login: {

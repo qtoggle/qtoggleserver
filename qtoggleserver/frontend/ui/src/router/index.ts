@@ -4,7 +4,6 @@ import {createRouter, createWebHistory} from 'vue-router'
 import {AccessLevel} from '@/api/access'
 import {config, uiBase} from '@/config'
 import {DISCOVER_PATH} from '@/devices/discover'
-import ComingSoonPage from '@/pages/ComingSoonPage.vue'
 import DashboardPage from '@/pages/DashboardPage.vue'
 import DiscoveredDevicesPage from '@/pages/DiscoveredDevicesPage.vue'
 import DevicePage from '@/pages/DevicePage.vue'
@@ -24,7 +23,7 @@ import {closeAllDialogs} from '@/utils/dialog-history'
 
 import {checkAccess} from './access'
 
-/** Sections that have a page so far; the others show a placeholder. */
+/** The page of each section in `SECTIONS`. */
 const PAGES: Record<string, Component> = {
     home: DashboardPage, ports: PortsPage, devices: DevicesPage, peripherals: PeripheralsPage, settings: SettingsPage
 }
@@ -35,7 +34,7 @@ export const router = createRouter({
         ...SECTIONS.map(section => ({
             path: section.path,
             name: section.name,
-            component: PAGES[section.name] ?? ComingSoonPage,
+            component: PAGES[section.name]!,
             meta: {title: section.title, minLevel: section.minLevel}
         })),
         {path: '/login', name: 'login', component: LoginPage, meta: {public: true, title: strings.login.title}},
