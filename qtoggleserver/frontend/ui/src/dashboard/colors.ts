@@ -1,32 +1,23 @@
 // Widget configs store colors as the old UI's theme names, such as `@blue-color`.
 
-/** The old standard colors; the same in both themes, except gray. */
-const STANDARD: Record<string, string> = {
-    darkgray: '#444444',
-    gray: '#808080',
-    lightgray: '#dedede',
-    white: '#ffffff',
-    blue: '#62abea',
-    magenta: '#cb90de',
-    red: '#ff7c7c',
-    orange: '#ffab7a',
-    yellow: '#f7e66d',
-    green: '#1ecd97',
-    cyan: '#70cbd4'
-}
+/** The old standard color names. Their values live in main.css as `--qt-<name>`, so they follow the theme. */
+const STANDARD_NAMES = [
+    'darkgray', 'gray', 'lightgray', 'white', 'blue', 'magenta', 'red', 'orange', 'yellow', 'green', 'cyan'
+]
+const STANDARD: Record<string, string> = Object.fromEntries(STANDARD_NAMES.map(name => [name, `var(--qt-${name})`]))
 
-/** The old theme colors, mapped to Nuxt UI's, so they follow the light and dark themes. */
+/** The old theme colors. A few follow Nuxt UI's tokens; the rest have their own palette entries. */
 const THEME: Record<string, string> = {
     background: 'var(--ui-bg)',
     foreground: 'var(--ui-text)',
     border: 'var(--ui-border)',
     disabled: 'var(--ui-text-dimmed)',
     interactive: 'var(--ui-primary)',
-    highlight: STANDARD.orange!,
-    danger: 'var(--ui-error)',
+    highlight: 'var(--qt-highlight)',
+    danger: 'var(--qt-error)',
     warning: 'var(--ui-warning)',
-    info: 'var(--ui-info)',
-    error: 'var(--ui-error)'
+    info: 'var(--qt-info)',
+    error: 'var(--qt-error)'
 }
 
 const NAME_RE = /^@([a-z]+)-color$/

@@ -42,7 +42,7 @@ const total = computed(() => pieTotalText(config.value, slices.value))
                         v-for="(arc, index) in arcs"
                         :key="index"
                         :d="arc.path"
-                        :fill="resolveColor(arc.slice.color)"
+                        :style="{fill: resolveColor(arc.slice.color)}"
                         :opacity="arc.slice.faded ? 0.2 : 1"
                         stroke="var(--ui-bg-elevated)"
                         stroke-width="0.5"
