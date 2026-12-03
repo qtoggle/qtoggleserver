@@ -1,5 +1,8 @@
 import {apiCall, DEFAULT_TIMEOUT} from './client'
-import type {DashboardNode, DeviceAttrs, Port, PortValue, Prefs, ServerEvent, SlaveDevice} from './types'
+import type {Method} from './client'
+import type {
+    BackupEndpointInfo, DashboardNode, DeviceAttrs, FirmwareInfo, Port, PortValue, Prefs, ServerEvent, SlaveDevice
+} from './types'
 import {roundPortValue} from './values'
 
 export function getDevice(): Promise<DeviceAttrs> {
@@ -145,4 +148,44 @@ export function getDashboardPanels(): Promise<DashboardNode[]> {
 /** Wait up to `timeout` seconds for server events. An empty list means nothing happened. */
 export async function listen(timeout: number, requestTimeout: number): Promise<ServerEvent[]> {
     return await apiCall<ServerEvent[] | null>({path: '/listen', query: {timeout}, timeout: requestTimeout}) ?? []
+}
+
+/** Seconds to wait for a backup or a restore request, as the old UI did. */
+const BACKUP_TIMEOUT = 2 * 60
+const RESTORE_TIMEOUT = 5 * 60
+
+/** A slave is asked even when the master thinks it is offline or disabled, as the old UI did for firmware. */
+const OVERRIDE_SLAVE_STATE = {override_offline: true, override_disabled: true}
+
+/** Reboot a device, or reset it to factory defaults. The device goes away a couple of seconds later. */
+export function postReset(factory: boolean, slave: string | null): Promise<void> {
+    return apiCall({method: 'POST', path: '/reset', body: factory ? {factory: true} : {}, slave})
+}
+
+export function getFirmware(slave: string | null): Promise<FirmwareInfo> {
+    return apiCall({
+        path: '/firmware', query: slave ? OVERRIDE_SLAVE_STATE : undefined, timeout: LONG_TIMEOUT, slave
+    })
+}
+
+/** Start a firmware update to a version or from a URL. */
+export function patchFirmware(params: {version?: string, url?: string}, slave: string | null): Promise<void> {
+    return apiCall({
+        method: 'PATCH', path: '/firmware', body: params, query: slave ? OVERRIDE_SLAVE_STATE : undefined,
+        timeout: LONG_TIMEOUT, slave
+    })
+}
+
+export function getBackupEndpoints(slave: string | null): Promise<BackupEndpointInfo[]> {
+    return apiCall({path: '/backup/endpoints', slave})
+}
+
+/** Read the data of one backup endpoint. */
+export function readBackupData(method: Method, path: string, slave: string | null): Promise<unknown> {
+    return apiCall({method, path, timeout: BACKUP_TIMEOUT, slave})
+}
+
+/** Write the data of one backup endpoint. */
+export function writeBackupData(method: Method, path: string, body: unknown, slave: string | null): Promise<void> {
+    return apiCall({method, path, body, timeout: RESTORE_TIMEOUT, slave})
 }

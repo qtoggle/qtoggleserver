@@ -49,6 +49,23 @@ export interface SlaveDevice {
     [field: string]: unknown
 }
 
+export interface FirmwareInfo {
+    version: string
+    latest_version?: string
+    latest_date?: string
+    latest_url?: string
+    /** `idle`, `error` or a step of an update in progress. */
+    status: string
+}
+
+/** An endpoint a device offers for backup and restore, besides the standard ones. */
+export interface BackupEndpointInfo {
+    path: string
+    display_name: string
+    order: number
+    restore_method: string
+}
+
 export type Prefs = Record<string, unknown>
 
 // Dashboard panels, as the old UI stores them. Unknown fields must be kept and written back unchanged.
