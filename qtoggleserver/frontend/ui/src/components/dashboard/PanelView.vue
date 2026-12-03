@@ -382,8 +382,9 @@ defineExpose({add})
                 <!-- In edit mode a layer over the widget takes all input: drag to move, the corner grip to resize. -->
                 <div
                     v-if="editing"
-                    class="group absolute inset-0 z-10 cursor-move touch-none rounded-[0.08em] ring-2"
-                    :class="draft?.id === widget.id ? 'ring-primary' : 'ring-primary/50'"
+                    class="group absolute inset-0 z-10 cursor-move touch-none rounded-[0.08em] bg-primary/5 ring-2
+                        transition-colors hover:bg-primary/10"
+                    :class="draft?.id === widget.id ? 'ring-primary' : 'ring-transparent hover:ring-primary/50'"
                     data-testid="widget-edit"
                     @pointerdown="begin($event, widget, 'move')"
                 >

@@ -2,6 +2,10 @@
 import {computed, ref} from 'vue'
 import {useRouter} from 'vue-router'
 
+import CardGrid from '@/components/CardGrid.vue'
+import LinkCard from '@/components/LinkCard.vue'
+import ListToolbar from '@/components/ListToolbar.vue'
+import PageContainer from '@/components/PageContainer.vue'
 import StatusDot from '@/components/ports/StatusDot.vue'
 import {peripheralRows, rowSearchText} from '@/peripherals/peripherals'
 import {useDataStore} from '@/stores/data'
@@ -34,62 +38,59 @@ function added(id: string): void {
 </script>
 
 <template>
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-3">
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <UInput
-                v-model="search"
-                icon="i-bi-search"
-                :placeholder="t.search"
-                class="min-w-48 flex-1"
-                data-testid="peripheral-search"
-            />
+    <PageContainer>
+        <ListToolbar>
+            <template #search>
+                <UInput
+                    v-model="search"
+                    icon="i-bi-search"
+                    :placeholder="t.search"
+                    class="w-full"
+                    data-testid="peripheral-search"
+                />
+            </template>
             <UModal v-model:open="addOpen" :title="t.add">
                 <UButton icon="i-bi-plus" :label="t.add" data-testid="add-peripheral" />
                 <template #body>
                     <AddPeripheralForm @added="added" @cancel="addOpen = false" />
                 </template>
             </UModal>
-        </div>
-        <p
-            v-if="!Object.keys(data.peripherals).length"
-            class="py-8 text-center text-muted"
-            data-testid="no-peripherals"
-        >
+        </ListToolbar>
+        <p v-if="!Object.keys(data.peripherals).length" class="py-8 text-muted" data-testid="no-peripherals">
             {{ t.none }}
         </p>
-        <p v-else-if="!rows.length" class="py-8 text-center text-muted">
+        <p v-else-if="!rows.length" class="py-8 text-muted">
             {{ t.noMatches }}
         </p>
-        <div v-else data-testid="peripheral-table">
-            <div
-                class="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)] gap-4 px-2 pb-2 text-xs font-medium text-muted
-                    md:grid"
+        <CardGrid v-else data-testid="peripheral-table">
+            <LinkCard
+                v-for="row in rows"
+                :key="row.id"
+                :to="`/peripherals/${encodeURIComponent(row.id)}`"
+                :data-peripheral="row.id"
             >
-                <span>{{ t.columns.peripheral }}</span>
-                <span>{{ t.columns.driver }}</span>
-            </div>
-            <nav class="flex flex-col divide-y divide-default border-t border-default">
-                <RouterLink
-                    v-for="row in rows"
-                    :key="row.id"
-                    :to="`/peripherals/${encodeURIComponent(row.id)}`"
-                    class="flex items-center gap-3 rounded-md px-2 py-3 hover:bg-elevated
-                        md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)] md:gap-4"
-                    :data-peripheral="row.id"
-                >
-                    <span class="flex min-w-0 flex-1 items-center gap-3">
-                        <StatusDot :status="row.status" />
-                        <span class="flex min-w-0 flex-col">
-                            <span class="truncate">{{ row.label }}</span>
-                            <span v-if="row.label !== row.id" class="truncate text-xs text-muted">{{ row.id }}</span>
-                            <span class="truncate text-xs text-muted md:hidden">{{ row.shortDriver }}</span>
-                        </span>
+                <span class="flex items-center gap-2.5">
+                    <StatusDot :status="row.status" />
+                    <span class="flex min-w-0 flex-col">
+                        <span class="truncate font-normal">{{ row.label }}</span>
+                        <span v-if="row.label !== row.id" class="truncate text-xs text-muted">{{ row.id }}</span>
                     </span>
-                    <span class="hidden truncate md:block" :title="row.driver" data-cell="driver">
-                        {{ row.shortDriver }}
-                    </span>
-                </RouterLink>
-            </nav>
-        </div>
-    </div>
+                </span>
+                <span class="flex items-center gap-2 text-sm text-toned">
+                    <UIcon name="i-bi-cpu" class="size-4 shrink-0 text-muted" />
+                    <span class="truncate" :title="row.driver" data-cell="driver">{{ row.shortDriver }}</span>
+                    <UBadge
+                        v-if="row.static"
+                        :label="t.static"
+                        :title="t.staticTip"
+                        color="neutral"
+                        variant="subtle"
+                        size="sm"
+                        class="ml-auto shrink-0"
+                        data-badge="static"
+                    />
+                </span>
+            </LinkCard>
+        </CardGrid>
+    </PageContainer>
 </template>

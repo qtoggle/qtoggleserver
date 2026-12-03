@@ -2,10 +2,15 @@
 import {computed, ref} from 'vue'
 import {useRouter} from 'vue-router'
 
+import CardGrid from '@/components/CardGrid.vue'
+import LinkCard from '@/components/LinkCard.vue'
+import ListToolbar from '@/components/ListToolbar.vue'
+import PageContainer from '@/components/PageContainer.vue'
 import StatusDot from '@/components/ports/StatusDot.vue'
 import {DISCOVER_PATH} from '@/devices/discover'
 import {useOpenNewDevice} from '@/devices/open-new'
 import {deviceRows, rowSearchText, SHOW_DISABLED_PREF, SHOW_OFFLINE_PREF, showByPref} from '@/devices/table'
+import {portCountText, portCounts} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {searchRegExp} from '@/utils/search'
@@ -39,6 +44,8 @@ const rows = computed(() => {
         .filter(row => !re || re.test(rowSearchText(row)))
 })
 
+const counts = computed(() => portCounts(Object.values(data.ports), data.slaves, data.mainDevice?.name ?? ''))
+
 const openNewDevice = useOpenNewDevice()
 
 // The device shows up in the store with the server's `slave-device-add` event, which may come after the answer.
@@ -55,15 +62,17 @@ function discover(): void {
 </script>
 
 <template>
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-3">
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <UInput
-                v-model="search"
-                icon="i-bi-search"
-                :placeholder="t.search"
-                class="min-w-48 flex-1"
-                data-testid="device-search"
-            />
+    <PageContainer>
+        <ListToolbar>
+            <template #search>
+                <UInput
+                    v-model="search"
+                    icon="i-bi-search"
+                    :placeholder="t.search"
+                    class="w-full"
+                    data-testid="device-search"
+                />
+            </template>
             <USwitch v-model="showOffline" :label="t.offlineDevices" data-testid="show-offline" />
             <USwitch
                 v-if="showOffline"
@@ -77,49 +86,46 @@ function discover(): void {
                     <AddDeviceForm @added="added" @cancel="addOpen = false" @discover="discover" />
                 </template>
             </UModal>
-        </div>
-        <p v-if="!Object.keys(data.slaves).length" class="py-8 text-center text-muted" data-testid="no-devices">
+        </ListToolbar>
+        <p v-if="!Object.keys(data.slaves).length" class="py-8 text-muted" data-testid="no-devices">
             {{ t.none }}
         </p>
-        <p v-else-if="!rows.length" class="py-8 text-center text-muted">
+        <p v-else-if="!rows.length" class="py-8 text-muted">
             {{ t.noMatches }}
         </p>
-        <div v-else data-testid="device-table">
-            <div
-                class="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1fr)] gap-4 px-2 pb-2
-                    text-xs font-medium text-muted md:grid"
+        <CardGrid v-else data-testid="device-table">
+            <LinkCard
+                v-for="row in rows"
+                :key="row.name"
+                :to="`/devices/${encodeURIComponent(row.name)}`"
+                :data-device="row.name"
             >
-                <span>{{ t.columns.device }}</span>
-                <span>{{ t.columns.address }}</span>
-                <span>{{ t.columns.vendor }}</span>
-                <span>{{ t.columns.firmware }}</span>
-            </div>
-            <nav class="flex flex-col divide-y divide-default border-t border-default">
-                <RouterLink
-                    v-for="row in rows"
-                    :key="row.name"
-                    :to="`/devices/${encodeURIComponent(row.name)}`"
-                    class="flex items-center gap-3 rounded-md px-2 py-3 hover:bg-elevated
-                        md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1fr)] md:gap-4"
-                    :data-device="row.name"
-                >
-                    <span class="flex min-w-0 flex-1 items-center gap-3">
-                        <StatusDot :status="row.status" />
-                        <span class="flex min-w-0 flex-col">
-                            <span class="truncate">{{ row.label }}</span>
-                            <span v-if="row.label !== row.name" class="truncate text-xs text-muted">
-                                {{ row.name }}
-                            </span>
-                            <span class="truncate text-xs text-muted md:hidden" data-cell="summary">
-                                {{ [row.address, row.vendor, row.firmware].filter(Boolean).join(' · ') }}
-                            </span>
-                        </span>
+                <span class="flex items-center gap-2.5">
+                    <StatusDot :status="row.status" />
+                    <span class="flex min-w-0 flex-col">
+                        <span class="truncate font-normal">{{ row.label }}</span>
+                        <span v-if="row.label !== row.name" class="truncate text-xs text-muted">{{ row.name }}</span>
                     </span>
-                    <span class="hidden truncate md:block" data-cell="address">{{ row.address }}</span>
-                    <span class="hidden truncate md:block" data-cell="vendor">{{ row.vendor }}</span>
-                    <span class="hidden truncate md:block" data-cell="firmware">{{ row.firmware }}</span>
-                </RouterLink>
-            </nav>
-        </div>
-    </div>
+                </span>
+                <span class="flex flex-col gap-1 text-sm text-toned">
+                    <span v-if="row.address" class="flex items-center gap-2" :title="t.columns.address">
+                        <UIcon name="i-bi-hdd-network" class="size-4 shrink-0 text-muted" />
+                        <span class="truncate" data-cell="address">{{ row.address }}</span>
+                    </span>
+                    <span v-if="row.firmware" class="flex items-center gap-2" :title="t.columns.firmware">
+                        <UIcon name="i-bi-cpu" class="size-4 shrink-0 text-muted" />
+                        <span class="truncate" data-cell="firmware">{{ row.firmware }}</span>
+                    </span>
+                    <span v-if="row.vendor" class="flex items-center gap-2" :title="t.columns.vendor">
+                        <UIcon name="i-bi-building" class="size-4 shrink-0 text-muted" />
+                        <span class="truncate" data-cell="vendor">{{ row.vendor }}</span>
+                    </span>
+                    <span class="flex items-center gap-2">
+                        <UIcon name="i-bi-plug" class="size-4 shrink-0 text-muted" />
+                        <span class="truncate" data-cell="ports">{{ portCountText(counts[row.name] ?? 0) }}</span>
+                    </span>
+                </span>
+            </LinkCard>
+        </CardGrid>
+    </PageContainer>
 </template>

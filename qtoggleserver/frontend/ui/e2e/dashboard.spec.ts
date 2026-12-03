@@ -118,3 +118,57 @@ test.describe('default panel', () => {
         await expect.poll(async () => (await prefs(request)).dashboard).toEqual({default_panel: ['home', 'other']})
     })
 })
+
+test('shows what each card holds, and the star on a card does not open it', async ({page, request}) => {
+    const widget = (id: string) => ({type: 'TextIndicator', id, left: 0, top: 0, config: {portId: 'temp1'}})
+    const panel = (name: string, widgets: object[]) => ({type: 'panel', name, width: 4, height: 4, widgets})
+    await api(request, 'PUT', '/frontend/dashboard/panels', [
+        {type: 'group', name: 'Rooms', children: [
+            panel('A', []), panel('B', []), {type: 'group', name: 'Deep', children: [panel('C', [])]}
+        ]},
+        {type: 'group', name: 'Empty', children: []},
+        panel('Solo', [widget('x1'), {...widget('x2'), left: 1}]),
+        panel('Single', [widget('y1')])
+    ])
+    try {
+        await page.goto('/ui/dashboard')
+        const meta = (name: string) => page.locator(`[data-node="${name}"]`).getByTestId('node-meta')
+        await expect(meta('Rooms')).toHaveText('2 panels · 1 group')
+        await expect(meta('Empty')).toHaveText('Empty group')
+        await expect(meta('Solo')).toHaveText('2 widgets')
+        await expect(meta('Single')).toHaveText('1 widget')
+
+        await page.locator('[data-node="Solo"]').getByTestId('default-star').click()
+        await expect(page.locator('[data-node="Solo"]').getByTestId('default-star')).toHaveAttribute(
+            'data-default', 'true')
+        await expect(page).toHaveURL(/\/ui\/dashboard$/)
+
+        await page.locator('[data-node="Single"] a').focus()
+        await page.keyboard.press('Enter')
+        await expect(page).toHaveURL(/\/ui\/dashboard\/single$/)
+    }
+    finally {
+        await api(request, 'PUT', '/frontend/dashboard/panels', SAMPLE_PANELS)
+    }
+})
+
+test('shows a widget whose port cannot be used with a warning border', async ({page, request}) => {
+    await page.goto('/ui/dashboard/home/main')
+    const frame = (id: string) => page.locator(`[data-widget="${id}"]`).getByTestId('widget-status')
+    await expect(frame('w2')).toHaveAttribute('data-status', 'normal')
+    await expect(frame('w2').getByTestId('widget-ring')).toHaveCount(0)
+
+    await api(request, 'PATCH', '/ports/temp1', {enabled: false})
+    try {
+        await expect(frame('w2')).toHaveAttribute('data-status', 'invalid')
+        await expect(frame('w2').getByTestId('widget-ring')).toHaveClass(/ring-warning/)
+        await expect(frame('w2').getByTestId('widget-status-text')).toContainText('Not available now')
+        await expect(frame('w1')).toHaveAttribute('data-status', 'normal')
+        await frame('w2').hover()
+        await expect(page.getByRole('tooltip').first()).toContainText('Not available now')
+    }
+    finally {
+        await api(request, 'PATCH', '/ports/temp1', {enabled: true})
+    }
+    await expect(frame('w2')).toHaveAttribute('data-status', 'normal')
+})
