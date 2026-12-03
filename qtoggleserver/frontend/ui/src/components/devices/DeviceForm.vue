@@ -15,11 +15,13 @@ import AttrdefForm from '@/components/attrdefs/AttrdefForm.vue'
 import ConfirmButton from '@/components/ConfirmButton.vue'
 import ConfirmModal from '@/components/devices/ConfirmModal.vue'
 import DeviceProgress from '@/components/devices/DeviceProgress.vue'
+import DeviceTools from '@/components/devices/DeviceTools.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
 import {
     COME_ONLINE_TIMEOUT, confirmQuestion, deviceFormAttrdefs, deviceFormAttrs, isJustEnabled, PATCHABLE_MASTER_FIELDS,
     splitChanges, willReconnect
 } from '@/devices/form'
+import {slaveTarget} from '@/devices/tools/target'
 import {useConfirmation, useDeviceWaiting} from '@/devices/use-device-form'
 import {trackOccurrence} from '@/devices/wait'
 import {useConnectionStore} from '@/stores/connection'
@@ -52,6 +54,7 @@ const name = computed(() => props.slave.name)
 const attrdefs = computed(() => deviceFormAttrdefs(props.slave))
 const defs = computed(() => orderedAttrdefs(attrdefs.value))
 const provisioning = computed(() => props.slave.provisioning ?? [])
+const target = computed(() => slaveTarget(props.slave))
 const portsPath = computed(() => `/ports/${encodeURIComponent(name.value)}`)
 
 const lastSeen = ref<unknown>(props.slave.last_seen)
@@ -232,24 +235,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
                 :provisioning="provisioning"
                 :no-updated="NO_EVENT_DEVICE_ATTRS"
                 :clock="clock"
-            >
-                <template #after="{attr}">
-                    <UFormField
-                        v-if="attr === 'last_seen'"
-                        :label="f.portsLabel"
-                        :description="f.portsDescription"
-                    >
-                        <UButton
-                            :to="portsPath"
-                            :label="f.ports"
-                            icon="i-lucide-plug"
-                            color="neutral"
-                            variant="subtle"
-                            data-testid="device-ports"
-                        />
-                    </UFormField>
-                </template>
-            </AttrdefForm>
+            />
         </div>
         <USeparator />
         <div class="flex flex-wrap items-center justify-end gap-2">
@@ -278,6 +264,13 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
                 @click="apply"
             />
         </div>
+        <USeparator />
+        <DeviceTools
+            :target="target"
+            :ports-path="portsPath"
+            @reset="router.replace('/devices')"
+            @renamed="followRename"
+        />
         <ConfirmModal :question="confirmation?.question ?? null" @answer="answerConfirmation" />
         <LeaveModal :open="leaveGuard.pending()" @answer="leaveGuard.respond" />
     </div>

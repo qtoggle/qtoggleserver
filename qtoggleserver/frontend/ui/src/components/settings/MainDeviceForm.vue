@@ -12,9 +12,11 @@ import {loadConfigsFor} from '@/attrdefs/provisioning'
 import AttrdefForm from '@/components/attrdefs/AttrdefForm.vue'
 import ConfirmModal from '@/components/devices/ConfirmModal.vue'
 import DeviceProgress from '@/components/devices/DeviceProgress.vue'
+import DeviceTools from '@/components/devices/DeviceTools.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
 import {confirmQuestion, willReconnect} from '@/devices/form'
 import {useConfirmation, useDeviceWaiting} from '@/devices/use-device-form'
+import {mainTarget} from '@/devices/tools/target'
 import {trackOccurrence} from '@/devices/wait'
 import {useConnectionStore} from '@/stores/connection'
 import {strings} from '@/strings'
@@ -36,6 +38,8 @@ const {progress, errorMessage, waitReconnect, stop: stopWaiting} = useDeviceWait
 const attrdefs = computed(() => deviceAttrdefs(props.device))
 const defs = computed(() => orderedAttrdefs(attrdefs.value))
 const attrs = computed(() => preprocessDeviceAttrs(props.device))
+const target = computed(() => mainTarget(props.device))
+const portsPath = computed(() => `/ports/${encodeURIComponent(props.device.name)}`)
 
 watch(() => props.device.vendor, loadConfigsFor, {immediate: true})
 
@@ -114,6 +118,8 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty)
                 @click="apply"
             />
         </div>
+        <USeparator />
+        <DeviceTools :target="target" :ports-path="portsPath" />
         <ConfirmModal :question="confirmation?.question ?? null" @answer="answerConfirmation" />
         <LeaveModal :open="leaveGuard.pending()" @answer="leaveGuard.respond" />
     </div>
