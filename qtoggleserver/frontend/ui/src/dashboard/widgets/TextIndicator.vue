@@ -17,7 +17,13 @@ const portId = computed(() => cfgString(config.value, 'portId'))
 const w = useWidget(() => props.widget, {isValid: () => portUsable(w.port(portId.value)), ports: () => [portId.value]})
 const port = computed(() => w.port(portId.value))
 
-const shown = computed(() => textIndicatorDisplay(port.value, config.value))
+const shown = computed(() => {
+    const display = textIndicatorDisplay(port.value, config.value)
+    // A port without a value (such as a disabled one) still shows a placeholder, washed out with the widget.
+    return display.text ? display : {...display, text: '–'}
+})
+/** Fit one line of text: the configured size, but no wider than the widget. About 0.55em is a character's width. */
+const fontSize = computed(() => `min(${cfgNumber(config.value, 'size', 5) * 10}%, ${150 / shown.value.text.length}cqw)`)
 </script>
 
 <template>
@@ -31,7 +37,7 @@ const shown = computed(() => textIndicatorDisplay(port.value, config.value))
             <!-- `size` is in tenths of a cell, as in the old UI. Plain text, not HTML. -->
             <span
                 class="truncate leading-none transition-colors"
-                :style="{fontSize: `${cfgNumber(config, 'size', 5) * 10}%`, color: resolveColor(shown.color)}"
+                :style="{fontSize, color: resolveColor(shown.color)}"
                 data-testid="text"
             >{{ shown.text }}</span>
         </div>

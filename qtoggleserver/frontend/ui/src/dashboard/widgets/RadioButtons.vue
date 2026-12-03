@@ -34,8 +34,8 @@ function buttonStyle(index: number): Record<string, string> {
     if (index === activeIndex.value) {
         return {backgroundColor: active, border: `1.5cqmin solid ${active}`}
     }
-    const normal = colors.normal && !w.disabled.value ? resolveColor(colors.normal) : tint(active)
-    return {backgroundColor: normal, border: `1.5cqmin solid ${tint(active, 45)}`}
+    const normal = colors.normal && !w.disabled.value ? resolveColor(colors.normal) : tint(active, 30)
+    return {backgroundColor: normal, border: `1.5cqmin solid ${tint(active, 70)}`}
 }
 
 async function press(index: number): Promise<void> {

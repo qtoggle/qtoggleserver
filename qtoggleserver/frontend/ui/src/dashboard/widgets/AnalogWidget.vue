@@ -118,6 +118,12 @@ const shown = computed(() => {
     return {value, factor: tick?.factor ?? valueToFactor(config.value, value), tick, progress}
 })
 
+/** Without its own min color, the fill is the solid max color; the old default gray to blue looked muddy. */
+const gradient = computed(() => {
+    const min = props.widget.config?.minColor
+    return typeof min === 'string' && min !== '' && min !== config.value.maxColor
+})
+
 const valueColor = computed(() => {
     // The old UI used the disabled color when there was no value; a slider that can't be used gets it too.
     if (!shown.value || (w.disabled.value && !props.readonly)) {
@@ -125,7 +131,10 @@ const valueColor = computed(() => {
     }
     // Stored tick colors are old names, such as `@yellow-color`.
     const tickColor = props.ticksOnly ? shown.value.tick?.color : undefined
-    return tickColor ? resolveColor(tickColor) : colorAt(config.value, shown.value.value)
+    if (tickColor) {
+        return resolveColor(tickColor)
+    }
+    return gradient.value ? colorAt(config.value, shown.value.value) : resolveColor(config.value.maxColor)
 })
 const position = computed(() => (shown.value?.factor ?? 0) * usefulLength.value)
 const text = computed(() => shown.value ? analogText(config.value, shown.value.value, shown.value.tick) : '')
@@ -164,7 +173,9 @@ const fillStyle = computed(() => {
     // As in the old UI, the fill runs from the minimum's color to the value's.
     const to = vertical.value ? 'top' : 'right'
     const start = w.disabled.value && !props.readonly ? DISABLED_COLOR : resolveColor(config.value.minColor)
-    const background = `linear-gradient(to ${to}, ${start}, ${valueColor.value})`
+    const background = gradient.value
+        ? `linear-gradient(to ${to}, ${start}, ${valueColor.value})`
+        : valueColor.value
     return vertical.value ? {width: '100%', height: size, background} : {height: '100%', width: size, background}
 })
 
