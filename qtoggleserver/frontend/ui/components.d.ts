@@ -11,6 +11,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AccountMenu: typeof import('./src/components/AccountMenu.vue')['default']
     AddDeviceForm: typeof import('./src/components/devices/AddDeviceForm.vue')['default']
     AddPeripheralForm: typeof import('./src/components/peripherals/AddPeripheralForm.vue')['default']
     AddPortForm: typeof import('./src/components/ports/AddPortForm.vue')['default']
@@ -36,7 +37,6 @@ declare module 'vue' {
     LeaveModal: typeof import('./src/components/LeaveModal.vue')['default']
     LinkCard: typeof import('./src/components/LinkCard.vue')['default']
     ListToolbar: typeof import('./src/components/ListToolbar.vue')['default']
-    LogoutButton: typeof import('./src/components/LogoutButton.vue')['default']
     MainDeviceForm: typeof import('./src/components/settings/MainDeviceForm.vue')['default']
     MoveDialog: typeof import('./src/components/dashboard/MoveDialog.vue')['default']
     NodeForm: typeof import('./src/components/dashboard/NodeForm.vue')['default']
@@ -49,6 +49,7 @@ declare module 'vue' {
     PortChips: typeof import('./src/components/ports/PortChips.vue')['default']
     PortForm: typeof import('./src/components/ports/PortForm.vue')['default']
     PortList: typeof import('./src/components/ports/PortList.vue')['default']
+    ResponsivePopover: typeof import('./src/components/ResponsivePopover.vue')['default']
     RestoreModal: typeof import('./src/components/devices/tools/RestoreModal.vue')['default']
     RoundButton: typeof import('./src/components/dashboard/RoundButton.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
@@ -63,12 +64,11 @@ declare module 'vue' {
     UBreadcrumb: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Breadcrumb.vue')['default']
     UButton: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Button.vue')['default']
     UCard: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Card.vue')['default']
-    UCheckbox: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Checkbox.vue')['default']
-    UColorModeButton: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/color-mode/ColorModeButton.vue')['default']
     UDashboardGroup: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/DashboardGroup.vue')['default']
     UDashboardNavbar: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/DashboardNavbar.vue')['default']
     UDashboardPanel: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/DashboardPanel.vue')['default']
     UDashboardSidebar: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/DashboardSidebar.vue')['default']
+    UDropdownMenu: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/DropdownMenu.vue')['default']
     UFieldGroup: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/FieldGroup.vue')['default']
     UForm: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Form.vue')['default']
     UFormField: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/FormField.vue')['default']

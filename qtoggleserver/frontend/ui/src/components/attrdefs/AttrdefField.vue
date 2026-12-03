@@ -108,6 +108,9 @@ function setTick(index: number | number[] | undefined): void {
     }
 }
 
+/** A read-only value shows its unit after it, since a hint would float in the middle of the row. */
+const staticUnit = computed(() => (model.value == null || model.value === '' ? null : props.def.unit))
+
 /** A read-only field shows its value as text. */
 const onOffItems = [
     {value: false, label: strings.attrdefs.off},
@@ -137,7 +140,7 @@ const staticText = computed(() => {
     <UFormField
         :label="label ?? attrLabel(name, def)"
         :description="def.description"
-        :hint="kind === 'meter' ? undefined : def.unit"
+        :hint="readonly || kind === 'meter' ? undefined : def.unit"
         :error="error || undefined"
         :required="def.required && !readonly"
         :orientation="compact ? 'horizontal' : 'vertical'"
@@ -183,7 +186,7 @@ const staticText = computed(() => {
             <span class="tabular-nums" data-testid="meter-text">{{ meter.text }}</span>
         </div>
         <p v-else-if="readonly" class="whitespace-pre-wrap wrap-break-word text-sm" data-static>
-            {{ staticText }}
+            {{ staticText }}<span v-if="staticUnit" class="text-muted"> {{ staticUnit }}</span>
         </p>
         <USelect
             v-else-if="kind === 'select'"
