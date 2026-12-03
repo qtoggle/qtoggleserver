@@ -37,7 +37,8 @@ const pulse = computed(() => props.state === 'progress' && !effectsDisabled.valu
     <!-- Every widget is a card, inset so neighbors keep a gap; framed ones (charts, video) get a stronger edge. -->
     <UTooltip :text="tip" :disabled="!tip" :content="{side: 'top'}">
         <div
-            class="relative m-[0.03em] flex h-[calc(100%-0.06em)] flex-col rounded-[0.08em] bg-elevated/60 ring-1"
+            class="relative m-[0.03em] flex h-[calc(100%-0.06em)] flex-col
+                rounded-[0.08em] bg-elevated/60 ring-1 dark:bg-elevated"
             :class="hasFrame ? 'ring-accented' : 'ring-default'"
             :data-state="state"
             :data-status="state"

@@ -5,6 +5,16 @@ import vue from '@vitejs/plugin-vue'
 import {VitePWA} from 'vite-plugin-pwa'
 import {configDefaults, defineConfig} from 'vitest/config'
 
+// In dark mode, soft fields use the darker input shade instead of the card shade.
+const softVariant = {
+    variants: {
+        variant: {
+            soft: 'dark:bg-(--app-input) dark:ring dark:ring-inset dark:ring-default' +
+                ' dark:hover:bg-(--app-chrome) dark:focus:bg-(--app-chrome)'
+        }
+    }
+}
+
 // The qtoggleserver that the dev server sends API requests to.
 const API_SERVER_URL = process.env.QTOGGLESERVER_URL ?? 'http://127.0.0.1:8888'
 
@@ -22,10 +32,15 @@ export default defineConfig(({command}) => ({
                 },
                 // Floating layers get a clear shadow. The ring keeps their edge visible in dark mode, where shadows
                 // hardly show.
-                modal: {slots: {content: 'shadow-2xl ring ring-default dark:ring-accented'}},
-                slideover: {slots: {content: 'shadow-2xl ring ring-default dark:ring-accented'}},
-                popover: {slots: {content: 'shadow-xl ring ring-default dark:ring-accented'}},
-                dropdownMenu: {slots: {content: 'shadow-xl ring ring-default dark:ring-accented'}},
+                modal: {slots: {content: 'shadow-2xl ring ring-default dark:ring-accented dark:bg-(--app-chrome)'}},
+                slideover: {slots: {content: 'shadow-2xl ring ring-default dark:ring-accented dark:bg-(--app-chrome)'}},
+                popover: {slots: {content: 'shadow-xl ring ring-default dark:ring-accented dark:bg-elevated'}},
+                dropdownMenu: {slots: {content: 'shadow-xl ring ring-default dark:ring-accented dark:bg-elevated'}},
+                select: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
+                selectMenu: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
+                inputMenu: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
+                dashboardSidebar: {slots: {root: 'dark:bg-(--app-chrome)'}},
+                dashboardNavbar: {slots: {root: 'dark:bg-(--app-chrome)'}},
                 toast: {slots: {root: 'shadow-xl ring ring-default dark:ring-accented'}},
                 icons: {
                     arrowDown: 'i-bi-arrow-down',
@@ -74,16 +89,13 @@ export default defineConfig(({command}) => ({
                     upload: 'i-bi-upload',
                     warning: 'i-bi-exclamation-triangle'
                 },
-                input: {defaultVariants: {variant: 'soft'}},
-                select: {defaultVariants: {variant: 'soft'}},
-                textarea: {defaultVariants: {variant: 'soft'}},
-                selectMenu: {defaultVariants: {variant: 'soft'}},
-                inputMenu: {defaultVariants: {variant: 'soft'}},
-                inputNumber: {defaultVariants: {variant: 'soft'}},
-                inputTags: {defaultVariants: {variant: 'soft'}},
-                inputDate: {defaultVariants: {variant: 'soft'}},
-                inputTime: {defaultVariants: {variant: 'soft'}},
-                pinInput: {defaultVariants: {variant: 'soft'}}
+                input: {...softVariant, defaultVariants: {variant: 'soft'}},
+                textarea: {...softVariant, defaultVariants: {variant: 'soft'}},
+                inputNumber: {...softVariant, defaultVariants: {variant: 'soft'}},
+                inputTags: {...softVariant, defaultVariants: {variant: 'soft'}},
+                inputDate: {...softVariant, defaultVariants: {variant: 'soft'}},
+                inputTime: {...softVariant, defaultVariants: {variant: 'soft'}},
+                pinInput: {...softVariant, defaultVariants: {variant: 'soft'}}
             },
             // Bundle every icon we use. Devices often have no internet, so the online icon API is not an option.
             icon: {
