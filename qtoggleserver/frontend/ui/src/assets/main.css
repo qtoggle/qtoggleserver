@@ -185,26 +185,8 @@
     color: color-mix(in oklab, var(--qt-warning-text) 75%, transparent);
 }
 
-/* Controls fade between states. The press effect is a slight darkening, not a resize. `data-no-press` opts out. */
-button,
-[role="button"],
-[role="tab"],
-[role="switch"],
-[role="menuitem"],
-[role="option"],
-a[href] {
-    transition-property: color, background-color, border-color, box-shadow, opacity, filter;
-    transition-duration: 150ms;
-    transition-timing-function: ease;
-}
-
-button:not(:disabled, [aria-disabled="true"], [data-no-press]):active,
-[role="button"]:not([aria-disabled="true"], [data-no-press]):active {
-    filter: brightness(0.92);
-    transition-duration: 100ms;
-}
-
-@media (prefers-reduced-motion: reduce) {
+@layer base {
+    /* Controls fade between states, and darken a little when pressed. In the base layer, so utilities still win. */
     button,
     [role="button"],
     [role="tab"],
@@ -212,6 +194,26 @@ button:not(:disabled, [aria-disabled="true"], [data-no-press]):active,
     [role="menuitem"],
     [role="option"],
     a[href] {
-        transition-duration: 0ms;
+        transition-property: color, background-color, border-color, box-shadow, opacity, filter;
+        transition-duration: 150ms;
+        transition-timing-function: ease;
+    }
+
+    button:not(:disabled, [aria-disabled="true"], [data-no-press]):active,
+    [role="button"]:not([aria-disabled="true"], [data-no-press]):active {
+        filter: brightness(0.92);
+        transition-duration: 100ms;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        button,
+        [role="button"],
+        [role="tab"],
+        [role="switch"],
+        [role="menuitem"],
+        [role="option"],
+        a[href] {
+            transition-duration: 0ms;
+        }
     }
 }
