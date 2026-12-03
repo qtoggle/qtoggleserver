@@ -196,7 +196,8 @@ test('stays on the panel when a rename fails to save', async ({page}) => {
     await page.getByTestId('panel-settings-open').click()
     await page.getByLabel('Name').fill('Other')
     await page.getByTestId('panel-settings-save').click()
-    await expect(page.getByText('The dashboard could not be saved.')).toBeVisible()
+    // First: the toast's text is also copied for screen readers for a moment.
+    await expect(page.getByText('The dashboard could not be saved.').first()).toBeVisible()
     await expect(page).toHaveURL(/\/ui\/dashboard\/scratch$/)
     await expect(page.getByText('Page not found.')).toHaveCount(0)
 })
