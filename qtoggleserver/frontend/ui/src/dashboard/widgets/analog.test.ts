@@ -50,8 +50,8 @@ describe('analog widgets', () => {
 
     it('mixes colors along the range in CSS', () => {
         const config = analogConfig({min: 0, max: 10, minColor: '@red-color', maxColor: '@green-color'})
-        expect(colorAt(config, 2.5)).toBe('color-mix(in srgb, #1ecd97 25%, #ff7c7c)')
-        expect(colorAt(config, 50)).toBe('color-mix(in srgb, #1ecd97 100%, #ff7c7c)')
+        expect(colorAt(config, 2.5)).toBe('color-mix(in srgb, var(--qt-green) 25%, var(--qt-red))')
+        expect(colorAt(config, 50)).toBe('color-mix(in srgb, var(--qt-green) 100%, var(--qt-red))')
     })
 
     it('rounds before writing', () => {

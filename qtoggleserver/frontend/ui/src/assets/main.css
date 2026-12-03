@@ -67,6 +67,33 @@
     }
 }
 
+/* The dashboard's color names, from the old UI, as picked for this theme. */
+:root,
+.light {
+    --qt-darkgray: #2c3034;
+    --qt-gray: #686d75;
+    --qt-lightgray: #dbdee3;
+    --qt-white: #f9fbfb;
+    --qt-blue: #51a1ff;
+    --qt-magenta: #c07aff;
+    --qt-red: #ff6467;
+    --qt-orange: #ffa979;
+    --qt-yellow: #f7e56d;
+    --qt-green: #00d391;
+    --qt-cyan: #00b7da;
+    --qt-highlight: #ffaa79;
+    --qt-info: #51a1ff;
+    --qt-error: #ff6467;
+}
+
+.dark {
+    --qt-darkgray: #1b1d23;
+    --qt-gray: #82858b;
+    --qt-lightgray: #c2c6cd;
+    --qt-magenta: #d9b0ff;
+    --qt-cyan: #00d2f2;
+}
+
 /* "Disable effects": no transitions and no blur, as in the old UI. Spinners keep turning. */
 .effects-disabled *,
 .effects-disabled *::before,
