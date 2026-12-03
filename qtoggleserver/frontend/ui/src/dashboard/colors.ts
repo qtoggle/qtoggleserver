@@ -15,7 +15,7 @@ const THEME: Record<string, string> = {
     interactive: 'var(--ui-primary)',
     highlight: 'var(--qt-highlight)',
     danger: 'var(--qt-error)',
-    warning: 'var(--ui-warning)',
+    warning: 'var(--qt-warning)',
     info: 'var(--qt-info)',
     error: 'var(--qt-error)'
 }
