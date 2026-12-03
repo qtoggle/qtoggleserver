@@ -1,7 +1,6 @@
 import type {APIRequestContext, Page} from '@playwright/test'
-import {expect, test} from '@playwright/test'
 
-import {login} from './setup'
+import {expect, test} from './fixtures'
 
 const DRIVER = 'e2e_peripherals.E2EPeripheral'
 const STATIC = 'e2e_static'
@@ -42,9 +41,8 @@ const row = (page: Page, id: string) => page.locator(`[data-peripheral="${id}"]`
 const field = (page: Page, name: string) => page.getByTestId(`peripheral-${name}`)
 const toast = (page: Page, text: string) => page.getByText(text).first()
 
-test.beforeEach(async ({page, request}) => {
+test.beforeEach(async ({request}) => {
     await removeAll(request)
-    await login(page)
 })
 
 test.afterEach(async ({request}) => {

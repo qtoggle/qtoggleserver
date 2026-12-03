@@ -1,7 +1,7 @@
 import type {APIRequestContext, Page} from '@playwright/test'
-import {expect, test} from '@playwright/test'
 
-import {api, login, portValue} from './setup'
+import {expect, test} from './fixtures'
+import {api, portValue} from './setup'
 
 const NUM = 'form_num'
 const BOOL = 'form_bool'
@@ -21,10 +21,9 @@ async function openPort(page: Page, request: APIRequestContext, id: string): Pro
 
 const field = (page: Page, name: string) => page.getByTestId(`attr-${name}`)
 
-test.beforeEach(async ({page, request}) => {
+test.beforeEach(async ({request}) => {
     await api(request, 'POST', '/ports', {id: NUM, type: 'number', min: 0, max: 1000, integer: true})
     await api(request, 'POST', '/ports', {id: BOOL, type: 'boolean'})
-    await login(page)
 })
 
 test.afterEach(async ({request}) => {

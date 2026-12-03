@@ -1,7 +1,7 @@
 import type {APIRequestContext} from '@playwright/test'
-import {expect, test} from '@playwright/test'
 
-import {api, login, makeSampleDashboard} from './setup'
+import {expect, test} from './fixtures'
+import {api, makeSampleDashboard} from './setup'
 
 async function prefs(request: APIRequestContext): Promise<Record<string, unknown>> {
     return (await request.get('/api/frontend/prefs')).json()
@@ -17,7 +17,6 @@ async function resetPortsPrefs(request: APIRequestContext): Promise<void> {
 test.beforeEach(async ({page, request}) => {
     await makeSampleDashboard(request)
     await resetPortsPrefs(request)
-    await login(page)
     await page.goto('/ui/ports')
     await page.locator('[data-device]').first().click()
 })

@@ -22,7 +22,7 @@ npm ci                 # install deps
 npm run dev            # dev server at http://localhost:5173/ui/, proxies /api to QTOGGLESERVER_URL (default 127.0.0.1:8888)
 npm run build          # type check, then build into dist/ (served by qtoggleserver/frontend/web.py)
 npm run lint && npm run typecheck && npm test
-npm run e2e            # build, then run the Playwright tests against a fresh server on port 8899
+npm run e2e            # build, then run the Playwright tests in parallel; each worker starts its own servers (8900+)
 ```
 
 ## Architecture
@@ -203,5 +203,5 @@ The UI lives in `qtoggleserver/frontend/ui/`. It is a Vue 3 + TypeScript single-
 
 **Conventions:**
 - 4-space indent, single quotes, no semicolons, 120-char line limit (ESLint, `eslint.config.ts`).
-- Unit tests sit next to the code as `*.test.ts` (Vitest). End-to-end tests are in `e2e/` and run against a real server.
+- Unit tests sit next to the code as `*.test.ts` (Vitest). End-to-end tests are in `e2e/` and run against real servers; import `test` from `e2e/fixtures.ts`, which gives each worker its own server and slave, already logged in.
 - Keep the dashboard and prefs JSON formats compatible. `e2e/round-trip.spec.ts` guards this.

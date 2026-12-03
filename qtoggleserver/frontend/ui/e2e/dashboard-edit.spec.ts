@@ -1,9 +1,9 @@
 import type {APIRequestContext, Page} from '@playwright/test'
-import {expect, test} from '@playwright/test'
 
 import type {DashboardNode, DashboardPanel} from '../src/api/types'
 
-import {api, login, makeSampleDashboard, SAMPLE_PANELS} from './setup'
+import {expect, test} from './fixtures'
+import {api, makeSampleDashboard, SAMPLE_PANELS} from './setup'
 
 const SCRATCH = {type: 'panel', name: 'Scratch', width: 4, height: 3, keep: 'me', widgets: [
     {type: 'TextIndicator', id: 's1', label: 'One', left: 0, top: 0, config: {portId: 'temp1'}},
@@ -30,7 +30,6 @@ async function dragBy(page: Page, selector: string, cells: number, rows: number)
 test.beforeEach(async ({page, request}) => {
     await makeSampleDashboard(request)
     await api(request, 'PUT', '/frontend/dashboard/panels', [...SAMPLE_PANELS, SCRATCH, {type: 'panel', name: 'Empty'}])
-    await login(page)
     await page.goto('/ui/dashboard/scratch')
     await page.getByTestId('edit-toggle').click()
 })
