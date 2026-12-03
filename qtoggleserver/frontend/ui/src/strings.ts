@@ -614,7 +614,44 @@ export const strings = {
             password: 'Password',
             cancel: 'Cancel',
             submit: 'Add',
+            discover: 'Discover',
             added: 'The device has been added.'
+        },
+        discover: {
+            title: 'Discovered devices',
+            breadcrumb: 'Discover',
+            search: 'Search discovered devices...',
+            scanning: 'Discovering devices...',
+            refresh: 'Refresh',
+            none: 'No new devices were found.',
+            noneHint: 'Make sure the device is powered on and connected to this hub, then refresh.',
+            noMatches: 'No devices match.',
+            scanFailed: 'Discovering devices failed.',
+            retry: 'Try again',
+            columns: {name: 'Display name', id: 'Name'},
+            adopt: 'Adopt',
+            adopting: 'Adopting...',
+            adopted: 'The device has been adopted.',
+            adoptFailed: 'Adopting the device failed.',
+            form: {
+                title: 'Adopt device',
+                ssid: 'Target Wi-Fi network',
+                ssidDescription: 'The name of the Wi-Fi network to be used by adopted devices.',
+                ssidRequired: 'Enter the name of the Wi-Fi network.',
+                key: 'Target Wi-Fi key',
+                keyDescription: 'The key (password) of the Wi-Fi network to be used by adopted devices.',
+                useIpAddresses: 'Use IP addresses',
+                useIpAddressesDescription: 'Use IP addresses instead of hostnames when adopting devices ' +
+                    '(on networks with missing local DNS resolving).',
+                useCustomPassword: 'Use custom password',
+                useCustomPasswordDescription: 'Set a custom password instead of the hub auto-generated one ' +
+                    'on adopted devices.',
+                customPassword: 'Custom password',
+                customPasswordRequired: 'Enter a password.',
+                noAdminPassword: 'You don\'t have an administrator password. Please set one before adopting devices.',
+                cancel: 'Cancel',
+                submit: 'Adopt'
+            }
         },
         form: {
             url: 'URL',

@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import {computed, onUnmounted, ref, watch} from 'vue'
+import {computed, ref} from 'vue'
 import {useRouter} from 'vue-router'
 
 import StatusDot from '@/components/ports/StatusDot.vue'
+import {DISCOVER_PATH} from '@/devices/discover'
+import {useOpenNewDevice} from '@/devices/open-new'
 import {deviceRows, rowSearchText, SHOW_DISABLED_PREF, SHOW_OFFLINE_PREF, showByPref} from '@/devices/table'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
@@ -33,41 +35,19 @@ const rows = computed(() => {
         .filter(row => !re || re.test(rowSearchText(row)))
 })
 
-/** How long to wait for the server to announce a new device, in milliseconds. */
-const OPEN_NEW_DEVICE_TIMEOUT = 10 * 1000
-let stopWaiting: (() => void) | null = null
+const openNewDevice = useOpenNewDevice()
 
 // The device shows up in the store with the server's `slave-device-add` event, which may come after the answer.
 function added(name: string): void {
     addOpen.value = false
     useToast().add({title: t.addForm.added, color: 'success'})
-
-    stopWaiting?.()
-    const open = (): void => {
-        stopWaiting?.()
-        void router.push(`/devices/${encodeURIComponent(name)}`)
-    }
-    if (!name) {
-        return
-    }
-    if (data.slaves[name]) {
-        open()
-        return
-    }
-    const stopWatch = watch(() => data.slaves[name], (slave) => {
-        if (slave) {
-            open()
-        }
-    })
-    const timer = setTimeout(() => stopWaiting?.(), OPEN_NEW_DEVICE_TIMEOUT)
-    stopWaiting = () => {
-        stopWatch()
-        clearTimeout(timer)
-        stopWaiting = null
-    }
+    openNewDevice(name)
 }
 
-onUnmounted(() => stopWaiting?.())
+function discover(): void {
+    addOpen.value = false
+    void router.push(DISCOVER_PATH)
+}
 </script>
 
 <template>
@@ -90,7 +70,7 @@ onUnmounted(() => stopWaiting?.())
             <UModal v-model:open="addOpen" :title="t.addForm.title">
                 <UButton icon="i-lucide-plus" :label="t.add" data-testid="add-device" />
                 <template #body>
-                    <AddDeviceForm @added="added" @cancel="addOpen = false" />
+                    <AddDeviceForm @added="added" @cancel="addOpen = false" @discover="discover" />
                 </template>
             </UModal>
         </div>

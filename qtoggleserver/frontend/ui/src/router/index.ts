@@ -3,8 +3,10 @@ import {createRouter, createWebHistory} from 'vue-router'
 
 import {AccessLevel} from '@/api/access'
 import {config, uiBase} from '@/config'
+import {DISCOVER_PATH} from '@/devices/discover'
 import ComingSoonPage from '@/pages/ComingSoonPage.vue'
 import DashboardPage from '@/pages/DashboardPage.vue'
+import DiscoveredDevicesPage from '@/pages/DiscoveredDevicesPage.vue'
 import DevicePage from '@/pages/DevicePage.vue'
 import DevicesPage from '@/pages/DevicesPage.vue'
 import LoginPage from '@/pages/LoginPage.vue'
@@ -52,6 +54,12 @@ export const router = createRouter({
             path: '/ports/:device/:port/history', name: 'ports-port-history', component: PortHistoryPage,
             meta: {title: strings.sections.ports, minLevel: AccessLevel.Admin}
         },
+        ...(config.slaves_enabled && config.discover_enabled
+            ? [{
+                    path: DISCOVER_PATH, name: 'devices-discover', component: DiscoveredDevicesPage,
+                    meta: {title: strings.devices.discover.title, minLevel: AccessLevel.Admin}
+                }]
+            : []),
         ...(config.slaves_enabled
             ? [{
                     path: '/devices/:device', name: 'devices-device', component: DevicePage,
