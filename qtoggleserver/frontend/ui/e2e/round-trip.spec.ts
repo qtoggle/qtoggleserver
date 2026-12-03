@@ -1,11 +1,11 @@
 import {readFileSync} from 'node:fs'
 
 import type {APIRequestContext} from '@playwright/test'
-import {expect, test} from '@playwright/test'
 
 import type {DashboardGroup, DashboardNode, DashboardPanel, DashboardWidget} from '../src/api/types'
 
-import {api, login, makeSampleDashboard} from './setup'
+import {expect, test} from './fixtures'
+import {api, makeSampleDashboard} from './setup'
 
 const FIXTURE_URL = new URL('./fixtures/old-dashboard.json', import.meta.url)
 const FIXTURE: DashboardNode[] = JSON.parse(readFileSync(FIXTURE_URL, 'utf8'))
@@ -34,7 +34,6 @@ test.describe.serial('round trip of an old-format dashboard', () => {
     test('keeps every old key when widgets are opened and saved', async ({page, request}) => {
         await makeSampleDashboard(request)
         await api(request, 'PUT', '/frontend/dashboard/panels', FIXTURE)
-        await login(page)
 
         for (const [index, path] of PANEL_PATHS.entries()) {
             await page.goto(`/ui/dashboard/${path}`)

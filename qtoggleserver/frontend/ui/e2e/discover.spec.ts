@@ -1,7 +1,8 @@
 import type {Page} from '@playwright/test'
-import {expect, test} from '@playwright/test'
 
-import {login, prepareSlave, removeSlaves, SLAVE_NAME} from './setup'
+import type {Slave} from './fixtures'
+import {expect, test} from './fixtures'
+import {prepareSlave, removeSlaves, SLAVE_NAME} from './setup'
 
 // The test server has no Wi-Fi access point, so it cannot discover. The page's config is patched to turn discovery
 // on and the discovery API is faked. Adopting a device adds the second test server for real.
@@ -24,14 +25,14 @@ const OTHER = {
     port: 80, path: '/api', admin_password: 'x',
     attrs: {name: 'other', display_name: 'Attic Light', normal_password: ''}
 }
-const SLAVE = {
+const slaveDevice = (slave: Slave) => ({
     mac_address: 'aa:bb:cc:00:00:01', ip_address: '127.0.0.1', hostname: '127.0.0.1', timestamp: 1, scheme: 'http',
-    port: 8897, path: '/api', admin_password: '', attrs: {name: SLAVE_NAME, display_name: 'Zebra Plug'}
-}
+    port: slave.port, path: '/api', admin_password: '', attrs: {name: SLAVE_NAME, display_name: 'Zebra Plug'}
+})
 
 const ok = (...devices: unknown[]) => () => ({status: 200, json: devices})
 
-async function fake(page: Page, discoverEnabled = true): Promise<Fake> {
+async function fake(page: Page, slave: Slave, discoverEnabled = true): Promise<Fake> {
     const state: Fake = {scans: [], patches: [], posts: [], deletes: 0, next: [], gate: null, postError: null}
     await page.route(/\/ui\/.*/, async (route) => {
         if (route.request().resourceType() !== 'document') {
@@ -56,7 +57,7 @@ async function fake(page: Page, discoverEnabled = true): Promise<Fake> {
     await page.route(/\/api\/discovered\/[^/]+$/, async (route) => {
         const name = route.request().url().split('/').pop()!
         state.patches.push({name, body: route.request().postDataJSON().attrs})
-        const device = name === 'other' ? OTHER : SLAVE
+        const device = name === 'other' ? OTHER : slaveDevice(slave)
         return route.fulfill({json: device})
     })
     await page.route(/\/api\/devices$/, async (route) => {
@@ -71,10 +72,9 @@ async function fake(page: Page, discoverEnabled = true): Promise<Fake> {
     return state
 }
 
-test.beforeEach(async ({page, request}) => {
-    await prepareSlave(request)
+test.beforeEach(async ({request, slave}) => {
+    await prepareSlave(request, slave)
     await removeSlaves(request)
-    await login(page)
 })
 
 test.afterEach(async ({request}) => {
@@ -82,8 +82,8 @@ test.afterEach(async ({request}) => {
     await request.put('/api/frontend/prefs', {data: {}})
 })
 
-test('shows the Discover button only when discovery is enabled', async ({page}) => {
-    await fake(page, false)
+test('shows the Discover button only when discovery is enabled', async ({page, slave}) => {
+    await fake(page, slave, false)
     await page.goto('/ui/devices')
     await page.getByTestId('add-device').click()
     await expect(page.getByTestId('add-device-form')).toBeVisible()
@@ -94,13 +94,13 @@ test('shows the Discover button only when discovery is enabled', async ({page}) 
     await expect(page.getByTestId('discover-table')).toBeHidden()
 })
 
-test('opens the discovered devices page from the add form and scans with a timeout', async ({page}) => {
-    const state = await fake(page)
+test('opens the discovered devices page from the add form and scans with a timeout', async ({page, slave}) => {
+    const state = await fake(page, slave)
     let release!: () => void
     state.gate = new Promise<void>((resolve) => {
         release = resolve
     })
-    state.next = [ok(SLAVE, OTHER)]
+    state.next = [ok(slaveDevice(slave), OTHER)]
     await page.goto('/ui/devices')
     await page.getByTestId('add-device').click()
     await page.getByTestId('add-device-discover').click()
@@ -120,8 +120,8 @@ test('opens the discovered devices page from the add form and scans with a timeo
     await expect(page.getByText('No devices match.')).toBeVisible()
 })
 
-test('says when nothing is found, and refreshes', async ({page}) => {
-    const state = await fake(page)
+test('says when nothing is found, and refreshes', async ({page, slave}) => {
+    const state = await fake(page, slave)
     state.next = [ok(), ok(OTHER)]
     await page.goto('/ui/devices/add/discover')
     await expect(page.getByTestId('discover-none')).toContainText('No new devices were found.')
@@ -132,8 +132,8 @@ test('says when nothing is found, and refreshes', async ({page}) => {
     expect(state.scans).toHaveLength(2)
 })
 
-test('shows a failed scan and tries again', async ({page}) => {
-    const state = await fake(page)
+test('shows a failed scan and tries again', async ({page, slave}) => {
+    const state = await fake(page, slave)
     state.next = [() => ({status: 500, json: {error: 'internal', message: 'No Wi-Fi interface'}}), ok(OTHER)]
     await page.goto('/ui/devices/add/discover')
     await expect(page.getByTestId('discover-error')).toContainText('Discovering devices failed.')
@@ -143,8 +143,8 @@ test('shows a failed scan and tries again', async ({page}) => {
     await expect(page.locator('[data-device]')).toHaveCount(1)
 })
 
-test('forgets the scan when leaving the page', async ({page}) => {
-    const state = await fake(page)
+test('forgets the scan when leaving the page', async ({page, slave}) => {
+    const state = await fake(page, slave)
     state.next = [ok(OTHER)]
     await page.goto('/ui/devices/add/discover')
     await expect(page.locator('[data-device]')).toHaveCount(1)
@@ -152,8 +152,8 @@ test('forgets the scan when leaving the page', async ({page}) => {
     await expect.poll(() => state.deletes).toBe(1)
 })
 
-test('checks the adopt form', async ({page}) => {
-    const state = await fake(page)
+test('checks the adopt form', async ({page, slave}) => {
+    const state = await fake(page, slave)
     state.next = [ok(OTHER)]
     await page.goto('/ui/devices/add/discover')
     await page.getByTestId('discover-adopt').click()
@@ -171,9 +171,9 @@ test('checks the adopt form', async ({page}) => {
     expect(state.patches).toEqual([])
 })
 
-test('adopts a device with a custom password and opens it', async ({page, request}) => {
-    const state = await fake(page)
-    state.next = [ok(SLAVE)]
+test('adopts a device with a custom password and opens it', async ({page, request, slave}) => {
+    const state = await fake(page, slave)
+    state.next = [ok(slaveDevice(slave))]
     // Secrets saved by the old UI are not used, and go away.
     await request.put('/api/frontend/prefs', {data: {devices: {target_wifi_key: 'old', custom_password: 'old'}}})
     await page.goto('/ui/devices/add/discover')
@@ -195,7 +195,7 @@ test('adopts a device with a custom password and opens it', async ({page, reques
     ])
     // Hostnames are used unless asked otherwise.
     expect(state.posts).toEqual([
-        {scheme: 'http', host: '127.0.0.1', port: 8897, path: '/api', admin_password: ''}
+        {scheme: 'http', host: '127.0.0.1', port: slave.port, path: '/api', admin_password: ''}
     ])
     // The choices are kept, but not the secrets.
     await expect.poll(async () => (await (await request.get('/api/frontend/prefs')).json()).devices).toMatchObject({
@@ -206,8 +206,8 @@ test('adopts a device with a custom password and opens it', async ({page, reques
     expect(saved).not.toHaveProperty('custom_password')
 })
 
-test('sets a custom password on the other levels and can use IP addresses', async ({page}) => {
-    const state = await fake(page)
+test('sets a custom password on the other levels and can use IP addresses', async ({page, slave}) => {
+    const state = await fake(page, slave)
     state.next = [ok(OTHER)]
     state.postError = 'invalid-device'
     await page.goto('/ui/devices/add/discover')

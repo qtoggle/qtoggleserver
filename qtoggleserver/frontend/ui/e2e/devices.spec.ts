@@ -1,15 +1,13 @@
 import type {APIRequestContext, Page} from '@playwright/test'
-import {expect, test} from '@playwright/test'
 
+import {expect, test} from './fixtures'
 import {
-    addSlave, login, prepareSlave, removeSlaves, SLAVE_API, SLAVE_NAME, SLAVE_PORT, slaveDevices
+    addSlave, prepareSlave, removeSlaves, SLAVE_NAME, SLAVE_PORT, slaveDevices
 } from './setup'
-
-const SLAVE_URL = 'http://127.0.0.1:8897'
 
 const field = (page: Page, name: string) => page.getByTestId(`attr-${name}`)
 
-async function slave(request: APIRequestContext): Promise<Record<string, unknown>> {
+async function slaveInfo(request: APIRequestContext): Promise<Record<string, unknown>> {
     return (await slaveDevices(request)).find(d => d.name === SLAVE_NAME) as unknown as Record<string, unknown>
 }
 
@@ -22,31 +20,30 @@ async function openForm(page: Page, name = SLAVE_NAME): Promise<void> {
     await expect(page.getByTestId('device-form')).toBeVisible()
 }
 
-test.beforeEach(async ({page, request}) => {
-    await prepareSlave(request)
+test.beforeEach(async ({request, slave}) => {
+    await prepareSlave(request, slave)
     await removeSlaves(request)
-    await login(page)
 })
 
-test.afterEach(async ({request}) => {
+test.afterEach(async ({request, slave}) => {
     await removeSlaves(request)
-    await request.fetch(`${SLAVE_API}/device`, {method: 'PATCH', data: {display_name: 'E2E Slave'}})
+    await request.fetch(`${slave.api}/device`, {method: 'PATCH', data: {display_name: 'E2E Slave'}})
     await request.put('/api/frontend/prefs', {data: {}})
 })
 
-test('lists no devices at first and adds one by its URL, retrying with /api', async ({page, request}) => {
+test('lists no devices at first and adds one by its URL, retrying with /api', async ({page, request, slave}) => {
     await page.goto('/ui/devices')
     await expect(page.getByTestId('no-devices')).toHaveText('No devices yet.')
 
     await page.getByTestId('add-device').click()
-    await page.getByTestId('add-device-url').fill(SLAVE_URL)
+    await page.getByTestId('add-device-url').fill(slave.url)
     await page.getByTestId('add-device-submit').click()
 
     await expect(page).toHaveURL(new RegExp(`/ui/devices/${SLAVE_NAME}$`))
     await expect(page.getByTestId('device-title')).toHaveText('E2E Slave')
     await expect(page.getByText('The device has been added.').first()).toBeVisible()
-    const added = await slave(request)
-    expect(added).toMatchObject({scheme: 'http', host: '127.0.0.1', port: 8897, path: '/api'})
+    const added = await slaveInfo(request)
+    expect(added).toMatchObject({scheme: 'http', host: '127.0.0.1', port: slave.port, path: '/api'})
 })
 
 test('checks the URL while typing and shows what went wrong', async ({page}) => {
@@ -63,8 +60,8 @@ test('checks the URL while typing and shows what went wrong', async ({page}) => 
     await expect(page).toHaveURL(/\/ui\/devices$/)
 })
 
-test('shows a device in the table and finds it by searching', async ({page, request}) => {
-    await addSlave(request)
+test('shows a device in the table and finds it by searching', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await page.goto('/ui/devices')
     const row = page.locator(`[data-device="${SLAVE_NAME}"]`)
     await expect(row).toBeVisible()
@@ -82,8 +79,8 @@ test('shows a device in the table and finds it by searching', async ({page, requ
     await expect(page).toHaveURL(new RegExp(`/ui/devices/${SLAVE_NAME}$`))
 })
 
-test('hides offline and disabled devices, and saves the choice in the old UI prefs', async ({page, request}) => {
-    await addSlave(request)
+test('hides offline and disabled devices, and saves the choice in the old UI prefs', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await request.patch(`/api/devices/${SLAVE_NAME}`, {data: {enabled: false, poll_interval: 0, listen_enabled: true}})
     await page.goto('/ui/devices')
     const row = page.locator(`[data-device="${SLAVE_NAME}"]`)
@@ -105,10 +102,10 @@ test('hides offline and disabled devices, and saves the choice in the old UI pre
     await expect(row).toBeHidden()
 })
 
-test('shows the master settings and the device attributes in the form', async ({page, request}) => {
-    await addSlave(request)
+test('shows the master settings and the device attributes in the form', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await openForm(page)
-    await expect(field(page, 'url').locator('[data-static]')).toHaveText(`${SLAVE_URL}/api`)
+    await expect(field(page, 'url').locator('[data-static]')).toHaveText(`${slave.url}/api`)
     await expect(field(page, 'enabled').getByRole('switch')).toHaveAttribute('aria-checked', 'true')
     await expect(field(page, 'listen_enabled').getByRole('switch')).toHaveAttribute('aria-checked', 'true')
     await expect(field(page, 'last_seen').locator('[data-static]')).toContainText(/ago\)$/)
@@ -120,8 +117,8 @@ test('shows the master settings and the device attributes in the form', async ({
     await expect(page.getByTestId('device-apply')).toBeDisabled()
 })
 
-test('changes the polling interval and listening', async ({page, request}) => {
-    await addSlave(request)
+test('changes the polling interval and listening', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await openForm(page)
 
     await field(page, 'poll_interval').getByRole('combobox').click()
@@ -129,17 +126,17 @@ test('changes the polling interval and listening', async ({page, request}) => {
     await field(page, 'listen_enabled').getByRole('switch').click()
     await page.getByTestId('device-apply').click()
     await expect(page.getByText('Device has been updated.').first()).toBeVisible()
-    await expect.poll(async () => slave(request)).toMatchObject({poll_interval: 5, listen_enabled: false})
+    await expect.poll(async () => slaveInfo(request)).toMatchObject({poll_interval: 5, listen_enabled: false})
     await expect(page.getByTestId('device-apply')).toBeDisabled()
 
     await field(page, 'listen_enabled').getByRole('switch').click()
     await page.getByTestId('device-apply').click()
     await expect(page.getByText('Listening and polling cannot be both enabled.').first()).toBeVisible()
-    expect(await slave(request)).toMatchObject({poll_interval: 5, listen_enabled: false})
+    expect(await slaveInfo(request)).toMatchObject({poll_interval: 5, listen_enabled: false})
 })
 
-test('disables a device and enables it again', async ({page, request}) => {
-    await addSlave(request)
+test('disables a device and enables it again', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await openForm(page)
     await field(page, 'enabled').getByRole('switch').click()
     await page.getByTestId('device-apply').click()
@@ -154,21 +151,21 @@ test('disables a device and enables it again', async ({page, request}) => {
     await expect(field(page, 'name')).toBeVisible()
 })
 
-test('changes an attribute of the device itself', async ({page, request}) => {
-    await addSlave(request)
+test('changes an attribute of the device itself', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await openForm(page)
     await field(page, 'display_name').locator('input').fill('Nicer name')
     await page.getByTestId('device-apply').click()
     await expect(page.getByText('Device has been updated.').first()).toBeVisible()
     await expect(page.getByTestId('device-title')).toHaveText('Nicer name')
-    await expect.poll(async () => ((await slave(request)).attrs as Record<string, unknown>).display_name)
+    await expect.poll(async () => ((await slaveInfo(request)).attrs as Record<string, unknown>).display_name)
         .toBe('Nicer name')
-    const direct = await (await request.get(`${SLAVE_API}/device`)).json()
+    const direct = await (await request.get(`${slave.api}/device`)).json()
     expect(direct.display_name).toBe('Nicer name')
 })
 
-test('shows what the device refuses in the field', async ({page, request}) => {
-    await addSlave(request)
+test('shows what the device refuses in the field', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await openForm(page)
     await field(page, 'tick_interval').locator('input').fill('0')
     await field(page, 'tick_interval').locator('input').press('Tab')
@@ -176,8 +173,8 @@ test('shows what the device refuses in the field', async ({page, request}) => {
     await expect(field(page, 'tick_interval')).toContainText('Invalid value.')
 })
 
-test('asks before renaming the device and follows it to its new name', async ({page, request}) => {
-    await addSlave(request)
+test('asks before renaming the device and follows it to its new name', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await openForm(page)
     await field(page, 'name').locator('input').fill('e2e_renamed')
     await page.getByTestId('device-apply').click()
@@ -192,8 +189,8 @@ test('asks before renaming the device and follows it to its new name', async ({p
     expect((await slaveDevices(request)).map(d => d.name)).toEqual(['e2e_renamed'])
 })
 
-test('does not rename the device when the question is answered with no', async ({page, request}) => {
-    await addSlave(request)
+test('does not rename the device when the question is answered with no', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await openForm(page)
     await field(page, 'name').locator('input').fill('e2e_other')
     await page.getByTestId('device-apply').click()
@@ -203,8 +200,8 @@ test('does not rename the device when the question is answered with no', async (
     await expect(page.getByTestId('device-apply')).toBeEnabled()
 })
 
-test('links to the ports of the device, and a port links back to the device', async ({page, request}) => {
-    await addSlave(request)
+test('links to the ports of the device, and a port links back to the device', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await openForm(page)
     await page.getByTestId('device-ports').click()
     await expect(page).toHaveURL(new RegExp(`/ui/ports/${SLAVE_NAME}$`))
@@ -215,8 +212,8 @@ test('links to the ports of the device, and a port links back to the device', as
     await expect(page.getByTestId('device-form')).toBeVisible()
 })
 
-test('removes the device after asking and goes back to the table', async ({page, request}) => {
-    await addSlave(request)
+test('removes the device after asking and goes back to the table', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await openForm(page)
     await page.getByTestId('device-remove').click()
     await page.getByTestId('device-remove-confirm').click()
@@ -226,15 +223,15 @@ test('removes the device after asking and goes back to the table', async ({page,
     expect(await slaveDevices(request)).toEqual([])
 })
 
-test('goes back to the table when the device is removed elsewhere', async ({page, request}) => {
-    await addSlave(request)
+test('goes back to the table when the device is removed elsewhere', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await openForm(page)
     await request.delete(`/api/devices/${SLAVE_NAME}`)
     await expect(page).toHaveURL(/\/ui\/devices$/)
 })
 
-test('asks before leaving with unapplied changes', async ({page, request}) => {
-    await addSlave(request)
+test('asks before leaving with unapplied changes', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await openForm(page)
     await field(page, 'display_name').locator('input').fill('draft')
     await page.getByTestId('device-close').click()
@@ -248,11 +245,11 @@ test('asks before leaving with unapplied changes', async ({page, request}) => {
     await expect(page).toHaveURL(/\/ui\/devices$/)
 })
 
-test('warns about an attribute that changed on the device while edited', async ({page, request}) => {
-    await addSlave(request)
+test('warns about an attribute that changed on the device while edited', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await openForm(page)
     await field(page, 'display_name').locator('input').fill('mine')
-    await request.fetch(`${SLAVE_API}/device`, {method: 'PATCH', data: {display_name: 'theirs'}})
+    await request.fetch(`${slave.api}/device`, {method: 'PATCH', data: {display_name: 'theirs'}})
     await expect(field(page, 'display_name')).toContainText('Value has been updated in the meantime.')
     await expect(field(page, 'display_name').locator('input')).toHaveValue('mine')
 })
