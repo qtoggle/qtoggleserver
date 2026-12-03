@@ -152,16 +152,16 @@ test('shows what each card holds, and the star on a card does not open it', asyn
     }
 })
 
-test('shows a widget whose port cannot be used with a warning border', async ({page, request}) => {
+test('shows a widget whose port cannot be used faded to gray', async ({page, request}) => {
     await page.goto('/ui/dashboard/home/main')
     const frame = (id: string) => page.locator(`[data-widget="${id}"]`).getByTestId('widget-status')
     await expect(frame('w2')).toHaveAttribute('data-status', 'normal')
-    await expect(frame('w2').getByTestId('widget-ring')).toHaveCount(0)
+    await expect(frame('w2')).not.toHaveClass(/grayscale/)
 
     await api(request, 'PATCH', '/ports/temp1', {enabled: false})
     try {
         await expect(frame('w2')).toHaveAttribute('data-status', 'invalid')
-        await expect(frame('w2').getByTestId('widget-ring')).toHaveClass(/ring-warning/)
+        await expect(frame('w2')).toHaveClass(/grayscale/)
         await expect(frame('w2').getByTestId('widget-status-text')).toContainText('Not available now')
         await expect(frame('w1')).toHaveAttribute('data-status', 'normal')
         await frame('w2').hover()

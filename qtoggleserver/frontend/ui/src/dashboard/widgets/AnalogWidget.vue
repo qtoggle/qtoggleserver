@@ -4,14 +4,14 @@ import {computed, ref, useTemplateRef} from 'vue'
 
 import type {DashboardWidget} from '@/api/types'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
-import {resolveColor} from '@/dashboard/colors'
+import {DISABLED_COLOR, resolveColor} from '@/dashboard/colors'
 import {CELL_PADDING} from '@/dashboard/layout'
 
 import type {Tick} from './analog'
 import {
     analogConfig, analogText, analogTicks, clampValue, colorAt, factorToValue, roundForWrite, snapFactor, valueToFactor
 } from './analog'
-import {portUsable, useWidget} from './use-widget'
+import {portUsable, useOptimistic, useWidget} from './use-widget'
 
 const props = defineProps<{
     widget: DashboardWidget
@@ -29,6 +29,8 @@ const TICKS_FACTOR_VERTICAL = 0.3
 const BEZEL = 0.025
 /** Loose snapping pulls the handle in within this many cells of a tick. */
 const LOOSE_SNAP_CELLS = 0.1
+/** Moves after a release or a change from elsewhere ease in; a drag follows the pointer at once. */
+const MOVE_TRANSITION = 'transition-[left,bottom,width,height,background-color]'
 /** Text over the colored part stays readable on any color. */
 const ON_FILL_TEXT = 'text-white [text-shadow:0_0_2px_rgb(0_0_0/0.5)]'
 
@@ -94,6 +96,9 @@ const portValue = computed(() => {
     return typeof value === 'number' ? value : null
 })
 
+// The released value stays on until the server agrees, so the handle does not bounce back to the old value.
+const settled = useOptimistic(() => portValue.value)
+
 /** The shown value: the one being dragged, or the port's. */
 const shown = computed(() => {
     if (drag.value) {
@@ -101,7 +106,7 @@ const shown = computed(() => {
         return {value, factor: drag.value.dragFactor, tick: drag.value.tick, progress: false}
     }
 
-    let value = portValue.value
+    let value = settled.shown.value
     if (value == null) {
         return null
     }
@@ -113,13 +118,23 @@ const shown = computed(() => {
     return {value, factor: tick?.factor ?? valueToFactor(config.value, value), tick, progress}
 })
 
+/** Without its own min color, the fill is the solid max color; the old default gray to blue looked muddy. */
+const gradient = computed(() => {
+    const min = props.widget.config?.minColor
+    return typeof min === 'string' && min !== '' && min !== config.value.maxColor
+})
+
 const valueColor = computed(() => {
-    if (!shown.value) {
-        return 'var(--ui-text-dimmed)'
+    // The old UI used the disabled color when there was no value; a slider that can't be used gets it too.
+    if (!shown.value || (w.disabled.value && !props.readonly)) {
+        return DISABLED_COLOR
     }
     // Stored tick colors are old names, such as `@yellow-color`.
     const tickColor = props.ticksOnly ? shown.value.tick?.color : undefined
-    return tickColor ? resolveColor(tickColor) : colorAt(config.value, shown.value.value)
+    if (tickColor) {
+        return resolveColor(tickColor)
+    }
+    return gradient.value ? colorAt(config.value, shown.value.value) : resolveColor(config.value.maxColor)
 })
 const position = computed(() => (shown.value?.factor ?? 0) * usefulLength.value)
 const text = computed(() => shown.value ? analogText(config.value, shown.value.value, shown.value.tick) : '')
@@ -128,9 +143,8 @@ const trackStyle = computed(() => ({
     width: vertical.value ? `${trackThickness.value}px` : '100%',
     height: vertical.value ? '100%' : `${trackThickness.value}px`,
     margin: vertical.value ? '0 auto' : undefined,
-    border: `${bezel.value}px solid var(--ui-border)`,
-    // A plain track, with a solid fill in the value's color; the old UI showed a gradient.
-    background: 'var(--ui-bg-accented)'
+    border: `${bezel.value}px solid var(--ui-bg-elevated)`,
+    background: 'var(--ui-bg-elevated)'
 }))
 
 const ticksStyle = computed(() => {
@@ -156,7 +170,12 @@ const fillStyle = computed(() => {
     // A slider's fill runs on to the middle of its handle.
     const end = position.value + (props.readonly ? 0 : trackThickness.value / 2)
     const size = shown.value && shown.value.factor >= 1 ? '100%' : `${end}px`
-    const background = valueColor.value
+    // As in the old UI, the fill runs from the minimum's color to the value's.
+    const to = vertical.value ? 'top' : 'right'
+    const start = w.disabled.value && !props.readonly ? DISABLED_COLOR : resolveColor(config.value.minColor)
+    const background = gradient.value
+        ? `linear-gradient(to ${to}, ${start}, ${valueColor.value})`
+        : valueColor.value
     return vertical.value ? {width: '100%', height: size, background} : {height: '100%', width: size, background}
 })
 
@@ -227,7 +246,10 @@ async function onPointerUp(): Promise<void> {
     const raw = ended.tick?.value ?? factorToValue(config.value, ended.factor)
     const value = roundForWrite(config.value, port.value, raw)
     if (value !== portValue.value) {
-        await w.write(config.value.portId, value)
+        settled.set(value)
+        if (!await w.write(config.value.portId, value)) {
+            settled.clear()
+        }
     }
 }
 </script>
@@ -260,7 +282,7 @@ async function onPointerUp(): Promise<void> {
             </div>
             <div class="relative flex-1" :style="{padding: `${padding}px`}">
                 <div
-                    class="relative overflow-hidden rounded-full"
+                    class="relative overflow-hidden rounded-full shadow-md"
                     :class="readonly ? '' : 'cursor-pointer touch-none select-none'"
                     :style="trackStyle"
                     data-testid="analog-track"
@@ -272,14 +294,14 @@ async function onPointerUp(): Promise<void> {
                     <div
                         v-if="!ticksOnly"
                         class="absolute bottom-0 left-0"
-                        :class="drag ? '' : 'transition-all'"
+                        :class="drag ? '' : MOVE_TRANSITION"
                         :style="fillStyle"
                         data-testid="analog-fill"
                     />
                     <div
                         v-if="!readonly"
                         class="absolute flex items-center justify-center rounded-full shadow"
-                        :class="[drag ? '' : 'transition-all', shown?.progress ? 'animate-spin border-dashed' : '']"
+                        :class="[drag ? '' : MOVE_TRANSITION, shown?.progress ? 'animate-spin border-dashed' : '']"
                         :style="handleStyle"
                         data-testid="analog-handle"
                     />

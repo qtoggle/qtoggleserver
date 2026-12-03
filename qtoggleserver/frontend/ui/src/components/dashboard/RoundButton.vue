@@ -11,7 +11,8 @@ defineProps<{color: string, pressed: boolean}>()
         <button
             type="button"
             data-no-press
-            class="aspect-square touch-none rounded-full transition-[background-color,transform] select-none"
+            class="aspect-square touch-none rounded-full select-none
+                transition-[background-color,border-color,transform]"
             :class="pressed ? 'scale-95' : ''"
             :style="{
                 width: '70cqmin',

@@ -3,7 +3,7 @@ import {computed} from 'vue'
 
 import type {DashboardWidget} from '@/api/types'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
-import {resolveColor, tint} from '@/dashboard/colors'
+import {DISABLED_COLOR, resolveColor, tint} from '@/dashboard/colors'
 
 import {cfgBoolean, cfgString} from './config'
 import {activeRadioIndex, radioButtons, radioColors} from './radio-buttons'
@@ -29,13 +29,13 @@ const labelFontSize = computed(() => props.widget.label ? 10 : 13)
 
 function buttonStyle(index: number): Record<string, string> {
     const colors = radioColors(config.value, buttons.value[index]!)
-    const active = resolveColor(colors.active)
+    const active = w.disabled.value ? DISABLED_COLOR : resolveColor(colors.active)
 
     if (index === activeIndex.value) {
         return {backgroundColor: active, border: `1.5cqmin solid ${active}`}
     }
-    const normal = colors.normal ? resolveColor(colors.normal) : tint(active)
-    return {backgroundColor: normal, border: `1.5cqmin solid ${tint(active, 45)}`}
+    const normal = colors.normal && !w.disabled.value ? resolveColor(colors.normal) : tint(active, 30)
+    return {backgroundColor: normal, border: `1.5cqmin solid ${tint(active, 70)}`}
 }
 
 async function press(index: number): Promise<void> {
@@ -75,7 +75,8 @@ async function press(index: number): Promise<void> {
                 <div class="flex items-center justify-center" :style="{height: `${95 - labelHeight}cqmin`}">
                     <button
                         type="button"
-                        class="aspect-square touch-none rounded-full transition-[background-color] select-none"
+                        class="aspect-square touch-none rounded-full select-none
+                            transition-[background-color,border-color]"
                         :style="{width: `${90 - labelHeight}cqmin`, ...buttonStyle(index)}"
                         data-testid="radio-button"
                         :data-active="index === activeIndex"
