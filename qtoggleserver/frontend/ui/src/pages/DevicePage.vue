@@ -23,8 +23,16 @@ const deviceName = computed(() => {
 // A removal or rename that this page asked for is not an error, and the form must stay until it is done.
 const leaving = ref(false)
 const lastSlave = ref<SlaveDevice | null>(null)
+// Before the watcher below, so a new device starts clean once a rename has been followed here.
+watch(deviceName, () => {
+    leaving.value = false
+    lastSlave.value = null
+})
+// Only a device that exists: during a rename the old one goes away before the page has moved to the new one.
 watch(() => deviceName.value && data.slaves[deviceName.value], (slave) => {
-    lastSlave.value = slave || null
+    if (slave) {
+        lastSlave.value = slave
+    }
 }, {immediate: true})
 
 const slave = computed(() => {
