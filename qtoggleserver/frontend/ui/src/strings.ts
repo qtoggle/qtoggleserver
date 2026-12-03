@@ -436,6 +436,10 @@ export const strings = {
         duplicate: 'Duplicate',
         move: 'Move',
         moveTo: 'Move to panel',
+        moveTitle: 'Move widget %(name)s',
+        moveText: 'It goes to the first free spot of the chosen panel.',
+        movePick: 'Pick a panel',
+        moveAction: 'Move',
         panel: 'Panel',
         group: 'Group',
         add: 'Add',
@@ -450,7 +454,8 @@ export const strings = {
         removeGroupAction: 'Remove group',
         setDefaultTip: 'Make this the panel that opens first',
         isDefaultTip: 'This panel opens first',
-        defaultPanelHelp: 'The default panel opens when you enter the dashboard.'
+        defaultPanel: 'Default panel',
+        defaultPanelHelp: 'Opens when you go to the dashboard.'
     },
     widgets: {
         categories: {
