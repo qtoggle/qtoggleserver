@@ -17,7 +17,7 @@ const emit = defineEmits<{answer: [leave: boolean]}>()
                 <UButton
                     :label="strings.leave.stay"
                     color="neutral"
-                    variant="ghost"
+                    variant="outline"
                     @click="emit('answer', false)"
                 />
                 <UButton :label="strings.leave.leave" data-testid="leave-confirm" @click="emit('answer', true)" />

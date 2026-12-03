@@ -8,6 +8,7 @@ import {setRequestObserver} from '@/api/client'
 import App from '@/App.vue'
 import {applyClientSettings} from '@/client-settings'
 import {config} from '@/config'
+import {registerSharpIcons} from '@/icons'
 import {router} from '@/router'
 import {useConnectionStore} from '@/stores/connection'
 import {useSessionStore} from '@/stores/session'
@@ -21,6 +22,7 @@ const app = createApp(App)
 app.use(createPinia())
 app.use(router)
 app.use(ui)
+registerSharpIcons()
 
 const connection = useConnectionStore()
 setRequestObserver({begin: connection.requestBegin, end: connection.requestEnd})

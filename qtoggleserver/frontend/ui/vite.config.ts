@@ -42,6 +42,26 @@ const disabledButton = [
     }
 ]
 
+// Button scheme: solid for the main action, neutral outline for the others, soft red for destructive ones. Ghost
+// buttons (Nuxt UI's own close buttons) get a soft neutral fill. Icons snap to the 16px grid of Bootstrap Icons, and
+// the press darkening (`filter`) fades like the colors do.
+const buttonTheme = {
+    slots: {
+        base: 'transition-[color,background-color,border-color,box-shadow,opacity,filter]'
+    },
+    variants: {
+        size: {
+            md: {leadingIcon: 'size-4', trailingIcon: 'size-4'},
+            lg: {leadingIcon: 'size-4', trailingIcon: 'size-4'}
+        }
+    },
+    compoundVariants: [
+        solidWarning,
+        {color: 'neutral', variant: 'ghost', class: 'bg-elevated hover:bg-accented/75 active:bg-accented/75'},
+        ...disabledButton
+    ]
+}
+
 // The qtoggleserver that the dev server sends API requests to.
 const API_SERVER_URL = process.env.QTOGGLESERVER_URL ?? 'http://127.0.0.1:8888'
 
@@ -80,10 +100,10 @@ export default defineConfig(({command}) => ({
                 select: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
                 selectMenu: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
                 inputMenu: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
-                button: {compoundVariants: [solidWarning, ...disabledButton]},
+                button: buttonTheme,
                 badge: {compoundVariants: [solidWarning]},
                 dashboardSidebar: {slots: {root: 'dark:bg-(--app-chrome)'}},
-                dashboardNavbar: {slots: {root: 'dark:bg-(--app-chrome)'}},
+                dashboardNavbar: {slots: {root: 'pt-px dark:bg-(--app-chrome)'}},
                 toast: {slots: {root: 'shadow-float! ring ring-default dark:ring-accented'}},
                 icons: {
                     arrowDown: 'i-bi-arrow-down',

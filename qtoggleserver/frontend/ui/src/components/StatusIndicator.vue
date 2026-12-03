@@ -35,7 +35,7 @@ function explain(): void {
         v-if="look"
         :icon="look.icon"
         :color="look.color"
-        variant="ghost"
+        variant="soft"
         :title="strings.status[connection.indicator]"
         :ui="{leadingIcon: look.spin ? 'animate-spin' : ''}"
         data-testid="status"

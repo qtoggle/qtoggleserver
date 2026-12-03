@@ -57,7 +57,7 @@ function submit(): void {
                         class="flex size-10 shrink-0 items-center justify-center rounded-full"
                         :class="danger ? 'bg-error/10 text-error' : 'bg-primary/10 text-primary'"
                     >
-                        <UIcon :name="danger ? 'i-bi-exclamation-triangle' : 'i-bi-question-circle'" class="size-5" />
+                        <UIcon :name="danger ? 'i-bi-exclamation-triangle' : 'i-bi-question-circle'" class="size-4" />
                     </div>
                     <div class="flex min-w-0 flex-col gap-1.5">
                         <h2 class="text-base font-semibold break-words text-highlighted" data-testid="confirm-title">

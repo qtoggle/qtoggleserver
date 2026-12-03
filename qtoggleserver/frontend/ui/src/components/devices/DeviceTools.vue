@@ -144,7 +144,7 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
                 :label="t.ports"
                 icon="i-bi-plug"
                 color="neutral"
-                variant="subtle"
+                variant="outline"
                 block
                 data-testid="device-ports"
             />
@@ -152,7 +152,7 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
                 :label="t.reboot"
                 icon="i-bi-arrow-clockwise"
                 color="neutral"
-                variant="subtle"
+                variant="outline"
                 block
                 :disabled="busy || unavailable()"
                 data-testid="tool-reboot"
@@ -163,7 +163,7 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
                 :label="t.firmware"
                 icon="i-bi-cpu"
                 color="neutral"
-                variant="subtle"
+                variant="outline"
                 block
                 :disabled="busy || !connection.canWrite"
                 data-testid="tool-firmware"
@@ -173,7 +173,7 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
                 :label="t.backup"
                 icon="i-bi-download"
                 color="neutral"
-                variant="subtle"
+                variant="outline"
                 block
                 :disabled="busy || unavailable()"
                 data-testid="tool-backup"
@@ -183,7 +183,7 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
                 :label="t.restore"
                 icon="i-bi-upload"
                 color="neutral"
-                variant="subtle"
+                variant="outline"
                 block
                 :disabled="busy || unavailable()"
                 data-testid="tool-restore"
@@ -193,7 +193,7 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
                 :label="t.factoryReset"
                 icon="i-bi-exclamation-triangle"
                 color="error"
-                variant="subtle"
+                variant="soft"
                 block
                 :disabled="busy || unavailable()"
                 data-testid="tool-factory-reset"

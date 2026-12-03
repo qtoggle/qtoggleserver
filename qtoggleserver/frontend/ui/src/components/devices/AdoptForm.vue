@@ -115,7 +115,7 @@ function submit(): void {
             <UButton
                 :label="t.cancel"
                 color="neutral"
-                variant="ghost"
+                variant="outline"
                 @click="emit('cancel')"
             />
             <UButton

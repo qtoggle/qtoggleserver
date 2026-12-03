@@ -138,7 +138,7 @@ onUnmounted(() => stopWaiting?.())
                     icon="i-bi-funnel"
                     :label="strings.ports.filtersButton"
                     :color="activeFilters ? 'primary' : 'neutral'"
-                    variant="subtle"
+                    variant="outline"
                     data-testid="filters-button"
                 >
                     <template v-if="activeFilters" #trailing>
@@ -161,7 +161,7 @@ onUnmounted(() => stopWaiting?.())
                             :label="strings.ports.resetFilters"
                             :disabled="!activeFilters"
                             color="neutral"
-                            variant="ghost"
+                            variant="outline"
                             size="xs"
                             class="self-end"
                             data-testid="filters-reset"
@@ -211,7 +211,7 @@ onUnmounted(() => stopWaiting?.())
                             <UIcon
                                 :name="sortKey !== column.key ? 'i-bi-arrow-down-up'
                                     : descending ? 'i-bi-arrow-down' : 'i-bi-arrow-up'"
-                                class="size-3"
+                                class="size-4"
                                 :class="sortKey === column.key ? '' : 'opacity-40'"
                             />
                         </button>
@@ -225,7 +225,7 @@ onUnmounted(() => stopWaiting?.())
                 <tr
                     v-for="item in items"
                     :key="item.id"
-                    class="cursor-pointer transition-colors hover:bg-elevated has-[a:focus-visible]:bg-elevated"
+                    class="card-interactive cursor-pointer [--card-rest:transparent] has-[a:focus-visible]:bg-accented"
                     :data-port="item.id"
                     @click="open(item)"
                 >
@@ -268,8 +268,7 @@ onUnmounted(() => stopWaiting?.())
                 v-for="item in items"
                 :key="item.id"
                 :to="portPath(item)"
-                class="flex items-center gap-3 rounded-lg bg-elevated/50 px-3 py-3 ring-1 ring-default transition
-                    hover:bg-elevated hover:ring-accented dark:bg-elevated dark:hover:bg-accented
+                class="flex items-center gap-3 rounded-lg px-3 py-3 ring-1 ring-default card-interactive
                     focus-visible:ring-2 focus-visible:ring-primary"
                 :data-port="item.id"
             >
