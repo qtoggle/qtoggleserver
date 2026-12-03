@@ -85,31 +85,4 @@ test.describe.serial('round trip of an old-format dashboard', () => {
             expect(Object.keys(actualConfig).filter(k => !(k in originalConfig)), `${where} new keys`).toEqual([])
         }
     })
-
-    test('shows the saved dashboard in the old UI', async ({page, request}) => {
-        const index = await request.get('/frontend/')
-        test.skip(!index.ok() || !(await index.text()).includes('qtoggleserver-bundle'), 'the old UI is not built')
-
-        const errors: Error[] = []
-        page.on('pageerror', e => errors.push(e))
-
-        await page.goto('/frontend/')
-        // The old UI briefly holds two login forms while it switches to the login page.
-        const username = page.locator('input[name="username"]')
-        await expect(username).toHaveCount(1)
-        await username.fill('admin')
-        // Remembered credentials survive the page loads that `goto` makes.
-        await page.locator('.qui-check-button').click()
-        await page.locator('input[name="password"]').press('Enter')
-        await expect(page).not.toHaveURL(/\/login/)
-
-        const saved = await roots(request)
-        const panels = (saved[0] as DashboardGroup).children as DashboardPanel[]
-        for (const panel of panels) {
-            const name = panel.name.toLowerCase()
-            await page.goto(`/frontend/dashboard/living-room/${name}`)
-            await expect(page.locator('.dashboard-widget-container')).toHaveCount(panel.widgets!.length)
-        }
-        expect(errors).toEqual([])
-    })
 })

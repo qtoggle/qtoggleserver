@@ -579,7 +579,6 @@ dependencies = [
     { name = "pyhocon" },
     { name = "pyjwt" },
     { name = "pytz" },
-    { name = "qui-server" },
     { name = "tornado" },
 ]
 
@@ -618,7 +617,6 @@ requires-dist = [
     { name = "pyjwt", specifier = ">=2,<3" },
     { name = "pymongo", marker = "extra == 'opt'" },
     { name = "pytz" },
-    { name = "qui-server", specifier = ">=1.18" },
     { name = "redis", marker = "extra == 'opt'" },
     { name = "tornado", specifier = ">=6.0,<7" },
 ]
@@ -635,19 +633,6 @@ dev = [
     { name = "pytest-mock" },
     { name = "ruff" },
     { name = "testing-postgresql" },
-]
-
-[[package]]
-name = "qui-server"
-version = "1.20.4"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "jinja2" },
-    { name = "tornado" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/d6/3f/5b844b45f25a23d8e5d160c5553f40c3425ddde112d589793e49b6b18768/qui_server-1.20.4.tar.gz", hash = "sha256:3dc69f0c14cd6ff756a523fd5ee47ef746ddafa95a74637e3246d8f61cbbad6c", size = 14222, upload-time = "2026-10-11T15:17:11.417Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/1a/9e/cb81999d2cc39852b54ed644f991f2d2051ec2209b51d26c30da06e11caf/qui_server-1.20.4-py3-none-any.whl", hash = "sha256:58a58e14872b4f0cd3111f52b770b7a159569fb66206c784b2ccf3024807b1a9", size = 16011, upload-time = "2026-10-11T15:17:10.461Z" },
 ]
 
 [[package]]
