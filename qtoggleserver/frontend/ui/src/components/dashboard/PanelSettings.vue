@@ -54,7 +54,7 @@ function submit(): void {
                 <UInputNumber
                     v-model="width"
                     :min="1"
-                    :max="100"
+                    :max="20"
                     class="w-full"
                     data-testid="panel-width"
                 />

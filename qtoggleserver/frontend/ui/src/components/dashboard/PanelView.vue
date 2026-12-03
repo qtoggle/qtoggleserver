@@ -1,19 +1,21 @@
 <script setup lang="ts">
 import {useElementSize} from '@vueuse/core'
-import {computed, onBeforeUnmount, ref, useTemplateRef} from 'vue'
+import {computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch} from 'vue'
 
 import {APIError} from '@/api/errors'
 import type {DashboardPanel, DashboardWidget} from '@/api/types'
 import {isSmallScreen, mobileScreenMode} from '@/client-settings'
 import type {Rect} from '@/dashboard/edit'
-import {changeNode, changeWidget, dragRect, fits} from '@/dashboard/edit'
+import {changeNode, changeWidget, dragRect, findPlace, fits, newWidgetId} from '@/dashboard/edit'
 import {CELL_SPACING, computeCellSize, DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH} from '@/dashboard/layout'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {debounce} from '@/utils/debounce'
 
 import '@/dashboard/widgets'
 import {findWidget, widgetSize} from '@/dashboard/widgets/registry'
 
+import WidgetConfig from './WidgetConfig.vue'
 import WidgetHost from './WidgetHost.vue'
 
 const props = defineProps<{panel: DashboardPanel, path: string[], editing?: boolean}>()
@@ -38,6 +40,9 @@ const cellSize = computed(() => {
         smallScreen: isSmallScreen()
     })
 })
+
+// A click moves the pointer less than this, in pixels; more makes it a drag.
+const CLICK_SLOP = 4
 
 interface Drag {
     id: string
@@ -102,11 +107,21 @@ async function save(panel: DashboardPanel): Promise<void> {
     }
 }
 
-function end(): void {
+function end(event: PointerEvent): void {
     stopListening()
     const d = drag.value
     drag.value = null
-    if (!d || !d.ok || JSON.stringify(d.rect) === JSON.stringify(d.start)) {
+    if (!d) {
+        return
+    }
+    if (d.mode === 'move' && Math.hypot(event.clientX - d.x, event.clientY - d.y) < CLICK_SLOP) {
+        const widget = props.panel.widgets?.find(w => w.id === d.id)
+        if (widget) {
+            configure(widget)
+        }
+        return
+    }
+    if (!d.ok || JSON.stringify(d.rect) === JSON.stringify(d.start)) {
         return
     }
     void save(changeWidget(props.panel, d.id, w => d.mode === 'move'
@@ -114,11 +129,90 @@ function end(): void {
         : {...w, width: d.rect.width, height: d.rect.height}))
 }
 
-onBeforeUnmount(stopListening)
-
 function remove(widget: DashboardWidget): void {
+    if (draft.value?.id === widget.id) {
+        draft.value = null
+        saveDraft.cancel()
+    }
     void save(changeWidget(props.panel, widget.id, () => null))
 }
+
+type Draft = DashboardWidget & {config: Record<string, unknown>}
+
+// The widget being configured: a copy the form changes, saved shortly after each change.
+const draft = ref<Draft | null>(null)
+const saveDraft = debounce(() => {
+    if (draft.value) {
+        void save(changeWidget(props.panel, draft.value.id, w => ({...w, ...configOf(draft.value!)})))
+    }
+}, 500)
+watch(draft, (_, old) => {
+    // Only changes to the same widget; opening one is not a change.
+    if (old && draft.value?.id === old.id) {
+        saveDraft.call()
+    }
+}, {deep: true})
+
+/** The fields the config form changes, copied; position and size stay as they are now. */
+function configOf(widget: Draft): Partial<DashboardWidget> {
+    const {label, requestTimeout, config} = JSON.parse(JSON.stringify(widget)) as Draft
+    return requestTimeout === undefined ? {label, config} : {label, requestTimeout, config}
+}
+
+function configure(widget: DashboardWidget): void {
+    closeConfig()
+    const copy = JSON.parse(JSON.stringify(widget)) as DashboardWidget
+    draft.value = {...copy, config: copy.config ?? {}}
+}
+
+function closeConfig(): void {
+    saveDraft.flush()
+    draft.value = null
+}
+
+watch(() => props.editing, closeConfig)
+onBeforeUnmount(() => {
+    stopListening()
+    closeConfig()
+})
+
+const configOpen = computed({
+    get: () => draft.value != null,
+    set: (open) => {
+        if (!open) {
+            closeConfig()
+        }
+    }
+})
+
+/** Puts `widget` at the first free spot, whatever its position, growing the panel if needed. Then opens its config. */
+async function place(panel: DashboardPanel, widget: DashboardWidget): Promise<void> {
+    const others = (panel.widgets ?? []).map(w => ({left: w.left, top: w.top, ...widgetSize(w)}))
+    const spot = findPlace(widgetSize(widget), panel.width ?? DEFAULT_PANEL_WIDTH,
+        panel.height ?? DEFAULT_PANEL_HEIGHT, others)
+    const placed = {...widget, left: spot.left, top: spot.top}
+    configure(placed)
+    await save({...panel, width: spot.columns, height: spot.rows, widgets: [...panel.widgets ?? [], placed]})
+    await nextTick()
+    room.value?.querySelector(`[data-widget="${placed.id}"]`)?.scrollIntoView({block: 'nearest'})
+}
+
+function add(type: string): void {
+    const definition = findWidget(type)
+    const size = definition?.size ? {} : definition?.newSize ?? {width: 1, height: 1}
+    void place(props.panel, {type, id: newWidgetId(data.panels), label: '', left: 0, top: 0, ...size, config: {}})
+}
+
+function duplicate(): void {
+    const source = draft.value!
+    saveDraft.cancel()
+    const panel = changeWidget(props.panel, source.id, w => ({...w, ...configOf(source)}))
+    // The saved widget has the current size; the draft is the fallback, should the widget be gone.
+    const current = panel.widgets?.find(w => w.id === source.id) ?? source
+    void place(panel, {...JSON.parse(JSON.stringify(current)) as DashboardWidget, id: newWidgetId(data.panels)})
+}
+
+defineExpose({add})
 </script>
 
 <template>
@@ -145,12 +239,13 @@ function remove(widget: DashboardWidget): void {
                 }"
                 :data-widget="widget.id"
             >
-                <WidgetHost :widget="widget" />
+                <WidgetHost :widget="draft?.id === widget.id ? draft : widget" />
                 <!-- In edit mode a layer over the widget takes all input: drag to move, the corner grip to resize. -->
                 <div
                     v-if="editing"
                     class="absolute inset-0 z-10 cursor-move touch-none rounded-[0.08em] ring-2"
-                    :class="drag?.id === widget.id && !drag.ok ? 'bg-error/10 ring-error' : 'ring-primary/50'"
+                    :class="drag?.id === widget.id && !drag.ok ? 'bg-error/10 ring-error'
+                        : draft?.id === widget.id ? 'ring-primary' : 'ring-primary/50'"
                     data-testid="widget-edit"
                     @pointerdown="begin($event, widget, 'move')"
                 >
@@ -188,6 +283,24 @@ function remove(widget: DashboardWidget): void {
                 </div>
             </div>
         </div>
+        <!-- Not modal, so the widget stays in view while its config changes. -->
+        <USlideover
+            v-model:open="configOpen"
+            :title="draft ? strings.widgets.names[draft.type] ?? draft.type : ''"
+            :modal="false"
+            :overlay="false"
+        >
+            <template #body>
+                <WidgetConfig
+                    v-if="draft"
+                    :key="draft.id"
+                    v-model="draft"
+                    @done="closeConfig"
+                    @duplicate="duplicate"
+                    @remove="remove(draft)"
+                />
+            </template>
+        </USlideover>
     </div>
 </template>
 
