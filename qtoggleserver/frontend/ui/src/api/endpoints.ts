@@ -6,6 +6,11 @@ export function getDevice(): Promise<DeviceAttrs> {
     return apiCall({path: '/device'})
 }
 
+/** Change attributes of the main device; the server announces it with a `device-update` event. */
+export function patchDevice(attrs: Record<string, unknown>): Promise<void> {
+    return apiCall({method: 'PATCH', path: '/device', body: attrs, timeout: LONG_TIMEOUT})
+}
+
 export function getPorts(): Promise<Port[]> {
     return apiCall({path: '/ports'})
 }

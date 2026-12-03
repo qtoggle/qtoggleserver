@@ -1,9 +1,10 @@
-import {describe, expect, it} from 'vitest'
+import {afterEach, describe, expect, it} from 'vitest'
 
 import {fieldKind, validateAttr, valueFromUI, valueToUI} from './build'
 import {
     buildDeviceAttrdefs, deviceAttrdefs, NO_EVENT_DEVICE_ATTRS, preprocessDeviceAttrs, STD_DEVICE_ATTRDEFS
 } from './device'
+import {provisioningConfigs, resetProvisioningConfigs} from './provisioning'
 
 const names = (attrs: Record<string, unknown>): string[] => buildDeviceAttrdefs(attrs).map(e => e.name)
 
@@ -114,5 +115,29 @@ describe('buildDeviceAttrdefs', () => {
 describe('NO_EVENT_DEVICE_ATTRS', () => {
     it('holds the attributes that change all the time', () => {
         expect(NO_EVENT_DEVICE_ATTRS).toEqual(['uptime', 'date'])
+    })
+})
+
+describe('config_name', () => {
+    const attrs = {name: 'a', vendor: 'qtoggle/esp8266', config_name: 'relay'}
+
+    afterEach(() => resetProvisioningConfigs())
+
+    it('is a plain text field until configs are known', () => {
+        expect(fieldKind(deviceAttrdefs(attrs).config_name!)).toBe('text')
+        // A custom value stays possible next to choices.
+        expect(deviceAttrdefs(attrs).config_name!.allowCustom).toBe(true)
+    })
+
+    it('becomes a choice with a custom entry once configs are known', () => {
+        provisioningConfigs.value = [{name: 'esp8266/relay', display_name: 'Relay'}]
+        const def = deviceAttrdefs(attrs).config_name!
+        expect(fieldKind(def)).toBe('combo')
+        expect(def.choices).toEqual([{display_name: 'Relay', value: 'relay'}])
+    })
+
+    it('stays text for other vendors', () => {
+        provisioningConfigs.value = [{name: 'esp8266/relay', display_name: 'Relay'}]
+        expect(fieldKind(deviceAttrdefs({...attrs, vendor: 'acme/x'}).config_name!)).toBe('text')
     })
 })

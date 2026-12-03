@@ -38,6 +38,11 @@ describe('orderedAttrdefs', () => {
 })
 
 describe('fieldKind', () => {
+    it('uses a combo for choices that allow a custom value', () => {
+        expect(fieldKind({choices: [{value: 'a'}], allowCustom: true})).toBe('combo')
+        expect(fieldKind({allowCustom: true})).toBe('text')
+    })
+
     it('picks the kind from the type and the rest', () => {
         expect(fieldKind({type: 'boolean'})).toBe('checkbox')
         expect(fieldKind({type: 'string'})).toBe('text')

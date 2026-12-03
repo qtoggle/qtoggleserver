@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {useIntervalFn} from '@vueuse/core'
-import {computed, onUnmounted, ref, watch} from 'vue'
+import {computed, ref, watch} from 'vue'
 import {useRouter} from 'vue-router'
 
 import {DEFAULT_TIMEOUT} from '@/api/client'
@@ -10,15 +10,18 @@ import type {SlaveDevice} from '@/api/types'
 import {orderedAttrdefs} from '@/attrdefs/build'
 import {NO_EVENT_DEVICE_ATTRS} from '@/attrdefs/device'
 import {invalidFieldError} from '@/attrdefs/expressions'
+import {loadConfigsFor} from '@/attrdefs/provisioning'
 import AttrdefForm from '@/components/attrdefs/AttrdefForm.vue'
 import ConfirmButton from '@/components/ConfirmButton.vue'
+import ConfirmModal from '@/components/devices/ConfirmModal.vue'
+import DeviceProgress from '@/components/devices/DeviceProgress.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
 import {
-    COME_ONLINE_TIMEOUT, confirmQuestion, deviceFormAttrdefs, deviceFormAttrs, GO_OFFLINE_TIMEOUT, isJustEnabled,
-    PATCHABLE_MASTER_FIELDS, splitChanges, willReconnect
+    COME_ONLINE_TIMEOUT, confirmQuestion, deviceFormAttrdefs, deviceFormAttrs, isJustEnabled, PATCHABLE_MASTER_FIELDS,
+    splitChanges, willReconnect
 } from '@/devices/form'
-import {trackOccurrence, waitUntil, WaitCancelledError, WaitTimeoutError} from '@/devices/wait'
-import type {Waiting} from '@/devices/wait'
+import {useConfirmation, useDeviceWaiting} from '@/devices/use-device-form'
+import {trackOccurrence} from '@/devices/wait'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
@@ -42,9 +45,8 @@ const toast = useToast()
 const form = ref<InstanceType<typeof AttrdefForm> | null>(null)
 const busy = ref(false)
 const leaving = ref(false)
-const progress = ref<string | null>(null)
-const errorMessage = ref<string | null>(null)
-let waiting: Waiting | null = null
+const {pending: confirmation, confirm, answer: answerConfirmation} = useConfirmation()
+const {progress, errorMessage, waitFor, waitReconnect, stop: stopWaiting} = useDeviceWaiting()
 
 const name = computed(() => props.slave.name)
 const attrdefs = computed(() => deviceFormAttrdefs(props.slave))
@@ -56,6 +58,7 @@ const lastSeen = ref<unknown>(props.slave.last_seen)
 watch(() => props.slave.last_seen, (value) => {
     lastSeen.value = value
 })
+watch(() => props.slave.attrs?.vendor, loadConfigsFor, {immediate: true})
 const attrs = computed(() => deviceFormAttrs(props.slave, lastSeen.value))
 // The shown "time ago" is worked out again on every tick.
 const clock = ref(0)
@@ -89,61 +92,7 @@ function showError(error: unknown): void {
     toast.add({title: error instanceof APIError ? error.pretty : String(error), color: 'error'})
 }
 
-const confirmation = ref<{question: string, answer: (yes: boolean) => void} | null>(null)
-
-function confirm(question: string): Promise<boolean> {
-    return new Promise((resolve) => {
-        confirmation.value = {question, answer: resolve}
-    })
-}
-
-function answerConfirmation(yes: boolean): void {
-    confirmation.value?.answer(yes)
-    confirmation.value = null
-}
-
-type WaitResult = 'done' | 'timeout' | 'stopped'
-
-/** Wait for a condition, showing `text` meanwhile. The user can stop waiting. */
-async function waitFor(text: string, condition: () => boolean, seconds: number): Promise<WaitResult> {
-    progress.value = text
-    waiting = waitUntil(condition, seconds * 1000)
-    try {
-        await waiting.promise
-        return 'done'
-    }
-    catch (e) {
-        if (e instanceof WaitTimeoutError) {
-            return 'timeout'
-        }
-        if (e instanceof WaitCancelledError) {
-            return 'stopped'
-        }
-        throw e
-    }
-    finally {
-        waiting = null
-        progress.value = null
-    }
-}
-
 const isOnline = (deviceName: string): boolean => data.slaves[deviceName]?.online === true
-
-/** Attributes such as the Wi-Fi network make the device go offline, and then come back. */
-async function waitReconnect(offline: ReturnType<typeof trackOccurrence>): Promise<void> {
-    try {
-        let result = await waitFor(f.waitingReconnect, () => offline.seen.value, GO_OFFLINE_TIMEOUT)
-        if (result === 'done') {
-            result = await waitFor(f.waitingReconnect, () => isOnline(name.value), COME_ONLINE_TIMEOUT)
-        }
-        if (result === 'timeout') {
-            errorMessage.value = f.reconnectTimeout
-        }
-    }
-    finally {
-        offline.stop()
-    }
-}
 
 /** A renamed device is removed and added again under its new name; follow it there. */
 async function followRename(newName: string): Promise<void> {
@@ -199,7 +148,7 @@ async function applyAttrs(newAttrs: Record<string, unknown>): Promise<boolean> {
         await followRename(renamed)
     }
     else if (reconnect) {
-        await waitReconnect(offline)
+        await waitReconnect(offline, () => isOnline(name.value))
     }
     else {
         offline.stop()
@@ -262,29 +211,11 @@ async function remove(): Promise<void> {
 }
 
 const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
-
-onUnmounted(() => waiting?.cancel())
 </script>
 
 <template>
     <div class="flex flex-col gap-5" data-testid="device-form">
-        <div
-            v-if="progress"
-            class="flex items-center gap-3 rounded-md border border-default bg-elevated p-3 text-sm"
-            role="status"
-            data-testid="device-progress"
-        >
-            <UIcon name="i-lucide-loader-circle" class="size-5 shrink-0 animate-spin text-primary" />
-            <span class="flex-1">{{ progress }}</span>
-            <UButton
-                :label="f.stopWaiting"
-                color="neutral"
-                variant="ghost"
-                size="xs"
-                data-testid="device-stop-waiting"
-                @click="waiting?.cancel()"
-            />
-        </div>
+        <DeviceProgress v-if="progress" :text="progress" @stop="stopWaiting" />
         <UAlert
             v-if="errorMessage"
             :description="errorMessage"
@@ -347,24 +278,7 @@ onUnmounted(() => waiting?.cancel())
                 @click="apply"
             />
         </div>
-        <UModal
-            :open="!!confirmation"
-            :title="f.confirmTitle"
-            :description="confirmation?.question"
-            @update:open="open => !open && answerConfirmation(false)"
-        >
-            <template #footer>
-                <div class="flex w-full justify-end gap-2">
-                    <UButton
-                        :label="f.cancel"
-                        color="neutral"
-                        variant="ghost"
-                        @click="answerConfirmation(false)"
-                    />
-                    <UButton :label="f.confirm" data-testid="device-confirm-yes" @click="answerConfirmation(true)" />
-                </div>
-            </template>
-        </UModal>
+        <ConfirmModal :question="confirmation?.question ?? null" @answer="answerConfirmation" />
         <LeaveModal :open="leaveGuard.pending()" @answer="leaveGuard.respond" />
     </div>
 </template>

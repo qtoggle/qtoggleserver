@@ -4,7 +4,7 @@ import {formatText} from '@/utils/format'
 import type {Attrdef, Attrdefs, OrderedAttrdef, TickMark} from './types'
 
 export type FieldKind =
-    'select' | 'checkbox' | 'buttons' | 'slider' | 'number' | 'text' | 'textarea' | 'password' | 'flags'
+    'select' | 'combo' | 'checkbox' | 'buttons' | 'slider' | 'number' | 'text' | 'textarea' | 'password' | 'flags'
 
 /** Sliders only make sense for a few steps. */
 const MAX_SLIDER_STEPS = 101
@@ -82,7 +82,7 @@ export function fieldKind(def: Attrdef): FieldKind {
             return def.widget
     }
     if (def.choices) {
-        return 'select'
+        return def.allowCustom ? 'combo' : 'select'
     }
 
     switch (def.type) {

@@ -2,6 +2,7 @@ import {strings} from '@/strings'
 import {netmaskFromLen, netmaskToLen} from '@/utils/network'
 
 import {combineAttrdefs, orderedAttrdefs} from './build'
+import {configChoices, provisioningConfigs} from './provisioning'
 import {TIMEZONES} from './timezones'
 import type {Attrdef, Attrdefs, OrderedAttrdef} from './types'
 
@@ -354,6 +355,7 @@ const STD_DEFS: Attrdefs = {
         modifiable: true,
         optional: true,
         standard: true,
+        allowCustom: true,
         order: 210
     },
     virtual_ports: {
@@ -390,6 +392,12 @@ export function preprocessDeviceAttrs(attrs: Record<string, unknown>): Record<st
 export function deviceAttrdefs(attrs: Record<string, unknown>): Attrdefs {
     const own = attrs.definitions && typeof attrs.definitions === 'object' ? attrs.definitions as Attrdefs : {}
     const defs = combineAttrdefs(STD_DEVICE_ATTRDEFS, combineAttrdefs(own, ADDITIONAL_DEVICE_ATTRDEFS))
+
+    // Without choices, the configuration name is a plain text field.
+    const configs = configChoices(attrs.vendor, provisioningConfigs.value)
+    if (defs.config_name && configs.length) {
+        defs.config_name = {...defs.config_name, choices: configs}
+    }
 
     return Object.fromEntries(Object.entries(defs).filter(([name, def]) => {
         const showAnyway = typeof def.showAnyway === 'function' ? def.showAnyway(attrs, defs) : def.showAnyway
