@@ -63,6 +63,7 @@ export const WRITE_RETRY_INTERVAL_CHOICES: AttrChoice[] = [
 
 const STD_DEFS: Attrdefs = {
     id: {
+        section: 'general',
         display_name: p.id.name,
         description: p.id.description,
         type: 'string',
@@ -74,6 +75,7 @@ const STD_DEFS: Attrdefs = {
         pattern: /^[_a-zA-Z][._a-zA-Z0-9-]*$/
     },
     enabled: {
+        section: 'general',
         display_name: p.enabled.name,
         type: 'boolean',
         modifiable: true,
@@ -81,6 +83,7 @@ const STD_DEFS: Attrdefs = {
         order: 110
     },
     online: {
+        section: 'general',
         display_name: p.online.name,
         type: 'boolean',
         modifiable: false,
@@ -89,6 +92,7 @@ const STD_DEFS: Attrdefs = {
         order: 120
     },
     last_read: {
+        section: 'general',
         display_name: p.lastRead.name,
         description: p.lastRead.description,
         type: 'string',
@@ -99,6 +103,7 @@ const STD_DEFS: Attrdefs = {
         order: 125
     },
     expires: {
+        section: 'general',
         display_name: p.expires.name,
         description: p.expires.description,
         unit: p.expires.unit,
@@ -112,6 +117,7 @@ const STD_DEFS: Attrdefs = {
         order: 140
     },
     type: {
+        section: 'details',
         display_name: p.type.name,
         description: p.type.description,
         type: 'string',
@@ -120,11 +126,11 @@ const STD_DEFS: Attrdefs = {
             {display_name: p.type.number, value: 'number'}
         ],
         modifiable: false,
-        separator: true,
         standard: true,
         order: 150
     },
     display_name: {
+        section: 'details',
         display_name: p.displayName.name,
         description: p.displayName.description,
         type: 'string',
@@ -134,6 +140,7 @@ const STD_DEFS: Attrdefs = {
         order: 160
     },
     unit: {
+        section: 'details',
         display_name: p.unit.name,
         description: p.unit.description,
         type: 'string',
@@ -144,6 +151,7 @@ const STD_DEFS: Attrdefs = {
         order: 170
     },
     writable: {
+        section: 'details',
         display_name: p.writable.name,
         description: p.writable.description,
         type: 'boolean',
@@ -153,6 +161,7 @@ const STD_DEFS: Attrdefs = {
     },
     // Legacy attribute from API versions before 1.3.
     persisted: {
+        section: 'details',
         display_name: p.persisted.name,
         description: p.persisted.description,
         type: 'boolean',
@@ -162,6 +171,7 @@ const STD_DEFS: Attrdefs = {
         order: 181
     },
     internal: {
+        section: 'details',
         display_name: p.internal.name,
         description: p.internal.description,
         type: 'boolean',
@@ -171,16 +181,17 @@ const STD_DEFS: Attrdefs = {
         order: 182
     },
     min: {
+        section: 'limits',
         display_name: p.min.name,
         description: p.min.description,
         type: 'number',
         modifiable: false,
-        separator: true,
         standard: true,
         optional: true,
         order: 190
     },
     max: {
+        section: 'limits',
         display_name: p.max.name,
         description: p.max.description,
         type: 'number',
@@ -190,6 +201,7 @@ const STD_DEFS: Attrdefs = {
         order: 200
     },
     integer: {
+        section: 'limits',
         display_name: p.integer.name,
         description: p.integer.description,
         type: 'boolean',
@@ -199,6 +211,7 @@ const STD_DEFS: Attrdefs = {
         order: 210
     },
     step: {
+        section: 'limits',
         display_name: p.step.name,
         description: p.step.description,
         type: 'number',
@@ -208,6 +221,7 @@ const STD_DEFS: Attrdefs = {
         order: 220
     },
     virtual: {
+        section: 'limits',
         display_name: p.virtual.name,
         description: p.virtual.description,
         type: 'boolean',
@@ -217,11 +231,11 @@ const STD_DEFS: Attrdefs = {
         order: 240
     },
     expression: {
+        section: 'expressions',
         display_name: p.expression.name,
         description: p.expression.description,
         type: 'string',
         modifiable: true,
-        separator: true,
         standard: true,
         optional: true,
         order: 250,
@@ -229,6 +243,7 @@ const STD_DEFS: Attrdefs = {
     },
     // The display name and order of the `device_*` definitions are set per port, see `buildPortAttrdefs()`.
     device_expression: {
+        section: 'expressions',
         description: p.deviceExpression.description,
         type: 'string',
         modifiable: true,
@@ -237,6 +252,7 @@ const STD_DEFS: Attrdefs = {
         widget: 'textarea'
     },
     transform_write: {
+        section: 'expressions',
         display_name: p.transformWrite.name,
         description: p.transformWrite.description,
         type: 'string',
@@ -246,6 +262,7 @@ const STD_DEFS: Attrdefs = {
         order: 260
     },
     transform_read: {
+        section: 'expressions',
         display_name: p.transformRead.name,
         description: p.transformRead.description,
         type: 'string',
@@ -255,18 +272,19 @@ const STD_DEFS: Attrdefs = {
         order: 270
     },
     write_retry_count: {
+        section: 'writing',
         display_name: p.writeRetryCount.name,
         description: p.writeRetryCount.description,
         type: 'number',
         widget: 'slider',
         ticks: WRITE_RETRY_COUNT_TICKS,
         modifiable: true,
-        separator: true,
         standard: true,
         optional: true,
         order: 275
     },
     write_retry_interval: {
+        section: 'writing',
         display_name: p.writeRetryInterval.name,
         description: p.writeRetryInterval.description,
         type: 'number',
@@ -277,6 +295,7 @@ const STD_DEFS: Attrdefs = {
         order: 276
     },
     enforce_value: {
+        section: 'writing',
         display_name: p.enforceValue.name,
         description: p.enforceValue.description,
         type: 'boolean',
@@ -286,6 +305,7 @@ const STD_DEFS: Attrdefs = {
         order: 277
     },
     history_interval: {
+        section: 'history',
         display_name: p.historyInterval.name,
         description: p.historyInterval.description,
         type: 'number',
@@ -293,19 +313,19 @@ const STD_DEFS: Attrdefs = {
         modifiable: true,
         standard: true,
         optional: true,
-        separator: true,
         order: 280
     },
     device_history_interval: {
+        section: 'history',
         description: p.deviceHistoryInterval.description,
         type: 'number',
         choices: HISTORY_INTERVAL_CHOICES,
         modifiable: true,
         standard: true,
-        optional: true,
-        separator: true
+        optional: true
     },
     history_retention: {
+        section: 'history',
         display_name: p.historyRetention.name,
         description: p.historyRetention.description,
         type: 'number',
@@ -316,6 +336,7 @@ const STD_DEFS: Attrdefs = {
         order: 290
     },
     device_history_retention: {
+        section: 'history',
         description: p.deviceHistoryRetention.description,
         type: 'number',
         choices: HISTORY_RETENTION_CHOICES,
@@ -332,11 +353,11 @@ export const STD_PORT_ATTRDEFS: Attrdefs = Object.fromEntries(
 
 /** Attributes that a master repeats for the slave's own copy: `expression`, `device_expression`, and so on. */
 export const DOUBLED_ATTRS_DETAILS = [
-    {name: 'expression', group: 'expressions', displayName1: p.deviceExpression.name1,
+    {name: 'expression', displayName1: p.deviceExpression.name1,
         displayNameN: p.deviceExpression.nameN},
-    {name: 'history_interval', group: 'history', displayName1: p.deviceHistoryInterval.name1,
+    {name: 'history_interval', displayName1: p.deviceHistoryInterval.name1,
         displayNameN: p.deviceHistoryInterval.nameN},
-    {name: 'history_retention', group: 'history', displayName1: p.deviceHistoryRetention.name1,
+    {name: 'history_retention', displayName1: p.deviceHistoryRetention.name1,
         displayNameN: p.deviceHistoryRetention.nameN}
 ]
 
@@ -352,14 +373,8 @@ function ownDefinitions(port: Port): Attrdefs {
 }
 
 /** Add the definitions of the `device_*` attributes this port has, right after the attribute they repeat. */
-function addDoubledDefs(defs: Attrdefs, port: Port): Map<string, boolean> {
-    // Whether a group already has a separator above it; the first attribute of a group decides.
-    const separated = new Map<string, boolean>()
+function addDoubledDefs(defs: Attrdefs, port: Port): void {
     for (const details of DOUBLED_ATTRS_DETAILS) {
-        if (!separated.has(details.group)) {
-            separated.set(details.group, details.name in port)
-        }
-
         for (let i = 1; i <= MAX_DOUBLING; i++) {
             const attrName = `${'device_'.repeat(i)}${details.name}`
             const base = defs[`device_${details.name}`]
@@ -367,18 +382,12 @@ function addDoubledDefs(defs: Attrdefs, port: Port): Map<string, boolean> {
                 continue
             }
 
-            const def: Attrdef = {...base, separator: false}
+            const def: Attrdef = {...base, section: STD_PORT_ATTRDEFS[details.name]?.section}
             def.display_name = i === 1 ? details.displayName1 : formatText(details.displayNameN, {nth: i})
             def.order = (STD_PORT_ATTRDEFS[details.name]?.order ?? 0) + i
-            if (!separated.get(details.group)) {
-                def.separator = true
-                separated.set(details.group, true)
-            }
             defs[attrName] = def
         }
     }
-
-    return separated
 }
 
 /** The attribute definitions to show for a port: standard and own combined, filtered and in display order. */
@@ -386,7 +395,7 @@ export function buildPortAttrdefs(port: Port): OrderedAttrdef[] {
     let defs = combineAttrdefs(STD_PORT_ATTRDEFS, ownDefinitions(port))
     // The old UI never showed the tag.
     delete defs.tag
-    const separated = addDoubledDefs(defs, port)
+    addDoubledDefs(defs, port)
 
     const visible = (name: string, def: Attrdef): boolean => {
         if (!port.enabled) {
@@ -397,14 +406,6 @@ export function buildPortAttrdefs(port: Port): OrderedAttrdef[] {
         return !!def.common || !!showAnyway || name in port
     }
     defs = Object.fromEntries(Object.entries(defs).filter(([name, def]) => visible(name, def)))
-
-    // Without an expression, the transforms start the expressions group.
-    if (!separated.get('expressions')) {
-        const first = defs.transform_write ? 'transform_write' : defs.transform_read ? 'transform_read' : null
-        if (first) {
-            defs[first] = {...defs[first], separator: true}
-        }
-    }
 
     return orderedAttrdefs(defs)
 }
@@ -435,6 +436,7 @@ export function valueAttrdef(port: Port): Attrdef {
         step: port.step,
         integer: port.integer,
         choices: port.choices,
+        section: 'value',
         known: true
     }
     if (port.type === 'boolean') {

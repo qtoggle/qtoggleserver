@@ -3,6 +3,7 @@ import {ref} from 'vue'
 
 import {postReset} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
+import FormSection from '@/components/FormSection.vue'
 import DeviceProgress from '@/components/devices/DeviceProgress.vue'
 import BackupModal from '@/components/devices/tools/BackupModal.vue'
 import FirmwareModal from '@/components/devices/tools/FirmwareModal.vue'
@@ -126,15 +127,7 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
 </script>
 
 <template>
-    <section class="flex flex-col gap-3" data-testid="device-tools">
-        <div>
-            <h3 class="font-semibold">
-                {{ t.title }}
-            </h3>
-            <p class="text-sm text-muted">
-                {{ t.description }}
-            </p>
-        </div>
+    <FormSection :title="t.title" :description="t.description" data-testid="device-tools">
         <DeviceProgress v-if="progress" :text="progress" @stop="stopWaiting" />
         <UAlert
             v-if="errorMessage"
@@ -210,5 +203,5 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
         <FirmwareModal v-model:open="firmwareOpen" :target="target" />
         <BackupModal v-model:open="backupOpen" :target="target" />
         <RestoreModal v-model:open="restoreOpen" :target="target" @restored="onRestored" />
-    </section>
+    </FormSection>
 </template>

@@ -12,7 +12,7 @@ describe('combineAttrdefs', () => {
         const combined = combineAttrdefs(a, b)
         expect(combined).toEqual({x: {display_name: 'X', modifiable: true}, y: {type: 'string'}, z: {type: 'number'}})
         expect(a.x.modifiable).toBe(false)
-        combined.y!.separator = true
+        combined.y!.section = 'x'
         expect(a.y).toEqual({type: 'string'})
     })
 })
@@ -25,9 +25,9 @@ describe('orderedAttrdefs', () => {
         expect(names).toEqual(['c', 'a', 'b', 'z'])
     })
 
-    it('adds a separator before the first unknown definition only', () => {
-        const entries = orderedAttrdefs({a: {known: true, order: 1}, b: {order: 2}, c: {order: 3}})
-        expect(entries.map(e => !!e.def.separator)).toEqual([false, true, false])
+    it('puts the definitions that are not known in the other section', () => {
+        const entries = orderedAttrdefs({a: {known: true, order: 1, section: 'x'}, b: {order: 2}, c: {order: 3}})
+        expect(entries.map(e => e.def.section)).toEqual(['x', 'other', 'other'])
     })
 
     it('does not change the given definitions', () => {

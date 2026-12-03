@@ -114,7 +114,7 @@ test('shows the master settings and the device attributes in the form', async ({
     await expect(field(page, 'api_version').locator('[data-static]')).toHaveText('1.4')
     await expect(field(page, 'tick_interval')).toBeVisible()
     await expect(field(page, 'admin_password').locator('input')).toHaveAttribute('type', 'password')
-    await expect(page.getByTestId('device-apply')).toBeDisabled()
+    await expect(page.getByTestId('device-apply')).toBeHidden()
 })
 
 test('changes the polling interval and listening', async ({page, request, slave}) => {
@@ -127,7 +127,7 @@ test('changes the polling interval and listening', async ({page, request, slave}
     await page.getByTestId('device-apply').click()
     await expect(page.getByText('Device has been updated.').first()).toBeVisible()
     await expect.poll(async () => slaveInfo(request)).toMatchObject({poll_interval: 5, listen_enabled: false})
-    await expect(page.getByTestId('device-apply')).toBeDisabled()
+    await expect(page.getByTestId('device-apply')).toBeHidden()
 
     await field(page, 'listen_enabled').getByRole('switch').click()
     await page.getByTestId('device-apply').click()
@@ -236,13 +236,13 @@ test('asks before leaving with unapplied changes', async ({page, request, slave}
     await addSlave(request, slave)
     await openForm(page)
     await field(page, 'display_name').locator('input').fill('draft')
-    await page.getByTestId('device-close').click()
+    await page.getByTestId('breadcrumbs').getByRole('link').last().click()
     await expect(page.getByText('There are changes that have not been applied.')).toBeVisible()
     await page.getByRole('button', {name: 'Stay'}).click()
     await expect(page).toHaveURL(new RegExp(`/${SLAVE_NAME}$`))
     await expect(field(page, 'display_name').locator('input')).toHaveValue('draft')
 
-    await page.getByTestId('device-close').click()
+    await page.getByTestId('breadcrumbs').getByRole('link').last().click()
     await page.getByTestId('leave-confirm').click()
     await expect(page).toHaveURL(/\/ui\/devices$/)
 })

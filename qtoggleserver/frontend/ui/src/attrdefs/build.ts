@@ -10,6 +10,8 @@ export type FieldKind =
 const MAX_SLIDER_STEPS = 101
 /** Definitions without an `order` go last. */
 const DEFAULT_ORDER = 1000
+/** The section of definitions that a device or port brings itself. */
+export const OTHER_SECTION = 'other'
 
 /** Merge `defs2` over `defs1`, attribute by attribute; the inputs stay unchanged. */
 export function combineAttrdefs(defs1: Attrdefs, defs2: Attrdefs): Attrdefs {
@@ -24,18 +26,12 @@ export function combineAttrdefs(defs1: Attrdefs, defs2: Attrdefs): Attrdefs {
     return combined
 }
 
-/** Sort by name, then by `order`; the first definition that is not known gets a separator. */
+/** Sort by name, then by `order`; definitions that are not known go to the `other` section. */
 export function orderedAttrdefs(defs: Attrdefs): OrderedAttrdef[] {
     const entries = Object.entries(defs).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     entries.sort(([, a], [, b]) => (a.order || DEFAULT_ORDER) - (b.order || DEFAULT_ORDER))
 
-    let unknownSeen = false
-    return entries.map(([name, def]) => {
-        const first = !unknownSeen && !def.known
-        unknownSeen ||= !def.known
-
-        return {name, def: first ? {...def, separator: true} : def}
-    })
+    return entries.map(([name, def]) => ({name, def: def.known ? def : {...def, section: OTHER_SECTION}}))
 }
 
 /** The number of steps from `min` to `max`, or null when the range is open. */

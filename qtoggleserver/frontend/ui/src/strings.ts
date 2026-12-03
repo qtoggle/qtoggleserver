@@ -18,9 +18,7 @@ export const strings = {
         mobileScreenModes: {auto: 'Auto', always: 'Always', never: 'Never'},
         scalingFactor: 'UI scaling factor',
         effectsDisabled: 'Disable effects',
-        appVersion: 'App version',
-        device: 'Device',
-        deviceDescription: 'The settings of the device this app is served by.'
+        appVersion: 'App version'
     },
     pwa: {
         updateAvailable: 'A new version is available.',
@@ -90,9 +88,8 @@ export const strings = {
             history: 'History',
             historyLabel: 'Historical values',
             historyDescription: 'Display a chart with historical port values.',
-            apply: 'Apply',
-            close: 'Close',
-            remove: 'Remove',
+            dangerDescription: 'Remove this port and its value for good.',
+            remove: 'Remove port',
             removeTitle: 'Remove port %(name)s?',
             removeText: 'This virtual port and its value will be deleted.',
             removeAction: 'Remove port',
@@ -149,6 +146,23 @@ export const strings = {
         }
     },
     attrdefs: {
+        sections: {
+            value: {title: 'Value', description: 'The current value of the port.'},
+            general: {title: 'General', description: 'Identity and state.'},
+            details: {title: 'Details', description: 'The name and the kind of this port.'},
+            limits: {title: 'Limits', description: 'The values this port accepts.'},
+            expressions: {title: 'Expressions', description: 'Work out the value, or change it on the way in or out.'},
+            writing: {title: 'Writing', description: 'What to do when a write does not go through.'},
+            history: {title: 'History', description: 'How often values are saved, and for how long.'},
+            connection: {title: 'Connection', description: 'How this server talks to the device.'},
+            security: {title: 'Security', description: 'The passwords that protect the device.'},
+            time: {title: 'Time', description: 'The clock of the device and how long it has been up.'},
+            wifi: {title: 'Wi-Fi', description: 'The wireless network the device connects to.'},
+            network: {title: 'Network', description: 'The address of the device on the network.'},
+            system: {title: 'System', description: 'Load and health of the device.'},
+            advanced: {title: 'Advanced', description: 'Features, configuration and virtual ports.'},
+            other: {title: 'Other', description: 'Settings that this device or port adds itself.'}
+        } as Record<string, {title: string, description: string}>,
         updatedMeanwhile: 'Value has been updated in the meantime.',
         provisioned: 'Value will be provisioned when device gets back online.',
         validation: {
@@ -678,14 +692,13 @@ export const strings = {
             pollInterval: 'Polling Interval',
             listenEnabled: 'Enable Listening',
             lastSeen: 'Last Seen',
-            apply: 'Apply',
-            close: 'Close',
-            remove: 'Remove',
+            remove: 'Remove device',
             removeTitle: 'Remove device %(name)s?',
             removeText: 'This server stops polling the device, and its ports disappear from here. ' +
                 'The device itself is not changed.',
             removeAction: 'Remove device',
             updated: 'Device has been updated.',
+            dangerDescription: 'Stop polling this device and drop its ports from here.',
             confirmConfig: 'Are you sure you want to change the device configuration?',
             confirmRename: 'Are you sure you want to rename the device?',
             confirmReconnect: 'Device will reconnect. Are you sure?',
@@ -809,19 +822,29 @@ export const strings = {
             paramsDescription: 'A JSON object with the driver\'s settings.',
             paramsInvalid: 'Enter a valid JSON',
             paramsNotObject: 'Enter a JSON object, such as {"key": "value"}.',
+            sections: {
+                general: {title: 'General', description: 'How this peripheral is named.'},
+                driver: {title: 'Driver', description: 'The code that runs this peripheral, and its settings.'},
+                advanced: {title: 'Advanced', description: 'Control whether the peripheral runs.'}
+            },
             forceEnabled: 'Force enabled',
             forceEnabledDescription: 'Override the automatic enabled state. Auto follows the ports.',
             forceEnabledChoices: {disabled: 'Disabled', auto: 'Auto', enabled: 'Enabled'},
             static: 'This peripheral is defined in the server configuration, so it cannot be changed or removed.',
-            remove: 'Remove',
+            dangerDescription: 'Stop this peripheral and drop its ports for good.',
+            remove: 'Remove peripheral',
             removeTitle: 'Remove peripheral %(name)s?',
             removeText: 'The peripheral stops working, and its ports disappear.',
             removeAction: 'Remove peripheral',
-            apply: 'Apply',
-            close: 'Close',
             cancel: 'Cancel',
             add: 'Add'
         }
+    },
+    form: {
+        apply: 'Apply',
+        discard: 'Discard',
+        unapplied: 'Unapplied changes',
+        dangerTitle: 'Danger zone'
     },
     confirm: {
         cancel: 'Cancel',
