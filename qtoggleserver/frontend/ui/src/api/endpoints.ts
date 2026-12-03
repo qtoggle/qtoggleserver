@@ -36,6 +36,25 @@ export function getSlaveDevices(): Promise<SlaveDevice[]> {
     return apiCall({path: '/devices'})
 }
 
+/** Add a slave device. The server announces it with a `slave-device-add` event. */
+export function postSlaveDevice(body: Record<string, unknown>): Promise<unknown> {
+    return apiCall({method: 'POST', path: '/devices', body, timeout: LONG_TIMEOUT})
+}
+
+/** Change the master's settings for a slave; the server announces it with a `slave-device-update` event. */
+export function patchSlaveDevice(name: string, body: Record<string, unknown>): Promise<void> {
+    return apiCall({method: 'PATCH', path: `/devices/${encodeURIComponent(name)}`, body, timeout: LONG_TIMEOUT})
+}
+
+export function deleteSlaveDevice(name: string): Promise<void> {
+    return apiCall({method: 'DELETE', path: `/devices/${encodeURIComponent(name)}`})
+}
+
+/** Change the attributes of a slave device itself, through the master's forwarding. */
+export function patchSlaveDeviceAttrs(name: string, attrs: Record<string, unknown>): Promise<void> {
+    return apiCall({method: 'PATCH', path: '/device', body: attrs, slave: name, timeout: LONG_TIMEOUT})
+}
+
 export function getPrefs(): Promise<Prefs> {
     return apiCall({path: '/frontend/prefs'})
 }

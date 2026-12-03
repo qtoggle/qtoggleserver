@@ -95,10 +95,6 @@ export const strings = {
             remove: 'Remove',
             removeQuestion: 'Really remove this port?',
             updated: 'Port has been updated.',
-            leaveTitle: 'Unapplied changes',
-            leaveQuestion: 'There are changes that have not been applied. Leave anyway?',
-            leave: 'Leave',
-            stay: 'Stay',
             invalidValue: 'Invalid value.'
         },
         history: {
@@ -277,6 +273,105 @@ export const strings = {
                     'directly on the device.',
                 name1: 'Device History Retention',
                 nameN: 'Device(%(nth)s) History Retention'
+            }
+        },
+        device: {
+            passwordDescription: 'Please set a password. Leaving this password empty is extremely unsafe!',
+            unset: '(unset)',
+            name: {
+                name: 'Device Name',
+                description: 'A unique name given to the device (usually its hostname).'
+            },
+            displayName: {name: 'Display Name', description: 'A friendly name to be used when showing the device.'},
+            version: {name: 'Firmware Version'},
+            firmwareAutoUpdate: {
+                name: 'Firmware Auto-update',
+                description: 'Automatically check and apply firmware updates.'
+            },
+            apiVersion: {
+                name: 'API Version',
+                description: 'The qToggle API version implemented and supported by the device.'
+            },
+            vendor: {name: 'Vendor'},
+            adminPassword: {
+                name: 'Administrator Password',
+                description: "The administrator's password, required to perform administrative tasks."
+            },
+            normalPassword: {
+                name: 'Normal Password',
+                description: "The normal user's password, required to perform regular tasks."
+            },
+            viewonlyPassword: {
+                name: 'View-only Password',
+                description: "The view-only user's password required for view-only privileges."
+            },
+            date: {
+                name: 'System Date/Time',
+                description: "The current system date and time, in your app's timezone."
+            },
+            timezone: {name: 'Timezone'},
+            uptime: {
+                name: 'Uptime',
+                description: 'The number of seconds passed since the device has been turned on.',
+                unit: 's'
+            },
+            wifiSsid: {
+                name: 'Wi-Fi Network',
+                description: 'Your Wi-Fi network name. Leave empty when not using Wi-Fi.'
+            },
+            wifiKey: {
+                name: 'Wi-Fi Key',
+                description: 'Your Wi-Fi network key (password). Leave empty for an open Wi-Fi network.'
+            },
+            wifiBssid: {
+                name: 'Wi-Fi BSSID',
+                description: 'A specific BSSID (MAC address) of a Wi-Fi access point. ' +
+                    'Leave empty for automatic selection.'
+            },
+            wifiBssidCurrent: {
+                name: 'Wi-Fi BSSID (Current)',
+                description: 'The BSSID (MAC address) of the access point to which the device is currently connected.'
+            },
+            wifiSignal: {
+                name: 'Wi-Fi Strength',
+                description: 'Indicates the quality of the Wi-Fi connection.',
+                levels: ['weak', 'fair', 'good', 'excellent']
+            },
+            ipAddress: {
+                name: 'IP Address',
+                description: 'Manually configured IP address. Leave empty for automatic (DHCP) configuration.'
+            },
+            ipNetmask: {
+                name: 'Network Mask',
+                description: 'Manually configured network mask. Leave empty for automatic (DHCP) configuration.'
+            },
+            ipGateway: {
+                name: 'Gateway',
+                description: 'Manually configured gateway (default route). Leave empty for automatic (DHCP) ' +
+                    'configuration.'
+            },
+            ipDns: {
+                name: 'DNS Server',
+                description: 'Manually configured DNS server. Leave empty for automatic (DHCP) configuration.'
+            },
+            ipAddressCurrent: {name: 'IP Address (Current)'},
+            ipNetmaskCurrent: {name: 'Network Mask (Current)'},
+            ipGatewayCurrent: {name: 'Gateway (Current)'},
+            ipDnsCurrent: {name: 'DNS Server (Current)'},
+            cpuUsage: {name: 'CPU Usage'},
+            memUsage: {name: 'Memory Usage'},
+            storageUsage: {name: 'Storage Usage'},
+            temperature: {name: 'Temperature'},
+            batteryLevel: {name: 'Battery Level'},
+            lowBattery: {name: 'Low Battery'},
+            flags: {
+                name: 'Device Features',
+                description: 'Device flags that indicate support for various optional functions.'
+            },
+            configName: {name: 'Configuration Name', description: 'Indicates a particular device configuration.'},
+            virtualPorts: {
+                name: 'Virtual Ports',
+                description: 'Indicates the maximum number of virtual ports supported by the device.'
             }
         }
     },
@@ -496,6 +591,73 @@ export const strings = {
             info: 'Information Color',
             error: 'Error Color'
         } as Record<string, string>
+    },
+    devices: {
+        search: 'Search devices...',
+        offlineDevices: 'Offline devices',
+        disabledDevices: 'Disabled devices',
+        columns: {device: 'Device', address: 'IP address', vendor: 'Vendor', firmware: 'Firmware'},
+        none: 'No devices yet.',
+        noMatches: 'No devices match.',
+        add: 'Add device',
+        statuses: {
+            'online': 'Online',
+            'permanently-offline': 'Offline, and never checked',
+            'offline': 'Offline',
+            'disabled': 'Disabled'
+        },
+        addForm: {
+            title: 'Add device',
+            url: 'URL',
+            urlPlaceholder: 'http://192.168.1.123/device',
+            urlInvalid: 'Enter a valid URL.',
+            password: 'Password',
+            cancel: 'Cancel',
+            submit: 'Add',
+            added: 'The device has been added.'
+        },
+        form: {
+            url: 'URL',
+            enabled: 'Enabled',
+            pollInterval: 'Polling Interval',
+            listenEnabled: 'Enable Listening',
+            lastSeen: 'Last Seen',
+            ports: 'Ports',
+            portsLabel: 'Device ports',
+            portsDescription: 'The ports of this device.',
+            apply: 'Apply',
+            close: 'Close',
+            remove: 'Remove',
+            removeQuestion: 'Really remove this device?',
+            updated: 'Device has been updated.',
+            confirmConfig: 'Are you sure you want to change the device configuration?',
+            confirmRename: 'Are you sure you want to rename the device?',
+            confirmReconnect: 'Device will reconnect. Are you sure?',
+            confirmTitle: 'Please confirm',
+            confirm: 'Yes',
+            cancel: 'No',
+            waitingOnline: 'Waiting for the device to come online...',
+            waitingReconnect: 'Waiting for the device to reconnect...',
+            offlineTimeout: 'Device is offline.',
+            reconnectTimeout: 'Timeout waiting for device to reconnect.',
+            stopWaiting: 'Stop waiting'
+        },
+        poll: {
+            disabled: '(disabled)',
+            second: '1 second',
+            seconds: '%(count)s seconds',
+            minute: '1 minute',
+            minutes: '%(count)s minutes',
+            hour: '1 hour',
+            hours: '%(count)s hours',
+            day: '1 day'
+        }
+    },
+    leave: {
+        title: 'Unapplied changes',
+        question: 'There are changes that have not been applied. Leave anyway?',
+        leave: 'Leave',
+        stay: 'Stay'
     },
     comingSoon: 'This page is not part of the new UI yet.',
     pageNotFound: 'Page not found.',

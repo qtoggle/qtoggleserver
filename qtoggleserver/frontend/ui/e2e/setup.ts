@@ -40,3 +40,50 @@ export async function login(page: Page, username = 'admin', password = ''): Prom
     await page.getByRole('button', {name: 'Login'}).click()
     await expect(page.getByRole('heading', {name: 'Login'})).toBeHidden()
 }
+
+export const SLAVE_API = 'http://127.0.0.1:8897/api'
+export const SLAVE_NAME = 'e2e_slave'
+export const SLAVE_PORT = 'sv1'
+
+const JSON_HEADERS = {'Content-Type': 'application/json'}
+
+/** Give the second test server a known name and a virtual port, so it can be added as a device. */
+export async function prepareSlave(request: APIRequestContext): Promise<void> {
+    const response = await request.fetch(`${SLAVE_API}/device`, {
+        method: 'PATCH', headers: JSON_HEADERS, data: {name: SLAVE_NAME, display_name: 'E2E Slave'}
+    })
+    expect(response.ok()).toBe(true)
+    const ports: {id: string}[] = await (await request.get(`${SLAVE_API}/ports`)).json()
+    if (!ports.some(p => p.id === SLAVE_PORT)) {
+        await request.post(`${SLAVE_API}/ports`, {data: {id: SLAVE_PORT, type: 'boolean'}})
+    }
+}
+
+/** Add the second test server to the main one as a slave device and wait until it is online. */
+export async function addSlave(request: APIRequestContext): Promise<void> {
+    const response = await request.post('/api/devices', {
+        data: {scheme: 'http', host: '127.0.0.1', port: 8897, path: '/api', admin_password: ''}
+    })
+    expect(response.ok(), `POST /devices: ${response.status()}`).toBe(true)
+    await expect.poll(async () => (await slaveDevices(request)).find(d => d.name === SLAVE_NAME)?.online).toBe(true)
+}
+
+export interface SlaveInfo {
+    name: string
+    enabled: boolean
+    online: boolean
+    poll_interval: number
+    listen_enabled: boolean
+    attrs: Record<string, unknown>
+}
+
+export async function slaveDevices(request: APIRequestContext): Promise<SlaveInfo[]> {
+    return (await request.get('/api/devices')).json()
+}
+
+export async function removeSlaves(request: APIRequestContext): Promise<void> {
+    for (const device of await slaveDevices(request)) {
+        await request.delete(`/api/devices/${device.name}`)
+    }
+    await expect.poll(async () => (await slaveDevices(request)).length).toBe(0)
+}

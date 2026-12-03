@@ -161,6 +161,7 @@ const staticText = computed(() => {
             v-model="textModel"
             :type="kind === 'password' ? 'password' : 'text'"
             :maxlength="def.maxLength"
+            :placeholder="def.placeholder"
             autocomplete="off"
             class="w-full"
         />

@@ -6,4 +6,6 @@
 /test-results/
 /playwright-report/
 /e2e/.data*.json
+/e2e/.slave-data*.json
 !/e2e/server.conf
+!/e2e/slave.conf
