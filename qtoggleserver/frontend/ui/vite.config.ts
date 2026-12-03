@@ -5,6 +5,21 @@ import vue from '@vitejs/plugin-vue'
 import {VitePWA} from 'vite-plugin-pwa'
 import {configDefaults, defineConfig} from 'vitest/config'
 
+// A focused soft field gets a solid ring in its color, next to Nuxt UI's soft halo. The class names are written out in
+// full, so Tailwind can find them.
+const focusRing = (color: string, ring: string) => ({
+    color, variant: 'soft', class: `focus-visible:ring focus-visible:ring-inset ${ring}`
+})
+const softFocusRing = [
+    focusRing('primary', 'focus-visible:ring-primary'),
+    focusRing('secondary', 'focus-visible:ring-secondary'),
+    focusRing('info', 'focus-visible:ring-info'),
+    focusRing('success', 'focus-visible:ring-success'),
+    focusRing('warning', 'focus-visible:ring-warning'),
+    focusRing('error', 'focus-visible:ring-error'),
+    focusRing('neutral', 'focus-visible:ring-inverted')
+]
+
 // In dark mode, soft fields use the darker input shade instead of the card shade.
 const softVariant = {
     variants: {
@@ -12,7 +27,8 @@ const softVariant = {
             soft: 'dark:bg-(--app-input) dark:ring dark:ring-inset dark:ring-default' +
                 ' dark:hover:bg-(--app-chrome) dark:focus:bg-(--app-chrome)'
         }
-    }
+    },
+    compoundVariants: softFocusRing
 }
 
 // Modal glass: the dark canvas color with a blur. Lighter in the light theme.
@@ -104,7 +120,13 @@ export default defineConfig(({command}) => ({
                 badge: {compoundVariants: [solidWarning]},
                 dashboardSidebar: {slots: {root: 'dark:bg-(--app-chrome)'}},
                 dashboardNavbar: {slots: {root: 'pt-px dark:bg-(--app-chrome)'}},
-                toast: {slots: {root: 'shadow-float! ring ring-default dark:ring-accented'}},
+                // Nuxt UI draws the toast's close button as a link. The fill matches the other close buttons.
+                toast: {
+                    slots: {
+                        root: 'shadow-float! ring ring-default dark:ring-accented',
+                        close: 'p-1 bg-elevated hover:bg-accented/75'
+                    }
+                },
                 icons: {
                     arrowDown: 'i-bi-arrow-down',
                     arrowLeft: 'i-bi-arrow-left',
