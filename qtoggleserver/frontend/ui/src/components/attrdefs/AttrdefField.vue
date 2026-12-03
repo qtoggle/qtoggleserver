@@ -185,7 +185,7 @@ const staticText = computed(() => {
             <span class="min-w-16 text-right tabular-nums" data-testid="meter-text">{{ meter.text }}</span>
         </div>
         <p v-else-if="readonly" class="whitespace-pre-wrap wrap-break-word text-sm" data-static>
-            {{ staticText }}<span v-if="staticUnit" class="text-muted"> {{ staticUnit }}</span>
+            {{ staticText }}<span v-if="staticUnit" class="text-muted">{{ ` ${staticUnit}` }}</span>
         </p>
         <USelect
             v-else-if="kind === 'select'"
