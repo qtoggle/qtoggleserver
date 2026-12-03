@@ -10,6 +10,7 @@ defineProps<{color: string, pressed: boolean}>()
     <div class="flex size-full items-center justify-center">
         <button
             type="button"
+            data-no-press
             class="aspect-square touch-none rounded-full transition-[background-color,transform] select-none"
             :class="pressed ? 'scale-95' : ''"
             :style="{
