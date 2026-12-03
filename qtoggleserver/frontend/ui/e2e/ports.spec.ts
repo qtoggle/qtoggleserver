@@ -96,6 +96,22 @@ test('filters by type, saves the filter and keeps it after a reload', async ({pa
     await expect(page.getByTestId('filters-count')).toBeHidden()
 })
 
+test.describe('on a phone', () => {
+    test.use({viewport: {width: 390, height: 844}})
+
+    test('shows the filters in a modal that the Back button closes', async ({page}) => {
+        const url = page.url()
+        await page.getByTestId('filters-button').click()
+        const dialog = page.getByRole('dialog')
+        await expect(dialog.getByTestId('filters')).toBeVisible()
+        await dialog.getByTestId('filter-type').getByRole('tab', {name: 'Number'}).click()
+        await expect(page.getByTestId('filters-count')).toHaveText('1')
+        await page.goBack()
+        await expect(dialog).toHaveCount(0)
+        await expect(page).toHaveURL(url)
+    })
+})
+
 test.describe('adding a virtual port', () => {
     test.afterEach(async ({request}) => {
         await request.delete('/api/ports/added1')

@@ -17,8 +17,16 @@ export default defineConfig(({command}) => ({
             ui: {
                 colors: {
                     primary: 'blue',
+                    warning: 'amber',
                     neutral: 'mist'
                 },
+                // Floating layers get a clear shadow. The ring keeps their edge visible in dark mode, where shadows
+                // hardly show.
+                modal: {slots: {content: 'shadow-2xl ring ring-default dark:ring-accented'}},
+                slideover: {slots: {content: 'shadow-2xl ring ring-default dark:ring-accented'}},
+                popover: {slots: {content: 'shadow-xl ring ring-default dark:ring-accented'}},
+                dropdownMenu: {slots: {content: 'shadow-xl ring ring-default dark:ring-accented'}},
+                toast: {slots: {root: 'shadow-xl ring ring-default dark:ring-accented'}},
                 icons: {
                     arrowDown: 'i-bi-arrow-down',
                     arrowLeft: 'i-bi-arrow-left',

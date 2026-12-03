@@ -47,3 +47,28 @@
     transition: none !important;
     backdrop-filter: none !important;
 }
+
+/* Tailwind 4 no longer gives buttons a pointer cursor. Disabled controls keep the default one. */
+@layer base {
+    button:not(:disabled),
+    [role="button"]:not([aria-disabled="true"]),
+    a[href],
+    summary,
+    label[for],
+    select:not(:disabled),
+    [role="tab"],
+    [role="menuitem"],
+    [role="menuitemcheckbox"],
+    [role="menuitemradio"],
+    [role="option"],
+    [role="switch"],
+    [role="checkbox"],
+    [role="radio"] {
+        cursor: pointer;
+    }
+
+    [aria-disabled="true"],
+    [data-disabled] {
+        cursor: default;
+    }
+}

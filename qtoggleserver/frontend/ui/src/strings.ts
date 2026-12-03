@@ -462,6 +462,8 @@ export const strings = {
         namePlaceholder: 'e.g. Living Room',
         rename: 'Rename',
         renameGroup: 'Rename group',
+        removePanelTitle: 'Remove panel %(name)s?',
+        removePanelAction: 'Remove panel',
         removeGroupTitle: 'Remove group %(name)s?',
         removeGroupText: 'Its %(count)s panels are removed too.',
         removeGroupTextOne: 'Its panel is removed too.',
@@ -889,7 +891,9 @@ export const strings = {
         usernameRequired: 'Username is required.',
         authenticating: 'Authenticating...',
         authFailed: 'Authentication failed',
-        logout: 'Logout'
+        logout: 'Logout',
+        // By access level number: admin 30, normal 20, view-only 10, none 0.
+        levels: {30: 'Administrator', 20: 'Normal', 10: 'View only', 0: 'No access'} as Record<number, string>
     },
     notAuthorized: 'You are not authorized to access this page!',
     loadingData: 'Loading data...',

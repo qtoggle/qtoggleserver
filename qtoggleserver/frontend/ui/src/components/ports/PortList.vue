@@ -6,6 +6,7 @@ import {useRouter} from 'vue-router'
 import type {SlaveDevice} from '@/api/types'
 import ListToolbar from '@/components/ListToolbar.vue'
 import PageContainer from '@/components/PageContainer.vue'
+import ResponsivePopover from '@/components/ResponsivePopover.vue'
 import SegmentedControl from '@/components/SegmentedControl.vue'
 import {activeFilterCount, DEFAULT_FILTER, filterPorts, filterPref, PORT_FILTERS} from '@/ports/filters'
 import type {PortEntry, PortSortKey} from '@/ports/ports'
@@ -131,7 +132,7 @@ onUnmounted(() => stopWaiting?.())
                     data-testid="port-search"
                 />
             </template>
-            <UPopover>
+            <ResponsivePopover :title="strings.ports.filtersButton">
                 <UButton
                     icon="i-bi-funnel"
                     :label="strings.ports.filtersButton"
@@ -144,7 +145,7 @@ onUnmounted(() => stopWaiting?.())
                     </template>
                 </UButton>
                 <template #content>
-                    <div class="flex max-w-[90vw] flex-col gap-3 p-4" data-testid="filters">
+                    <div class="flex max-w-full flex-col gap-3" data-testid="filters">
                         <div v-for="filter in PORT_FILTERS" :key="filter.name" class="flex flex-col gap-1">
                             <span class="text-xs font-medium text-muted">{{ filter.label }}</span>
                             <SegmentedControl
@@ -167,7 +168,7 @@ onUnmounted(() => stopWaiting?.())
                         />
                     </div>
                 </template>
-            </UPopover>
+            </ResponsivePopover>
             <UModal v-if="canAdd" v-model:open="addOpen" :title="strings.ports.add.title">
                 <UButton
                     icon="i-bi-plus"
