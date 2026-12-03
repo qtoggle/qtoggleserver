@@ -4,7 +4,7 @@ import {computed, ref, useTemplateRef} from 'vue'
 
 import type {DashboardWidget} from '@/api/types'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
-import {resolveColor} from '@/dashboard/colors'
+import {DISABLED_COLOR, resolveColor} from '@/dashboard/colors'
 
 import {cfgString} from './config'
 import {onOffButtonState, onOffButtonValue} from './logic'
@@ -14,12 +14,12 @@ const props = defineProps<{widget: DashboardWidget}>()
 
 const config = computed(() => props.widget.config)
 const portId = computed(() => cfgString(config.value, 'portId'))
-const color = computed(() => resolveColor(config.value?.color))
 
 const w = useWidget(() => props.widget, {
     isValid: () => portUsable(w.port(portId.value), {writable: true}),
     ports: () => [portId.value]
 })
+const color = computed(() => w.disabled.value ? DISABLED_COLOR : resolveColor(config.value?.color))
 const port = computed(() => w.port(portId.value))
 
 const actualOn = computed(() => onOffButtonState(port.value, config.value))
@@ -112,7 +112,7 @@ const handlePosition = computed(() => {
             >
                 <div
                     class="absolute flex items-center justify-center rounded-full bg-default font-semibold shadow"
-                    :class="drag ? '' : 'transition-transform'"
+                    :class="drag ? 'transition-colors' : 'transition-[transform,color]'"
                     :style="{
                         width: `${thickness * 0.84}px`,
                         height: `${thickness * 0.84}px`,

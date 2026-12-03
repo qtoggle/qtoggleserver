@@ -30,7 +30,7 @@ const shown = computed(() => textIndicatorDisplay(port.value, config.value))
         <div class="flex size-full items-center justify-center overflow-hidden">
             <!-- `size` is in tenths of a cell, as in the old UI. Plain text, not HTML. -->
             <span
-                class="truncate leading-none"
+                class="truncate leading-none transition-colors"
                 :style="{fontSize: `${cfgNumber(config, 'size', 5) * 10}%`, color: resolveColor(shown.color)}"
                 data-testid="text"
             >{{ shown.text }}</span>

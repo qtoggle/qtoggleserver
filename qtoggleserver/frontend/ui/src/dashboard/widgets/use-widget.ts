@@ -36,6 +36,8 @@ export interface WidgetContext {
     errorMessage: Ref<string | null>
     /** Whether controls may be operated. */
     interactive: ComputedRef<boolean>
+    /** Whether controls show the disabled color: the opposite of `interactive`. */
+    disabled: ComputedRef<boolean>
     port(id: unknown): Port | null
     write(portId: string, value: PortValue): Promise<boolean>
     writeSequence(portId: string, values: PortValue[], delays: number[], repeat: number): Promise<boolean>
@@ -79,6 +81,8 @@ export function useWidget(widget: () => DashboardWidget, options: WidgetOptions)
 
         return !(state.value === 'progress' && options.noProgressInteraction)
     })
+
+    const disabled = computed(() => !interactive.value)
 
     // The old UI kept the error until the next write; a fresh value from the server is news enough.
     watch(() => (options.ports?.() ?? []).map(id => port(id)?.value), () => {
@@ -142,7 +146,7 @@ export function useWidget(widget: () => DashboardWidget, options: WidgetOptions)
         navigator.vibrate?.(VIBRATION_MS)
     }
 
-    return {state, errorMessage, interactive, port, write, writeSequence, track, vibrate}
+    return {state, errorMessage, interactive, disabled, port, write, writeSequence, track, vibrate}
 }
 
 /** How long a value shown ahead of the server waits for it to agree, in milliseconds. */
