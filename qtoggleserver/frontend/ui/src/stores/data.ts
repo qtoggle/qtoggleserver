@@ -2,7 +2,7 @@ import {defineStore} from 'pinia'
 import {ref, toRaw} from 'vue'
 
 import {putDashboardPanels, putPrefs} from '@/api/endpoints'
-import type {DashboardNode, DeviceAttrs, Port, Prefs, ServerEvent, SlaveDevice} from '@/api/types'
+import type {DashboardNode, DeviceAttrs, Peripheral, Port, Prefs, ServerEvent, SlaveDevice} from '@/api/types'
 import {debounce} from '@/utils/debounce'
 import {deepEqual} from '@/utils/deep-equal'
 
@@ -28,6 +28,7 @@ export interface LoadedData {
     mainDevice: DeviceAttrs | null
     ports: Port[]
     slaves: SlaveDevice[]
+    peripherals: Peripheral[]
     prefs: Prefs
     panels: DashboardNode[]
 }
@@ -47,6 +48,8 @@ export const useDataStore = defineStore('data', () => {
     const ports = ref<Record<string, Port>>({})
     /** Only loaded for admins, when slaves are enabled. */
     const slaves = ref<Record<string, SlaveDevice>>({})
+    /** Only loaded for admins. */
+    const peripherals = ref<Record<string, Peripheral>>({})
     const prefs = ref<Prefs>({})
     /** The dashboard's top level groups and panels. */
     const panels = ref<DashboardNode[]>([])
@@ -88,6 +91,7 @@ export const useDataStore = defineStore('data', () => {
         }
         reconcile(ports.value, data.ports, port => port.id)
         reconcile(slaves.value, data.slaves, slave => slave.name)
+        reconcile(peripherals.value, data.peripherals ?? [], peripheral => peripheral.id)
         if (!deepEqual(prefs.value, data.prefs)) {
             prefs.value = data.prefs
         }
@@ -106,6 +110,7 @@ export const useDataStore = defineStore('data', () => {
             mainDevice: mainDevice.value,
             ports: Object.values(ports.value),
             slaves: Object.values(slaves.value),
+            peripherals: Object.values(peripherals.value),
             prefs: prefs.value,
             panels: panels.value
         }
@@ -117,6 +122,7 @@ export const useDataStore = defineStore('data', () => {
         mainDevice.value = null
         ports.value = {}
         slaves.value = {}
+        peripherals.value = {}
         prefs.value = {}
         panels.value = []
     }
@@ -147,10 +153,30 @@ export const useDataStore = defineStore('data', () => {
             case 'slave-device-remove':
                 delete slaves.value[event.params.name]
                 break
+            case 'peripheral-add':
+            case 'peripheral-update':
+                peripherals.value[event.params.id] = event.params
+                break
+            case 'peripheral-remove':
+                delete peripherals.value[event.params.id]
+                break
             case 'dashboard-update':
                 panels.value = event.params.panels
                 break
         }
+    }
+
+    /** Put in what the server answered to a change, ahead of its event; `replacedId` is the id it had before. */
+    function setPeripheral(peripheral: Peripheral, replacedId?: string): void {
+        if (replacedId && replacedId !== peripheral.id) {
+            delete peripherals.value[replacedId]
+        }
+        peripherals.value[peripheral.id] = peripheral
+    }
+
+    /** Replace all peripherals with a fresh list. */
+    function setPeripherals(items: Peripheral[]): void {
+        reconcile(peripherals.value, items, peripheral => peripheral.id)
     }
 
     /** Read a pref by path, as in the old UI's `dashboard.default_panel`. */
@@ -197,7 +223,8 @@ export const useDataStore = defineStore('data', () => {
     }
 
     return {
-        loaded, fromServer, loadCount, savePanels, mainDevice, ports, slaves, prefs, panels,
-        setLoaded, toLoadedData, clear, applyEvent, getPref, setPref, onFlush, flushSaves
+        loaded, fromServer, loadCount, savePanels, mainDevice, ports, slaves, peripherals, prefs, panels,
+        setPeripheral, setPeripherals, setLoaded, toLoadedData, clear, applyEvent, getPref, setPref,
+        onFlush, flushSaves
     }
 })

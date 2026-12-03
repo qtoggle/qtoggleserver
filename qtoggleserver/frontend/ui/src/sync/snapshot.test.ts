@@ -10,7 +10,7 @@ type SnapshotModule = typeof import('./snapshot')
 const DATA: LoadedData = {
     mainDevice: null,
     ports: [{id: 'a', type: 'boolean', display_name: '', writable: true, enabled: true, value: true}],
-    slaves: [],
+    slaves: [], peripherals: [],
     prefs: {theme: 'dark'},
     panels: []
 }

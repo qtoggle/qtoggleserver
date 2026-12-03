@@ -6,7 +6,7 @@ import type {LoadedData} from '@/stores/data'
 const DB_NAME = 'qtoggleserver-ui'
 const STORE_NAME = 'snapshots'
 /** Bump when `LoadedData` changes shape, so older snapshots are ignored. */
-const FORMAT_VERSION = 2
+const FORMAT_VERSION = 3
 
 interface StoredSnapshot {
     version: number

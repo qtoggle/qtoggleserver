@@ -12,6 +12,7 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AddDeviceForm: typeof import('./src/components/devices/AddDeviceForm.vue')['default']
+    AddPeripheralForm: typeof import('./src/components/peripherals/AddPeripheralForm.vue')['default']
     AddPortForm: typeof import('./src/components/ports/AddPortForm.vue')['default']
     AdoptForm: typeof import('./src/components/devices/AdoptForm.vue')['default']
     AppLayout: typeof import('./src/components/AppLayout.vue')['default']
@@ -35,6 +36,9 @@ declare module 'vue' {
     NodeForm: typeof import('./src/components/dashboard/NodeForm.vue')['default']
     PanelSettings: typeof import('./src/components/dashboard/PanelSettings.vue')['default']
     PanelView: typeof import('./src/components/dashboard/PanelView.vue')['default']
+    PeripheralFields: typeof import('./src/components/peripherals/PeripheralFields.vue')['default']
+    PeripheralForm: typeof import('./src/components/peripherals/PeripheralForm.vue')['default']
+    PeripheralList: typeof import('./src/components/peripherals/PeripheralList.vue')['default']
     PortForm: typeof import('./src/components/ports/PortForm.vue')['default']
     PortList: typeof import('./src/components/ports/PortList.vue')['default']
     RestoreModal: typeof import('./src/components/devices/tools/RestoreModal.vue')['default']

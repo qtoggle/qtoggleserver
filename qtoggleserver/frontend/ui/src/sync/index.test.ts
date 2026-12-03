@@ -2,9 +2,11 @@ import {createPinia, setActivePinia} from 'pinia'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {AccessLevel} from '@/api/access'
-import {getDashboardPanels, getDevice, getPorts, getPrefs, getSlaveDevices, listen} from '@/api/endpoints'
+import {
+    getDashboardPanels, getDevice, getPeripherals, getPorts, getPrefs, getSlaveDevices, listen
+} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
-import type {Port, ServerEvent} from '@/api/types'
+import type {Peripheral, Port, ServerEvent} from '@/api/types'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 
@@ -20,6 +22,7 @@ vi.mock('@/api/endpoints', () => ({
     getDevice: vi.fn(),
     getPorts: vi.fn(),
     getSlaveDevices: vi.fn(),
+    getPeripherals: vi.fn(),
     getPrefs: vi.fn(),
     getDashboardPanels: vi.fn()
 }))
@@ -49,6 +52,7 @@ describe('sync', () => {
             flags: []})
         vi.mocked(getPorts).mockResolvedValue([makePort('a')])
         vi.mocked(getSlaveDevices).mockResolvedValue([])
+        vi.mocked(getPeripherals).mockResolvedValue([])
         vi.mocked(getPrefs).mockResolvedValue({theme: 'dark'})
         vi.mocked(getDashboardPanels).mockResolvedValue([{type: 'panel', name: 'Lights'}])
     })
@@ -81,11 +85,29 @@ describe('sync', () => {
         expect(getSlaveDevices).toHaveBeenCalledOnce()
     })
 
+    it('loads peripherals, and reloads them after an update under an unknown id', async () => {
+        const peripheral = (id: string): Peripheral => ({id, name: id, display_name: '', driver: 'a.B', params: {},
+            force_enabled: null, enabled: true, online: true, static: false})
+        vi.mocked(getPeripherals).mockResolvedValueOnce([peripheral('old')])
+        startSync(AccessLevel.Admin)
+        await answerListen()
+        const data = useDataStore()
+        expect(Object.keys(data.peripherals)).toEqual(['old'])
+
+        vi.mocked(getPeripherals).mockResolvedValueOnce([peripheral('new')])
+        await answerListen([{type: 'peripheral-update', params: peripheral('new')}])
+        expect(Object.keys(data.peripherals)).toEqual(['new'])
+
+        await answerListen([{type: 'peripheral-update', params: peripheral('new')}])
+        expect(getPeripherals).toHaveBeenCalledTimes(2)
+    })
+
     it('does not load admin data for lower levels', async () => {
         startSync(AccessLevel.ViewOnly)
         await answerListen()
         expect(getDevice).not.toHaveBeenCalled()
         expect(getSlaveDevices).not.toHaveBeenCalled()
+        expect(getPeripherals).not.toHaveBeenCalled()
         expect(useDataStore().loaded).toBe(true)
     })
 
@@ -175,6 +197,7 @@ describe('sync', () => {
 
     it('shows the snapshot until the server answers', async () => {
         vi.mocked(readSnapshot).mockResolvedValueOnce({mainDevice: null, ports: [makePort('old', true)], slaves: [],
+            peripherals: [],
             prefs: {}, panels: []})
         setCredentials('viewer', 'x')
         startSync(AccessLevel.ViewOnly)
@@ -196,7 +219,8 @@ describe('sync', () => {
         startSync(AccessLevel.ViewOnly)
         await answerListen()
 
-        resolveSnapshot({mainDevice: null, ports: [makePort('old')], slaves: [], prefs: {}, panels: []})
+        resolveSnapshot({mainDevice: null, ports: [makePort('old')], slaves: [], peripherals: [], prefs: {},
+            panels: []})
         await vi.advanceTimersByTimeAsync(0)
         expect(Object.keys(useDataStore().ports)).toEqual(['a'])
     })
