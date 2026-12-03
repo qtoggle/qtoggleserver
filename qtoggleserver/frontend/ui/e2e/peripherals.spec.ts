@@ -216,7 +216,7 @@ test('removes a peripheral after asking', async ({page, request}) => {
     await addPeripheral(request, 'e2e_lamp', {display_name: 'Lamp'})
     await page.goto('/ui/peripherals/e2e_lamp')
     await field(page, 'remove').click()
-    await field(page, 'remove-confirm').click()
+    await page.getByTestId('confirm-yes').click()
 
     await expect(page).toHaveURL(/\/ui\/peripherals$/)
     await expect(row(page, 'e2e_lamp')).toBeHidden()

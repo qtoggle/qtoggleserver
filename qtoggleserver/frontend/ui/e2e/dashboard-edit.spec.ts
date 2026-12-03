@@ -49,10 +49,50 @@ test('refuses to drop a widget onto another', async ({page, request}) => {
     expect((await panel(request, 'Scratch'))?.widgets?.[0]).toMatchObject({left: 0, top: 0})
 })
 
-test('removes a widget after asking', async ({page, request}) => {
+test('removes a widget at once and brings it back with Undo', async ({page, request}) => {
+    const before = (await panel(request, 'Scratch'))!
     await page.locator('[data-widget="s2"]').getByTestId('widget-remove').click()
-    await page.getByTestId('widget-remove-confirm').click()
+    await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
     await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.map(w => w.id)).toEqual(['s1'])
+    await expect(page.getByText('Widget removed').first()).toBeVisible()
+    await page.getByTestId('undo-remove').click()
+    await expect.poll(async () => await panel(request, 'Scratch')).toEqual(before)
+    await expect(page.locator('[data-widget="s2"]')).toBeVisible()
+})
+
+test('removes a widget from its config and undoes it with its unsaved changes', async ({page, request}) => {
+    await page.locator('[data-widget="s2"] [data-testid="widget-edit"]').click()
+    await page.getByTestId('widget-config').getByTestId('widget-label').fill('Renamed')
+    await page.getByTestId('widget-config-remove').click()
+    await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.map(w => w.id)).toEqual(['s1'])
+    await page.getByTestId('undo-remove').click()
+    await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets)
+        .toMatchObject([{id: 's1'}, {id: 's2', label: 'Renamed', left: 2, top: 0}])
+})
+
+test('puts a removed widget back into a dashboard that changed meanwhile', async ({page, request}) => {
+    await page.locator('[data-widget="s2"]').getByTestId('widget-remove').click()
+    await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.length).toBe(1)
+    // Another client moves the first widget over the removed one's spot and adds a panel.
+    const current: DashboardNode[] = await (await request.get('/api/frontend/dashboard/panels')).json()
+    const scratch = current.find(n => n.name === 'Scratch') as DashboardPanel
+    const next = current.map(n => n === scratch
+        ? {...scratch, widgets: [{...scratch.widgets![0]!, left: 2}]}
+        : n)
+    await api(request, 'PUT', '/frontend/dashboard/panels', [...next, {type: 'panel', name: 'Added', widgets: []}])
+    await expect(page.locator('[data-widget="s1"]')).toBeVisible()
+    await page.getByTestId('undo-remove').click()
+    await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.map(w => [w.id, w.left]))
+        .toEqual([['s1', 2], ['s2', 0]])
+    expect(await panel(request, 'Added')).toBeTruthy()
+})
+
+test('says so when Undo cannot put a widget back', async ({page, request}) => {
+    await page.locator('[data-widget="s2"]').getByTestId('widget-remove').click()
+    await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.length).toBe(1)
+    await api(request, 'PUT', '/frontend/dashboard/panels', SAMPLE_PANELS)
+    await page.getByTestId('undo-remove').click()
+    await expect(page.getByText('The panel is gone, so the widget cannot be put back.').first()).toBeVisible()
 })
 
 test('renames and resizes the panel, and keeps its widgets inside', async ({page, request}) => {
@@ -156,10 +196,32 @@ test('adds, renames and removes a group with a panel in it', async ({page, reque
     await expect(page).toHaveURL(/\/ui\/dashboard\/upstairs$/)
     await expect(page.getByText('Page not found.')).toHaveCount(0)
 
+    // A group with a panel asks first, and the name must be typed.
     await page.getByTestId('remove-node').click()
-    await page.getByTestId('remove-node-confirm').click()
+    await expect(page.getByTestId('confirm-text')).toHaveText('Its panel is removed too.')
+    await expect(page.getByTestId('confirm-yes')).toBeDisabled()
+    await page.getByTestId('confirm-typed').fill('upstairs')
+    await expect(page.getByTestId('confirm-yes')).toBeDisabled()
+    await page.getByTestId('confirm-typed').fill('Upstairs')
+    await page.getByTestId('confirm-yes').click()
     await expect(page).toHaveURL(/\/ui\/dashboard$/)
     await expect.poll(async () => (await roots(request)).map(n => n.name)).toEqual(['Home', 'Scratch', 'Empty'])
+    await expect(page.getByText('Group removed')).toHaveCount(0)
+})
+
+test('removes a group without panels at once, and Undo brings it back and opens it', async ({page, request}) => {
+    await page.goto('/ui/dashboard')
+    await addNode(page, 'Group', 'Bare')
+    await expect(page).toHaveURL(/\/ui\/dashboard\/bare$/)
+    await expect.poll(async () => (await roots(request)).map(n => n.name)).toContain('Bare')
+    await page.getByTestId('remove-node').click()
+    await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
+    await expect(page.getByText('Group removed').first()).toBeVisible()
+    await expect(page).toHaveURL(/\/ui\/dashboard$/)
+    await expect.poll(async () => (await roots(request)).map(n => n.name)).not.toContain('Bare')
+    await page.getByTestId('undo-remove').click()
+    await expect(page).toHaveURL(/\/ui\/dashboard\/bare$/)
+    await expect.poll(async () => (await roots(request)).map(n => n.name)).toContain('Bare')
 })
 
 test('refuses a name that is taken', async ({page}) => {
@@ -170,11 +232,50 @@ test('refuses a name that is taken', async ({page}) => {
     await expect(page.getByTestId('node-save')).toBeDisabled()
 })
 
-test('removes a panel', async ({page, request}) => {
+test('removes a panel at once, and Undo puts it back in its place and opens it', async ({page, request}) => {
+    const before = await roots(request)
     await page.getByTestId('remove-node').click()
-    await page.getByTestId('remove-node-confirm').click()
+    await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
+    await expect(page.getByText('Panel removed').first()).toBeVisible()
     await expect(page).toHaveURL(/\/ui\/dashboard$/)
     await expect.poll(async () => (await roots(request)).map(n => n.name)).toEqual(['Home', 'Empty'])
+    await page.getByTestId('undo-remove').click()
+    await expect(page).toHaveURL(/\/ui\/dashboard\/scratch$/)
+    await expect.poll(async () => await roots(request)).toEqual(before)
+})
+
+test('does not open a panel again with Undo when the user went elsewhere', async ({page, request}) => {
+    await page.getByTestId('remove-node').click()
+    await expect(page).toHaveURL(/\/ui\/dashboard$/)
+    await page.getByText('Empty').click()
+    await expect(page).toHaveURL(/\/ui\/dashboard\/empty$/)
+    await page.getByTestId('undo-remove').click()
+    await expect.poll(async () => (await roots(request)).map(n => n.name)).toContain('Scratch')
+    await expect(page).toHaveURL(/\/ui\/dashboard\/empty$/)
+})
+
+test('puts a removed panel back into a dashboard that changed meanwhile', async ({page, request}) => {
+    await page.getByTestId('remove-node').click()
+    await expect.poll(async () => (await roots(request)).map(n => n.name)).toEqual(['Home', 'Empty'])
+    await api(request, 'PUT', '/frontend/dashboard/panels', [...await roots(request), {type: 'panel', name: 'Other'}])
+    await page.getByTestId('undo-remove').click()
+    await expect.poll(async () => (await roots(request)).map(n => n.name))
+        .toEqual(['Home', 'Scratch', 'Empty', 'Other'])
+})
+
+test('sets the default panel from the panel settings', async ({page}) => {
+    await page.getByTestId('panel-settings-open').click()
+    await expect(page.getByTestId('panel-default')).not.toBeChecked()
+    await page.getByTestId('panel-default').click()
+    await page.getByLabel('Name').fill('Scratch 2')
+    await page.getByTestId('panel-settings-save').click()
+    await expect(page).toHaveURL(/\/ui\/dashboard\/scratch-2$/)
+    await expect(page.getByTestId('set-default')).toHaveAttribute('data-default', 'true')
+    await page.reload()
+    await page.getByTestId('edit-toggle').click()
+    await page.getByTestId('panel-settings-open').click()
+    await expect(page.getByTestId('panel-default')).toBeChecked()
+    await expect(page.getByTestId('panel-default')).toBeDisabled()
 })
 
 test('moves a widget to another panel and keeps its id', async ({page, request}) => {

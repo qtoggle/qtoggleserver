@@ -2,7 +2,6 @@
 import {computed, provide} from 'vue'
 
 import type {DashboardWidget, Port} from '@/api/types'
-import ConfirmButton from '@/components/ConfirmButton.vue'
 import {PORT_PICKED} from '@/dashboard/widgets/forms/context'
 import NumberField from '@/dashboard/widgets/forms/NumberField.vue'
 import {findWidget} from '@/dashboard/widgets/registry'
@@ -102,14 +101,13 @@ provide(PORT_PICKED, (port) => {
                         </div>
                     </template>
                 </UPopover>
-                <ConfirmButton
-                    :question="strings.dashboard.removeWidget"
-                    :action="strings.dashboard.remove"
+                <UButton
+                    icon="i-lucide-trash-2"
                     :label="strings.dashboard.remove"
+                    color="error"
                     variant="outline"
                     data-testid="widget-config-remove"
-                    confirm-testid="widget-config-remove-confirm"
-                    @confirm="emit('remove')"
+                    @click="emit('remove')"
                 />
             </div>
             <UButton type="submit" :label="strings.dashboard.done" data-testid="widget-config-done" />

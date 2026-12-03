@@ -2,7 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {createApp, nextTick, ref} from 'vue'
 
 import {trackOccurrence} from './wait'
-import {useConfirmation, useDeviceWaiting} from './use-device-form'
+import {useDeviceWaiting} from './use-device-form'
 
 /** Run a composable inside a component, as `onUnmounted` needs one. */
 function inSetup<T>(setup: () => T): T {
@@ -14,17 +14,6 @@ function inSetup<T>(setup: () => T): T {
 
     return result
 }
-
-describe('useConfirmation', () => {
-    it('resolves with the answer and closes', async () => {
-        const c = inSetup(useConfirmation)
-        const answer = c.confirm('Sure?')
-        expect(c.pending.value?.question).toBe('Sure?')
-        c.answer(true)
-        await expect(answer).resolves.toBe(true)
-        expect(c.pending.value).toBeNull()
-    })
-})
 
 describe('useDeviceWaiting', () => {
     beforeEach(() => {

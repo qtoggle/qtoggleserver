@@ -10,24 +10,6 @@ const f = strings.devices.form
 
 export type WaitResult = 'done' | 'timeout' | 'stopped'
 
-/** A yes/no question for the user; `confirm()` resolves with the answer given through `answer()`. */
-export function useConfirmation() {
-    const pending = ref<{question: string, answer: (yes: boolean) => void} | null>(null)
-
-    function confirm(question: string): Promise<boolean> {
-        return new Promise((resolve) => {
-            pending.value = {question, answer: resolve}
-        })
-    }
-
-    function answer(yes: boolean): void {
-        pending.value?.answer(yes)
-        pending.value = null
-    }
-
-    return {pending, confirm, answer}
-}
-
 /** The waiting that device forms do after a change: a progress text the user can stop, and a final error. */
 export function useDeviceWaiting() {
     const progress = ref<string | null>(null)
