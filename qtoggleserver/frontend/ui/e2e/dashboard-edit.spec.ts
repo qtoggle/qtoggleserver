@@ -34,6 +34,10 @@ test.beforeEach(async ({page, request}) => {
     await page.getByTestId('edit-toggle').click()
 })
 
+test('shows the resize grip without hovering', async ({page}) => {
+    await expect(page.locator('[data-widget="s1"] [data-testid="widget-resize"] span')).toHaveCSS('opacity', '1')
+})
+
 test('moves and resizes a widget by whole cells', async ({page, request}) => {
     await dragBy(page, '[data-widget="s1"] [data-testid="widget-edit"]', 1, 1)
     await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.[0]).toMatchObject({left: 1, top: 1})
