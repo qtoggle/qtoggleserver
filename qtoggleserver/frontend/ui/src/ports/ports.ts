@@ -1,4 +1,7 @@
-import type {DeviceAttrs, Port, SlaveDevice} from '@/api/types'
+import type {DeviceAttrs, Port, PortValue, SlaveDevice} from '@/api/types'
+import {roundPortValue} from '@/api/values'
+import {strings} from '@/strings'
+import {formatText} from '@/utils/format'
 
 import {collator, isPermanentlyOffline} from './devices'
 
@@ -44,8 +47,28 @@ export interface PortEntry {
     /** The local id, only when there is a display name. */
     subLabel: string | null
     status: PortStatus
+    type: Port['type']
+    value: PortValue
+    /** The value for display: On or Off, or a number with its unit; a dash when there is none. */
+    valueText: string
     writable: boolean
     virtual: boolean
+}
+
+export function formatPortValue(port: Pick<Port, 'type' | 'value' | 'unit' | 'choices'>): string {
+    const {value} = port
+    if (value == null) {
+        return '—'
+    }
+    if (port.type === 'boolean') {
+        return value ? strings.dashboard.on : strings.dashboard.off
+    }
+    const choice = port.choices?.find(c => c.value === value)
+    if (choice) {
+        return choice.display_name
+    }
+
+    return `${roundPortValue(Number(value))}${port.unit ? ` ${port.unit}` : ''}`
 }
 
 export function portEntry(port: Port, slave: SlaveDevice | null): PortEntry {
@@ -55,14 +78,58 @@ export function portEntry(port: Port, slave: SlaveDevice | null): PortEntry {
         label: port.display_name || id,
         subLabel: port.display_name ? id : null,
         status: portStatus(port, slave),
+        type: port.type,
+        value: port.value,
+        valueText: formatPortValue(port),
         writable: !!port.writable,
         virtual: !!port.virtual
     }
 }
 
-/** Naturally sorted by label, then by id for equal labels. */
-export function sortEntries(entries: PortEntry[]): PortEntry[] {
-    return [...entries].sort((a, b) => collator.compare(a.label, b.label) || collator.compare(a.id, b.id))
+export type PortSortKey = 'status' | 'label' | 'value' | 'type'
+
+const STATUS_ORDER: PortStatus[] = ['online', 'offline', 'permanently-offline', 'disabled']
+
+function compareByKey(a: PortEntry, b: PortEntry, key: PortSortKey): number {
+    switch (key) {
+        case 'status':
+            return STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status)
+        case 'type':
+            return collator.compare(a.type, b.type)
+        case 'value': {
+            // Entries without a value go last, whichever way it sorts.
+            if (a.value == null || b.value == null) {
+                return 0
+            }
+            return Number(a.value) - Number(b.value)
+        }
+        default:
+            return collator.compare(a.label, b.label)
+    }
+}
+
+/** Sorted by `key`; ties go by label, then id. Entries without a value stay last when sorting by value. */
+export function sortEntries(entries: PortEntry[], key: PortSortKey = 'label', descending = false): PortEntry[] {
+    const sign = descending ? -1 : 1
+    return [...entries].sort((a, b) => {
+        if (key === 'value' && (a.value == null) !== (b.value == null)) {
+            return a.value == null ? 1 : -1
+        }
+        return sign * compareByKey(a, b, key) || collator.compare(a.label, b.label) || collator.compare(a.id, b.id)
+    })
+}
+
+/** How many ports each device has, by device name; ports of unknown slaves count for the main device. */
+export function portCounts(
+    ports: Port[], slaves: Record<string, SlaveDevice>, mainName: string
+): Record<string, number> {
+    const counts: Record<string, number> = {}
+    for (const port of ports) {
+        const name = portSlave(port.id, slaves)?.name ?? mainName
+        counts[name] = (counts[name] ?? 0) + 1
+    }
+
+    return counts
 }
 
 /** Whether the device can take another virtual port; `devicePortList` holds only that device's ports. */
@@ -72,4 +139,8 @@ export function canAddVirtualPort(main: DeviceAttrs, slave: SlaveDevice | null, 
         return slave.online && (slave.attrs?.virtual_ports || 0) > used
     }
     return (main.virtual_ports || 0) > used
+}
+
+export function portCountText(count: number): string {
+    return count === 1 ? strings.ports.portCount.one : formatText(strings.ports.portCount.many, {count})
 }

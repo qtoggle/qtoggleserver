@@ -3,7 +3,8 @@ import {describe, expect, it} from 'vitest'
 import type {DeviceAttrs, Port, SlaveDevice} from '@/api/types'
 
 import {
-    canAddVirtualPort, devicePorts, localId, portEntry, portPath, portSlave, portStatus, sortEntries
+    canAddVirtualPort, devicePorts, formatPortValue, localId, portCountText, portCounts, portEntry, portPath, portSlave,
+    portStatus, sortEntries
 } from './ports'
 
 function port(id: string, extra: Partial<Port> = {}): Port {
@@ -70,6 +71,68 @@ describe('sortEntries', () => {
     it('sorts naturally by label', () => {
         const entries = ['p10', 'p2', 'P1'].map(id => portEntry(port(id), null))
         expect(sortEntries(entries).map(e => e.label)).toEqual(['P1', 'p2', 'p10'])
+    })
+})
+
+describe('sortEntries by a column', () => {
+    const entries = [
+        portEntry(port('a', {type: 'number', value: 5}), null),
+        portEntry(port('b', {value: null}), null),
+        portEntry(port('c', {type: 'number', value: -2}), null),
+        portEntry(port('d', {value: true, enabled: false}), null)
+    ]
+    const ids = (key: Parameters<typeof sortEntries>[1], desc = false): string[] =>
+        sortEntries(entries, key, desc).map(e => e.label)
+
+    it('sorts by value and keeps the ones without a value last', () => {
+        expect(ids('value')).toEqual(['c', 'd', 'a', 'b'])
+        expect(ids('value', true)).toEqual(['a', 'd', 'c', 'b'])
+    })
+
+    it('sorts by type, then label', () => {
+        expect(ids('type')).toEqual(['b', 'd', 'a', 'c'])
+        expect(ids('type', true)).toEqual(['a', 'c', 'b', 'd'])
+    })
+
+    it('sorts by status, then label', () => {
+        expect(ids('status')).toEqual(['a', 'b', 'c', 'd'])
+        expect(ids('status', true)).toEqual(['d', 'a', 'b', 'c'])
+    })
+
+    it('reverses the label order', () => {
+        expect(ids('label', true)).toEqual(['d', 'c', 'b', 'a'])
+    })
+})
+
+describe('formatPortValue', () => {
+    it('shows booleans as On and Off', () => {
+        expect(formatPortValue({type: 'boolean', value: true})).toBe('On')
+        expect(formatPortValue({type: 'boolean', value: false})).toBe('Off')
+    })
+
+    it('shows numbers with their unit, rounded', () => {
+        expect(formatPortValue({type: 'number', value: 21.5, unit: '°C'})).toBe('21.5 °C')
+        expect(formatPortValue({type: 'number', value: 0.1 + 0.2})).toBe('0.3')
+    })
+
+    it('shows the name of a choice', () => {
+        expect(formatPortValue({type: 'number', value: 1, choices: [{value: 1, display_name: 'Eco'}]})).toBe('Eco')
+    })
+
+    it('shows a dash without a value', () => {
+        expect(formatPortValue({type: 'number', value: null})).toBe('—')
+    })
+})
+
+describe('port counts', () => {
+    it('counts ports per device, with unknown slaves on the main device', () => {
+        expect(portCounts(PORTS, SLAVES, 'hub')).toEqual({hub: 3, s1: 2})
+    })
+
+    it('words the count', () => {
+        expect(portCountText(1)).toBe('1 port')
+        expect(portCountText(0)).toBe('0 ports')
+        expect(portCountText(12)).toBe('12 ports')
     })
 })
 

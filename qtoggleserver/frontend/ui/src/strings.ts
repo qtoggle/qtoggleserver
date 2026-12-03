@@ -46,6 +46,9 @@ export const strings = {
         },
         writable: 'Writable',
         virtual: 'Virtual',
+        columns: {status: 'Status', name: 'Name', value: 'Value', type: 'Type', flags: 'Flags'},
+        sortBy: 'Sort by %(column)s',
+        portCount: {one: '1 port', many: '%(count)s ports'},
         filtersButton: 'Filters',
         resetFilters: 'Reset filters',
         filters: {
@@ -397,6 +400,17 @@ export const strings = {
     },
     dashboard: {
         search: 'Search...',
+        meta: {
+            widgets: {zero: 'No widgets', one: '1 widget', many: '%(count)s widgets'},
+            panels: {one: '1 panel', many: '%(count)s panels'},
+            groups: {one: '1 group', many: '%(count)s groups'},
+            emptyGroup: 'Empty group'
+        },
+        widgetStatus: {
+            progress: 'Working...',
+            error: 'The last change failed.',
+            invalid: 'Not available now. Its port may be missing, disabled or offline.'
+        },
         empty: 'No panels yet.',
         noMatches: 'Nothing matches.',
         setDefault: 'Set as default',
@@ -809,6 +823,8 @@ export const strings = {
         none: 'No peripherals yet.',
         noMatches: 'No peripherals match.',
         columns: {peripheral: 'Peripheral', driver: 'Driver'},
+        static: 'Static',
+        staticTip: 'Defined in the server configuration',
         statuses: {
             online: 'Online',
             offline: 'Offline',
