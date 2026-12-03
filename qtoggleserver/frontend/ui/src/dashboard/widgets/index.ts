@@ -39,36 +39,36 @@ const chart = {category: 'charts', newSize: {width: 3, height: 2}} as const
 // Only the line and bar charts read the history.
 const historyChart = {...chart, available: () => config.history_enabled} as const
 
-register({type: 'BarChart', component: BarChart, icon: 'i-lucide-chart-column', ...historyChart, form: HistoryChartForm,
+register({type: 'BarChart', component: BarChart, icon: 'i-bi-bar-chart', ...historyChart, form: HistoryChartForm,
     formProps: {kind: 'bar'}, fromPort: historyChartFromPort})
-register({type: 'LineChart', component: LineChart, icon: 'i-lucide-chart-line', ...historyChart, form: HistoryChartForm,
+register({type: 'LineChart', component: LineChart, icon: 'i-bi-graph-up', ...historyChart, form: HistoryChartForm,
     formProps: {kind: 'line'}, fromPort: historyChartFromPort})
-register({type: 'PieChart', component: PieChart, icon: 'i-lucide-chart-pie', ...chart, form: PieChartForm})
+register({type: 'PieChart', component: PieChart, icon: 'i-bi-pie-chart', ...chart, form: PieChartForm})
 
-register({type: 'OnOffIndicator', component: OnOffIndicator, category: 'displays', icon: 'i-lucide-lightbulb',
+register({type: 'OnOffIndicator', component: OnOffIndicator, category: 'displays', icon: 'i-bi-lightbulb',
     form: OnOffForm})
-register({type: 'ProgressBar', component: ProgressBar, category: 'displays', icon: 'i-lucide-gauge',
+register({type: 'ProgressBar', component: ProgressBar, category: 'displays', icon: 'i-bi-speedometer2',
     newSize: {width: 2, height: 1}, form: AnalogForm, formProps: {readonly: true}, fromPort: analogFromPort})
-register({type: 'TextIndicator', component: TextIndicator, category: 'displays', icon: 'i-lucide-type',
+register({type: 'TextIndicator', component: TextIndicator, category: 'displays', icon: 'i-bi-fonts',
     form: TextIndicatorForm, fromPort: textIndicatorFromPort})
 
-register({type: 'MJPEGVideo', component: MJPEGVideo, category: 'media', icon: 'i-lucide-video',
+register({type: 'MJPEGVideo', component: MJPEGVideo, category: 'media', icon: 'i-bi-camera-video',
     newSize: {width: 2, height: 2}, form: MJPEGVideoForm})
 
-register({type: 'IncDecButtons', component: IncDecButtons, category: 'pushButtons', icon: 'i-lucide-diff',
+register({type: 'IncDecButtons', component: IncDecButtons, category: 'pushButtons', icon: 'i-bi-plus-slash-minus',
     requestTimeout: true, form: IncDecForm, fromPort: incDecFromPort})
-register({type: 'PushButton', component: PushButton, category: 'pushButtons', icon: 'i-lucide-pointer',
+register({type: 'PushButton', component: PushButton, category: 'pushButtons', icon: 'i-bi-hand-index',
     requestTimeout: true, form: PushButtonForm})
-register({type: 'RadioButtons', component: RadioButtons, category: 'pushButtons', icon: 'i-lucide-circle-dot',
+register({type: 'RadioButtons', component: RadioButtons, category: 'pushButtons', icon: 'i-bi-record-circle',
     requestTimeout: true, size: widget => radioSize(widget.config),
     form: RadioButtonsForm})
 register({type: 'SequencePushButton', component: SequencePushButton, category: 'pushButtons',
-    icon: 'i-lucide-list-ordered', form: SequenceForm})
+    icon: 'i-bi-list-ol', form: SequenceForm})
 
 register({type: 'MultiValueSlider', component: MultiValueSlider, category: 'slidersKnobs',
-    icon: 'i-lucide-sliders-vertical', requestTimeout: true, form: AnalogForm, formProps: {ticksOnly: true},
+    icon: 'i-bi-sliders2-vertical', requestTimeout: true, form: AnalogForm, formProps: {ticksOnly: true},
     fromPort: analogFromPort})
-register({type: 'OnOffButton', component: OnOffButton, category: 'slidersKnobs', icon: 'i-lucide-toggle-right',
+register({type: 'OnOffButton', component: OnOffButton, category: 'slidersKnobs', icon: 'i-bi-toggle-on',
     requestTimeout: true, form: OnOffForm, formProps: {portFilter: (port: Port) => port.writable}})
-register({type: 'Slider', component: SliderWidget, category: 'slidersKnobs', icon: 'i-lucide-sliders-horizontal',
+register({type: 'Slider', component: SliderWidget, category: 'slidersKnobs', icon: 'i-bi-sliders',
     newSize: {width: 2, height: 1}, requestTimeout: true, form: AnalogForm, fromPort: analogFromPort})

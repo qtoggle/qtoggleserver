@@ -241,7 +241,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
             :description="errorMessage"
             color="error"
             variant="subtle"
-            icon="i-lucide-triangle-alert"
+            icon="i-bi-exclamation-triangle"
             class="mb-6"
             data-testid="device-error"
         />
@@ -266,7 +266,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
             <div>
                 <UButton
                     :label="f.remove"
-                    icon="i-lucide-trash-2"
+                    icon="i-bi-trash"
                     color="error"
                     variant="subtle"
                     data-testid="device-remove"

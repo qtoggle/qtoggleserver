@@ -92,14 +92,14 @@ onUnmounted(() => stopWaiting?.())
         <div class="flex items-center gap-2">
             <UInput
                 v-model="search"
-                icon="i-lucide-search"
+                icon="i-bi-search"
                 :placeholder="strings.ports.searchPorts"
                 class="min-w-0 flex-1"
                 data-testid="port-search"
             />
             <UPopover>
                 <UButton
-                    icon="i-lucide-list-filter"
+                    icon="i-bi-funnel"
                     :label="strings.ports.filtersButton"
                     :color="activeFilters ? 'primary' : 'neutral'"
                     variant="subtle"
@@ -136,7 +136,7 @@ onUnmounted(() => stopWaiting?.())
             </UPopover>
             <UModal v-if="canAdd" v-model:open="addOpen" :title="strings.ports.add.title">
                 <UButton
-                    icon="i-lucide-plus"
+                    icon="i-bi-plus"
                     :label="strings.ports.add.button"
                     data-testid="add-port"
                 />

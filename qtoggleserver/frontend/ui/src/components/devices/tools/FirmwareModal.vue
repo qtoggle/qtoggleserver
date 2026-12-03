@@ -179,7 +179,7 @@ onUnmounted(stopPolling)
                     :description="errorMessage"
                     color="error"
                     variant="subtle"
-                    icon="i-lucide-triangle-alert"
+                    icon="i-bi-exclamation-triangle"
                     data-testid="firmware-error"
                 />
                 <dl class="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
@@ -195,21 +195,25 @@ onUnmounted(stopPolling)
                     <dd class="flex items-center gap-2" data-testid="firmware-status" :data-status="status">
                         <UIcon
                             v-if="status === null || isInProgress(status)"
-                            name="i-lucide-loader-circle"
+                            name="i-bi-arrow-repeat"
                             class="size-4 animate-spin text-primary"
                         />
                         <UIcon
                             v-else-if="status === 'uptodate'"
-                            name="i-lucide-circle-check"
+                            name="i-bi-check-circle"
                             class="size-4 text-success"
                         />
                         <UIcon
                             v-else-if="status === 'updatable'"
-                            name="i-lucide-circle-arrow-up"
+                            name="i-bi-arrow-up-circle"
                             class="size-4 text-info"
                         />
-                        <UIcon v-else-if="status === 'error'" name="i-lucide-circle-alert" class="size-4 text-error" />
-                        <UIcon v-else name="i-lucide-circle-help" class="size-4 text-muted" />
+                        <UIcon
+                            v-else-if="status === 'error'"
+                            name="i-bi-exclamation-circle"
+                            class="size-4 text-error"
+                        />
+                        <UIcon v-else name="i-bi-question-circle" class="size-4 text-muted" />
                         <span>{{ statusText }}{{ status !== null && isInProgress(status) ? '...' : '' }}</span>
                     </dd>
                     <dt class="text-muted">

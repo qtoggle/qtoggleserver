@@ -79,7 +79,7 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
                     :description="connection.error?.pretty"
                     color="warning"
                     variant="subtle"
-                    icon="i-lucide-wifi-off"
+                    icon="i-bi-wifi-off"
                     class="rounded-none"
                     data-testid="reconnect-banner"
                 />
@@ -94,7 +94,7 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
                     class="flex items-center justify-center gap-2 py-16 text-muted"
                     data-testid="loading"
                 >
-                    <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+                    <UIcon name="i-bi-arrow-repeat" class="animate-spin" />
                     {{ strings.loadingData }}
                 </div>
                 <RouterView v-else />

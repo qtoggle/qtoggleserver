@@ -95,7 +95,7 @@ async function submit(): Promise<void> {
                 :label="t.discover"
                 color="neutral"
                 variant="outline"
-                icon="i-lucide-radar"
+                icon="i-bi-broadcast"
                 data-testid="add-device-discover"
                 @click="emit('discover')"
             />

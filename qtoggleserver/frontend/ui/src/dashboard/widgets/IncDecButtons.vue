@@ -61,7 +61,7 @@ function press(direction: 1 | -1): void {
                     data-testid="dec-button"
                     @click="press(-1)"
                 >
-                    <UIcon name="i-lucide-minus" class="size-[35cqmin] text-white" />
+                    <UIcon name="i-bi-dash" class="size-[35cqmin] text-white" />
                 </button>
                 <button
                     type="button"
@@ -73,7 +73,7 @@ function press(direction: 1 | -1): void {
                     data-testid="inc-button"
                     @click="press(1)"
                 >
-                    <UIcon name="i-lucide-plus" class="size-[35cqmin] text-white" />
+                    <UIcon name="i-bi-plus" class="size-[35cqmin] text-white" />
                 </button>
             </div>
         </div>

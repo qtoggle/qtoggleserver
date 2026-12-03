@@ -134,7 +134,7 @@ async function restore(): Promise<void> {
                     :description="strings.devices.tools.backupDialog.loadFailed"
                     color="error"
                     variant="subtle"
-                    icon="i-lucide-triangle-alert"
+                    icon="i-bi-exclamation-triangle"
                 />
                 <DeviceProgress v-if="progress" :text="progress" @stop="stopWaiting" />
                 <UFormField :label="d.file" :error="fileError ? d.invalidFile : undefined">

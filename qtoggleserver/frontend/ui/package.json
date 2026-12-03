@@ -12,6 +12,7 @@
         "e2e": "vite build && playwright test"
     },
     "dependencies": {
+        "@fontsource/roboto": "^5.3.0",
         "@noble/hashes": "^2.4.0",
         "@nuxt/ui": "^4.13.0",
         "@vueuse/core": "^14.4.0",
@@ -22,7 +23,7 @@
         "vue-router": "^5.5.1"
     },
     "devDependencies": {
-        "@iconify-json/lucide": "^1.2.156",
+        "@iconify-json/bi": "^1.2.7",
         "@playwright/test": "1.65.1",
         "@stylistic/eslint-plugin": "^5.10.0",
         "@types/node": "^26.6.6",

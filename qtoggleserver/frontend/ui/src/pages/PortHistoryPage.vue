@@ -57,7 +57,7 @@ const portPath = computed(() => `${listPath.value}/${encodeURIComponent(param('p
 usePageTitle(() => title.value && formatText(t.pageTitle, {port: title.value}))
 
 const breadcrumbs = computed(() => [
-    {label: strings.sections.ports, icon: 'i-lucide-plug', to: '/ports'},
+    {label: strings.sections.ports, icon: 'i-bi-plug', to: '/ports'},
     ...(config.slaves_enabled && deviceLabel.value ? [{label: deviceLabel.value, to: listPath.value}] : []),
     ...(title.value ? [{label: title.value, to: portPath.value}] : []),
     {label: t.title}
@@ -338,7 +338,7 @@ function onPointerUp(event: PointerEvent): void {
                 <div class="flex flex-wrap items-center gap-2" data-testid="history-toolbar">
                     <UFieldGroup>
                         <UButton
-                            icon="i-lucide-chevron-left"
+                            icon="i-bi-chevron-left"
                             color="neutral"
                             variant="subtle"
                             :aria-label="t.previous"
@@ -346,7 +346,7 @@ function onPointerUp(event: PointerEvent): void {
                             @click="goPrevious"
                         />
                         <UButton
-                            icon="i-lucide-chevron-right"
+                            icon="i-bi-chevron-right"
                             color="neutral"
                             variant="subtle"
                             :aria-label="t.next"
@@ -377,7 +377,7 @@ function onPointerUp(event: PointerEvent): void {
                     />
                     <UButton
                         :label="t.now"
-                        icon="i-lucide-history"
+                        icon="i-bi-clock-history"
                         color="neutral"
                         variant="subtle"
                         :disabled="live"
@@ -386,7 +386,7 @@ function onPointerUp(event: PointerEvent): void {
                     />
                     <UButton
                         :label="t.resetZoom"
-                        icon="i-lucide-zoom-out"
+                        icon="i-bi-zoom-out"
                         color="neutral"
                         variant="subtle"
                         :disabled="isInitial"
@@ -397,7 +397,7 @@ function onPointerUp(event: PointerEvent): void {
                         <UPopover @update:open="$event && syncLimits()">
                             <UButton
                                 :label="t.options"
-                                icon="i-lucide-sliders-horizontal"
+                                icon="i-bi-sliders"
                                 color="neutral"
                                 variant="subtle"
                                 data-testid="history-options"
@@ -478,7 +478,7 @@ function onPointerUp(event: PointerEvent): void {
                         :title="t.loading"
                         data-testid="history-loading"
                     >
-                        <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin" />
+                        <UIcon name="i-bi-arrow-repeat" class="size-5 animate-spin" />
                     </div>
                     <div
                         v-if="loadError"

@@ -171,7 +171,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
                         <UButton
                             :to="devicePath"
                             :label="deviceLabel"
-                            icon="i-lucide-cpu"
+                            icon="i-bi-cpu"
                             variant="link"
                             class="px-0"
                             data-testid="port-device"
@@ -188,7 +188,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
                     <UButton
                         :to="`${portPath}/history`"
                         :label="strings.ports.form.history"
-                        icon="i-lucide-chart-line"
+                        icon="i-bi-graph-up"
                         color="neutral"
                         variant="subtle"
                         data-testid="port-history"
@@ -205,7 +205,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
             <div>
                 <UButton
                     :label="strings.ports.form.remove"
-                    icon="i-lucide-trash-2"
+                    icon="i-bi-trash"
                     color="error"
                     variant="subtle"
                     data-testid="port-remove"

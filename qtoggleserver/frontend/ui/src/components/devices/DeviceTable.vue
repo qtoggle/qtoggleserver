@@ -59,7 +59,7 @@ function discover(): void {
         <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
             <UInput
                 v-model="search"
-                icon="i-lucide-search"
+                icon="i-bi-search"
                 :placeholder="t.search"
                 class="min-w-48 flex-1"
                 data-testid="device-search"
@@ -72,7 +72,7 @@ function discover(): void {
                 data-testid="show-disabled"
             />
             <UModal v-model:open="addOpen" :title="t.addForm.title">
-                <UButton icon="i-lucide-plus" :label="t.add" data-testid="add-device" />
+                <UButton icon="i-bi-plus" :label="t.add" data-testid="add-device" />
                 <template #body>
                     <AddDeviceForm @added="added" @cancel="addOpen = false" @discover="discover" />
                 </template>

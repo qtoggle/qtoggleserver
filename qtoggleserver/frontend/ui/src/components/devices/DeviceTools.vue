@@ -134,7 +134,7 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
             :description="errorMessage"
             color="error"
             variant="subtle"
-            icon="i-lucide-triangle-alert"
+            icon="i-bi-exclamation-triangle"
             data-testid="tools-error"
         />
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="tools-buttons">
@@ -142,7 +142,7 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
                 v-if="portsPath"
                 :to="portsPath"
                 :label="t.ports"
-                icon="i-lucide-plug"
+                icon="i-bi-plug"
                 color="neutral"
                 variant="subtle"
                 block
@@ -150,7 +150,7 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
             />
             <UButton
                 :label="t.reboot"
-                icon="i-lucide-rotate-cw"
+                icon="i-bi-arrow-clockwise"
                 color="neutral"
                 variant="subtle"
                 block
@@ -161,7 +161,7 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
             <UButton
                 v-if="supportsFirmware(target.flags)"
                 :label="t.firmware"
-                icon="i-lucide-cpu"
+                icon="i-bi-cpu"
                 color="neutral"
                 variant="subtle"
                 block
@@ -171,7 +171,7 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
             />
             <UButton
                 :label="t.backup"
-                icon="i-lucide-download"
+                icon="i-bi-download"
                 color="neutral"
                 variant="subtle"
                 block
@@ -181,7 +181,7 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
             />
             <UButton
                 :label="t.restore"
-                icon="i-lucide-upload"
+                icon="i-bi-upload"
                 color="neutral"
                 variant="subtle"
                 block
@@ -191,7 +191,7 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
             />
             <UButton
                 :label="t.factoryReset"
-                icon="i-lucide-triangle-alert"
+                icon="i-bi-exclamation-triangle"
                 color="error"
                 variant="subtle"
                 block
