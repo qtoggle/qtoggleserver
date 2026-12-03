@@ -11,15 +11,6 @@ jobs:
         uses: qtoggle/actions-common/actions/lint-python@v1
         with:
           source-dir: qtoggleserver
-  lint-js:
-    name: Lint JavaScript
-    runs-on: ubuntu-latest
-    steps:
-      - name: Lint JavaScript code
-        uses: qtoggle/actions-common/actions/lint-js@v1
-        with:
-          work-dir: qtoggleserver/frontend
-          source-dir: js
   check-ui:
     name: Check UI
     runs-on: ubuntu-latest
@@ -76,10 +67,6 @@ jobs:
     steps:
       - name: Source code checkout
         uses: actions/checkout@v4
-      - name: Replace source version
-        uses: qtoggle/actions-common/actions/replace-source-version@v1
-        with:
-          files: qtoggleserver/frontend/package.json
       - name: Install Postgres
         run: sudo apt-get -y update && sudo apt-get -y install postgresql
       - name: Setup Python
@@ -97,15 +84,12 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/version-')
     needs:
       - lint-python
-      - lint-js
       - check-ui
       - test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
-      - name: Install host packages
-        run: sudo apt-get -y update && sudo apt-get -y install librsvg2-bin
       - name: Setup NodeJS
         uses: actions/setup-node@v4
         with:
@@ -114,12 +98,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.14'
-      - name: Replace source version
-        uses: qtoggle/actions-common/actions/replace-source-version@v1
-        with:
-          files: qtoggleserver/frontend/package.json
-      - name: Build frontend
-        run: cd qtoggleserver/frontend && npm install && npx webpack --mode=production
       - name: Build UI
         run: cd qtoggleserver/frontend/ui && npm ci && npm run build
       - name: Install UV
@@ -178,10 +156,6 @@ jobs:
     steps:
       - name: Source code checkout
         uses: actions/checkout@v4
-      - name: Replace source version
-        uses: qtoggle/actions-common/actions/replace-source-version@v1
-        with:
-          files: qtoggleserver/frontend/package.json
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
       - name: Set up Docker Buildx

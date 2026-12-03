@@ -12,27 +12,25 @@ FROM --platform=${BUILDPLATFORM:-linux/amd64} python:3.14-slim-bookworm AS front
 
 # Install OS deps
 RUN apt-get update && \
-    apt-get install --no-install-recommends -y curl gnupg librsvg2-bin && \
+    apt-get install --no-install-recommends -y curl gnupg && \
     curl -sL https://deb.nodesource.com/setup_26.x | bash - && \
     apt-get install --no-install-recommends -y nodejs
 
 WORKDIR /tmp/build
-COPY qtoggleserver/frontend ./frontend
+COPY qtoggleserver/frontend/ui ./frontend/ui
 
-# Build frontend
-RUN cd frontend && \
-    npm install && npx webpack --mode=production && \
-    cd ui && npm ci && npm run build
+# Build UI
+RUN cd frontend/ui && npm ci && npm run build
 
 
 # Python builder image
 
 FROM python:3.14-slim-bookworm AS python-builder
 
-# Copy source with frontend that has just been built in the previous stage
+# Copy source with the UI that has just been built in the previous stage
 WORKDIR /tmp/build
 COPY . .
-COPY --from=frontend-builder /tmp/build/frontend ./qtoggleserver/frontend
+COPY --from=frontend-builder /tmp/build/frontend/ui/dist ./qtoggleserver/frontend/ui/dist
 
 RUN \
     # Install build-time OS deps
