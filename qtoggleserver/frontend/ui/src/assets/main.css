@@ -35,9 +35,36 @@
     --ui-text-highlighted: var(--ui-color-neutral-50);
     --ui-bg-inverted: var(--ui-color-neutral-50);
     --ui-border-inverted: var(--ui-color-neutral-50);
-    --ui-bg: var(--ui-color-neutral-900);
-    --ui-bg-muted: var(--ui-color-neutral-800);
     --ui-text-inverted: var(--ui-color-neutral-900);
+
+    /* Page canvas, then chrome, cards and accented surfaces, each a step lighter. Taken from the design. */
+    --ui-bg: #0b0d11;
+    --ui-bg-muted: #14181d;
+    --ui-bg-elevated: #1a1d25;
+    --ui-bg-accented: #282c31;
+    --ui-border: #1f232a;
+    --ui-border-muted: #1a1d22;
+    --ui-border-accented: #2a2e35;
+    --ui-text-muted: #83868c;
+    --ui-text-dimmed: #686d76;
+    --app-chrome: #14181d;
+    --app-input: #0f1014;
+}
+
+/* A new page fades in and lifts a little. There is no leave animation, so navigation never waits. */
+.page-enter-active {
+    transition: opacity 180ms ease-out, transform 180ms ease-out;
+}
+
+.page-enter-from {
+    opacity: 0;
+    transform: translateY(8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page-enter-active {
+        transition: none;
+    }
 }
 
 /* "Disable effects": no transitions and no blur, as in the old UI. Spinners keep turning. */

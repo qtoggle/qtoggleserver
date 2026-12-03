@@ -270,7 +270,8 @@ onUnmounted(() => stopWaiting?.())
                 :key="item.id"
                 :to="portPath(item)"
                 class="flex items-center gap-3 rounded-lg bg-elevated/50 px-3 py-3 ring-1 ring-default transition
-                    hover:bg-elevated hover:ring-accented focus-visible:ring-2 focus-visible:ring-primary"
+                    hover:bg-elevated hover:ring-accented dark:bg-elevated dark:hover:bg-accented
+                    focus-visible:ring-2 focus-visible:ring-primary"
                 :data-port="item.id"
             >
                 <StatusDot :status="item.status" />
