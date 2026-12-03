@@ -144,8 +144,37 @@ const trackStyle = computed(() => ({
     height: vertical.value ? '100%' : `${trackThickness.value}px`,
     margin: vertical.value ? '0 auto' : undefined,
     border: `${bezel.value}px solid var(--ui-bg-elevated)`,
-    background: 'var(--ui-bg-elevated)'
+    background: props.ticksOnly ? 'var(--ui-bg-elevated)' : trackBackground.value
 }))
+
+/** As in the old UI, the whole track is colored; the cover hides the part past the handle, leaving a thin outline. */
+const trackBackground = computed(() => {
+    if (!shown.value || (w.disabled.value && !props.readonly)) {
+        return DISABLED_COLOR
+    }
+    const end = resolveColor(config.value.maxColor)
+    return gradient.value
+        ? `linear-gradient(to ${vertical.value ? 'top' : 'right'}, ${resolveColor(config.value.minColor)}, ${end})`
+        : end
+})
+
+/** Hides the track's color past the handle, leaving a thin outline. A slider's cover wraps the handle. */
+const coverStyle = computed(() => {
+    const start = position.value + (props.readonly ? 0 : bezel.value)
+    const edge = `${bezel.value}px`
+    const full = props.readonly && (shown.value?.factor ?? 0) >= 1
+    const style = vertical.value
+        ? {left: edge, right: edge, top: edge, bottom: `${start}px`}
+        : {top: edge, bottom: edge, left: `${start}px`, right: edge}
+    return full ? {...style, display: 'none'} : style
+})
+
+const coverRound = computed(() => {
+    if (!props.readonly) {
+        return 'rounded-full'
+    }
+    return vertical.value ? 'rounded-t-full' : 'rounded-r-full'
+})
 
 const ticksStyle = computed(() => {
     const room = `${fullThickness.value * ticksFactor.value}px`
@@ -161,30 +190,16 @@ function tickStyle(tick: Tick): Record<string, string | undefined> {
         : undefined
     const fontSize = `${TEXT_FACTOR * thickness.value}px`
     return vertical.value
-        ? {fontSize, color, bottom: `${tick.factor * 100}%`, left: '0.2em', transform: 'translateY(50%)'}
+        ? {fontSize, color, bottom: `${tick.factor * 100}%`, right: '0.2em', transform: 'translateY(50%)'}
         : {fontSize, color, left: `${tick.factor * 100}%`, top: '0.2em', transform: 'translateX(-50%)'}
 }
-
-const fillStyle = computed(() => {
-    // At the end, fill all of it, avoiding rounding gaps, as before.
-    // A slider's fill runs on to the middle of its handle.
-    const end = position.value + (props.readonly ? 0 : trackThickness.value / 2)
-    const size = shown.value && shown.value.factor >= 1 ? '100%' : `${end}px`
-    // As in the old UI, the fill runs from the minimum's color to the value's.
-    const to = vertical.value ? 'top' : 'right'
-    const start = w.disabled.value && !props.readonly ? DISABLED_COLOR : resolveColor(config.value.minColor)
-    const background = gradient.value
-        ? `linear-gradient(to ${to}, ${start}, ${valueColor.value})`
-        : valueColor.value
-    return vertical.value ? {width: '100%', height: size, background} : {height: '100%', width: size, background}
-})
 
 const handleStyle = computed(() => ({
     width: `${handleSize.value}px`,
     height: `${handleSize.value}px`,
     margin: `${bezel.value}px`,
     background: shown.value?.progress ? 'transparent' : valueColor.value,
-    border: `${2 * bezel.value}px solid ${shown.value?.progress ? valueColor.value : 'var(--ui-bg)'}`,
+    border: `${bezel.value}px solid ${shown.value?.progress ? valueColor.value : 'var(--ui-bg-elevated)'}`,
     ...(vertical.value ? {bottom: `${position.value}px`, left: 0} : {left: `${position.value}px`, top: 0})
 }))
 
@@ -264,7 +279,7 @@ async function onPointerUp(): Promise<void> {
         <div
             ref="content"
             class="relative flex size-full"
-            :class="vertical ? 'flex-row-reverse' : 'flex-col-reverse'"
+            :class="vertical ? 'flex-row' : 'flex-col'"
         >
             <div
                 v-if="config.displayTicks"
@@ -293,10 +308,10 @@ async function onPointerUp(): Promise<void> {
                 >
                     <div
                         v-if="!ticksOnly"
-                        class="absolute bottom-0 left-0"
-                        :class="drag ? '' : MOVE_TRANSITION"
-                        :style="fillStyle"
-                        data-testid="analog-fill"
+                        class="absolute bg-elevated"
+                        :class="[drag ? '' : MOVE_TRANSITION, coverRound]"
+                        :style="coverStyle"
+                        data-testid="analog-cover"
                     />
                     <div
                         v-if="!readonly"
