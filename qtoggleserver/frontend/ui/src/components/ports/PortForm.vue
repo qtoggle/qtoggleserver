@@ -190,7 +190,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
                         :label="strings.ports.form.history"
                         icon="i-bi-graph-up"
                         color="neutral"
-                        variant="subtle"
+                        variant="outline"
                         data-testid="port-history"
                     />
                 </UFormField>
@@ -207,7 +207,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
                     :label="strings.ports.form.remove"
                     icon="i-bi-trash"
                     color="error"
-                    variant="subtle"
+                    variant="soft"
                     data-testid="port-remove"
                     @click="confirmRemove"
                 />

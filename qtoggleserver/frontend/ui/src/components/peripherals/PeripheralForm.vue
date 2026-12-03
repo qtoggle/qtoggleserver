@@ -161,7 +161,7 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
                     :label="t.remove"
                     icon="i-bi-trash"
                     color="error"
-                    variant="subtle"
+                    variant="soft"
                     data-testid="peripheral-remove"
                     @click="confirmRemove"
                 />

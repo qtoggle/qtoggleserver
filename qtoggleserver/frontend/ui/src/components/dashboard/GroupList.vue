@@ -67,7 +67,7 @@ function setDefault(ids: string[]): void {
                             ? 'bg-warning/15 text-warning' : 'bg-primary/10 text-primary'"
                         :data-kind="item.node.type"
                     >
-                        <UIcon :name="item.node.type === 'group' ? 'i-bi-folder-fill' : 'i-bi-grid'" class="size-5" />
+                        <UIcon :name="item.node.type === 'group' ? 'i-bi-folder-fill' : 'i-bi-grid'" class="size-4" />
                     </span>
                     <span class="min-w-0 truncate font-normal">{{ item.node.name }}</span>
                 </span>
@@ -78,7 +78,7 @@ function setDefault(ids: string[]): void {
                     >
                         <UButton
                             :color="item.isDefault ? 'primary' : 'neutral'"
-                            variant="ghost"
+                            variant="soft"
                             size="sm"
                             :aria-label="item.isDefault ? strings.dashboard.isDefault : strings.dashboard.setDefault"
                             :aria-pressed="item.isDefault"

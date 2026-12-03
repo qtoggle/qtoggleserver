@@ -23,10 +23,42 @@
     --shadow-float-left: var(--app-shadow-float-left);
 }
 
+/* Cards and rows that can be clicked. Rest, hover and press use the theme's surface shades. A row can set
+   `--card-rest` to start transparent. */
+@utility card-interactive {
+    background-color: var(--card-rest, var(--ui-bg-elevated));
+    transition: background-color 150ms ease;
+
+    &:hover {
+        background-color: var(--ui-bg-accented);
+    }
+
+    &:active:not(:has(button:active)) {
+        background-color: color-mix(in oklab, var(--ui-bg-accented), var(--ui-text) 6%);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        transition: none;
+    }
+}
+
+/* Bootstrap Icons sit on a 16px grid. Sizes that are not a multiple of it blur the strokes, so they snap to 16px.
+   The extra class gives this rule priority over the plain size utility. */
+@layer utilities {
+    .iconify.size-3,
+    .iconify.size-3\.5,
+    .iconify.size-4\.5,
+    .iconify.size-5 {
+        width: 1rem;
+        height: 1rem;
+    }
+}
+
 @layer base {
     body {
         font-weight: 300;
-        line-height: 1.6;
+        /* 1.5 gives whole-pixel lines at the common sizes (12, 14, 16, 18px), so centered icons stay sharp. */
+        line-height: 1.5;
     }
 }
 

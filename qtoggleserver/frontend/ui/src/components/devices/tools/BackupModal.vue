@@ -92,7 +92,7 @@ async function create(): Promise<void> {
                 <UButton
                     :label="t.close"
                     color="neutral"
-                    variant="ghost"
+                    variant="outline"
                     data-testid="backup-close"
                     @click="open = false"
                 />

@@ -17,7 +17,7 @@ const COLORS: Record<ChipColor, string> = {
     <UTooltip :text="tooltip">
         <span
             class="inline-flex shrink-0 items-center justify-center"
-            :class="[COLORS[color], 'size-5 rounded text-sm']"
+            :class="[COLORS[color], 'size-5 rounded text-base']"
             role="img"
             :title="tooltip"
             :aria-label="tooltip"

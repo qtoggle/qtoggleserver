@@ -95,7 +95,7 @@ provide(PORT_PICKED, (port) => {
                     icon="i-bi-trash"
                     :label="strings.dashboard.remove"
                     color="error"
-                    variant="outline"
+                    variant="soft"
                     data-testid="widget-config-remove"
                     @click="emit('remove')"
                 />
