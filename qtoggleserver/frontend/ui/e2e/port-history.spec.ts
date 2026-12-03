@@ -1,7 +1,7 @@
 import type {APIRequestContext, Page} from '@playwright/test'
-import {expect, test} from '@playwright/test'
 
-import {api, login} from './setup'
+import {expect, test} from './fixtures'
+import {api} from './setup'
 
 // The test server's JSON persist driver keeps no history, so the page says so. The chart itself is tested with the
 // server config patched to enable history and the history API faked.
@@ -56,12 +56,11 @@ async function openHistory(page: Page, request: APIRequestContext, id: string): 
     await expect(page.getByTestId('port-title')).toHaveText(id)
 }
 
-test.beforeEach(async ({page, request}) => {
+test.beforeEach(async ({request}) => {
     await api(request, 'POST', '/ports', {id: NUM, type: 'number', min: 0, max: 100, integer: true})
     await api(request, 'PATCH', `/ports/${NUM}`, {unit: 'V'})
     await api(request, 'POST', '/ports', {id: BOOL, type: 'boolean'})
     await resetPortsPrefs(request)
-    await login(page)
 })
 
 test.afterEach(async ({request}) => {

@@ -1,7 +1,7 @@
 import type {APIRequestContext, Page, Route} from '@playwright/test'
-import {expect, test} from '@playwright/test'
 
-import {login, setAdminPassword} from './setup'
+import {expect, test} from './fixtures'
+import {setAdminPassword} from './setup'
 
 // Routes cannot see requests that a service worker handles.
 test.use({serviceWorkers: 'block'})
@@ -30,7 +30,6 @@ test.beforeEach(async ({page, request}) => {
     const current = await device(request)
     original = {name: current.name as string, display_name: current.display_name as string}
     passwordSet = false
-    await login(page)
 })
 
 test.afterEach(async ({page, request}) => {

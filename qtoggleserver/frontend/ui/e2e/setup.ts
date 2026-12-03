@@ -3,6 +3,8 @@ import {createHmac, createHash} from 'node:crypto'
 import type {APIRequestContext, Page} from '@playwright/test'
 import {expect} from '@playwright/test'
 
+import type {Slave} from './fixtures'
+
 // The test server has no admin password, so the API needs no signed requests.
 export async function api(request: APIRequestContext, method: string, path: string, data?: unknown): Promise<void> {
     const response = await request.fetch(`/api${path}`, {method, data})
@@ -43,28 +45,27 @@ export async function login(page: Page, username = 'admin', password = ''): Prom
     await expect(page.getByRole('heading', {name: 'Login'})).toBeHidden()
 }
 
-export const SLAVE_API = 'http://127.0.0.1:8897/api'
 export const SLAVE_NAME = 'e2e_slave'
 export const SLAVE_PORT = 'sv1'
 
 const JSON_HEADERS = {'Content-Type': 'application/json'}
 
 /** Give the second test server a known name and a virtual port, so it can be added as a device. */
-export async function prepareSlave(request: APIRequestContext): Promise<void> {
-    const response = await request.fetch(`${SLAVE_API}/device`, {
+export async function prepareSlave(request: APIRequestContext, slave: Slave): Promise<void> {
+    const response = await request.fetch(`${slave.api}/device`, {
         method: 'PATCH', headers: JSON_HEADERS, data: {name: SLAVE_NAME, display_name: 'E2E Slave'}
     })
     expect(response.ok()).toBe(true)
-    const ports: {id: string}[] = await (await request.get(`${SLAVE_API}/ports`)).json()
+    const ports: {id: string}[] = await (await request.get(`${slave.api}/ports`)).json()
     if (!ports.some(p => p.id === SLAVE_PORT)) {
-        await request.post(`${SLAVE_API}/ports`, {data: {id: SLAVE_PORT, type: 'boolean'}})
+        await request.post(`${slave.api}/ports`, {data: {id: SLAVE_PORT, type: 'boolean'}})
     }
 }
 
 /** Add the second test server to the main one as a slave device and wait until it is online. */
-export async function addSlave(request: APIRequestContext): Promise<void> {
+export async function addSlave(request: APIRequestContext, slave: Slave): Promise<void> {
     const response = await request.post('/api/devices', {
-        data: {scheme: 'http', host: '127.0.0.1', port: 8897, path: '/api', admin_password: ''}
+        data: {scheme: 'http', host: '127.0.0.1', port: slave.port, path: '/api', admin_password: ''}
     })
     expect(response.ok(), `POST /devices: ${response.status()}`).toBe(true)
     await expect.poll(async () => (await slaveDevices(request)).find(d => d.name === SLAVE_NAME)?.online).toBe(true)

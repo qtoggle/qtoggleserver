@@ -1,9 +1,10 @@
 import {readFile} from 'node:fs/promises'
 
 import type {APIRequestContext, Page, Route} from '@playwright/test'
-import {expect, test} from '@playwright/test'
 
-import {addSlave, login, prepareSlave, removeSlaves, SLAVE_API, SLAVE_NAME, slaveDevices} from './setup'
+import type {Slave} from './fixtures'
+import {expect, test} from './fixtures'
+import {addSlave, prepareSlave, removeSlaves, SLAVE_NAME, slaveDevices} from './setup'
 
 // Routes cannot see requests that a service worker handles.
 test.use({serviceWorkers: 'block'})
@@ -15,8 +16,8 @@ async function mainName(request: APIRequestContext): Promise<string> {
     return ((await (await request.get('/api/device')).json()) as {name: string}).name
 }
 
-async function slaveAttrs(request: APIRequestContext): Promise<Record<string, unknown>> {
-    return (await request.get(`${SLAVE_API}/device`)).json()
+async function slaveAttrs(request: APIRequestContext, slave: Slave): Promise<Record<string, unknown>> {
+    return (await request.get(`${slave.api}/device`)).json()
 }
 
 async function openSlave(page: Page): Promise<void> {
@@ -52,19 +53,18 @@ async function chooseFile(page: Page, content: unknown): Promise<void> {
     })
 }
 
-test.beforeEach(async ({page, request}) => {
-    await prepareSlave(request)
+test.beforeEach(async ({request, slave}) => {
+    await prepareSlave(request, slave)
     await removeSlaves(request)
-    await login(page)
 })
 
-test.afterEach(async ({page, request}) => {
+test.afterEach(async ({page, request, slave}) => {
     await page.unrouteAll({behavior: 'ignoreErrors'})
     await removeSlaves(request)
-    await request.fetch(`${SLAVE_API}/device`, {method: 'PATCH', data: {display_name: 'E2E Slave'}})
+    await request.fetch(`${slave.api}/device`, {method: 'PATCH', data: {display_name: 'E2E Slave'}})
 })
 
-test('shows the tools of the device in both forms, without firmware when unsupported', async ({page, request}) => {
+test('shows the tools of both forms, without firmware when unsupported', async ({page, request, slave}) => {
     await openSettings(page)
     for (const name of ['reboot', 'backup', 'restore', 'factory-reset']) {
         await expect(tool(page, name)).toBeEnabled()
@@ -73,7 +73,7 @@ test('shows the tools of the device in both forms, without firmware when unsuppo
     await page.getByTestId('device-ports').click()
     await expect(page).toHaveURL(new RegExp(`/ui/ports/${await mainName(request)}$`))
 
-    await addSlave(request)
+    await addSlave(request, slave)
     await openSlave(page)
     await expect(page.getByTestId('device-tools').getByRole('heading', {name: 'Device management'})).toBeVisible()
     await expect(tool(page, 'reboot')).toBeEnabled()
@@ -81,8 +81,8 @@ test('shows the tools of the device in both forms, without firmware when unsuppo
     await expect(page.getByTestId('device-ports')).toBeVisible()
 })
 
-test('backs up a slave device through the master into a file', async ({page, request}) => {
-    await addSlave(request)
+test('backs up a slave device through the master into a file', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await openSlave(page)
     const {name, content} = await downloadBackup(page)
 
@@ -103,13 +103,13 @@ test('leaves out what is not chosen for the backup', async ({page}) => {
     expect(content.peripherals).toBeUndefined()
 })
 
-test('restores a backup on a slave device and shows each part done', async ({page, request}) => {
-    await addSlave(request)
+test('restores a backup on a slave device and shows each part done', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await openSlave(page)
     const {content} = await downloadBackup(page, ['ports'])
     await page.getByTestId('backup-close').click()
 
-    await request.fetch(`${SLAVE_API}/device`, {method: 'PATCH', data: {display_name: 'Changed'}})
+    await request.fetch(`${slave.api}/device`, {method: 'PATCH', data: {display_name: 'Changed'}})
     await tool(page, 'restore').click()
     await chooseFile(page, content)
     await expect(page.getByTestId('endpoint-device')).toBeVisible()
@@ -121,7 +121,7 @@ test('restores a backup on a slave device and shows each part done', async ({pag
 
     await expect(page.getByText('Configuration has been restored.').first()).toBeVisible()
     await expect(page.getByTestId('restore-dialog')).toBeHidden()
-    expect((await slaveAttrs(request)).display_name).toBe('E2E Slave')
+    expect((await slaveAttrs(request, slave)).display_name).toBe('E2E Slave')
 })
 
 test('refuses a file that is not a backup', async ({page}) => {
@@ -136,8 +136,8 @@ test('refuses a file that is not a backup', async ({page}) => {
     await expect(page.getByTestId('restore-start')).toBeEnabled()
 })
 
-test('marks what failed and skips the rest when a restore is refused', async ({page, request}) => {
-    await addSlave(request)
+test('marks what failed and skips the rest when a restore is refused', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await openSlave(page)
     await tool(page, 'restore').click()
     await chooseFile(page, {device: {name: 'bad name!'}, ports: []})
@@ -148,7 +148,7 @@ test('marks what failed and skips the rest when a restore is refused', async ({p
     await expect(page.getByTestId('endpoint-ports')).toHaveAttribute('data-status', 'skipped')
     await expect(page.getByTestId('endpoint-ports')).toContainText('Restore has been skipped.')
     await expect(page.getByTestId('restore-dialog')).toBeVisible()
-    expect((await slaveAttrs(request)).name).toBe(SLAVE_NAME)
+    expect((await slaveAttrs(request, slave)).name).toBe(SLAVE_NAME)
 })
 
 /** Fake a device that goes away and comes back: requests to the server fail for a while after `trigger`. */
@@ -214,8 +214,8 @@ test('resets the main device to factory defaults after a warning, until it disco
     await request.patch('/api/device', {data: {display_name: original.display_name}})
 })
 
-test('reports a device that never disconnects after a factory reset', async ({page, request}) => {
-    await addSlave(request)
+test('reports a device that never disconnects after a factory reset', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     await page.clock.install()
     await page.route(`**/api/devices/${SLAVE_NAME}/forward/reset`, route => route.fulfill({status: 204}))
     await openSlave(page)
@@ -227,8 +227,8 @@ test('reports a device that never disconnects after a factory reset', async ({pa
     await expect(page.getByTestId('device-progress')).toHaveCount(0)
 })
 
-test('reboots a slave device through the master and waits until it is back', async ({page, request}) => {
-    await addSlave(request)
+test('reboots a slave device through the master and waits until it is back', async ({page, request, slave}) => {
+    await addSlave(request, slave)
     const {poll_interval, listen_enabled} = (await slaveDevices(request))[0]!
     const settings = {poll_interval, listen_enabled}
     const bodies: unknown[] = []
