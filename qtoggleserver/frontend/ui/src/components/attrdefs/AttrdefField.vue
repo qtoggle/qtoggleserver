@@ -169,21 +169,20 @@ const staticText = computed(() => {
                     :style="{width: `${meter.percent}%`}"
                 />
             </span>
-            <span
-                v-if="meter.dot"
-                class="size-2 shrink-0 rounded-full"
-                :class="DOT[meter.dot]"
-                data-testid="meter-dot"
-            />
-            <span v-if="meter.bars" class="flex shrink-0 items-end gap-px" data-testid="meter-bars">
-                <span
-                    v-for="n in 4"
-                    :key="n"
-                    class="w-[3px] rounded-[1px]"
-                    :class="[BAR_HEIGHTS[n - 1], n <= meter.bars ? BAR[meter.tone!] : 'bg-accented']"
-                />
+            <span v-if="meter.dot" class="flex w-24 shrink-0 justify-end">
+                <span class="size-2 rounded-full" :class="DOT[meter.dot]" data-testid="meter-dot" />
             </span>
-            <span class="tabular-nums" data-testid="meter-text">{{ meter.text }}</span>
+            <span v-if="meter.bars" class="flex w-24 shrink-0 justify-end">
+                <span class="flex items-end gap-px" data-testid="meter-bars">
+                    <span
+                        v-for="n in 4"
+                        :key="n"
+                        class="w-[3px] rounded-[1px]"
+                        :class="[BAR_HEIGHTS[n - 1], n <= meter.bars ? BAR[meter.tone!] : 'bg-accented']"
+                    />
+                </span>
+            </span>
+            <span class="min-w-16 text-right tabular-nums" data-testid="meter-text">{{ meter.text }}</span>
         </div>
         <p v-else-if="readonly" class="whitespace-pre-wrap wrap-break-word text-sm" data-static>
             {{ staticText }}<span v-if="staticUnit" class="text-muted"> {{ staticUnit }}</span>
@@ -226,6 +225,7 @@ const staticText = computed(() => {
             v-else-if="kind === 'textarea'"
             v-model="textModel"
             :rows="2"
+            autocomplete="off"
             autoresize
             class="w-full"
         />
@@ -235,7 +235,7 @@ const staticText = computed(() => {
             :type="kind === 'password' ? 'password' : 'text'"
             :maxlength="def.maxLength"
             :placeholder="def.placeholder"
-            autocomplete="off"
+            :autocomplete="kind === 'password' ? 'new-password' : 'off'"
             class="w-full"
         />
         <p v-if="warning" class="mt-1 flex items-start gap-1 text-sm text-warning" data-testid="attr-warning">

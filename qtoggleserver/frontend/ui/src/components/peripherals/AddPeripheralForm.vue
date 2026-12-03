@@ -42,7 +42,12 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-    <form class="flex flex-col gap-4" data-testid="add-peripheral-form" @submit.prevent="submit">
+    <form
+        autocomplete="off"
+        class="flex flex-col gap-4"
+        data-testid="add-peripheral-form"
+        @submit.prevent="submit"
+    >
         <PeripheralFields
             v-model="values"
             :errors="errors"

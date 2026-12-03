@@ -46,7 +46,12 @@ function submit(): void {
         @update:open="isOpen => !isOpen && answerConfirm(false)"
     >
         <template #content>
-            <form class="flex flex-col gap-5 p-6" data-testid="confirm-dialog" @submit.prevent="submit">
+            <form
+                autocomplete="off"
+                class="flex flex-col gap-5 p-6"
+                data-testid="confirm-dialog"
+                @submit.prevent="submit"
+            >
                 <div class="flex gap-4">
                     <div
                         class="flex size-10 shrink-0 items-center justify-center rounded-full"

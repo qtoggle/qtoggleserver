@@ -60,7 +60,12 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-    <form class="flex flex-col gap-4" data-testid="add-device-form" @submit.prevent="submit">
+    <form
+        autocomplete="off"
+        class="flex flex-col gap-4"
+        data-testid="add-device-form"
+        @submit.prevent="submit"
+    >
         <UFormField :label="t.url" :error="urlError ?? undefined" required>
             <UInput
                 v-model="url"
@@ -75,7 +80,7 @@ async function submit(): Promise<void> {
             <UInput
                 v-model="password"
                 type="password"
-                autocomplete="off"
+                autocomplete="new-password"
                 class="w-full"
                 data-testid="add-device-password"
             />
