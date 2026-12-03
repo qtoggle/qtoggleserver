@@ -55,6 +55,35 @@ export function patchSlaveDeviceAttrs(name: string, attrs: Record<string, unknow
     return apiCall({method: 'PATCH', path: '/device', body: attrs, slave: name, timeout: LONG_TIMEOUT})
 }
 
+export interface DiscoveredDevice {
+    mac_address: string
+    ip_address: string
+    hostname: string
+    timestamp: number
+    scheme: string
+    port: number
+    path: string
+    admin_password: string
+    attrs: Record<string, unknown>
+}
+
+/** Scan for new devices, waiting `timeout` seconds. The server keeps the result until `deleteDiscovered()`. */
+export function getDiscovered(timeout: number): Promise<DiscoveredDevice[]> {
+    return apiCall({path: '/discovered', query: {timeout}, timeout: timeout * 2})
+}
+
+/** Forget the scan result and stop the scan. */
+export function deleteDiscovered(): Promise<void> {
+    return apiCall({method: 'DELETE', path: '/discovered'})
+}
+
+/** Configure a discovered device; the answer holds its new address and admin password. */
+export function patchDiscoveredDevice(name: string, attrs: Record<string, unknown>): Promise<DiscoveredDevice> {
+    return apiCall({
+        method: 'PATCH', path: `/discovered/${encodeURIComponent(name)}`, body: {attrs}, timeout: LONG_TIMEOUT
+    })
+}
+
 export function getPrefs(): Promise<Prefs> {
     return apiCall({path: '/frontend/prefs'})
 }

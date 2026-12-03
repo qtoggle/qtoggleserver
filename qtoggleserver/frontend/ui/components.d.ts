@@ -13,6 +13,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     AddDeviceForm: typeof import('./src/components/devices/AddDeviceForm.vue')['default']
     AddPortForm: typeof import('./src/components/ports/AddPortForm.vue')['default']
+    AdoptForm: typeof import('./src/components/devices/AdoptForm.vue')['default']
     AppLayout: typeof import('./src/components/AppLayout.vue')['default']
     AttrdefField: typeof import('./src/components/attrdefs/AttrdefField.vue')['default']
     AttrdefForm: typeof import('./src/components/attrdefs/AttrdefForm.vue')['default']
@@ -55,6 +56,7 @@ declare module 'vue' {
     UNavigationMenu: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/NavigationMenu.vue')['default']
     UPlotChart: typeof import('./src/components/dashboard/UPlotChart.vue')['default']
     UPopover: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Popover.vue')['default']
+    UProgress: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Progress.vue')['default']
     URadioGroup: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/RadioGroup.vue')['default']
     USelect: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Select.vue')['default']
     USelectMenu: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/SelectMenu.vue')['default']
