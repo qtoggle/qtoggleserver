@@ -3,6 +3,7 @@ import {computed, onUnmounted, ref, watch} from 'vue'
 import {useRouter} from 'vue-router'
 
 import type {SlaveDevice} from '@/api/types'
+import SegmentedControl from '@/components/SegmentedControl.vue'
 import {activeFilterCount, DEFAULT_FILTER, filterPorts, filterPref, PORT_FILTERS} from '@/ports/filters'
 import {canAddVirtualPort, devicePorts, localId, portEntry, sortEntries} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
@@ -41,11 +42,11 @@ const items = computed(() => {
     return sortEntries(entries.filter(e => !re || re.test(`${e.label} ${e.subLabel ?? ''}`)))
 })
 
-function isChosen(filterName: string, value: string): boolean {
-    const chosen = filterValues.value[filterName]
-    return PORT_FILTERS.find(f => f.name === filterName)?.choices.some(c => c.value === chosen)
-        ? chosen === value
-        : value === DEFAULT_FILTER
+function chosen(filterName: string): string {
+    const value = String(filterValues.value[filterName])
+    return PORT_FILTERS.find(f => f.name === filterName)?.choices.some(c => c.value === value)
+        ? value
+        : DEFAULT_FILTER
 }
 
 function resetFilters(): void {
@@ -112,19 +113,13 @@ onUnmounted(() => stopWaiting?.())
                     <div class="flex max-w-[90vw] flex-col gap-3 p-4" data-testid="filters">
                         <div v-for="filter in PORT_FILTERS" :key="filter.name" class="flex flex-col gap-1">
                             <span class="text-xs font-medium text-muted">{{ filter.label }}</span>
-                            <div class="flex gap-1">
-                                <UButton
-                                    v-for="choice in filter.choices"
-                                    :key="choice.value"
-                                    :label="choice.label"
-                                    size="xs"
-                                    :color="isChosen(filter.name, choice.value) ? 'primary' : 'neutral'"
-                                    :variant="isChosen(filter.name, choice.value) ? 'solid' : 'outline'"
-                                    :aria-pressed="isChosen(filter.name, choice.value)"
-                                    :data-testid="`filter-${filter.name}-${choice.value}`"
-                                    @click="data.setPref(filterPref(filter), choice.value)"
-                                />
-                            </div>
+                            <SegmentedControl
+                                :model-value="chosen(filter.name)"
+                                :items="filter.choices"
+                                size="xs"
+                                :data-testid="`filter-${filter.name}`"
+                                @update:model-value="data.setPref(filterPref(filter), $event as string)"
+                            />
                         </div>
                         <UButton
                             :label="strings.ports.resetFilters"

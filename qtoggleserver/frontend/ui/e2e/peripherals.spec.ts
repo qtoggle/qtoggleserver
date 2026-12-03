@@ -194,17 +194,17 @@ test('forces a peripheral to be disabled or enabled', async ({page, request}) =>
     await addPeripheral(request, 'e2e_lamp')
     await page.goto('/ui/peripherals/e2e_lamp')
     const choices = field(page, 'force-enabled')
-    await expect(choices.getByRole('radio', {name: 'Auto'})).toBeChecked()
+    await expect(choices.getByRole('tab', {name: 'Auto'})).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByTestId('peripheral-title').locator('[data-status="online"]')).toBeVisible()
 
-    await choices.getByRole('radio', {name: 'Disabled'}).click()
+    await choices.getByRole('tab', {name: 'Disabled'}).click()
     await field(page, 'apply').click()
     await expect(page.getByTestId('peripheral-title').locator('[data-status="disabled"]')).toBeVisible()
     expect((await peripherals(request)).find(p => p.id === 'e2e_lamp')).toMatchObject({
         force_enabled: false, enabled: false
     })
 
-    await choices.getByRole('radio', {name: 'Enabled'}).click()
+    await choices.getByRole('tab', {name: 'Enabled'}).click()
     await field(page, 'apply').click()
     await expect(page.getByTestId('peripheral-title').locator('[data-status="online"]')).toBeVisible()
     expect((await peripherals(request)).find(p => p.id === 'e2e_lamp')).toMatchObject({
@@ -230,7 +230,7 @@ test('shows a peripheral from the configuration as read-only', async ({page}) =>
     for (const name of ['name', 'display-name', 'driver', 'params']) {
         await expect(field(page, name)).toBeDisabled()
     }
-    await expect(field(page, 'force-enabled').getByRole('radio', {name: 'Enabled'})).toBeDisabled()
+    await expect(field(page, 'force-enabled').getByRole('tab', {name: 'Enabled'})).toBeDisabled()
     await expect(field(page, 'apply')).toBeHidden()
     await expect(field(page, 'remove')).toBeHidden()
 })

@@ -200,7 +200,7 @@ test('saves the options in the prefs the old UI uses', async ({page, request}) =
     await expect(form.getByTestId('history-option-min')).toHaveValue('0')
     await form.getByTestId('history-option-smooth').click()
     await form.getByTestId('history-option-fill').click()
-    await form.getByTestId('history-option-points').getByText('Auto').click()
+    await form.getByTestId('history-option-points').getByRole('tab', {name: 'Auto'}).click()
     await form.getByTestId('history-option-max').fill('80')
     await form.getByTestId('history-option-min').fill('')
     await expect.poll(async () => (await (await request.get('/api/frontend/prefs')).json()).ports?.[NUM]?.history_chart)

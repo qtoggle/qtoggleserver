@@ -133,7 +133,7 @@ async function roots(request: APIRequestContext): Promise<DashboardNode[]> {
 
 async function addNode(page: Page, type: 'Panel' | 'Group', name: string): Promise<void> {
     await page.getByTestId('add-node').click()
-    await page.getByRole('radio', {name: type}).check()
+    await page.getByTestId('node-type').getByRole('tab', {name: type}).click()
     await page.getByTestId('node-name').fill(name)
     await page.getByTestId('node-save').click()
 }

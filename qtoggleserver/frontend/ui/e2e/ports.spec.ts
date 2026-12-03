@@ -49,7 +49,7 @@ test('narrows the list by search', async ({page}) => {
 
 test('filters by type, saves the filter and keeps it after a reload', async ({page, request}) => {
     await page.getByTestId('filters-button').click()
-    await page.getByTestId('filter-type-number').click()
+    await page.getByTestId('filter-type').getByRole('tab', {name: 'Number'}).click()
     await expect(page.locator('[data-port="relay1"]')).toBeHidden()
     await expect(page.locator('[data-port="temp1"]')).toBeVisible()
     await expect(page.getByTestId('filters-count')).toHaveText('1')
