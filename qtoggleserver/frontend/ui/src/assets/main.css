@@ -17,6 +17,12 @@
     --font-weight-normal: 300;
 }
 
+/* The `shadow-float` utilities read the theme's shadows at run time, so the dark theme can swap them. */
+@theme inline {
+    --shadow-float: var(--app-shadow-float);
+    --shadow-float-left: var(--app-shadow-float-left);
+}
+
 @layer base {
     body {
         font-weight: 300;
@@ -28,6 +34,11 @@
 .light {
     --ui-bg: var(--ui-color-neutral-50);
     --ui-bg-muted: var(--ui-color-neutral-100);
+    /* Floating layers: a wide soft shadow all around, plus a tight one at the edge. */
+    --app-shadow-float: 0 10px 40px -8px rgb(0 0 0 / 0.3), 0 2px 8px rgb(0 0 0 / 0.08);
+    --app-shadow-float-left: -10px 0 40px -8px rgb(0 0 0 / 0.3), -2px 0 8px rgb(0 0 0 / 0.08);
+    /* The dashboard's dark canvas color, used for the modal glass in both themes. */
+    --app-canvas: #0b0d11;
     --ui-text-inverted: var(--ui-color-neutral-50);
 }
 
@@ -50,6 +61,8 @@
     /* The same shade as the palette's darkgray, so dark chrome and the dashboard color match. */
     --app-chrome: #14171d;
     --app-input: #0f1014;
+    --app-shadow-float: 0 12px 48px -8px rgb(0 0 0 / 0.7), 0 2px 10px rgb(0 0 0 / 0.5);
+    --app-shadow-float-left: -12px 0 48px -8px rgb(0 0 0 / 0.7), -2px 0 10px rgb(0 0 0 / 0.5);
 }
 
 /* A new page fades in and lifts a little. There is no leave animation, so navigation never waits. */
@@ -97,13 +110,15 @@
     --qt-cyan-strong: color-mix(in oklab, var(--qt-cyan) 75%, black);
     --qt-magenta-strong: color-mix(in oklab, var(--qt-magenta) 80%, black);
     --qt-gray-strong: var(--qt-gray);
+    /* Warning text is the palette orange, a bit darker. Fills, rings and borders keep the exact orange. */
+    --qt-warning-text: color-mix(in oklab, var(--qt-orange) 80%, black);
 
     /* Nuxt UI's semantic colors, taken from the palette. */
     --ui-primary: var(--qt-blue-strong);
     --ui-secondary: var(--qt-blue-strong);
     --ui-info: var(--qt-blue-strong);
     --ui-success: var(--qt-green-strong);
-    --ui-warning: var(--qt-orange-strong);
+    --ui-warning: var(--qt-orange);
     --ui-error: var(--qt-red-strong);
 }
 
@@ -116,6 +131,7 @@
     --qt-blue-strong: var(--qt-blue);
     --qt-green-strong: var(--qt-green);
     --qt-orange-strong: var(--qt-orange);
+    --qt-warning-text: var(--qt-orange);
     --qt-red-strong: var(--qt-red);
     --qt-yellow-strong: var(--qt-yellow);
     --qt-cyan-strong: var(--qt-cyan);
@@ -153,4 +169,42 @@
     [data-disabled] {
         cursor: default;
     }
+}
+
+/* Nuxt UI colors warning text with `text-warning`, and fills use the same color, so these rules override the text. */
+.text-warning,
+.disabled\:text-warning:disabled,
+.aria-disabled\:text-warning[aria-disabled="true"] {
+    color: var(--qt-warning-text);
+}
+
+/* The link variant fades its text on hover and press. */
+.text-warning\/75,
+.hover\:text-warning\/75:hover,
+.active\:text-warning\/75:active {
+    color: color-mix(in oklab, var(--qt-warning-text) 75%, transparent);
+}
+
+/* A short press effect on buttons. Push buttons have their own, and `data-no-press` opts out. */
+button:not(:disabled, [aria-disabled="true"], [data-no-press]),
+[role="button"]:not([aria-disabled="true"], [data-no-press]) {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: 90ms;
+}
+
+button:not(:disabled, [aria-disabled="true"], [data-no-press]):active,
+[role="button"]:not([aria-disabled="true"], [data-no-press]):active {
+    transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button:active,
+    [role="button"]:active {
+        transform: none !important;
+    }
+}
+
+.effects-disabled button:active,
+.effects-disabled [role="button"]:active {
+    transform: none !important;
 }
