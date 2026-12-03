@@ -29,7 +29,7 @@ async function dragBy(page: Page, selector: string, cells: number, rows: number)
 
 test.beforeEach(async ({page, request}) => {
     await makeSampleDashboard(request)
-    await api(request, 'PUT', '/frontend/dashboard/panels', [...SAMPLE_PANELS, SCRATCH])
+    await api(request, 'PUT', '/frontend/dashboard/panels', [...SAMPLE_PANELS, SCRATCH, {type: 'panel', name: 'Empty'}])
     await login(page)
     await page.goto('/ui/dashboard/scratch')
     await page.getByTestId('edit-toggle').click()
@@ -71,4 +71,45 @@ test('renames and resizes the panel, and keeps its widgets inside', async ({page
     await page.getByTestId('panel-settings-save').click()
     await expect(page).toHaveURL(/\/ui\/dashboard\/scratch-2$/)
     await expect.poll(async () => (await panel(request, 'Scratch 2'))?.width).toBe(6)
+})
+
+test('adds a widget from the picker and configures it', async ({page, request}) => {
+    await page.getByTestId('add-widget').click()
+    await page.getByTestId('pick-OnOffButton').click()
+    const config = page.getByTestId('widget-config')
+    await expect(config).toBeVisible()
+    // The first free spot, between the two widgets.
+    await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.[2])
+        .toMatchObject({type: 'OnOffButton', left: 1, top: 0, width: 1, height: 1})
+
+    await config.getByTestId('port-field').click()
+    await page.getByPlaceholder('Search…').fill('rel')
+    await page.getByRole('option', {name: /^relay1/}).click()
+    // The label follows the picked port.
+    await expect(config.getByTestId('widget-label')).toHaveValue('relay1')
+    await config.getByTestId('inverted').click()
+    await config.getByTestId('widget-config-done').click()
+    await expect(config).toBeHidden()
+    await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.[2]).toMatchObject({
+        label: 'relay1', config: {portId: 'relay1', inverted: true}
+    })
+})
+
+test('opens a widget config by clicking, and duplicates the widget', async ({page, request}) => {
+    await page.locator('[data-widget="s2"] [data-testid="widget-edit"]').click()
+    const config = page.getByTestId('widget-config')
+    await config.getByTestId('widget-label').fill('Changed')
+    await expect(page.locator('[data-widget="s2"]')).toContainText('Changed')
+    await config.getByTestId('widget-duplicate').click()
+    await expect(config.getByTestId('widget-label')).toHaveValue('Changed')
+    await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.map(w => w.label))
+        .toEqual(['One', 'Changed', 'Changed'])
+    const copy = (await panel(request, 'Scratch'))!.widgets![2]!
+    expect(copy.id).toMatch(/^[0-9a-f]{8}$/)
+    expect(copy).toMatchObject({left: 1, top: 0, config: {portId: 'temp1'}})
+})
+
+test('opens empty panels in edit mode', async ({page}) => {
+    await page.goto('/ui/dashboard/empty')
+    await expect(page.getByTestId('add-widget')).toBeVisible()
 })

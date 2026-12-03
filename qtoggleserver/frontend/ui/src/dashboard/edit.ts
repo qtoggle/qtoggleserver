@@ -80,3 +80,48 @@ export function dragRect(start: Rect, dx: number, dy: number, mode: 'move' | 're
         height: clamp(start.height + dy, 1, Math.max(1, rows - start.top))
     }
 }
+
+/** Where a widget of `size` goes: the first free spot, else below the others. Grows the panel to hold it. */
+export function findPlace(size: {width: number, height: number}, columns: number, rows: number, others: Rect[]): {
+    left: number
+    top: number
+    columns: number
+    rows: number
+} {
+    columns = Math.max(columns, size.width)
+    for (let top = 0; top < rows; top++) {
+        for (let left = 0; left < columns; left++) {
+            if (fits({left, top, ...size}, columns, rows, others)) {
+                return {left, top, columns, rows}
+            }
+        }
+    }
+
+    const top = Math.max(0, ...others.map(o => o.top + o.height))
+    return {left: 0, top, columns, rows: Math.max(rows, top + size.height)}
+}
+
+function widgetIds(roots: DashboardNode[]): Set<string> {
+    const ids = new Set<string>()
+    const walk = (nodes: DashboardNode[]): void => nodes.forEach((node) => {
+        if (node.type === 'group') {
+            walk(node.children ?? [])
+        }
+        else {
+            node.widgets?.forEach(w => ids.add(w.id))
+        }
+    })
+    walk(roots)
+    return ids
+}
+
+/** A new widget id, 8 hex digits as in the old UI, not used by any widget on the dashboard. */
+export function newWidgetId(roots: DashboardNode[], random = Math.random): string {
+    const taken = widgetIds(roots)
+    for (;;) {
+        const id = Math.floor(random() * 0x100000000).toString(16).padStart(8, '0')
+        if (!taken.has(id)) {
+            return id
+        }
+    }
+}

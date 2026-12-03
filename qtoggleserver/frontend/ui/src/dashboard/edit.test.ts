@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 
 import type {DashboardNode, DashboardPanel} from '@/api/types'
 
-import {changeNode, changeWidget, dragRect, fits, nameTaken} from './edit'
+import {changeNode, changeWidget, dragRect, findPlace, fits, nameTaken, newWidgetId} from './edit'
 
 const roots: DashboardNode[] = [
     {type: 'group', name: 'Home', children: [
@@ -52,5 +52,29 @@ describe('fits and dragRect', () => {
     it('moves and resizes in whole cells within bounds', () => {
         expect(dragRect(start, 5, -5, 'move', 4, 4)).toEqual({left: 2, top: 0, width: 2, height: 1})
         expect(dragRect(start, -5, 2, 'resize', 4, 4)).toEqual({left: 1, top: 1, width: 1, height: 3})
+    })
+})
+
+describe('findPlace', () => {
+    it('takes the first free spot, row by row', () => {
+        const others = [{left: 0, top: 0, width: 2, height: 1}]
+        expect(findPlace({width: 1, height: 1}, 3, 3, others)).toEqual({left: 2, top: 0, columns: 3, rows: 3})
+        expect(findPlace({width: 2, height: 1}, 3, 3, others)).toEqual({left: 0, top: 1, columns: 3, rows: 3})
+    })
+
+    it('grows the panel when nothing is free', () => {
+        const others = [{left: 0, top: 0, width: 2, height: 2}]
+        expect(findPlace({width: 1, height: 2}, 2, 2, others)).toEqual({left: 0, top: 2, columns: 2, rows: 4})
+        expect(findPlace({width: 3, height: 1}, 2, 1, [])).toEqual({left: 0, top: 0, columns: 3, rows: 1})
+    })
+})
+
+describe('newWidgetId', () => {
+    it('makes 8 hex digits and skips taken ids', () => {
+        const panels: DashboardNode[] = [{type: 'group', name: 'G', children: [
+            {type: 'panel', name: 'P', widgets: [{type: 'X', id: '00000000', left: 0, top: 0}]}
+        ]}]
+        const values = [0, 0.5]
+        expect(newWidgetId(panels, () => values.shift()!)).toBe('80000000')
     })
 })
