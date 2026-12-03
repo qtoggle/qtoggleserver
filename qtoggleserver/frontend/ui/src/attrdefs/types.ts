@@ -34,10 +34,13 @@ export interface Attrdef {
     showAnyway?: boolean | ((attrs: Record<string, unknown>, defs: Attrdefs) => boolean)
 
     /** Overrides the field kind: `buttons` is an Off/On pair for a boolean. */
-    widget?: 'textarea' | 'password' | 'slider' | 'buttons'
+    widget?: 'text' | 'textarea' | 'password' | 'slider' | 'buttons'
     /** The values a slider steps through; without it, they come from `min`, `max` and `step`. */
     ticks?: TickMark[]
     pattern?: RegExp
+    placeholder?: string
+    /** Changing the attribute makes the device reconnect, so the user must confirm it. */
+    reconnect?: boolean
     maxLength?: number
     valueToUI?: (value: unknown) => unknown
     valueFromUI?: (value: unknown) => unknown
