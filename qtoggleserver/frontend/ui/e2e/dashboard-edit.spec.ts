@@ -127,3 +127,64 @@ test('moves a radio widget that grows over the panel edge', async ({page, reques
         left: 1, top: 0, config: {vertical: true, values: [0, 0, 1]}
     })
 })
+
+async function roots(request: APIRequestContext): Promise<DashboardNode[]> {
+    return (await request.get('/api/frontend/dashboard/panels')).json()
+}
+
+async function addNode(page: Page, type: 'Panel' | 'Group', name: string): Promise<void> {
+    await page.getByTestId('add-node').click()
+    await page.getByRole('radio', {name: type}).check()
+    await page.getByTestId('node-name').fill(name)
+    await page.getByTestId('node-save').click()
+}
+
+test('adds, renames and removes a group with a panel in it', async ({page, request}) => {
+    await page.goto('/ui/dashboard')
+    await addNode(page, 'Group', 'Floor')
+    await expect(page).toHaveURL(/\/ui\/dashboard\/floor$/)
+    await addNode(page, 'Panel', 'Room')
+    await expect(page).toHaveURL(/\/ui\/dashboard\/floor\/room$/)
+    // A new panel is empty, so it opens in edit mode.
+    await expect(page.getByTestId('add-widget')).toBeVisible()
+    await expect.poll(async () => (await roots(request)).find(n => n.name === 'Floor'))
+        .toMatchObject({type: 'group', children: [{type: 'panel', name: 'Room', widgets: []}]})
+
+    await page.goto('/ui/dashboard/floor')
+    await page.getByTestId('rename-group').click()
+    await page.getByTestId('node-name').fill('Upstairs')
+    await page.getByTestId('node-save').click()
+    await expect(page).toHaveURL(/\/ui\/dashboard\/upstairs$/)
+    await expect(page.getByText('Page not found.')).toHaveCount(0)
+
+    await page.getByTestId('remove-node').click()
+    await page.getByTestId('remove-node-confirm').click()
+    await expect(page).toHaveURL(/\/ui\/dashboard$/)
+    await expect.poll(async () => (await roots(request)).map(n => n.name)).toEqual(['Home', 'Scratch', 'Empty'])
+})
+
+test('refuses a name that is taken', async ({page}) => {
+    await page.goto('/ui/dashboard')
+    await page.getByTestId('add-node').click()
+    await page.getByTestId('node-name').fill('scratch')
+    await expect(page.getByTestId('node-error')).toBeVisible()
+    await expect(page.getByTestId('node-save')).toBeDisabled()
+})
+
+test('removes a panel', async ({page, request}) => {
+    await page.getByTestId('remove-node').click()
+    await page.getByTestId('remove-node-confirm').click()
+    await expect(page).toHaveURL(/\/ui\/dashboard$/)
+    await expect.poll(async () => (await roots(request)).map(n => n.name)).toEqual(['Home', 'Empty'])
+})
+
+test('moves a widget to another panel and keeps its id', async ({page, request}) => {
+    await page.locator('[data-widget="s2"] [data-testid="widget-edit"]').click()
+    await page.getByTestId('widget-move').click()
+    await page.getByTestId('move-target').click()
+    await page.getByRole('option', {name: 'Empty'}).click()
+    await expect(page.getByTestId('widget-config')).toBeHidden()
+    await expect.poll(async () => (await panel(request, 'Empty'))?.widgets)
+        .toMatchObject([{id: 's2', label: 'Two', left: 0, top: 0}])
+    expect((await panel(request, 'Scratch'))?.widgets?.map(w => w.id)).toEqual(['s1'])
+})

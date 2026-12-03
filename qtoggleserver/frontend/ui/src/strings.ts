@@ -61,7 +61,19 @@ export const strings = {
         saveFailed: 'The dashboard could not be saved.',
         addWidget: 'Add widget',
         pickWidget: 'Pick a widget',
-        duplicate: 'Duplicate'
+        duplicate: 'Duplicate',
+        move: 'Move',
+        moveTo: 'Move to panel',
+        panel: 'Panel',
+        group: 'Group',
+        add: 'Add',
+        addNew: 'Add new',
+        addPanelOrGroup: 'Add panel or group',
+        namePlaceholder: 'e.g. Living Room',
+        rename: 'Rename',
+        renameGroup: 'Rename group',
+        removePanel: 'Remove this panel?',
+        removeGroup: 'Remove this group and everything in it?'
     },
     widgets: {
         categories: {

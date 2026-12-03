@@ -12,8 +12,10 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AppLayout: typeof import('./src/components/AppLayout.vue')['default']
+    ConfirmButton: typeof import('./src/components/ConfirmButton.vue')['default']
     GroupList: typeof import('./src/components/dashboard/GroupList.vue')['default']
     LogoutButton: typeof import('./src/components/LogoutButton.vue')['default']
+    NodeForm: typeof import('./src/components/dashboard/NodeForm.vue')['default']
     PanelSettings: typeof import('./src/components/dashboard/PanelSettings.vue')['default']
     PanelView: typeof import('./src/components/dashboard/PanelView.vue')['default']
     RoundButton: typeof import('./src/components/dashboard/RoundButton.vue')['default']
@@ -40,6 +42,7 @@ declare module 'vue' {
     UNavigationMenu: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/NavigationMenu.vue')['default']
     UPlotChart: typeof import('./src/components/dashboard/UPlotChart.vue')['default']
     UPopover: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Popover.vue')['default']
+    URadioGroup: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/RadioGroup.vue')['default']
     USelect: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Select.vue')['default']
     USelectMenu: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/SelectMenu.vue')['default']
     USlideover: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Slideover.vue')['default']
