@@ -21,6 +21,11 @@ async def fetch(url, **kwargs):
     return await AsyncHTTPClient().fetch(url, follow_redirects=False, raise_error=False, **kwargs)
 
 
+@pytest.fixture(autouse=True)
+def ui_served(mocker):
+    return mocker.patch.object(handlers.frontend_web, "is_ui_served", return_value=True)
+
+
 class TestNotFoundHandler:
     async def test_setup_mode_goes_to_settings(self, base_url, mocker):
         mocker.patch.object(handlers.system, "is_setup_mode", return_value=True)
@@ -36,4 +41,15 @@ class TestNotFoundHandler:
     async def test_normal_mode_is_not_found(self, base_url, mocker):
         mocker.patch.object(handlers.system, "is_setup_mode", return_value=False)
         response = await fetch(f"{base_url}/anything")
+        assert response.code == 404
+
+    async def test_setup_mode_without_ui_is_not_found(self, base_url, mocker, ui_served):
+        mocker.patch.object(handlers.system, "is_setup_mode", return_value=True)
+        ui_served.return_value = False
+        response = await fetch(f"{base_url}/ui/settings")
+        assert response.code == 404
+
+    async def test_setup_mode_does_not_redirect_ui_paths(self, base_url, mocker):
+        mocker.patch.object(handlers.system, "is_setup_mode", return_value=True)
+        response = await fetch(f"{base_url}/ui/settings")
         assert response.code == 404
