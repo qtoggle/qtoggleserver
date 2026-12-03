@@ -39,7 +39,10 @@ test('shows the writable and virtual badges', async ({page}) => {
     await expect(row.locator('[data-status="online"]')).toBeVisible()
 })
 
-test('shows values and sorts the table by a column', async ({page}) => {
+test('shows values and sorts the table by a column', async ({page, request}) => {
+    // Other tests on this worker's server change these values, so set the ones checked here.
+    await api(request, 'PATCH', '/ports/relay1/value', false)
+    await api(request, 'PATCH', '/ports/temp1/value', 21)
     const order = async () => (await page.locator('[data-port]').evaluateAll(
         rows => rows.map(row => row.getAttribute('data-port'))
     )).filter(id => id === 'relay1' || id === 'temp1')
