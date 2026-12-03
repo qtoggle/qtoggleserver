@@ -39,7 +39,7 @@
 
     /* Page canvas, then chrome, cards and accented surfaces, each a step lighter. Taken from the design. */
     --ui-bg: #0b0d11;
-    --ui-bg-muted: #14181d;
+    --ui-bg-muted: var(--app-chrome);
     --ui-bg-elevated: #1a1d25;
     --ui-bg-accented: #282c31;
     --ui-border: #1f232a;
@@ -47,7 +47,8 @@
     --ui-border-accented: #2a2e35;
     --ui-text-muted: #83868c;
     --ui-text-dimmed: #686d76;
-    --app-chrome: #14181d;
+    /* The same shade as the palette's darkgray, so dark chrome and the dashboard color match. */
+    --app-chrome: #14171d;
     --app-input: #0f1014;
 }
 
@@ -84,14 +85,41 @@
     --qt-highlight: #ffaa79;
     --qt-info: #51a1ff;
     --qt-error: #ff6467;
+    --qt-warning: var(--qt-orange);
+
+    /* Text-safe versions for the light theme: each is the palette color darkened to reach 4.5:1 on the page
+       background and with light text on top. The dark theme uses the palette colors as they are. */
+    --qt-blue-strong: color-mix(in oklab, var(--qt-blue) 78%, black);
+    --qt-green-strong: color-mix(in oklab, var(--qt-green) 70%, black);
+    --qt-orange-strong: color-mix(in oklab, var(--qt-orange) 68%, black);
+    --qt-red-strong: color-mix(in oklab, var(--qt-red) 80%, black);
+    --qt-yellow-strong: color-mix(in oklab, var(--qt-yellow) 60%, black);
+    --qt-cyan-strong: color-mix(in oklab, var(--qt-cyan) 75%, black);
+    --qt-magenta-strong: color-mix(in oklab, var(--qt-magenta) 80%, black);
+    --qt-gray-strong: var(--qt-gray);
+
+    /* Nuxt UI's semantic colors, taken from the palette. */
+    --ui-primary: var(--qt-blue-strong);
+    --ui-secondary: var(--qt-blue-strong);
+    --ui-info: var(--qt-blue-strong);
+    --ui-success: var(--qt-green-strong);
+    --ui-warning: var(--qt-orange-strong);
+    --ui-error: var(--qt-red-strong);
 }
 
 .dark {
-    --qt-darkgray: #1b1d23;
+    --qt-darkgray: var(--app-chrome);
     --qt-gray: #82858b;
     --qt-lightgray: #c2c6cd;
     --qt-magenta: #d9b0ff;
     --qt-cyan: #00d2f2;
+    --qt-blue-strong: var(--qt-blue);
+    --qt-green-strong: var(--qt-green);
+    --qt-orange-strong: var(--qt-orange);
+    --qt-red-strong: var(--qt-red);
+    --qt-yellow-strong: var(--qt-yellow);
+    --qt-cyan-strong: var(--qt-cyan);
+    --qt-magenta-strong: var(--qt-magenta);
 }
 
 /* "Disable effects": no transitions and no blur, as in the old UI. Spinners keep turning. */
