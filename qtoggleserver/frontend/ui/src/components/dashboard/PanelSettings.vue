@@ -75,14 +75,12 @@ function submit(): void {
                 />
             </UFormField>
         </div>
-        <UFormField :help="strings.dashboard.defaultPanelHelp">
-            <UCheckbox
-                v-model="makeDefault"
-                :label="isDefault ? strings.dashboard.isDefault : strings.dashboard.setDefault"
-                :disabled="isDefault"
-                data-testid="panel-default"
-            />
-        </UFormField>
+        <USwitch
+            v-model="makeDefault"
+            :label="strings.dashboard.defaultPanel"
+            :description="strings.dashboard.defaultPanelHelp"
+            data-testid="panel-default"
+        />
         <p v-if="error" class="text-sm text-error" data-testid="panel-settings-error">
             {{ error }}
         </p>

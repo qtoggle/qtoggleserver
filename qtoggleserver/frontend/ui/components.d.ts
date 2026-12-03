@@ -34,6 +34,7 @@ declare module 'vue' {
     LeaveModal: typeof import('./src/components/LeaveModal.vue')['default']
     LogoutButton: typeof import('./src/components/LogoutButton.vue')['default']
     MainDeviceForm: typeof import('./src/components/settings/MainDeviceForm.vue')['default']
+    MoveDialog: typeof import('./src/components/dashboard/MoveDialog.vue')['default']
     NodeForm: typeof import('./src/components/dashboard/NodeForm.vue')['default']
     PageContainer: typeof import('./src/components/PageContainer.vue')['default']
     PanelSettings: typeof import('./src/components/dashboard/PanelSettings.vue')['default']

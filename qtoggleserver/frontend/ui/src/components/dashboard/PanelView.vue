@@ -3,7 +3,7 @@ import {useElementSize} from '@vueuse/core'
 import {computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch} from 'vue'
 
 import type {DashboardNode, DashboardPanel, DashboardWidget} from '@/api/types'
-import {isSmallScreen, mobileScreenMode} from '@/client-settings'
+import {effectsDisabled, isSmallScreen, mobileScreenMode} from '@/client-settings'
 import type {Rect} from '@/dashboard/edit'
 import {
     allPanels, changeNode, changeWidget, dragRect, findPlace, fits, newWidgetId, restoreWidget
@@ -50,26 +50,56 @@ const cellSize = computed(() => {
 // A click moves the pointer less than this, in pixels; more makes it a drag.
 const CLICK_SLOP = 4
 
+// How long a released widget takes to slide into its cell, in milliseconds.
+const SETTLE_MS = 150
+
 interface Drag {
     id: string
     mode: 'move' | 'resize'
     x: number
     y: number
     start: Rect
+    /** The snapped cell the widget would land on. */
     rect: Rect
     ok: boolean
+    /** The pointer's pixel offset, limited to the panel; the widget follows it. */
+    dx: number
+    dy: number
+    /** Past the click slop: a plain click has not moved the widget. */
+    moved: boolean
+    /** Let go: the widget slides to its final cell. */
+    released: boolean
 }
 
 const drag = ref<Drag | null>(null)
+let settleTimer: ReturnType<typeof setTimeout> | undefined
 
 function rectOf(widget: DashboardWidget): Rect {
     return drag.value?.id === widget.id ? drag.value.rect : cellRect(widget)
 }
 
+/** The widget's box in em. While it follows the pointer, the pointer's pixel offset is added on top. */
+function boxStyle(widget: DashboardWidget): Record<string, string> {
+    const d = drag.value?.id === widget.id ? drag.value : null
+    const r = d && !d.released ? d.start : rectOf(widget)
+    const px = (cells: number, offset: number): string => `calc(${cells}em + ${d?.moved && !d.released ? offset : 0}px)`
+    const move = d?.mode === 'move'
+    return {
+        left: px(r.left + CELL_SPACING, move ? d.dx : 0),
+        top: px(r.top + CELL_SPACING, move ? d.dy : 0),
+        width: px(r.width - 2 * CELL_SPACING, !move && d ? d.dx : 0),
+        height: px(r.height - 2 * CELL_SPACING, !move && d ? d.dy : 0)
+    }
+}
+
 function begin(event: PointerEvent, widget: DashboardWidget, mode: Drag['mode']): void {
     event.preventDefault()
     const start = rectOf(widget)
-    drag.value = {id: widget.id, mode, x: event.clientX, y: event.clientY, start, rect: start, ok: true}
+    clearTimeout(settleTimer)
+    drag.value = {
+        id: widget.id, mode, x: event.clientX, y: event.clientY, start, rect: start, ok: true,
+        dx: 0, dy: 0, moved: mode === 'resize', released: false
+    }
     // Listen on the window, so moves and the release still arrive outside the grid. Pointer capture got lost when
     // the dashboard re-rendered during a drag.
     window.addEventListener('pointermove', move)
@@ -85,7 +115,26 @@ function stopListening(): void {
 
 function cancel(): void {
     stopListening()
-    drag.value = null
+    if (drag.value) {
+        finish(drag.value, false)
+    }
+}
+
+function animated(): boolean {
+    return !effectsDisabled.value && !matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/** Let go of `d`: the widget slides to its cell, or back to where it started when the drop is not valid. */
+function finish(d: Drag, valid: boolean): void {
+    d.released = true
+    if (!valid) {
+        d.rect = d.start
+    }
+    settleTimer = setTimeout(() => {
+        if (drag.value === d) {
+            drag.value = null
+        }
+    }, animated() ? SETTLE_MS : 0)
 }
 
 function move(event: PointerEvent): void {
@@ -93,8 +142,19 @@ function move(event: PointerEvent): void {
     if (!d) {
         return
     }
-    const dx = Math.round((event.clientX - d.x) / cellSize.value)
-    const dy = Math.round((event.clientY - d.y) / cellSize.value)
+    const cell = cellSize.value
+    const rawX = event.clientX - d.x
+    const rawY = event.clientY - d.y
+    d.moved ||= Math.hypot(rawX, rawY) >= CLICK_SLOP
+    // Moving stays inside the panel; resizing keeps at least one cell.
+    const lowX = d.mode === 'move' ? -d.start.left : 1 - d.start.width
+    const lowY = d.mode === 'move' ? -d.start.top : 1 - d.start.height
+    const highX = columns.value - d.start.left - d.start.width
+    const highY = rows.value - d.start.top - d.start.height
+    d.dx = Math.max(lowX * cell, Math.min(highX * cell, rawX))
+    d.dy = Math.max(lowY * cell, Math.min(highY * cell, rawY))
+    const dx = Math.round(rawX / cell)
+    const dy = Math.round(rawY / cell)
     d.rect = dragRect(d.start, dx, dy, d.mode, columns.value, rows.value)
     const others = (props.panel.widgets ?? []).filter(w => w.id !== d.id).map(rectOf)
     d.ok = fits(d.rect, columns.value, rows.value, others)
@@ -116,18 +176,20 @@ async function saveTree(roots: DashboardNode[]): Promise<void> {
 function end(event: PointerEvent): void {
     stopListening()
     const d = drag.value
-    drag.value = null
     if (!d) {
         return
     }
     if (d.mode === 'move' && Math.hypot(event.clientX - d.x, event.clientY - d.y) < CLICK_SLOP) {
+        drag.value = null
         const widget = props.panel.widgets?.find(w => w.id === d.id)
         if (widget) {
             configure(widget)
         }
         return
     }
-    if (!d.ok || JSON.stringify(d.rect) === JSON.stringify(d.start)) {
+    const changed = JSON.stringify(d.rect) !== JSON.stringify(d.start)
+    finish(d, d.ok && changed)
+    if (!d.ok || !changed) {
         return
     }
     void save(changeWidget(props.panel, d.id, w => d.mode === 'move'
@@ -204,6 +266,7 @@ watch(() => props.editing, closeConfig)
 const stopFlush = data.onFlush(() => saveDraft.flush())
 onBeforeUnmount(() => {
     stopListening()
+    clearTimeout(settleTimer)
     closeConfig()
     stopFlush()
 })
@@ -284,31 +347,43 @@ defineExpose({add})
         <div
             v-if="cellSize > 0"
             class="relative shrink-0"
-            :class="editing ? 'edit-grid rounded-sm ring-1 ring-default' : ''"
+            :class="[editing ? 'edit-grid rounded-sm ring-1 ring-default' : '',
+                     drag?.moved && !drag.released ? (drag.mode === 'move' ? 'grabbing' : 'resizing') : '']"
             :style="{fontSize: `${cellSize}px`, width: `${columns}em`, height: `${rows}em`}"
             data-testid="panel-grid"
             :data-cell-size="cellSize"
         >
+            <!-- Where the dragged widget lands: tinted by whether the spot is free. -->
+            <div
+                v-if="drag?.moved && !drag.released"
+                class="outline-cell pointer-events-none absolute z-30 rounded-lg border-2 border-dashed"
+                :class="drag.ok ? 'border-primary bg-primary/10' : 'border-error bg-error/10'"
+                :style="{
+                    left: `${drag.rect.left + CELL_SPACING}em`,
+                    top: `${drag.rect.top + CELL_SPACING}em`,
+                    width: `${drag.rect.width - 2 * CELL_SPACING}em`,
+                    height: `${drag.rect.height - 2 * CELL_SPACING}em`
+                }"
+                data-testid="drop-outline"
+                :data-ok="drag.ok"
+            />
             <div
                 v-for="widget in panel.widgets ?? []"
                 :key="widget.id"
-                class="absolute"
-                :class="drag?.id === widget.id ? 'z-20' : ''"
-                :style="{
-                    left: `${rectOf(widget).left + CELL_SPACING}em`,
-                    top: `${rectOf(widget).top + CELL_SPACING}em`,
-                    width: `${rectOf(widget).width - 2 * CELL_SPACING}em`,
-                    height: `${rectOf(widget).height - 2 * CELL_SPACING}em`
-                }"
+                class="cell absolute rounded-lg"
+                :class="drag?.id === widget.id
+                    ? ['z-20', drag.moved && !drag.released ? 'lifted' : '',
+                       drag.moved && !drag.released && drag.mode === 'move' ? 'lifted-move' : '']
+                    : ''"
+                :style="boxStyle(widget)"
                 :data-widget="widget.id"
             >
                 <WidgetHost :widget="draft?.id === widget.id ? draft : widget" />
                 <!-- In edit mode a layer over the widget takes all input: drag to move, the corner grip to resize. -->
                 <div
                     v-if="editing"
-                    class="absolute inset-0 z-10 cursor-move touch-none rounded-[0.08em] ring-2"
-                    :class="drag?.id === widget.id && !drag.ok ? 'bg-error/10 ring-error'
-                        : draft?.id === widget.id ? 'ring-primary' : 'ring-primary/50'"
+                    class="group absolute inset-0 z-10 cursor-move touch-none rounded-[0.08em] ring-2"
+                    :class="draft?.id === widget.id ? 'ring-primary' : 'ring-primary/50'"
                     data-testid="widget-edit"
                     @pointerdown="begin($event, widget, 'move')"
                 >
@@ -323,13 +398,31 @@ defineExpose({add})
                         @pointerdown.stop
                         @click="remove(widget)"
                     />
+                    <!-- The hit area is bigger than the grip, which suits touch. -->
                     <div
                         v-if="!fixedSize(widget)"
-                        class="absolute right-0 bottom-0 size-5 cursor-se-resize touch-none rounded-tl-md bg-primary/60"
+                        class="resize-hit absolute right-0 bottom-0 flex touch-none items-end justify-end p-1"
                         :aria-label="strings.dashboard.resize"
                         data-testid="widget-resize"
                         @pointerdown.stop="begin($event, widget, 'resize')"
-                    />
+                    >
+                        <span
+                            class="resize-grip flex size-5 items-center justify-center rounded-md bg-default
+                                text-primary shadow-sm ring-1 ring-primary transition-opacity group-hover:opacity-100"
+                            :class="draft?.id === widget.id || (drag?.id === widget.id && drag.mode === 'resize')
+                                ? 'opacity-100' : 'opacity-0'"
+                        >
+                            <UIcon name="i-lucide-move-diagonal-2" class="size-3.5" />
+                        </span>
+                    </div>
+                    <span
+                        v-if="drag?.id === widget.id && drag.mode === 'resize' && !drag.released"
+                        class="pointer-events-none absolute right-9 bottom-1 rounded-md bg-primary px-1.5 py-0.5 text-xs
+                            font-medium text-inverted tabular-nums"
+                        data-testid="resize-badge"
+                    >
+                        {{ drag.rect.width }} × {{ drag.rect.height }}
+                    </span>
                 </div>
             </div>
         </div>
@@ -363,5 +456,54 @@ defineExpose({add})
         linear-gradient(to right, var(--ui-border) 1px, transparent 1px),
         linear-gradient(to bottom, var(--ui-border) 1px, transparent 1px);
     background-size: 1em 1em;
+}
+
+.cell,
+.outline-cell {
+    transition: left 150ms ease-out, top 150ms ease-out, width 150ms ease-out, height 150ms ease-out,
+        scale 150ms ease-out, box-shadow 150ms ease-out, opacity 150ms ease-out;
+}
+
+/* The dragged widget follows the pointer at once; only its lift animates. */
+.cell.lifted {
+    transition: scale 150ms ease-out, box-shadow 150ms ease-out, opacity 150ms ease-out;
+    box-shadow: 0 12px 28px -6px rgb(0 0 0 / 35%);
+    opacity: 0.92;
+}
+
+.cell.lifted-move {
+    scale: 1.02;
+}
+
+.grabbing,
+.grabbing * {
+    cursor: grabbing !important;
+}
+
+.resizing,
+.resizing * {
+    cursor: nwse-resize !important;
+}
+
+/* Big enough for a finger, but never covering the middle of a small widget, where a click opens the config. */
+.resize-hit {
+    width: min(2.25rem, 45%);
+    height: min(2.25rem, 45%);
+    cursor: nwse-resize;
+}
+
+/* Touch screens have no hover, so the grip is always there. */
+@media (hover: none) {
+    .resize-grip {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cell,
+    .cell.lifted,
+    .outline-cell {
+        transition: none;
+    }
 }
 </style>

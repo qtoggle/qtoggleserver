@@ -135,10 +135,12 @@ test('goes back to now and to the last day', async ({page, request}) => {
     await page.getByTestId('history-window-604800').click()
     await page.getByTestId('history-previous').click()
     await expect(page.getByTestId('history-now')).toBeEnabled()
-    queries.length = 0
+    // The load for "previous" is debounced: wait for it, so it can't be taken for the one "Now" makes.
+    await expect.poll(() => queries.some(q => Date.now() - q.to > 0.5 * 604800 * 1000)).toBe(true)
+    const seen = queries.length
     await page.getByTestId('history-now').click()
-    await expect.poll(() => queries.length).toBe(1)
-    expect(Date.now() - queries[0]!.to).toBeLessThan(0.1 * 604800 * 1000 + 5000)
+    await expect.poll(() => queries.slice(seen).some(q => Date.now() - q.to < 0.1 * 604800 * 1000 + 5000))
+        .toBe(true)
     await expect(page.getByTestId('history-window-604800')).toHaveClass(/bg-inverted/)
     await page.getByTestId('history-reset').click()
     await expect(page.getByTestId('history-window-86400')).toHaveClass(/bg-inverted/)

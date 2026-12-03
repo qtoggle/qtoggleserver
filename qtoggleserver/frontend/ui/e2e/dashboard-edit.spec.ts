@@ -43,9 +43,40 @@ test('moves and resizes a widget by whole cells', async ({page, request}) => {
     expect((await panel(request, 'Scratch'))?.keep).toBe('me')
 })
 
+test('follows the pointer while dragging and shows where it lands', async ({page}) => {
+    const size = Number(await page.getByTestId('panel-grid').getAttribute('data-cell-size'))
+    const box = (await page.locator('[data-widget="s1"]').boundingBox())!
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + size * 0.4, y + size * 0.3, {steps: 4})
+    await expect(page.getByTestId('drop-outline')).toHaveAttribute('data-ok', 'true')
+    const moved = (await page.locator('[data-widget="s1"]').boundingBox())!
+    expect(moved.x).toBeGreaterThan(box.x + size * 0.3)
+    await page.mouse.move(x + size * 2, y, {steps: 4})
+    await expect(page.getByTestId('drop-outline')).toHaveAttribute('data-ok', 'false')
+    await page.mouse.up()
+    await expect(page.getByTestId('drop-outline')).toHaveCount(0)
+})
+
+test('shows the size while resizing', async ({page}) => {
+    const size = Number(await page.getByTestId('panel-grid').getAttribute('data-cell-size'))
+    const box = (await page.locator('[data-widget="s1"] [data-testid="widget-resize"]').boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + size, box.y + box.height / 2 + size, {steps: 4})
+    await expect(page.getByTestId('resize-badge')).toHaveText('2 × 2')
+    await page.mouse.up()
+    await expect(page.getByTestId('resize-badge')).toHaveCount(0)
+})
+
 test('refuses to drop a widget onto another', async ({page, request}) => {
+    const box = (await page.locator('[data-widget="s1"]').boundingBox())!
     await dragBy(page, '[data-widget="s1"] [data-testid="widget-edit"]', 2, 0)
-    await page.waitForTimeout(500)
+    const widget = page.locator('[data-widget="s1"]')
+    // It slides back to where it started.
+    await expect.poll(async () => (await widget.boundingBox())?.x).toBeCloseTo(box.x, 0)
     expect((await panel(request, 'Scratch'))?.widgets?.[0]).toMatchObject({left: 0, top: 0})
 })
 
@@ -265,8 +296,8 @@ test('puts a removed panel back into a dashboard that changed meanwhile', async 
 
 test('sets the default panel from the panel settings', async ({page}) => {
     await page.getByTestId('panel-settings-open').click()
-    await expect(page.getByTestId('panel-default')).not.toBeChecked()
-    await page.getByTestId('panel-default').click()
+    await expect(page.getByRole('switch', {name: 'Default panel'})).not.toBeChecked()
+    await page.getByRole('switch', {name: 'Default panel'}).click()
     await page.getByLabel('Name').fill('Scratch 2')
     await page.getByTestId('panel-settings-save').click()
     await expect(page).toHaveURL(/\/ui\/dashboard\/scratch-2$/)
@@ -274,19 +305,54 @@ test('sets the default panel from the panel settings', async ({page}) => {
     await page.reload()
     await page.getByTestId('edit-toggle').click()
     await page.getByTestId('panel-settings-open').click()
-    await expect(page.getByTestId('panel-default')).toBeChecked()
-    await expect(page.getByTestId('panel-default')).toBeDisabled()
+    await expect(page.getByRole('switch', {name: 'Default panel'})).toBeChecked()
 })
 
-test('moves a widget to another panel and keeps its id', async ({page, request}) => {
+test('turns the default panel off from the panel settings', async ({page, request}) => {
+    await api(request, 'PUT', '/frontend/prefs', {dashboard: {default_panel: ['scratch']}})
+    await page.reload()
+    await page.getByTestId('edit-toggle').click()
+    await page.getByTestId('panel-settings-open').click()
+    await expect(page.getByRole('switch', {name: 'Default panel'})).toBeChecked()
+    await page.getByRole('switch', {name: 'Default panel'}).click()
+    await page.getByTestId('panel-settings-save').click()
+    await expect(page.getByTestId('set-default')).toHaveAttribute('data-default', 'false')
+    await expect.poll(async () => (await (await request.get('/api/frontend/prefs')).json()).dashboard?.default_panel)
+        .toBeUndefined()
+    await page.goto('/ui/dashboard')
+    await expect(page).toHaveURL(/\/ui\/dashboard$/)
+    await expect(page.getByTestId('panel-grid')).toHaveCount(0)
+})
+
+async function openMoveDialog(page: Page): Promise<void> {
     await page.locator('[data-widget="s2"] [data-testid="widget-edit"]').click()
     await page.getByTestId('widget-move').click()
+    await expect(page.getByTestId('move-dialog')).toBeVisible()
+}
+
+test('moves a widget to another panel and keeps its id', async ({page, request}) => {
+    await openMoveDialog(page)
+    await expect(page.getByTestId('move-title')).toHaveText('Move widget Two')
+    await expect(page.getByTestId('move-cancel')).toBeFocused()
+    await expect(page.getByTestId('move-confirm')).toBeDisabled()
     await page.getByTestId('move-target').click()
     await page.getByRole('option', {name: 'Empty'}).click()
+    await page.getByTestId('move-confirm').click()
     await expect(page.getByTestId('widget-config')).toBeHidden()
     await expect.poll(async () => (await panel(request, 'Empty'))?.widgets)
         .toMatchObject([{id: 's2', label: 'Two', left: 0, top: 0}])
     expect((await panel(request, 'Scratch'))?.widgets?.map(w => w.id)).toEqual(['s1'])
+})
+
+test('closes the move dialog with Escape and Cancel and moves nothing', async ({page, request}) => {
+    await openMoveDialog(page)
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('move-dialog')).toBeHidden()
+    await expect(page.getByTestId('widget-config')).toBeVisible()
+    await page.getByTestId('widget-move').click()
+    await page.getByTestId('move-cancel').click()
+    await expect(page.getByTestId('move-dialog')).toBeHidden()
+    expect((await panel(request, 'Scratch'))?.widgets?.map(w => w.id)).toEqual(['s1', 's2'])
 })
 
 test('stays on the panel when a rename fails to save', async ({page}) => {
