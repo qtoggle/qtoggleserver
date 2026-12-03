@@ -131,6 +131,8 @@ test('renames and resizes the panel, and keeps its widgets inside', async ({page
     const fill = async (label: string, value: string): Promise<void> => {
         await page.getByLabel(label).fill(value)
         await page.getByLabel(label).press('Tab')
+        // Reka resets the field's text in the next frame. Typing again before that would be undone.
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
     }
     await page.getByTestId('panel-settings-open').click()
     await fill('Width', '2')
