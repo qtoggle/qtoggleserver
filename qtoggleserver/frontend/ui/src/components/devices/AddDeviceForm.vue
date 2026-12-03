@@ -3,12 +3,13 @@ import {computed, ref} from 'vue'
 
 import {postSlaveDevice} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
+import {config} from '@/config'
 import {addDeviceBody, isValidDeviceUrl, parseDeviceUrl, retryAddress} from '@/devices/add-device'
 import type {DeviceAddress} from '@/devices/add-device'
 import {expectEvent} from '@/sync/expected'
 import {strings} from '@/strings'
 
-const emit = defineEmits<{added: [name: string], cancel: []}>()
+const emit = defineEmits<{added: [name: string], cancel: [], discover: []}>()
 
 const t = strings.devices.addForm
 
@@ -88,6 +89,15 @@ async function submit(): Promise<void> {
                 color="neutral"
                 variant="ghost"
                 @click="emit('cancel')"
+            />
+            <UButton
+                v-if="config.discover_enabled"
+                :label="t.discover"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-radar"
+                data-testid="add-device-discover"
+                @click="emit('discover')"
             />
             <UButton
                 type="submit"
