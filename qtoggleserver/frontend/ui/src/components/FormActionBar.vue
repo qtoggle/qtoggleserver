@@ -26,7 +26,7 @@ const t = strings.form
         <div
             v-if="visible"
             class="sticky bottom-4 z-10 mt-6 flex items-center gap-3 rounded-lg border border-default bg-default p-3
-                shadow-float dark:bg-(--app-chrome) dark:border-accented"
+                shadow-float! dark:bg-(--app-chrome) dark:border-accented"
             data-testid="action-bar"
         >
             <span class="mr-auto text-sm font-medium">{{ t.unapplied }}</span>

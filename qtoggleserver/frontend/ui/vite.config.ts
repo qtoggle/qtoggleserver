@@ -40,21 +40,22 @@ export default defineConfig(({command}) => ({
                     error: 'red',
                     neutral: 'mist'
                 },
-                // Floating layers get a clear all-around shadow (`shadow-float`, see main.css). The ring keeps their
-                // edge visible in dark mode. Modal overlays are the dark canvas color, blurred.
+                // Floating layers get a clear all-around shadow (`shadow-float`, see main.css). The `!` beats Nuxt UI's
+                // `sm:shadow-lg`. The ring keeps the edge visible in dark mode. Modal overlays are the dark canvas
+                // color, blurred.
                 modal: {
-                    slots: {content: 'shadow-float ring ring-default dark:ring-accented dark:bg-(--app-chrome)'},
+                    slots: {content: 'shadow-float! ring ring-default dark:ring-accented dark:bg-(--app-chrome)'},
                     variants: {overlay: {true: {overlay}}}
                 },
                 slideover: {
                     slots: {
                         overlay,
-                        content: 'shadow-float ring ring-default dark:ring-accented dark:bg-(--app-chrome)'
+                        content: 'shadow-float! ring ring-default dark:ring-accented dark:bg-(--app-chrome)'
                     },
-                    variants: {side: {right: {content: 'shadow-float-left'}}}
+                    variants: {side: {right: {content: 'shadow-float-left!'}}}
                 },
-                popover: {slots: {content: 'shadow-float ring ring-default dark:ring-accented dark:bg-elevated'}},
-                dropdownMenu: {slots: {content: 'shadow-float ring ring-default dark:ring-accented dark:bg-elevated'}},
+                popover: {slots: {content: 'shadow-float! ring ring-default dark:ring-accented dark:bg-elevated'}},
+                dropdownMenu: {slots: {content: 'shadow-float! ring ring-default dark:ring-accented dark:bg-elevated'}},
                 select: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
                 selectMenu: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
                 inputMenu: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
@@ -62,7 +63,7 @@ export default defineConfig(({command}) => ({
                 badge: {compoundVariants: [solidWarning]},
                 dashboardSidebar: {slots: {root: 'dark:bg-(--app-chrome)'}},
                 dashboardNavbar: {slots: {root: 'dark:bg-(--app-chrome)'}},
-                toast: {slots: {root: 'shadow-float ring ring-default dark:ring-accented'}},
+                toast: {slots: {root: 'shadow-float! ring ring-default dark:ring-accented'}},
                 icons: {
                     arrowDown: 'i-bi-arrow-down',
                     arrowLeft: 'i-bi-arrow-left',
