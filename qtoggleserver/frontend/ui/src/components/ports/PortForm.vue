@@ -63,8 +63,8 @@ useIntervalFn(() => {
 
 let refreshing = false
 useIntervalFn(async () => {
-    // A slow device must not pile up requests.
-    if (refreshing || !('last_read' in props.port)) {
+    // A slow device must not pile up requests, and a port being removed has nothing left to read.
+    if (refreshing || leaving.value || !('last_read' in props.port)) {
         return
     }
     refreshing = true
