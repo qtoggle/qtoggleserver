@@ -408,10 +408,7 @@ defineExpose({add})
                         @pointerdown.stop="begin($event, widget, 'resize')"
                     >
                         <span
-                            class="resize-grip flex size-6 items-center justify-center rounded-md bg-primary/10
-                                text-primary transition-opacity group-hover:opacity-100"
-                            :class="draft?.id === widget.id || (drag?.id === widget.id && drag.mode === 'resize')
-                                ? 'opacity-100' : 'opacity-0'"
+                            class="flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary"
                         >
                             <UIcon name="i-bi-arrows-angle-expand" class="size-4" />
                         </span>
@@ -491,13 +488,6 @@ defineExpose({add})
     width: min(2.75rem, 45%);
     height: min(2.75rem, 45%);
     cursor: nwse-resize;
-}
-
-/* Touch screens have no hover, so the grip is always there. */
-@media (hover: none) {
-    .resize-grip {
-        opacity: 1;
-    }
 }
 
 @media (prefers-reduced-motion: reduce) {
