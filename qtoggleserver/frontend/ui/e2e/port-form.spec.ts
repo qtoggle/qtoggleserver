@@ -40,7 +40,7 @@ test('opens a port from the list and shows its form', async ({page, request}) =>
     await expect(field(page, 'id').locator('[data-static]')).toHaveText(NUM)
     await expect(field(page, 'virtual').locator('[data-static]')).toHaveText('Yes')
     await expect(field(page, 'type').locator('[data-static]')).toHaveText('Number')
-    await expect(page.getByTestId('port-apply')).toBeDisabled()
+    await expect(page.getByTestId('port-apply')).toBeHidden()
 })
 
 test('saves a changed display name', async ({page, request}) => {
@@ -50,7 +50,7 @@ test('saves a changed display name', async ({page, request}) => {
     await expect(page.getByText('Port has been updated.').first()).toBeVisible()
     expect((await port(request, NUM)).display_name).toBe('Nice name')
     await expect(page.getByTestId('port-title')).toHaveText('Nice name')
-    await expect(page.getByTestId('port-apply')).toBeDisabled()
+    await expect(page.getByTestId('port-apply')).toBeHidden()
 })
 
 test('shows a friendly error for an invalid expression', async ({page, request}) => {
@@ -100,7 +100,7 @@ test('refuses a value that is not an integer', async ({page, request}) => {
 test('shows only the id and enabled for a disabled port', async ({page, request}) => {
     await api(request, 'PATCH', `/ports/${NUM}`, {enabled: false})
     await openPort(page, request, NUM)
-    await expect(page.locator('[data-testid="attrdef-form"] > [data-testid^="attr-"]')).toHaveCount(2)
+    await expect(page.locator('[data-testid="attrdef-form"] [data-testid^="attr-"]')).toHaveCount(2)
     await expect(field(page, 'id')).toBeVisible()
     await expect(field(page, 'enabled')).toBeVisible()
     await expect(field(page, 'value')).toBeHidden()
@@ -137,13 +137,13 @@ test('follows a value that changes on the server while it is not edited', async 
 test('asks before leaving with unapplied changes', async ({page, request}) => {
     await openPort(page, request, NUM)
     await field(page, 'display_name').locator('input').fill('draft')
-    await page.getByTestId('port-close').click()
+    await page.getByTestId('breadcrumbs').getByRole('link').last().click()
     await expect(page.getByText('There are changes that have not been applied.')).toBeVisible()
     await page.getByRole('button', {name: 'Stay'}).click()
     await expect(page).toHaveURL(new RegExp(`/${NUM}$`))
     await expect(field(page, 'display_name').locator('input')).toHaveValue('draft')
 
-    await page.getByTestId('port-close').click()
+    await page.getByTestId('breadcrumbs').getByRole('link').last().click()
     await page.getByTestId('leave-confirm').click()
     await expect(page).toHaveURL(new RegExp(`/ui/ports/${await deviceName(request)}$`))
     expect((await port(request, NUM)).display_name).toBe('')
@@ -151,7 +151,7 @@ test('asks before leaving with unapplied changes', async ({page, request}) => {
 
 test('leaves without asking when nothing changed', async ({page, request}) => {
     await openPort(page, request, NUM)
-    await page.getByTestId('port-close').click()
+    await page.getByTestId('breadcrumbs').getByRole('link').last().click()
     await expect(page).toHaveURL(new RegExp(`/ui/ports/${await deviceName(request)}$`))
 })
 
@@ -208,4 +208,37 @@ test('has the app name and the port in the window title', async ({page, request}
 test('does not offer the history without server history', async ({page, request}) => {
     await openPort(page, request, NUM)
     await expect(page.getByTestId('port-history')).toBeHidden()
+})
+
+test('shows the action bar only while there are unapplied changes', async ({page, request}) => {
+    await openPort(page, request, NUM)
+    const bar = page.getByTestId('action-bar')
+    const name = field(page, 'display_name').locator('input')
+    await expect(bar).toBeHidden()
+
+    await name.fill('Draft name')
+    await expect(bar).toBeVisible()
+    await expect(bar).toContainText('Unapplied changes')
+
+    await page.getByTestId('port-apply').click()
+    await expect(page.getByText('Port has been updated.').first()).toBeVisible()
+    await expect(bar).toBeHidden()
+
+    await name.fill('Other name')
+    await expect(bar).toBeVisible()
+    await page.getByTestId('port-discard').click()
+    await expect(bar).toBeHidden()
+    await expect(name).toHaveValue('Draft name')
+    expect((await port(request, NUM)).display_name).toBe('Draft name')
+})
+
+test('groups the fields in titled sections', async ({page, request}) => {
+    await openPort(page, request, NUM)
+    const titles = page.getByTestId('form-section-title')
+    await expect(titles).toHaveText([
+        'Device', 'Value', 'General', 'Details', 'Limits', 'Expressions', 'Danger zone'
+    ])
+    await expect(page.locator('[data-section="expressions"]')).toContainText('Expression')
+    await expect(page.locator('[data-section="expressions"] [data-testid="attr-expression"]')).toBeVisible()
+    await expect(page.getByTestId('port-remove')).toBeVisible()
 })

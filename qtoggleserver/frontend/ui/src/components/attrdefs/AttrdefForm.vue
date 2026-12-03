@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import {computed, reactive, ref, watch} from 'vue'
 
-import {validateAttr, valueFromUI, valueToUI} from '@/attrdefs/build'
+import {OTHER_SECTION, validateAttr, valueFromUI, valueToUI} from '@/attrdefs/build'
 import type {OrderedAttrdef} from '@/attrdefs/types'
+import FormSection from '@/components/FormSection.vue'
 import {strings} from '@/strings'
 import {deepEqual} from '@/utils/deep-equal'
 
@@ -137,6 +138,23 @@ function markApplied(names: string[]): void {
     }
 }
 
+/** Runs of consecutive fields of the same section, in display order. */
+const sections = computed(() => {
+    const result: {id: string, entries: OrderedAttrdef[]}[] = []
+    for (const entry of props.defs) {
+        const id = entry.def.section ?? OTHER_SECTION
+        const last = result.at(-1)
+        if (last?.id === id) {
+            last.entries.push(entry)
+        }
+        else {
+            result.push({id, entries: [entry]})
+        }
+    }
+
+    return result
+})
+
 const emit = defineEmits<{submit: []}>()
 const NOT_TEXT = ['checkbox', 'radio', 'button']
 
@@ -148,22 +166,39 @@ function onEnter(event: KeyboardEvent): void {
     }
 }
 
-defineExpose({dirty, changes, validate, setError, markApplied})
+/** Put every field back to its live value. */
+function reset(): void {
+    for (const name of Object.keys(values)) {
+        values[name] = copy(origs[name])
+    }
+    updatedWarnings.value = {}
+    serverErrors.value = {}
+}
+
+defineExpose({dirty, changes, validate, setError, markApplied, reset})
 </script>
 
 <template>
-    <div class="flex flex-col gap-5" data-testid="attrdef-form" @keydown.enter="onEnter">
-        <template v-for="(entry, index) in defs" :key="entry.name">
-            <USeparator v-if="entry.def.separator && index > 0" />
-            <AttrdefField
-                :name="entry.name"
-                :def="entry.def"
-                :model-value="values[entry.name]"
-                :error="serverErrors[entry.name] ?? validationErrors[entry.name]"
-                :warning="warningFor(entry)"
-                @update:model-value="onUpdate(entry.name, $event)"
-            />
-            <slot name="after" :attr="entry.name" />
-        </template>
+    <div data-testid="attrdef-form" @keydown.enter="onEnter">
+        <slot name="before" />
+        <FormSection
+            v-for="section in sections"
+            :key="section.id"
+            :title="strings.attrdefs.sections[section.id]?.title ?? ''"
+            :description="strings.attrdefs.sections[section.id]?.description"
+            :data-section="section.id"
+        >
+            <template v-for="entry in section.entries" :key="entry.name">
+                <AttrdefField
+                    :name="entry.name"
+                    :def="entry.def"
+                    :model-value="values[entry.name]"
+                    :error="serverErrors[entry.name] ?? validationErrors[entry.name]"
+                    :warning="warningFor(entry)"
+                    @update:model-value="onUpdate(entry.name, $event)"
+                />
+                <slot name="after" :attr="entry.name" />
+            </template>
+        </FormSection>
     </div>
 </template>

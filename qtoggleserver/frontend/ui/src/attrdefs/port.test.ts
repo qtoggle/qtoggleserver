@@ -10,7 +10,10 @@ function port(extra: Record<string, unknown> = {}): Port {
 }
 
 const names = (p: Port): string[] => buildPortAttrdefs(p).map(e => e.name)
-const separators = (p: Port): string[] => buildPortAttrdefs(p).filter(e => e.def.separator).map(e => e.name)
+const sectionStarts = (p: Port): string[] => {
+    const entries = buildPortAttrdefs(p)
+    return entries.filter((e, i) => e.def.section !== entries[i - 1]?.def.section).map(e => e.name)
+}
 
 describe('STD_PORT_ATTRDEFS', () => {
     it('marks every definition as known', () => {
@@ -32,7 +35,7 @@ describe('STD_PORT_ATTRDEFS', () => {
 })
 
 describe('buildPortAttrdefs', () => {
-    it('shows only the attributes the port has, in the old order, with separators', () => {
+    it('shows only the attributes the port has, in the old order, in sections', () => {
         const p = port({
             id: 'p1', enabled: true, online: true, type: 'number', display_name: 'P', writable: true, min: 0,
             max: 10, step: 1, integer: true, virtual: true, expression: '', history_interval: 0, history_retention: 0
@@ -41,7 +44,7 @@ describe('buildPortAttrdefs', () => {
             'id', 'enabled', 'online', 'type', 'display_name', 'writable', 'min', 'max', 'integer', 'step', 'virtual',
             'expression', 'history_interval', 'history_retention'
         ])
-        expect(separators(p)).toEqual(['type', 'min', 'expression', 'history_interval'])
+        expect(sectionStarts(p)).toEqual(['id', 'type', 'min', 'expression', 'history_interval'])
     })
 
     it('hides the tag', () => {
@@ -66,7 +69,7 @@ describe('buildPortAttrdefs', () => {
         expect(names(p)).not.toContain('d')
     })
 
-    it('combines own definitions over the standard ones and puts unknown attributes last, behind a separator', () => {
+    it('combines own definitions over the standard ones and puts unknown attributes last, in the other section', () => {
         const p = port({
             display_name: 'x', zeta: 1, alpha: 2,
             definitions: {zeta: {type: 'number', display_name: 'Z', modifiable: true}, alpha: {type: 'number'},
@@ -74,8 +77,7 @@ describe('buildPortAttrdefs', () => {
         })
         const entries = buildPortAttrdefs(p)
         expect(entries.map(e => e.name).slice(-2)).toEqual(['alpha', 'zeta'])
-        expect(separators(p)).toContain('alpha')
-        expect(separators(p)).not.toContain('zeta')
+        expect(entries.slice(-2).map(e => e.def.section)).toEqual(['other', 'other'])
         const displayName = entries.find(e => e.name === 'display_name')!.def
         expect(displayName).toMatchObject({max: 10, modifiable: true, display_name: 'Display Name'})
     })
@@ -88,21 +90,14 @@ describe('buildPortAttrdefs', () => {
         expect(byName.device_device_expression!.display_name).toBe('Device(2) Expression')
         const order = entries.map(e => e.name).filter(n => n.includes('expression') || n.startsWith('transform'))
         expect(order).toEqual(['expression', 'device_expression', 'device_device_expression', 'transform_write'])
-        expect(byName.device_expression!.separator).toBe(false)
+        expect(byName.device_expression!.section).toBe('expressions')
     })
 
-    it('starts the expressions group at the transforms when there is no expression', () => {
-        expect(separators(port({transform_write: '', transform_read: ''}))).toEqual(['type', 'transform_write'])
-        expect(separators(port({transform_read: ''}))).toEqual(['type', 'transform_read'])
-    })
-
-    it('puts a separator above a doubled group when its first attribute is missing', () => {
-        const p = port({device_expression: ''})
-        expect(buildPortAttrdefs(p).find(e => e.name === 'device_expression')!.def.separator).toBe(true)
-        const q = port({history_retention: 0, device_history_retention: 0})
-        const entries = buildPortAttrdefs(q)
-        expect(entries.find(e => e.name === 'history_retention')!.def.separator).toBeFalsy()
-        expect(entries.find(e => e.name === 'device_history_retention')!.def.separator).toBe(true)
+    it('keeps the doubled attributes in the section of the attribute they repeat', () => {
+        const q = port({history_retention: 0, device_history_retention: 0, device_expression: ''})
+        const byName = Object.fromEntries(buildPortAttrdefs(q).map(e => [e.name, e.def]))
+        expect(byName.device_history_retention!.section).toBe('history')
+        expect(byName.device_expression!.section).toBe('expressions')
     })
 
     it('names doubled history attributes', () => {

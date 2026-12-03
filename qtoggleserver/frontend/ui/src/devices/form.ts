@@ -51,7 +51,7 @@ export function pollChoices(current: unknown): AttrChoice[] {
 }
 
 function masterDefs(slave: SlaveDevice): Attrdefs {
-    return {
+    const defs: Attrdefs = {
         url: {display_name: f.url, type: 'string', modifiable: false, known: true, order: 10},
         enabled: {display_name: f.enabled, type: 'boolean', modifiable: true, known: true, order: 20},
         poll_interval: {
@@ -72,6 +72,8 @@ function masterDefs(slave: SlaveDevice): Attrdefs {
             valueToUI: value => formatTimeAgo(value as number | null)
         }
     }
+
+    return Object.fromEntries(Object.entries(defs).map(([name, def]) => [name, {...def, section: 'connection'}]))
 }
 
 /** The definitions the form shows: the master fields and, for an enabled device, its own attributes. */

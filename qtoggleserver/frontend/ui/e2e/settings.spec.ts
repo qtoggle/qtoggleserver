@@ -43,12 +43,12 @@ test.afterEach(async ({page, request}) => {
 
 test('shows the device settings next to the browser settings, on one page', async ({page}) => {
     await openSettings(page)
-    await expect(page.getByTestId('device-card')).toBeVisible()
+    await expect(page.getByTestId('attrdef-form')).toBeVisible()
     await expect(page.getByText('Device settings are not part of the new UI yet.')).toHaveCount(0)
     await expect(page.getByTestId('theme')).toBeVisible()
     await expect(field(page, 'version').locator('[data-static]')).toBeVisible()
     await expect(field(page, 'tick_interval')).toBeVisible()
-    await expect(page.getByTestId('device-apply')).toBeDisabled()
+    await expect(page.getByTestId('device-apply')).toBeHidden()
 })
 
 test('changes the display name', async ({page, request}) => {
@@ -56,7 +56,7 @@ test('changes the display name', async ({page, request}) => {
     await input(page, 'display_name').fill('Hub of tests')
     await page.getByTestId('device-apply').click()
     await expect(page.getByText('Device has been updated.').first()).toBeVisible()
-    await expect(page.getByTestId('device-apply')).toBeDisabled()
+    await expect(page.getByTestId('device-apply')).toBeHidden()
     expect((await device(request)).display_name).toBe('Hub of tests')
 })
 
@@ -89,7 +89,7 @@ test('asks before renaming the device, and goes on working', async ({page, reque
     await expect(page.getByText('Device has been updated.').first()).toBeVisible()
     expect((await device(request)).name).toBe('renamed_hub')
     await expect(input(page, 'name')).toHaveValue('renamed_hub')
-    await expect(page.getByTestId('device-apply')).toBeDisabled()
+    await expect(page.getByTestId('device-apply')).toBeHidden()
 
     await page.getByTestId('menu').getByRole('link', {name: 'Ports'}).click()
     await expect(page).toHaveURL(/\/ui\/ports/)
@@ -164,7 +164,7 @@ test('keeps the browser settings working', async ({page}) => {
     await expect(page.getByTestId('app-version')).toBeVisible()
     await page.getByTestId('effects').click()
     await page.getByTestId('effects').click()
-    await expect(page.getByTestId('device-apply')).toBeDisabled()
+    await expect(page.getByTestId('device-apply')).toBeHidden()
 })
 
 // The test server has no configuration names, so the device is faked to have one, and its answer to a change too.

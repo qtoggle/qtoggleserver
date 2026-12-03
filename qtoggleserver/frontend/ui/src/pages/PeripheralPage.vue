@@ -4,6 +4,7 @@ import {useRoute, useRouter} from 'vue-router'
 
 import type {Peripheral} from '@/api/types'
 import PeripheralForm from '@/components/peripherals/PeripheralForm.vue'
+import PageContainer from '@/components/PageContainer.vue'
 import StatusDot from '@/components/ports/StatusDot.vue'
 import {peripheralLabel, peripheralStatus} from '@/peripherals/peripherals'
 import {useDataStore} from '@/stores/data'
@@ -58,7 +59,7 @@ watch(() => data.fromServer && !peripheral.value, (missing) => {
 </script>
 
 <template>
-    <div class="mx-auto flex w-full max-w-xl flex-col gap-4">
+    <PageContainer>
         <UBreadcrumb :items="breadcrumbs" data-testid="breadcrumbs" />
         <template v-if="peripheral">
             <h1 class="flex items-center gap-2 text-xl font-semibold" data-testid="peripheral-title">
@@ -67,5 +68,5 @@ watch(() => data.fromServer && !peripheral.value, (missing) => {
             </h1>
             <PeripheralForm :key="peripheralId!" :peripheral="peripheral" @leaving="leaving = $event" />
         </template>
-    </div>
+    </PageContainer>
 </template>
