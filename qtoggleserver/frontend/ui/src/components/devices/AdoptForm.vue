@@ -102,7 +102,7 @@ function submit(): void {
             v-if="errors.includes('adminPassword')"
             color="warning"
             variant="subtle"
-            icon="i-lucide-triangle-alert"
+            icon="i-bi-exclamation-triangle"
             :description="t.noAdminPassword"
             data-testid="adopt-no-admin-password"
         />

@@ -75,7 +75,7 @@ provide(PORT_PICKED, (port) => {
         <div class="flex flex-wrap justify-between gap-2 pt-2">
             <div class="flex gap-2">
                 <UButton
-                    icon="i-lucide-copy"
+                    icon="i-bi-clipboard"
                     :label="strings.dashboard.duplicate"
                     color="neutral"
                     variant="outline"
@@ -84,7 +84,7 @@ provide(PORT_PICKED, (port) => {
                 />
                 <UButton
                     v-if="moveTargets.length"
-                    icon="i-lucide-move"
+                    icon="i-bi-arrows-move"
                     :label="strings.dashboard.move"
                     color="neutral"
                     variant="outline"
@@ -92,7 +92,7 @@ provide(PORT_PICKED, (port) => {
                     @click="moveOpen = true"
                 />
                 <UButton
-                    icon="i-lucide-trash-2"
+                    icon="i-bi-trash"
                     :label="strings.dashboard.remove"
                     color="error"
                     variant="outline"

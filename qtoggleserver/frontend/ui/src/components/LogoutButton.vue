@@ -31,7 +31,7 @@ async function logout(): Promise<void> {
 
 <template>
     <UButton
-        icon="i-lucide-key-round"
+        icon="i-bi-key"
         :color="color"
         variant="ghost"
         :label="strings.login.logout"

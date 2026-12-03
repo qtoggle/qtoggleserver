@@ -42,7 +42,7 @@ const title = computed(() => peripheral.value ? peripheralLabel(peripheral.value
 usePageTitle(() => title.value)
 
 const breadcrumbs = computed(() => [
-    {label: strings.sections.peripherals, icon: 'i-lucide-cpu', to: '/peripherals'},
+    {label: strings.sections.peripherals, icon: 'i-bi-cpu', to: '/peripherals'},
     ...(title.value ? [{label: title.value}] : [])
 ])
 

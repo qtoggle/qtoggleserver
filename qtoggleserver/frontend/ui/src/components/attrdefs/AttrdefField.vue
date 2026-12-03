@@ -176,7 +176,7 @@ const staticText = computed(() => {
             class="w-full"
         />
         <p v-if="warning" class="mt-1 flex items-start gap-1 text-sm text-warning" data-testid="attr-warning">
-            <UIcon name="i-lucide-triangle-alert" class="mt-0.5 size-4 shrink-0" />
+            <UIcon name="i-bi-exclamation-triangle" class="mt-0.5 size-4 shrink-0" />
             {{ warning }}
         </p>
     </UFormField>

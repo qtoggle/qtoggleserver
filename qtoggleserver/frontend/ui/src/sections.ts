@@ -13,16 +13,16 @@ export interface Section {
 
 /** The app's main sections, in menu order, as in the old UI. */
 export const SECTIONS: Section[] = [
-    {name: 'home', path: '/', title: strings.sections.dashboard, icon: 'i-lucide-layout-dashboard',
+    {name: 'home', path: '/', title: strings.sections.dashboard, icon: 'i-bi-grid-1x2',
         minLevel: AccessLevel.ViewOnly},
-    {name: 'ports', path: '/ports', title: strings.sections.ports, icon: 'i-lucide-plug', minLevel: AccessLevel.Admin},
+    {name: 'ports', path: '/ports', title: strings.sections.ports, icon: 'i-bi-plug', minLevel: AccessLevel.Admin},
     ...(config.slaves_enabled
-        ? [{name: 'devices', path: '/devices', title: strings.sections.devices, icon: 'i-lucide-server',
+        ? [{name: 'devices', path: '/devices', title: strings.sections.devices, icon: 'i-bi-hdd-network',
                 minLevel: AccessLevel.Admin}]
         : []),
-    {name: 'peripherals', path: '/peripherals', title: strings.sections.peripherals, icon: 'i-lucide-cpu',
+    {name: 'peripherals', path: '/peripherals', title: strings.sections.peripherals, icon: 'i-bi-cpu',
         minLevel: AccessLevel.Admin},
-    {name: 'settings', path: '/settings', title: strings.sections.settings, icon: 'i-lucide-settings',
+    {name: 'settings', path: '/settings', title: strings.sections.settings, icon: 'i-bi-gear',
         minLevel: AccessLevel.Admin}
 ]
 

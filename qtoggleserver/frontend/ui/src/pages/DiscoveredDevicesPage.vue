@@ -140,7 +140,7 @@ onUnmounted(() => {
 })
 
 const breadcrumbs = [
-    {label: strings.sections.devices, icon: 'i-lucide-server', to: '/devices'},
+    {label: strings.sections.devices, icon: 'i-bi-hdd-network', to: '/devices'},
     {label: t.breadcrumb}
 ]
 </script>
@@ -154,13 +154,13 @@ const breadcrumbs = [
         <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
             <UInput
                 v-model="search"
-                icon="i-lucide-search"
+                icon="i-bi-search"
                 :placeholder="t.search"
                 class="min-w-48 flex-1"
                 data-testid="discover-search"
             />
             <UButton
-                icon="i-lucide-refresh-cw"
+                icon="i-bi-arrow-clockwise"
                 :label="t.refresh"
                 color="neutral"
                 variant="outline"

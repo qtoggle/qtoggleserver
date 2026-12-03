@@ -105,7 +105,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty)
             :description="errorMessage"
             color="error"
             variant="subtle"
-            icon="i-lucide-triangle-alert"
+            icon="i-bi-exclamation-triangle"
             class="mb-6"
             data-testid="device-error"
         />

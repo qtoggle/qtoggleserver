@@ -38,13 +38,13 @@ function added(id: string): void {
         <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
             <UInput
                 v-model="search"
-                icon="i-lucide-search"
+                icon="i-bi-search"
                 :placeholder="t.search"
                 class="min-w-48 flex-1"
                 data-testid="peripheral-search"
             />
             <UModal v-model:open="addOpen" :title="t.add">
-                <UButton icon="i-lucide-plus" :label="t.add" data-testid="add-peripheral" />
+                <UButton icon="i-bi-plus" :label="t.add" data-testid="add-peripheral" />
                 <template #body>
                     <AddPeripheralForm @added="added" @cancel="addOpen = false" />
                 </template>

@@ -52,7 +52,7 @@ const scalingItems = SCALING_FACTORS.map(value => ({label: `${Math.round(value *
                 <USwitch v-model="effectsDisabled" :label="S.effectsDisabled" data-testid="effects" />
                 <UFormField v-if="installAvailable" :description="strings.pwa.installDescription">
                     <UButton
-                        icon="i-lucide-smartphone"
+                        icon="i-bi-phone"
                         :label="strings.pwa.installApp"
                         variant="outline"
                         data-testid="install"

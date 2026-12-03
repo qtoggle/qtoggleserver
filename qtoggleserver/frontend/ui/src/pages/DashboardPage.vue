@@ -40,7 +40,7 @@ const panelPath = computed(() => pathOf(resolved.value?.trail ?? []))
 usePageTitle(() => resolved.value?.trail.at(-1)?.name)
 
 const breadcrumbs = computed(() => [
-    {label: strings.sections.dashboard, icon: 'i-lucide-layout-dashboard', to: '/dashboard'},
+    {label: strings.sections.dashboard, icon: 'i-bi-grid-1x2', to: '/dashboard'},
     ...(resolved.value?.trail ?? []).map((node, i) => ({
         label: node.name,
         to: `/dashboard/${panelPath.value.slice(0, i + 1).join('/')}`
@@ -232,7 +232,7 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                 <template v-if="editing">
                     <UModal v-model:open="pickerOpen" :title="strings.dashboard.pickWidget" @after:leave="addPicked">
                         <UButton
-                            icon="i-lucide-plus"
+                            icon="i-bi-plus"
                             :label="strings.dashboard.addWidget"
                             variant="ghost"
                             size="sm"
@@ -244,7 +244,7 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                     </UModal>
                     <UModal v-model:open="settingsOpen" :title="strings.dashboard.panelSettings">
                         <UButton
-                            icon="i-lucide-settings-2"
+                            icon="i-bi-gear-wide-connected"
                             :label="strings.dashboard.panelSettings"
                             variant="ghost"
                             size="sm"
@@ -261,7 +261,7 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                         </template>
                     </UModal>
                     <UButton
-                        icon="i-lucide-trash-2"
+                        icon="i-bi-trash"
                         :label="strings.dashboard.remove"
                         color="error"
                         variant="ghost"
@@ -273,7 +273,7 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                 <template v-if="isAdmin && resolved && !isPanel(resolved.node)">
                     <UModal v-model:open="addOpen" :title="strings.dashboard.addPanelOrGroup">
                         <UButton
-                            icon="i-lucide-plus"
+                            icon="i-bi-plus"
                             :label="strings.dashboard.add"
                             variant="ghost"
                             size="sm"
@@ -291,7 +291,7 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                     <template v-if="panelPath.length">
                         <UModal v-model:open="renameOpen" :title="strings.dashboard.renameGroup">
                             <UButton
-                                icon="i-lucide-pencil"
+                                icon="i-bi-pencil"
                                 :label="strings.dashboard.rename"
                                 variant="ghost"
                                 size="sm"
@@ -307,7 +307,7 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                             </template>
                         </UModal>
                         <UButton
-                            icon="i-lucide-trash-2"
+                            icon="i-bi-trash"
                             :label="strings.dashboard.remove"
                             color="error"
                             variant="ghost"
@@ -319,7 +319,7 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                 </template>
                 <UButton
                     v-if="canEdit"
-                    :icon="editing ? 'i-lucide-check' : 'i-lucide-pencil'"
+                    :icon="editing ? 'i-bi-check' : 'i-bi-pencil'"
                     :label="editing ? strings.dashboard.done : strings.dashboard.edit"
                     :variant="editing ? 'solid' : 'ghost'"
                     size="sm"
