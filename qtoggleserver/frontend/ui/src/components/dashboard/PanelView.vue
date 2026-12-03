@@ -182,9 +182,11 @@ function closeConfig(): void {
 }
 
 watch(() => props.editing, closeConfig)
+const stopFlush = data.onFlush(() => saveDraft.flush())
 onBeforeUnmount(() => {
     stopListening()
     closeConfig()
+    stopFlush()
 })
 
 const configOpen = computed({

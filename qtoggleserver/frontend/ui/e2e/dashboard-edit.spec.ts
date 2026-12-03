@@ -201,3 +201,16 @@ test('stays on the panel when a rename fails to save', async ({page}) => {
     await expect(page).toHaveURL(/\/ui\/dashboard\/scratch$/)
     await expect(page.getByText('Page not found.')).toHaveCount(0)
 })
+
+test('saves a config change and asks first when the tab closes right after it', async ({page, request}) => {
+    await page.locator('[data-widget="s1"] [data-testid="widget-edit"]').click()
+    await page.getByTestId('widget-config').getByTestId('widget-label').fill('Closing')
+    let asked = false
+    page.on('dialog', async (dialog) => {
+        asked = dialog.type() === 'beforeunload'
+        await dialog.accept()
+    })
+    await page.close({runBeforeUnload: true})
+    await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.[0]?.label).toBe('Closing')
+    expect(asked).toBe(true)
+})

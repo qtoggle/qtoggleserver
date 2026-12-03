@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useEventListener} from '@vueuse/core'
 import {ref, watch} from 'vue'
 import {RouterView, useRoute, useRouter} from 'vue-router'
 
@@ -23,6 +24,13 @@ void router.isReady().then(() => {
 })
 const toast = useToast()
 useEventToasts()
+
+// As in the old UI, the browser asks before leaving while a change is not saved yet.
+useEventListener(window, 'beforeunload', (event) => {
+    if (data.flushSaves()) {
+        event.preventDefault()
+    }
+})
 
 watch(() => session.startError, (error) => {
     if (error) {
