@@ -83,6 +83,154 @@ export const strings = {
             cancel: 'Cancel',
             submit: 'Add',
             added: 'The port has been added.'
+        },
+        form: {
+            device: 'Device',
+            deviceDescription: 'Device to which the port belongs.',
+            history: 'History',
+            historyLabel: 'Historical values',
+            historyDescription: 'Display a chart with historical port values.',
+            apply: 'Apply',
+            close: 'Close',
+            remove: 'Remove',
+            removeQuestion: 'Really remove this port?',
+            updated: 'Port has been updated.',
+            leaveTitle: 'Unapplied changes',
+            leaveQuestion: 'There are changes that have not been applied. Leave anyway?',
+            leave: 'Leave',
+            stay: 'Stay',
+            invalidValue: 'Invalid value.'
+        }
+    },
+    attrdefs: {
+        updatedMeanwhile: 'Value has been updated in the meantime.',
+        provisioned: 'Value will be provisioned when device gets back online.',
+        validation: {
+            integer: 'Value must be a valid integer number.',
+            real: 'Value must be a valid real number.',
+            multiple: 'Value must be %(min)s + a multiple of %(step)s.',
+            minLength: 'Enter a text of at least %(count)s characters.',
+            maxLength: 'Enter a text of at most %(count)s characters.',
+            pattern: 'Value has an invalid format.',
+            required: 'This field is required.'
+        },
+        yes: 'Yes',
+        no: 'No',
+        on: 'On',
+        off: 'Off',
+        none: '-',
+        value: 'Value',
+        ticksOff: 'off',
+        never: 'never',
+        ago: '%(age)s ago',
+        age: {seconds: '%(count)s s', minutes: '%(count)s min', hours: '%(count)s h', days: '%(count)s days'},
+        durations: {
+            milliseconds: '%(count)s milliseconds',
+            second: '1 second',
+            seconds: '%(count)s seconds',
+            minute: '1 minute',
+            minutes: '%(count)s minutes',
+            hour: '1 hour',
+            hours: '%(count)s hours',
+            day: '1 day',
+            week: '1 week',
+            month: '1 month',
+            year: '1 year',
+            disabled: 'disabled',
+            onChange: 'when value changes',
+            forever: 'forever',
+            immediately: 'immediately'
+        },
+        expressionReasons: {
+            'unknown-function': 'Unknown function "%(token)s".',
+            'invalid-number-of-arguments': 'Invalid number of arguments for function "%(token)s".',
+            'invalid-argument-kind': 'Invalid argument %(num)s kind for function "%(token)s" at position %(pos)s.',
+            'unbalanced-parentheses': 'Unbalanced parentheses.',
+            'unexpected-end': 'Expression is unterminated.',
+            'unexpected-character': 'Unexpected character "%(token)s" at position %(pos)s.',
+            'empty': 'Expression is empty.',
+            'too-long': 'Expression is too long.',
+            'missing-attr-prefix': 'Missing attribute prefix at position %(pos)s.',
+            'transform-not-supported': 'Expression "%(token)s" is not supported in transform expressions.'
+        } as Record<string, string>,
+        port: {
+            id: {name: 'Port Identifier', description: 'The unique identifier of the port.'},
+            enabled: {name: 'Enabled'},
+            online: {name: 'Online'},
+            lastRead: {name: 'Last Read', description: 'The last time when the port was read successfully.'},
+            expires: {
+                name: 'Expires',
+                description: 'For how many seconds after a successful read the port value stays valid. ' +
+                    'An expired port is offline. 0 means that the port value never expires.',
+                unit: 's'
+            },
+            type: {
+                name: 'Type', description: 'The data type of the port value.',
+                boolean: 'Boolean', number: 'Number'
+            },
+            displayName: {name: 'Display Name', description: 'A friendly name to be used when showing the port.'},
+            unit: {name: 'Unit', description: 'The unit of measurement for the value of this port.'},
+            writable: {name: 'Writable', description: 'Tells if values can be written to the port.'},
+            persisted: {
+                name: 'Persist Value',
+                description: 'Controls whether the port value is preserved and restored when device is restarted.'
+            },
+            internal: {
+                name: 'Internal',
+                description: "Indicates that the port's usage is limited to the device internal scope and has no " +
+                    'meaning outside of it.'
+            },
+            min: {name: 'Minimum Value', description: 'The minimum accepted value for this port.'},
+            max: {name: 'Maximum Value', description: 'The maximum accepted value for this port.'},
+            integer: {
+                name: 'Integer Values',
+                description: 'Indicates that only integer values are accepted for this port.'
+            },
+            step: {name: 'Step', description: "Indicates the granularity for this port's value."},
+            virtual: {name: 'Virtual Port', description: 'Tells whether this is a virtual port or not.'},
+            expression: {name: 'Expression', description: 'An expression that controls the port value.'},
+            deviceExpression: {
+                description: 'An expression that controls the port value directly on the device.',
+                name1: 'Device Expression',
+                nameN: 'Device(%(nth)s) Expression'
+            },
+            transformWrite: {
+                name: 'Write Transform Expression',
+                description: 'An expression to be applied on the value when written to the port.'
+            },
+            transformRead: {
+                name: 'Read Transform Expression',
+                description: 'An expression to be applied on the value read from the port.'
+            },
+            writeRetryCount: {name: 'Write Retries', description: 'How many times a failed write is retried.'},
+            writeRetryInterval: {
+                name: 'Write Retry Interval',
+                description: 'The time to wait between write attempts.'
+            },
+            enforceValue: {
+                name: 'Enforce Value',
+                description: 'Writes the last written value again whenever the port changes to something else.'
+            },
+            historyInterval: {
+                name: 'History Sampling Interval',
+                description: 'Determines how often the port value will be sampled and saved to history.'
+            },
+            deviceHistoryInterval: {
+                description: 'Determines how often the port value will be sampled and saved to history, ' +
+                    'directly on the device.',
+                name1: 'Device History Sampling Interval',
+                nameN: 'Device(%(nth)s) History Sampling Interval'
+            },
+            historyRetention: {
+                name: 'History Retention Duration',
+                description: 'Determines for how long historical data will be kept for this port.'
+            },
+            deviceHistoryRetention: {
+                description: 'Determines for how long historical data will be kept for this port, ' +
+                    'directly on the device.',
+                name1: 'Device History Retention',
+                nameN: 'Device(%(nth)s) History Retention'
+            }
         }
     },
     dashboard: {

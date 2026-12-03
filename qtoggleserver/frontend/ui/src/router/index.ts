@@ -7,6 +7,7 @@ import ComingSoonPage from '@/pages/ComingSoonPage.vue'
 import DashboardPage from '@/pages/DashboardPage.vue'
 import LoginPage from '@/pages/LoginPage.vue'
 import NotFoundPage from '@/pages/NotFoundPage.vue'
+import PortPage from '@/pages/PortPage.vue'
 import PortsPage from '@/pages/PortsPage.vue'
 import SettingsPage from '@/pages/SettingsPage.vue'
 import {SECTIONS} from '@/sections'
@@ -39,8 +40,12 @@ export const router = createRouter({
             meta: {title: strings.sections.ports, minLevel: AccessLevel.Admin}
         },
         {
-            // The port form comes later.
-            path: '/ports/:device/:port', name: 'ports-port', component: ComingSoonPage,
+            path: '/ports/:device/:port', name: 'ports-port', component: PortPage,
+            meta: {title: strings.sections.ports, minLevel: AccessLevel.Admin}
+        },
+        {
+            // The chart page comes later.
+            path: '/ports/:device/:port/history', name: 'ports-port-history', component: ComingSoonPage,
             meta: {title: strings.sections.ports, minLevel: AccessLevel.Admin}
         },
         {path: '/:path(.*)*', name: 'not-found', component: NotFoundPage}

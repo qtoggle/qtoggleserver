@@ -1,5 +1,6 @@
 import {apiCall, DEFAULT_TIMEOUT} from './client'
 import type {DashboardNode, DeviceAttrs, Port, PortValue, Prefs, ServerEvent, SlaveDevice} from './types'
+import {roundPortValue} from './values'
 
 export function getDevice(): Promise<DeviceAttrs> {
     return apiCall({path: '/device'})
@@ -12,6 +13,23 @@ export function getPorts(): Promise<Port[]> {
 /** Add a virtual port, on a slave device when `slave` is given. The server announces it with a `port-add` event. */
 export function postPort(body: Record<string, unknown>, slave: string | null): Promise<void> {
     return apiCall({method: 'POST', path: '/ports', body, slave})
+}
+
+/**
+ * One port. A slave's port goes by its full id, `<slave>.<id>`: the master answers for it, as the old UI did.
+ */
+export function getPort(id: string): Promise<Port> {
+    return apiCall({path: `/ports/${id}`})
+}
+
+/** Change port attributes. The port is addressed as for `getPort()`; the server announces it with `port-update`. */
+export function patchPort(id: string, attrs: Record<string, unknown>): Promise<void> {
+    return apiCall({method: 'PATCH', path: `/ports/${id}`, body: attrs, timeout: LONG_TIMEOUT})
+}
+
+/** Remove a virtual port. On a slave, `id` is the port's id there and the call goes through the master's forwarding. */
+export function deletePort(id: string, slave: string | null): Promise<void> {
+    return apiCall({method: 'DELETE', path: `/ports/${id}`, slave})
 }
 
 export function getSlaveDevices(): Promise<SlaveDevice[]> {
@@ -34,7 +52,7 @@ export function patchPortValue(id: string, value: PortValue, confirmTimeout?: nu
     return apiCall({
         method: 'PATCH',
         path: `/ports/${id}/value`,
-        body: value,
+        body: roundPortValue(value),
         query: confirmTimeout == null ? undefined : {timeout: confirmTimeout},
         // Wait at least as long as the server may, plus a margin.
         timeout: Math.max(LONG_TIMEOUT, (confirmTimeout ?? 0) + DEFAULT_TIMEOUT)
