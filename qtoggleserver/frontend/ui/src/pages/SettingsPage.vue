@@ -3,11 +3,14 @@ import {
     effectsDisabled, mobileScreenMode, SCALING_FACTORS, scalingFactor, useTheme
 } from '@/client-settings'
 import type {MobileScreenMode, ThemeChoice} from '@/client-settings'
+import MainDeviceForm from '@/components/settings/MainDeviceForm.vue'
 import {config} from '@/config'
 import {install, installAvailable} from '@/pwa'
+import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 
 const S = strings.settings
+const data = useDataStore()
 const theme = useTheme()
 
 const themeItems = (['light', 'dark', 'auto'] as ThemeChoice[]).map(value => ({label: S.themes[value], value}))
@@ -18,15 +21,16 @@ const scalingItems = SCALING_FACTORS.map(value => ({label: `${Math.round(value *
 
 <template>
     <div class="mx-auto flex max-w-2xl flex-col gap-6">
-        <UCard>
+        <UCard v-if="data.mainDevice" data-testid="device-card">
             <template #header>
                 <h2 class="font-semibold">
                     {{ S.device }}
                 </h2>
+                <p class="text-sm text-muted">
+                    {{ S.deviceDescription }}
+                </p>
             </template>
-            <p class="text-muted">
-                {{ S.deviceComingSoon }}
-            </p>
+            <MainDeviceForm :device="data.mainDevice" />
         </UCard>
 
         <UCard>
