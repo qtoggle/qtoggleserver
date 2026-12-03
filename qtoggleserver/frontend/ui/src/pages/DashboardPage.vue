@@ -4,12 +4,15 @@ import {useRoute, useRouter} from 'vue-router'
 
 import {AccessLevel} from '@/api/access'
 import {APIError} from '@/api/errors'
-import type {DashboardPanel} from '@/api/types'
+import type {DashboardNode, DashboardPanel} from '@/api/types'
+import ConfirmButton from '@/components/ConfirmButton.vue'
 import GroupList from '@/components/dashboard/GroupList.vue'
+import NodeForm from '@/components/dashboard/NodeForm.vue'
 import PanelSettings from '@/components/dashboard/PanelSettings.vue'
 import PanelView from '@/components/dashboard/PanelView.vue'
 import WidgetPicker from '@/components/dashboard/WidgetPicker.vue'
-import {changeNode, nameTaken} from '@/dashboard/edit'
+import {addNode, changeNode, nameTaken} from '@/dashboard/edit'
+import {DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH} from '@/dashboard/layout'
 import {DEFAULT_PANEL_PREF, defaultPanelPath, isPanel, nameToId, pathOf, resolvePath} from '@/dashboard/tree'
 import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
@@ -39,10 +42,15 @@ const breadcrumbs = computed(() => [
 const defaultPath = computed(() => defaultPanelPath(data.panels, data.getPref(DEFAULT_PANEL_PREF)))
 const isDefault = computed(() => JSON.stringify(defaultPath.value) === JSON.stringify(panelPath.value))
 
-// Only admins change the dashboard, which all users share. Edit mode ends when leaving the panel.
-const canEdit = computed(() => session.accessLevel >= AccessLevel.Admin && isPanel(resolved.value?.node ?? null))
+// Only admins change the dashboard, which all users share. Edit mode ends when leaving the panel. Changes wait for
+// the server's dashboard: saving over a snapshot or an empty one would drop the panels missing from it.
+const isAdmin = computed(() => session.accessLevel >= AccessLevel.Admin && data.fromServer)
+const canEdit = computed(() => isAdmin.value && isPanel(resolved.value?.node ?? null))
 const editing = ref(false)
 const settingsOpen = ref(false)
+const addOpen = ref(false)
+const renameOpen = ref(false)
+const parentPath = computed(() => panelPath.value.slice(0, -1))
 const pickerOpen = ref(false)
 const panelView = useTemplateRef<InstanceType<typeof PanelView>>('panelView')
 
@@ -60,31 +68,70 @@ function addPicked(): void {
     }
 }
 // By its string, since `panelPath` is a new array whenever the panels change, such as after each save. Empty panels
-// open in edit mode, as in the old UI.
-watch(() => panelPath.value.join('/'), () => {
+// open in edit mode, as in the old UI, also when editing becomes possible only after the server's data arrives.
+watch([() => panelPath.value.join('/'), canEdit], () => {
     const node = resolved.value?.node
     editing.value = canEdit.value && node?.type === 'panel' && !node.widgets?.length
 }, {immediate: true})
 
-async function saveSettings(changes: {name: string, width: number, height: number}): Promise<void> {
-    settingsOpen.value = false
-    const path = panelPath.value
-    const newPath = [...path.slice(0, -1), nameToId(changes.name)]
-    const wasDefault = isDefault.value
+// Set while a change saves and moves this page, so a path going missing on the way is not an error.
+let moving = false
+
+/** Saves the tree and opens `to`. A renamed `from` keeps the default panel pref pointing at the same panel. */
+async function changeTree(roots: DashboardNode[], to: string[], from?: string[]): Promise<void> {
+    const def = defaultPath.value
+    const back = panelPath.value
+    const followed = from && def && from.every((id, i) => def[i] === id)
+    moving = true
+    // The store shows the change at once, so the page can move before the server answers.
+    const saving = data.savePanels(roots)
+    if (followed) {
+        data.setPref(DEFAULT_PANEL_PREF, [...to, ...def.slice(from.length)])
+    }
+    await router.replace(['/dashboard', ...to].join('/'))
     try {
-        await data.savePanels(changeNode(data.panels, path, node => ({...node, ...changes})))
+        await saving
     }
     catch (e) {
         toast.add({title: strings.dashboard.saveFailed, description: e instanceof APIError ? e.pretty : String(e),
             color: 'error'})
-        return
-    }
-    if (newPath.join('/') !== path.join('/')) {
-        if (wasDefault) {
-            data.setPref(DEFAULT_PANEL_PREF, newPath)
+        // The store has put the old tree back; follow it.
+        if (followed) {
+            data.setPref(DEFAULT_PANEL_PREF, def)
         }
-        void router.replace(`/dashboard/${newPath.join('/')}`)
+        await router.replace(['/dashboard', ...back].join('/'))
     }
+    finally {
+        moving = false
+    }
+}
+
+function rename(name: string): string[] {
+    return [...parentPath.value, nameToId(name)]
+}
+
+function saveSettings(changes: {name: string, width: number, height: number}): void {
+    settingsOpen.value = false
+    const path = panelPath.value
+    void changeTree(changeNode(data.panels, path, node => ({...node, ...changes})), rename(changes.name), path)
+}
+
+function renameGroup({name}: {name: string}): void {
+    renameOpen.value = false
+    const path = panelPath.value
+    void changeTree(changeNode(data.panels, path, node => ({...node, name})), rename(name), path)
+}
+
+function addChild({name, type}: {name: string, type: 'panel' | 'group'}): void {
+    addOpen.value = false
+    const node: DashboardNode = type === 'group'
+        ? {type, name, children: []}
+        : {type, name, width: DEFAULT_PANEL_WIDTH, height: DEFAULT_PANEL_HEIGHT, widgets: []}
+    void changeTree(addNode(data.panels, panelPath.value, node), [...panelPath.value, nameToId(name)])
+}
+
+function removeNode(): void {
+    void changeTree(changeNode(data.panels, panelPath.value, () => null), parentPath.value)
 }
 
 function setDefault(): void {
@@ -100,7 +147,7 @@ watch(() => [route.name, data.loaded, defaultPath.value] as const, ([name, loade
 
 // A path that no longer exists, such as an old bookmark. A snapshot may predate a newer panel, so wait for the server.
 watch(() => data.fromServer && !resolved.value, (missing) => {
-    if (missing) {
+    if (missing && !moving) {
         toast.add({title: strings.pageNotFound, color: 'error'})
         void router.replace('/dashboard')
     }
@@ -136,12 +183,70 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                         <template #body>
                             <PanelSettings
                                 :panel="resolved!.node as DashboardPanel"
-                                :name-taken="name => nameTaken(data.panels, panelPath, name)"
+                                :name-taken="name => nameTaken(data.panels, parentPath, name, panelPath.at(-1))"
                                 @save="saveSettings"
                                 @cancel="settingsOpen = false"
                             />
                         </template>
                     </UModal>
+                    <ConfirmButton
+                        :question="strings.dashboard.removePanel"
+                        :action="strings.dashboard.remove"
+                        :label="strings.dashboard.remove"
+                        variant="ghost"
+                        size="sm"
+                        data-testid="remove-node"
+                        confirm-testid="remove-node-confirm"
+                        @confirm="removeNode"
+                    />
+                </template>
+                <template v-if="isAdmin && resolved && !isPanel(resolved.node)">
+                    <UModal v-model:open="addOpen" :title="strings.dashboard.addPanelOrGroup">
+                        <UButton
+                            icon="i-lucide-plus"
+                            :label="strings.dashboard.add"
+                            variant="ghost"
+                            size="sm"
+                            data-testid="add-node"
+                        />
+                        <template #body>
+                            <NodeForm
+                                choose-type
+                                :name-taken="name => nameTaken(data.panels, panelPath, name)"
+                                @save="addChild"
+                                @cancel="addOpen = false"
+                            />
+                        </template>
+                    </UModal>
+                    <template v-if="panelPath.length">
+                        <UModal v-model:open="renameOpen" :title="strings.dashboard.renameGroup">
+                            <UButton
+                                icon="i-lucide-pencil"
+                                :label="strings.dashboard.rename"
+                                variant="ghost"
+                                size="sm"
+                                data-testid="rename-group"
+                            />
+                            <template #body>
+                                <NodeForm
+                                    :name="resolved.node?.name"
+                                    :name-taken="name => nameTaken(data.panels, parentPath, name, panelPath.at(-1))"
+                                    @save="renameGroup"
+                                    @cancel="renameOpen = false"
+                                />
+                            </template>
+                        </UModal>
+                        <ConfirmButton
+                            :question="strings.dashboard.removeGroup"
+                            :action="strings.dashboard.remove"
+                            :label="strings.dashboard.remove"
+                            variant="ghost"
+                            size="sm"
+                            data-testid="remove-node"
+                            confirm-testid="remove-node-confirm"
+                            @confirm="removeNode"
+                        />
+                    </template>
                 </template>
                 <UButton
                     v-if="canEdit"

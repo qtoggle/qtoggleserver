@@ -2,6 +2,7 @@
 import {computed, provide} from 'vue'
 
 import type {DashboardWidget, Port} from '@/api/types'
+import ConfirmButton from '@/components/ConfirmButton.vue'
 import {PORT_PICKED} from '@/dashboard/widgets/forms/context'
 import NumberField from '@/dashboard/widgets/forms/NumberField.vue'
 import {findWidget} from '@/dashboard/widgets/registry'
@@ -13,7 +14,8 @@ const MAX_REQUEST_TIMEOUT = 3600 // Seconds; the API's limit for a value's confi
 
 // Changed in place; the panel saves each change, as the old UI did.
 const widget = defineModel<DashboardWidget & {config: Record<string, unknown>}>({required: true})
-const emit = defineEmits<{duplicate: [], remove: [], done: []}>()
+defineProps<{moveTargets: {value: string, label: string}[]}>()
+const emit = defineEmits<{duplicate: [], move: [target: string], remove: [], done: []}>()
 
 const data = useDataStore()
 const definition = computed(() => findWidget(widget.value.type))
@@ -79,27 +81,36 @@ provide(PORT_PICKED, (port) => {
                     data-testid="widget-duplicate"
                     @click="emit('duplicate')"
                 />
-                <UPopover>
+                <UPopover v-if="moveTargets.length">
                     <UButton
-                        icon="i-lucide-trash-2"
-                        :label="strings.dashboard.remove"
-                        color="error"
+                        icon="i-lucide-move"
+                        :label="strings.dashboard.move"
+                        color="neutral"
                         variant="outline"
-                        data-testid="widget-config-remove"
+                        data-testid="widget-move"
                     />
                     <template #content>
-                        <div class="flex items-center gap-2 p-2 text-sm">
-                            {{ strings.dashboard.removeWidget }}
-                            <UButton
-                                color="error"
-                                size="xs"
-                                :label="strings.dashboard.remove"
-                                data-testid="widget-config-remove-confirm"
-                                @click="emit('remove')"
+                        <div class="flex w-72 flex-col gap-2 p-2">
+                            <span class="text-sm">{{ strings.dashboard.moveTo }}</span>
+                            <USelectMenu
+                                :items="moveTargets"
+                                value-key="value"
+                                class="w-full"
+                                data-testid="move-target"
+                                @update:model-value="emit('move', $event)"
                             />
                         </div>
                     </template>
                 </UPopover>
+                <ConfirmButton
+                    :question="strings.dashboard.removeWidget"
+                    :action="strings.dashboard.remove"
+                    :label="strings.dashboard.remove"
+                    variant="outline"
+                    data-testid="widget-config-remove"
+                    confirm-testid="widget-config-remove-confirm"
+                    @confirm="emit('remove')"
+                />
             </div>
             <UButton type="submit" :label="strings.dashboard.done" data-testid="widget-config-done" />
         </div>
