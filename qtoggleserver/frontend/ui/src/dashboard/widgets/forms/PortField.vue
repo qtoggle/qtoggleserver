@@ -61,7 +61,7 @@ function pick(id: string): void {
             v-if="portLink"
             :to="portLink"
             :label="strings.widgets.openPort"
-            icon="i-lucide-external-link"
+            icon="i-bi-box-arrow-up-right"
             variant="link"
             size="xs"
             class="self-start px-0"

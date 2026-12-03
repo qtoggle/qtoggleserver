@@ -117,7 +117,7 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
             :description="t.static"
             color="info"
             variant="subtle"
-            icon="i-lucide-lock"
+            icon="i-bi-lock"
             class="mb-6"
             data-testid="peripheral-static"
         />
@@ -141,7 +141,7 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
             :description="apiError"
             color="error"
             variant="subtle"
-            icon="i-lucide-triangle-alert"
+            icon="i-bi-exclamation-triangle"
             class="mb-6"
             data-testid="peripheral-error"
         />
@@ -154,7 +154,7 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
             <div>
                 <UButton
                     :label="t.remove"
-                    icon="i-lucide-trash-2"
+                    icon="i-bi-trash"
                     color="error"
                     variant="subtle"
                     data-testid="peripheral-remove"

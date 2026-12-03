@@ -27,7 +27,7 @@ const deviceLabel = computed(() => isMain.value
 usePageTitle(() => known.value ? deviceLabel.value : null)
 
 const breadcrumbs = computed(() => [
-    {label: strings.sections.ports, icon: 'i-lucide-plug', to: '/ports'},
+    {label: strings.sections.ports, icon: 'i-bi-plug', to: '/ports'},
     ...(known.value ? [{label: deviceLabel.value, to: `/ports/${encodeURIComponent(deviceName.value!)}`}] : [])
 ])
 

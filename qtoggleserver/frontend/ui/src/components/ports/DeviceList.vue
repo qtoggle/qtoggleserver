@@ -32,7 +32,7 @@ const items = computed(() => {
         <div class="flex flex-wrap items-center gap-3">
             <UInput
                 v-model="search"
-                icon="i-lucide-search"
+                icon="i-bi-search"
                 :placeholder="strings.ports.searchDevices"
                 class="min-w-48 flex-1"
                 data-testid="device-search"

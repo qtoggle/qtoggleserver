@@ -56,7 +56,7 @@ const stopPasswordCheck = watch(() => data.loaded && data.mainDevice, (device) =
         toast.add({
             title: strings.adminPasswordWarning,
             color: 'warning',
-            icon: 'i-lucide-triangle-alert',
+            icon: 'i-bi-exclamation-triangle',
             actions: [{label: strings.sections.settings, to: '/settings'}]
         })
     }
@@ -66,7 +66,7 @@ watch(updateAvailable, (available) => {
     if (available) {
         toast.add({
             title: strings.pwa.updateAvailable,
-            icon: 'i-lucide-download',
+            icon: 'i-bi-download',
             duration: 0,
             actions: [{label: strings.pwa.reload, onClick: applyUpdate}]
         })
@@ -79,7 +79,7 @@ const stopInstallOffer = watch(installAvailable, (available) => {
         stopInstallOffer()
         toast.add({
             title: strings.pwa.installPrompt,
-            icon: 'i-lucide-smartphone',
+            icon: 'i-bi-phone',
             actions: [{label: strings.pwa.install, onClick: () => void install()}]
         })
     }
@@ -92,7 +92,7 @@ const stopInstallOffer = watch(installAvailable, (available) => {
             v-if="!session.ready || !routerReady"
             class="flex min-h-screen items-center justify-center gap-2 text-muted"
         >
-            <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+            <UIcon name="i-bi-arrow-repeat" class="animate-spin" />
             {{ strings.login.authenticating }}
         </div>
         <RouterView v-else-if="route.meta.public" />

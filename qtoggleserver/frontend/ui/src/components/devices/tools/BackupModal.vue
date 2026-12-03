@@ -76,7 +76,7 @@ async function create(): Promise<void> {
                     :description="d.loadFailed"
                     color="error"
                     variant="subtle"
-                    icon="i-lucide-triangle-alert"
+                    icon="i-bi-exclamation-triangle"
                     data-testid="backup-error"
                 />
                 <EndpointList

@@ -1,5 +1,44 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
+@import "@fontsource/roboto/latin-300.css";
+@import "@fontsource/roboto/latin-ext-300.css";
+@import "@fontsource/roboto/latin-400.css";
+@import "@fontsource/roboto/latin-ext-400.css";
+@import "@fontsource/roboto/latin-500.css";
+@import "@fontsource/roboto/latin-ext-500.css";
+@import "@fontsource/roboto/latin-600.css";
+@import "@fontsource/roboto/latin-ext-600.css";
+@import "@fontsource/roboto/latin-700.css";
+@import "@fontsource/roboto/latin-ext-700.css";
+
+@theme {
+    --font-sans: 'Roboto', sans-serif;
+    /* The builder's export says 100, but its font import has no weight below 300, so it showed Light. */
+    --font-weight-normal: 300;
+}
+
+@layer base {
+    body {
+        font-weight: 300;
+        line-height: 1.6;
+    }
+}
+
+:root,
+.light {
+    --ui-bg: var(--ui-color-neutral-50);
+    --ui-bg-muted: var(--ui-color-neutral-100);
+    --ui-text-inverted: var(--ui-color-neutral-50);
+}
+
+.dark {
+    --ui-text-highlighted: var(--ui-color-neutral-50);
+    --ui-bg-inverted: var(--ui-color-neutral-50);
+    --ui-border-inverted: var(--ui-color-neutral-50);
+    --ui-bg: var(--ui-color-neutral-900);
+    --ui-bg-muted: var(--ui-color-neutral-800);
+    --ui-text-inverted: var(--ui-color-neutral-900);
+}
 
 /* "Disable effects": no transitions and no blur, as in the old UI. Spinners keep turning. */
 .effects-disabled *,

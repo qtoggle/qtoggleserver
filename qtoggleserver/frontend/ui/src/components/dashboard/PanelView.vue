@@ -388,7 +388,7 @@ defineExpose({add})
                     @pointerdown="begin($event, widget, 'move')"
                 >
                     <UButton
-                        icon="i-lucide-trash-2"
+                        icon="i-bi-trash"
                         color="error"
                         variant="soft"
                         size="xs"
@@ -412,7 +412,7 @@ defineExpose({add})
                             :class="draft?.id === widget.id || (drag?.id === widget.id && drag.mode === 'resize')
                                 ? 'opacity-100' : 'opacity-0'"
                         >
-                            <UIcon name="i-lucide-move-diagonal-2" class="size-3.5" />
+                            <UIcon name="i-bi-arrows-angle-expand" class="size-3.5" />
                         </span>
                     </div>
                     <span

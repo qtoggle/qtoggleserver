@@ -41,7 +41,7 @@ usePageTitle(() => title.value)
 const listPath = computed(() => deviceName.value ? `/ports/${encodeURIComponent(deviceName.value)}` : '/ports')
 
 const breadcrumbs = computed(() => [
-    {label: strings.sections.ports, icon: 'i-lucide-plug', to: '/ports'},
+    {label: strings.sections.ports, icon: 'i-bi-plug', to: '/ports'},
     ...(config.slaves_enabled && deviceLabel.value ? [{label: deviceLabel.value, to: listPath.value}] : []),
     ...(title.value ? [{label: title.value}] : [])
 ])

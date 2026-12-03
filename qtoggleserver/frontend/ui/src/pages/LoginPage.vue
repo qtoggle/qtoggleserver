@@ -44,7 +44,7 @@ async function submit(): Promise<void> {
         <UCard class="w-full max-w-sm">
             <template #header>
                 <h1 class="flex items-center gap-2 text-lg font-semibold">
-                    <UIcon name="i-lucide-key-round" />
+                    <UIcon name="i-bi-key" />
                     {{ strings.login.title }}
                 </h1>
             </template>

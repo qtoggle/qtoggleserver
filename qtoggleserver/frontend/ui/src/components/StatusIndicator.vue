@@ -10,11 +10,11 @@ const toast = useToast()
 const look = computed(() => {
     switch (connection.indicator) {
         case 'disconnected':
-            return {icon: 'i-lucide-refresh-cw', color: 'warning' as const, spin: true}
+            return {icon: 'i-bi-arrow-clockwise', color: 'warning' as const, spin: true}
         case 'error':
-            return {icon: 'i-lucide-circle-alert', color: 'error' as const, spin: false}
+            return {icon: 'i-bi-exclamation-circle', color: 'error' as const, spin: false}
         case 'syncing':
-            return {icon: 'i-lucide-refresh-cw', color: 'neutral' as const, spin: true}
+            return {icon: 'i-bi-arrow-clockwise', color: 'neutral' as const, spin: true}
         default:
             return null
     }

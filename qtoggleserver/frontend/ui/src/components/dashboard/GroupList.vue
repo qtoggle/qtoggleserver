@@ -33,7 +33,7 @@ function setDefault(ids: string[]): void {
         <UInput
             v-if="nodes.length"
             v-model="search"
-            icon="i-lucide-search"
+            icon="i-bi-search"
             :placeholder="strings.dashboard.search"
             data-testid="dashboard-search"
         />
@@ -52,7 +52,7 @@ function setDefault(ids: string[]): void {
             >
                 <RouterLink :to="item.to" class="flex min-w-0 flex-1 items-center gap-3 px-2 py-3">
                     <UIcon
-                        :name="item.node.type === 'group' ? 'i-lucide-folder' : 'i-lucide-layout-grid'"
+                        :name="item.node.type === 'group' ? 'i-bi-folder' : 'i-bi-grid'"
                         class="size-5 shrink-0 text-muted"
                     />
                     <span class="truncate">{{ item.node.name }}</span>

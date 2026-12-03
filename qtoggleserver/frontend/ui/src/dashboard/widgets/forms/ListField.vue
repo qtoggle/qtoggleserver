@@ -17,7 +17,7 @@ const emit = defineEmits<{add: [], remove: [index: number]}>()
             <div class="flex items-center justify-between">
                 <span class="text-sm font-medium">{{ itemLabel }} {{ index + 1 }}</span>
                 <UButton
-                    icon="i-lucide-trash-2"
+                    icon="i-bi-trash"
                     color="neutral"
                     variant="ghost"
                     size="xs"
@@ -30,7 +30,7 @@ const emit = defineEmits<{add: [], remove: [index: number]}>()
             <slot :row="row" :index="index" />
         </div>
         <UButton
-            icon="i-lucide-plus"
+            icon="i-bi-plus"
             :label="strings.widgets.add"
             color="neutral"
             variant="outline"

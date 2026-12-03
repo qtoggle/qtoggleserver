@@ -21,9 +21,9 @@ const labelStyle = {
 
 const status = computed(() => ({
     normal: null,
-    progress: {icon: 'i-lucide-refresh-cw', class: 'animate-spin text-muted'},
-    error: {icon: 'i-lucide-circle-alert', class: 'text-error'},
-    invalid: {icon: 'i-lucide-triangle-alert', class: 'text-warning'}
+    progress: {icon: 'i-bi-arrow-clockwise', class: 'animate-spin text-muted'},
+    error: {icon: 'i-bi-exclamation-circle', class: 'text-error'},
+    invalid: {icon: 'i-bi-exclamation-triangle', class: 'text-warning'}
 })[props.state])
 </script>
 

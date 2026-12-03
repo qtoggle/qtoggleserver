@@ -27,7 +27,7 @@ export function useUndoToast(): (
     return (title, restore, afterUndo) => {
         const shown = toast.add({
             title,
-            icon: 'i-lucide-trash-2',
+            icon: 'i-bi-trash',
             duration: UNDO_DURATION,
             actions: [{
                 label: strings.dashboard.undo,

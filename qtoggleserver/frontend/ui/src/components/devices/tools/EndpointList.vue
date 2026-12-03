@@ -28,22 +28,22 @@ const selected = defineModel<Record<string, boolean>>({required: true})
                 />
                 <UIcon
                     v-if="states[endpointName(e.path)]?.status === 'running'"
-                    name="i-lucide-loader-circle"
+                    name="i-bi-arrow-repeat"
                     class="size-5 animate-spin text-primary"
                 />
                 <UIcon
                     v-else-if="states[endpointName(e.path)]?.status === 'done'"
-                    name="i-lucide-circle-check"
+                    name="i-bi-check-circle"
                     class="size-5 text-success"
                 />
                 <UIcon
                     v-else-if="states[endpointName(e.path)]?.status === 'failed'"
-                    name="i-lucide-circle-x"
+                    name="i-bi-x-circle"
                     class="size-5 text-error"
                 />
                 <UIcon
                     v-else-if="states[endpointName(e.path)]?.status === 'skipped'"
-                    name="i-lucide-triangle-alert"
+                    name="i-bi-exclamation-triangle"
                     class="size-5 text-warning"
                 />
             </div>
