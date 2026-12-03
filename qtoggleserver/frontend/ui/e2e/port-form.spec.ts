@@ -109,7 +109,7 @@ test('shows only the id and enabled for a disabled port', async ({page, request}
 test('removes a virtual port and goes back to the list', async ({page, request}) => {
     await openPort(page, request, NUM)
     await page.getByTestId('port-remove').click()
-    await page.getByTestId('port-remove-confirm').click()
+    await page.getByTestId('confirm-yes').click()
     await expect(page).toHaveURL(new RegExp(`/ui/ports/${await deviceName(request)}$`))
     await expect(page.locator('[data-port]').first()).toBeVisible()
     await expect(page.locator(`[data-port="${NUM}"]`)).toBeHidden()

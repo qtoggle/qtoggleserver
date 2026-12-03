@@ -11,6 +11,13 @@ export async function api(request: APIRequestContext, method: string, path: stri
     expect(response.ok(), `${method} ${path}: ${response.status()}`).toBe(true)
 }
 
+/** Type the name the confirmation dialog asks for, then confirm. */
+export async function confirmTyped(page: Page): Promise<void> {
+    const name = await page.getByTestId('confirm-title').locator('em').innerText()
+    await page.getByTestId('confirm-typed').fill(name)
+    await page.getByTestId('confirm-yes').click()
+}
+
 export async function portValue(request: APIRequestContext, id: string): Promise<unknown> {
     return (await request.get(`/api/ports/${id}/value`)).json()
 }

@@ -9,17 +9,17 @@ import {deviceAttrdefs, NO_EVENT_DEVICE_ATTRS, preprocessDeviceAttrs} from '@/at
 import {invalidFieldError} from '@/attrdefs/expressions'
 import {loadConfigsFor} from '@/attrdefs/provisioning'
 import AttrdefForm from '@/components/attrdefs/AttrdefForm.vue'
-import ConfirmModal from '@/components/devices/ConfirmModal.vue'
 import DeviceProgress from '@/components/devices/DeviceProgress.vue'
 import DeviceTools from '@/components/devices/DeviceTools.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
 import {confirmQuestion, willReconnect} from '@/devices/form'
-import {useConfirmation, useDeviceWaiting} from '@/devices/use-device-form'
+import {useDeviceWaiting} from '@/devices/use-device-form'
 import {mainTarget} from '@/devices/tools/target'
 import {trackOccurrence} from '@/devices/wait'
 import {useConnectionStore} from '@/stores/connection'
 import {strings} from '@/strings'
 import {expectEvent} from '@/sync/expected'
+import {confirm} from '@/utils/use-confirm'
 import {useErrorToast} from '@/utils/use-error-toast'
 import {useLeaveGuard} from '@/utils/use-leave-guard'
 
@@ -33,7 +33,6 @@ const showError = useErrorToast()
 
 const form = ref<InstanceType<typeof AttrdefForm> | null>(null)
 const busy = ref(false)
-const {pending: confirmation, confirm, answer: answerConfirmation} = useConfirmation()
 const {progress, errorMessage, waitReconnect, stop: stopWaiting} = useDeviceWaiting()
 
 const canApply = computed(() => !!form.value?.dirty && connection.canWrite && !progress.value)
@@ -53,7 +52,7 @@ async function apply(): Promise<void> {
 
     const changes = current.changes()
     const question = confirmQuestion(changes, attrdefs.value)
-    if (question && !await confirm(question)) {
+    if (question && !await confirm({title: f.confirmTitle, description: question, action: f.confirmApply})) {
         return
     }
 
@@ -123,7 +122,6 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty)
         </div>
         <USeparator />
         <DeviceTools :target="target" :ports-path="portsPath" />
-        <ConfirmModal :question="confirmation?.question ?? null" @answer="answerConfirmation" />
         <LeaveModal :open="leaveGuard.pending()" @answer="leaveGuard.respond" />
     </div>
 </template>

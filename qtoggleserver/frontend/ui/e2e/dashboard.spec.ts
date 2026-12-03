@@ -1,5 +1,7 @@
+import type {APIRequestContext} from '@playwright/test'
+
 import {expect, LOGGED_OUT, test} from './fixtures'
-import {api, login, makeSampleDashboard, portValue} from './setup'
+import {api, login, makeSampleDashboard, portValue, SAMPLE_PANELS} from './setup'
 
 test.beforeEach(async ({request}) => {
     await makeSampleDashboard(request)
@@ -68,4 +70,51 @@ test('shows that data is loading until the server has answered', async ({page}) 
     await expect(page.getByTestId('loading')).toBeVisible()
     await expect(page.getByTestId('loading')).toBeHidden()
     await expect(page.getByTestId('breadcrumbs')).toBeVisible()
+})
+
+test.describe('default panel', () => {
+    const PANELS = [{type: 'group', name: 'Home', children: [
+        {type: 'panel', name: 'Main', widgets: []}, {type: 'panel', name: 'Other', widgets: []}
+    ]}]
+    const prefs = async (request: APIRequestContext): Promise<Record<string, unknown>> =>
+        (await request.get('/api/frontend/prefs')).json()
+    let original: Record<string, unknown>
+
+    test.beforeEach(async ({request}) => {
+        original = await prefs(request)
+        await api(request, 'PUT', '/frontend/dashboard/panels', PANELS)
+        await api(request, 'PUT', '/frontend/prefs', {...original, dashboard: {default_panel: ['home', 'main']}})
+    })
+
+    test.afterEach(async ({request}) => {
+        await api(request, 'PUT', '/frontend/prefs', original)
+        await api(request, 'PUT', '/frontend/dashboard/panels', SAMPLE_PANELS)
+    })
+
+    test('shows a star on each panel row and sets the default from it without opening the panel', async ({
+        page, request
+    }) => {
+        await page.goto('/ui/dashboard/home')
+        const star = (name: string) => page.locator(`[data-node="${name}"]`).getByTestId('default-star')
+        await expect(star('Main')).toHaveAttribute('data-default', 'true')
+        await expect(star('Other')).toHaveAttribute('data-default', 'false')
+        await star('Other').hover()
+        await expect(page.getByRole('tooltip')).toHaveText('Make this the panel that opens first')
+        await star('Other').click()
+        await expect(star('Other')).toHaveAttribute('data-default', 'true')
+        await expect(star('Main')).toHaveAttribute('data-default', 'false')
+        await expect(page).toHaveURL(/\/ui\/dashboard\/home$/)
+        await expect.poll(async () => (await prefs(request)).dashboard).toEqual({default_panel: ['home', 'other']})
+    })
+
+    test('has no star on groups, and the top bar star sets the default too', async ({page, request}) => {
+        await page.goto('/ui/dashboard')
+        await expect(page.locator('[data-node="Home"]').getByTestId('default-star')).toHaveCount(0)
+        await page.goto('/ui/dashboard/home/other')
+        const star = page.getByTestId('set-default')
+        await expect(star).toHaveAttribute('data-default', 'false')
+        await star.click()
+        await expect(star).toHaveAttribute('data-default', 'true')
+        await expect.poll(async () => (await prefs(request)).dashboard).toEqual({default_panel: ['home', 'other']})
+    })
 })

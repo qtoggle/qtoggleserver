@@ -11,8 +11,6 @@ import {NO_EVENT_DEVICE_ATTRS} from '@/attrdefs/device'
 import {invalidFieldError} from '@/attrdefs/expressions'
 import {loadConfigsFor} from '@/attrdefs/provisioning'
 import AttrdefForm from '@/components/attrdefs/AttrdefForm.vue'
-import ConfirmButton from '@/components/ConfirmButton.vue'
-import ConfirmModal from '@/components/devices/ConfirmModal.vue'
 import DeviceProgress from '@/components/devices/DeviceProgress.vue'
 import DeviceTools from '@/components/devices/DeviceTools.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
@@ -21,12 +19,13 @@ import {
     splitChanges, willReconnect
 } from '@/devices/form'
 import {slaveTarget} from '@/devices/tools/target'
-import {useConfirmation, useDeviceWaiting} from '@/devices/use-device-form'
+import {useDeviceWaiting} from '@/devices/use-device-form'
 import {trackOccurrence} from '@/devices/wait'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {expectEvent} from '@/sync/expected'
+import {confirm} from '@/utils/use-confirm'
 import {useErrorToast} from '@/utils/use-error-toast'
 import {useLeaveGuard} from '@/utils/use-leave-guard'
 
@@ -48,7 +47,6 @@ const showError = useErrorToast()
 const form = ref<InstanceType<typeof AttrdefForm> | null>(null)
 const busy = ref(false)
 const leaving = ref(false)
-const {pending: confirmation, confirm, answer: answerConfirmation} = useConfirmation()
 const {progress, errorMessage, waitFor, waitReconnect, stop: stopWaiting} = useDeviceWaiting()
 
 const canApply = computed(() => !!form.value?.dirty && connection.canWrite && !progress.value)
@@ -170,7 +168,7 @@ async function apply(): Promise<void> {
     const changes = current.changes()
     const {master, attrs: newAttrs} = splitChanges(changes, props.slave)
     const question = confirmQuestion(newAttrs, attrdefs.value)
-    if (question && !await confirm(question)) {
+    if (question && !await confirmChange(question)) {
         return
     }
 
@@ -194,6 +192,17 @@ async function apply(): Promise<void> {
         busy.value = false
         leaving.value = false
         emit('leaving', false)
+    }
+}
+
+function confirmChange(question: string): Promise<boolean> {
+    return confirm({title: f.confirmTitle, description: question, action: f.confirmApply})
+}
+
+async function confirmRemove(): Promise<void> {
+    const name = props.slave.attrs?.display_name || props.slave.name
+    if (await confirm({title: f.removeTitle, name, description: f.removeText, action: f.removeAction, danger: true})) {
+        await remove()
     }
 }
 
@@ -241,15 +250,14 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
         </div>
         <USeparator />
         <div class="flex flex-wrap items-center justify-end gap-2">
-            <ConfirmButton
+            <UButton
                 :label="f.remove"
-                :question="f.removeQuestion"
-                :action="f.remove"
+                icon="i-lucide-trash-2"
+                color="error"
                 variant="subtle"
                 class="mr-auto"
                 data-testid="device-remove"
-                confirm-testid="device-remove-confirm"
-                @confirm="remove"
+                @click="confirmRemove"
             />
             <UButton
                 :label="f.close"
@@ -273,7 +281,6 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
             @reset="router.replace('/devices')"
             @renamed="followRename"
         />
-        <ConfirmModal :question="confirmation?.question ?? null" @answer="answerConfirmation" />
         <LeaveModal :open="leaveGuard.pending()" @answer="leaveGuard.respond" />
     </div>
 </template>

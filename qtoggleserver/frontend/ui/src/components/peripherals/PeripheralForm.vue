@@ -5,12 +5,12 @@ import {useRouter} from 'vue-router'
 import {deletePeripheral, getPeripherals, patchPeripheral} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
 import type {Peripheral} from '@/api/types'
-import ConfirmButton from '@/components/ConfirmButton.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
 import {formErrors, formValuesEqual, formValuesFrom, patchBody} from '@/peripherals/peripherals'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {confirm} from '@/utils/use-confirm'
 import {useErrorToast} from '@/utils/use-error-toast'
 import {useLeaveGuard} from '@/utils/use-leave-guard'
 
@@ -80,6 +80,13 @@ async function apply(): Promise<void> {
     }
 }
 
+async function confirmRemove(): Promise<void> {
+    const name = props.peripheral.display_name || props.peripheral.id
+    if (await confirm({title: t.removeTitle, name, description: t.removeText, action: t.removeAction, danger: true})) {
+        await remove()
+    }
+}
+
 async function remove(): Promise<void> {
     setLeaving(true)
     try {
@@ -127,15 +134,14 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
         <template v-if="!readonly">
             <USeparator />
             <div class="flex flex-wrap items-center justify-end gap-2">
-                <ConfirmButton
+                <UButton
                     :label="t.remove"
-                    :question="t.removeQuestion"
-                    :action="t.remove"
+                    icon="i-lucide-trash-2"
+                    color="error"
                     variant="subtle"
                     class="mr-auto"
                     data-testid="peripheral-remove"
-                    confirm-testid="peripheral-remove-confirm"
-                    @confirm="remove"
+                    @click="confirmRemove"
                 />
                 <UButton
                     :label="t.close"

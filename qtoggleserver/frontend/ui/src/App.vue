@@ -6,6 +6,7 @@ import {RouterView, useRoute, useRouter} from 'vue-router'
 import {AccessLevel} from '@/api/access'
 import {isSmallScreen} from '@/client-settings'
 import AppLayout from '@/components/AppLayout.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import {config} from '@/config'
 import {useEventToasts} from '@/notifications/use-notifications'
 import {applyUpdate, install, installAvailable, updateAvailable} from '@/pwa'
@@ -96,5 +97,6 @@ const stopInstallOffer = watch(installAvailable, (available) => {
         </div>
         <RouterView v-else-if="route.meta.public" />
         <AppLayout v-else />
+        <ConfirmDialog />
     </UApp>
 </template>
