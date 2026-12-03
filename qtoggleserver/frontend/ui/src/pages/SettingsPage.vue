@@ -3,6 +3,8 @@ import {
     effectsDisabled, mobileScreenMode, SCALING_FACTORS, scalingFactor, useTheme
 } from '@/client-settings'
 import type {MobileScreenMode, ThemeChoice} from '@/client-settings'
+import FormSection from '@/components/FormSection.vue'
+import PageContainer from '@/components/PageContainer.vue'
 import MainDeviceForm from '@/components/settings/MainDeviceForm.vue'
 import {config} from '@/config'
 import {install, installAvailable} from '@/pwa'
@@ -20,29 +22,9 @@ const scalingItems = SCALING_FACTORS.map(value => ({label: `${Math.round(value *
 </script>
 
 <template>
-    <div class="mx-auto flex max-w-2xl flex-col gap-6">
-        <UCard v-if="data.mainDevice" data-testid="device-card">
-            <template #header>
-                <h2 class="font-semibold">
-                    {{ S.device }}
-                </h2>
-                <p class="text-sm text-muted">
-                    {{ S.deviceDescription }}
-                </p>
-            </template>
-            <MainDeviceForm :device="data.mainDevice" />
-        </UCard>
-
-        <UCard>
-            <template #header>
-                <h2 class="font-semibold">
-                    {{ S.browser }}
-                </h2>
-                <p class="text-sm text-muted">
-                    {{ S.browserDescription }}
-                </p>
-            </template>
-            <div class="flex flex-col gap-4">
+    <PageContainer>
+        <MainDeviceForm v-if="data.mainDevice" :device="data.mainDevice">
+            <FormSection :title="S.browser" :description="S.browserDescription" data-testid="browser-card">
                 <UFormField :label="S.theme">
                     <USelect
                         v-model="theme"
@@ -80,7 +62,7 @@ const scalingItems = SCALING_FACTORS.map(value => ({label: `${Math.round(value *
                 <UFormField :label="S.appVersion">
                     <span class="font-mono" data-testid="app-version">{{ config.version }}</span>
                 </UFormField>
-            </div>
-        </UCard>
-    </div>
+            </FormSection>
+        </MainDeviceForm>
+    </PageContainer>
 </template>

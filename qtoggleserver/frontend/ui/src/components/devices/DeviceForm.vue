@@ -11,6 +11,8 @@ import {NO_EVENT_DEVICE_ATTRS} from '@/attrdefs/device'
 import {invalidFieldError} from '@/attrdefs/expressions'
 import {loadConfigsFor} from '@/attrdefs/provisioning'
 import AttrdefForm from '@/components/attrdefs/AttrdefForm.vue'
+import FormActionBar from '@/components/FormActionBar.vue'
+import FormSection from '@/components/FormSection.vue'
 import DeviceProgress from '@/components/devices/DeviceProgress.vue'
 import DeviceTools from '@/components/devices/DeviceTools.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
@@ -227,14 +229,20 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
 </script>
 
 <template>
-    <div class="flex flex-col gap-5" data-testid="device-form">
-        <DeviceProgress v-if="progress" :text="progress" @stop="stopWaiting" />
+    <div class="flex flex-col" data-testid="device-form">
+        <DeviceProgress
+            v-if="progress"
+            :text="progress"
+            class="mb-6"
+            @stop="stopWaiting"
+        />
         <UAlert
             v-if="errorMessage"
             :description="errorMessage"
             color="error"
             variant="subtle"
             icon="i-lucide-triangle-alert"
+            class="mb-6"
             data-testid="device-error"
         />
         <div :class="{'pointer-events-none opacity-60': progress}" :inert="!!progress">
@@ -248,38 +256,31 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
                 @submit="canApply && apply()"
             />
         </div>
-        <USeparator />
-        <div class="flex flex-wrap items-center justify-end gap-2">
-            <UButton
-                :label="f.remove"
-                icon="i-lucide-trash-2"
-                color="error"
-                variant="subtle"
-                class="mr-auto"
-                data-testid="device-remove"
-                @click="confirmRemove"
-            />
-            <UButton
-                :label="f.close"
-                color="neutral"
-                variant="ghost"
-                to="/devices"
-                data-testid="device-close"
-            />
-            <UButton
-                :label="f.apply"
-                :disabled="!canApply"
-                :loading="busy && !progress"
-                data-testid="device-apply"
-                @click="apply"
-            />
-        </div>
-        <USeparator />
         <DeviceTools
             :target="target"
             :ports-path="portsPath"
             @reset="router.replace('/devices')"
             @renamed="followRename"
+        />
+        <FormSection :title="strings.form.dangerTitle" :description="f.dangerDescription" danger>
+            <div>
+                <UButton
+                    :label="f.remove"
+                    icon="i-lucide-trash-2"
+                    color="error"
+                    variant="subtle"
+                    data-testid="device-remove"
+                    @click="confirmRemove"
+                />
+            </div>
+        </FormSection>
+        <FormActionBar
+            :visible="!!form?.dirty"
+            :can-apply="canApply"
+            :busy="busy && !progress"
+            test-prefix="device"
+            @discard="form?.reset()"
+            @apply="apply"
         />
         <LeaveModal :open="leaveGuard.pending()" @answer="leaveGuard.respond" />
     </div>

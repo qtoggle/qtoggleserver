@@ -91,13 +91,13 @@ describe('buildDeviceAttrdefs', () => {
         ])
     })
 
-    it('puts the first definition that is not known behind a separator, after the known ones', () => {
+    it('puts the definitions that are not known in the other section, after the known ones', () => {
         const entries = buildDeviceAttrdefs({
             ...attrs,
             tick_interval: 50,
             definitions: {tick_interval: {display_name: 'Tick Interval', type: 'number', modifiable: true}}
         })
-        expect(entries.at(-1)).toMatchObject({name: 'tick_interval', def: {separator: true, modifiable: true}})
+        expect(entries.at(-1)).toMatchObject({name: 'tick_interval', def: {section: 'other', modifiable: true}})
     })
 
     it('lets the device definitions refine the standard ones', () => {
@@ -105,10 +105,10 @@ describe('buildDeviceAttrdefs', () => {
         expect(defs.uptime).toMatchObject({unit: 'min', known: true, display_name: 'Uptime'})
     })
 
-    it('starts the groups with separators', () => {
-        const separators = buildDeviceAttrdefs({...attrs, wifi_ssid: 'x', ip_address: ''})
-            .filter(e => e.def.separator).map(e => e.name)
-        expect(separators).toEqual(['name', 'admin_password', 'wifi_ssid', 'ip_address', 'flags'])
+    it('groups the definitions in sections', () => {
+        const entries = buildDeviceAttrdefs({...attrs, wifi_ssid: 'x', ip_address: ''})
+        const starts = entries.filter((e, i) => e.def.section !== entries[i - 1]?.def.section).map(e => e.name)
+        expect(starts).toEqual(['name', 'admin_password', 'uptime', 'wifi_ssid', 'ip_address', 'flags'])
     })
 })
 

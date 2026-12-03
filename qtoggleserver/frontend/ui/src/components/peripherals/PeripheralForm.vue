@@ -5,6 +5,8 @@ import {useRouter} from 'vue-router'
 import {deletePeripheral, getPeripherals, patchPeripheral} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
 import type {Peripheral} from '@/api/types'
+import FormActionBar from '@/components/FormActionBar.vue'
+import FormSection from '@/components/FormSection.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
 import {formErrors, formValuesEqual, formValuesFrom, patchBody} from '@/peripherals/peripherals'
 import {useConnectionStore} from '@/stores/connection'
@@ -20,6 +22,7 @@ const props = defineProps<{peripheral: Peripheral}>()
 const emit = defineEmits<{leaving: [leaving: boolean]}>()
 
 const t = strings.peripherals.form
+const fs = strings.form
 
 const data = useDataStore()
 const connection = useConnectionStore()
@@ -80,6 +83,11 @@ async function apply(): Promise<void> {
     }
 }
 
+function discard(): void {
+    values.value = base.value
+    apiError.value = null
+}
+
 async function confirmRemove(): Promise<void> {
     const name = props.peripheral.display_name || props.peripheral.id
     if (await confirm({title: t.removeTitle, name, description: t.removeText, action: t.removeAction, danger: true})) {
@@ -103,61 +111,66 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
 </script>
 
 <template>
-    <form class="flex flex-col gap-5" data-testid="peripheral-form" @submit.prevent="apply">
+    <form class="flex flex-col" data-testid="peripheral-form" @submit.prevent="apply">
         <UAlert
             v-if="readonly"
             :description="t.static"
             color="info"
             variant="subtle"
             icon="i-lucide-lock"
+            class="mb-6"
             data-testid="peripheral-static"
         />
-        <!-- The id comes from the server, so it shows as text, like the other forms' read-only fields. -->
-        <div class="flex items-center justify-between gap-4 text-sm">
-            <span class="font-medium">{{ t.id }}</span>
-            <span class="text-muted" data-testid="peripheral-id">{{ peripheral.id }}</span>
-        </div>
         <PeripheralFields
             v-model="values"
             :errors="errors"
             test-prefix="peripheral"
             :readonly="readonly"
-        />
+            sectioned
+        >
+            <template #general>
+                <!-- The id comes from the server, so it shows as text, like the other forms' read-only fields. -->
+                <div class="flex items-center justify-between gap-4 text-sm">
+                    <span class="font-medium">{{ t.id }}</span>
+                    <span class="text-muted" data-testid="peripheral-id">{{ peripheral.id }}</span>
+                </div>
+            </template>
+        </PeripheralFields>
         <UAlert
             v-if="apiError"
             :description="apiError"
             color="error"
             variant="subtle"
             icon="i-lucide-triangle-alert"
+            class="mb-6"
             data-testid="peripheral-error"
         />
-        <template v-if="!readonly">
-            <USeparator />
-            <div class="flex flex-wrap items-center justify-end gap-2">
+        <FormSection
+            v-if="!readonly"
+            :title="fs.dangerTitle"
+            :description="t.dangerDescription"
+            danger
+        >
+            <div>
                 <UButton
                     :label="t.remove"
                     icon="i-lucide-trash-2"
                     color="error"
                     variant="subtle"
-                    class="mr-auto"
                     data-testid="peripheral-remove"
                     @click="confirmRemove"
                 />
-                <UButton
-                    :label="t.close"
-                    color="neutral"
-                    variant="ghost"
-                    to="/peripherals"
-                />
-                <UButton
-                    type="submit"
-                    :label="t.apply"
-                    :disabled="!dirty || !errors.valid || !connection.canWrite"
-                    :loading="busy"
-                    data-testid="peripheral-apply"
-                />
             </div>
-        </template>
+        </FormSection>
+        <FormActionBar
+            :visible="dirty"
+            :can-apply="errors.valid && connection.canWrite"
+            :busy="busy"
+            test-prefix="peripheral"
+            submit
+            @discard="discard"
+            @apply="apply"
+        />
         <LeaveModal :open="leaveGuard.pending()" @answer="leaveGuard.respond" />
     </form>
 </template>

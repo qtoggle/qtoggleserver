@@ -4,6 +4,7 @@ import {useRoute, useRouter} from 'vue-router'
 
 import type {SlaveDevice} from '@/api/types'
 import DeviceForm from '@/components/devices/DeviceForm.vue'
+import PageContainer from '@/components/PageContainer.vue'
 import StatusDot from '@/components/ports/StatusDot.vue'
 import {slaveStatus} from '@/ports/devices'
 import {useDataStore} from '@/stores/data'
@@ -61,7 +62,7 @@ watch(() => data.fromServer && !slave.value, (missing) => {
 </script>
 
 <template>
-    <div class="mx-auto flex w-full max-w-xl flex-col gap-4">
+    <PageContainer>
         <UBreadcrumb :items="breadcrumbs" data-testid="breadcrumbs" />
         <template v-if="slave">
             <h1 class="flex items-center gap-2 text-xl font-semibold" data-testid="device-title">
@@ -74,5 +75,5 @@ watch(() => data.fromServer && !slave.value, (missing) => {
                 @leaving="leaving = $event"
             />
         </template>
-    </div>
+    </PageContainer>
 </template>

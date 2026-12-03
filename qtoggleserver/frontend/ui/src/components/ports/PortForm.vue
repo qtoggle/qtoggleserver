@@ -8,6 +8,8 @@ import type {Port, SlaveDevice} from '@/api/types'
 import {invalidFieldError} from '@/attrdefs/expressions'
 import {buildPortAttrdefs, provisioningNames, valueAttrdef} from '@/attrdefs/port'
 import AttrdefForm from '@/components/attrdefs/AttrdefForm.vue'
+import FormActionBar from '@/components/FormActionBar.vue'
+import FormSection from '@/components/FormSection.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
 import {config} from '@/config'
 import {localId} from '@/ports/ports'
@@ -150,23 +152,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
 </script>
 
 <template>
-    <div class="flex flex-col gap-5" data-testid="port-form">
-        <UFormField
-            v-if="config.slaves_enabled"
-            :label="strings.ports.form.device"
-            :description="strings.ports.form.deviceDescription"
-            orientation="horizontal"
-            :ui="{container: 'flex flex-col items-end'}"
-        >
-            <UButton
-                :to="devicePath"
-                :label="deviceLabel"
-                icon="i-lucide-cpu"
-                variant="link"
-                class="px-0"
-                data-testid="port-device"
-            />
-        </UFormField>
+    <div class="flex flex-col" data-testid="port-form">
         <AttrdefForm
             ref="form"
             :defs="defs"
@@ -175,6 +161,24 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
             :clock="clock"
             @submit="canApply && apply()"
         >
+            <template #before>
+                <FormSection
+                    v-if="config.slaves_enabled"
+                    :title="strings.ports.form.device"
+                    :description="strings.ports.form.deviceDescription"
+                >
+                    <div>
+                        <UButton
+                            :to="devicePath"
+                            :label="deviceLabel"
+                            icon="i-lucide-cpu"
+                            variant="link"
+                            class="px-0"
+                            data-testid="port-device"
+                        />
+                    </div>
+                </FormSection>
+            </template>
             <template #after="{attr}">
                 <UFormField
                     v-if="attr === lastHistoryName && config.history_enabled"
@@ -192,33 +196,31 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
                 </UFormField>
             </template>
         </AttrdefForm>
-        <USeparator />
-        <div class="flex flex-wrap items-center justify-end gap-2">
-            <UButton
-                v-if="canRemove"
-                :label="strings.ports.form.remove"
-                icon="i-lucide-trash-2"
-                color="error"
-                variant="subtle"
-                class="mr-auto"
-                data-testid="port-remove"
-                @click="confirmRemove"
-            />
-            <UButton
-                :label="strings.ports.form.close"
-                color="neutral"
-                variant="ghost"
-                :to="listPath"
-                data-testid="port-close"
-            />
-            <UButton
-                :label="strings.ports.form.apply"
-                :disabled="!canApply"
-                :loading="busy"
-                data-testid="port-apply"
-                @click="apply"
-            />
-        </div>
+        <FormSection
+            v-if="canRemove"
+            :title="strings.form.dangerTitle"
+            :description="strings.ports.form.dangerDescription"
+            danger
+        >
+            <div>
+                <UButton
+                    :label="strings.ports.form.remove"
+                    icon="i-lucide-trash-2"
+                    color="error"
+                    variant="subtle"
+                    data-testid="port-remove"
+                    @click="confirmRemove"
+                />
+            </div>
+        </FormSection>
+        <FormActionBar
+            :visible="!!form?.dirty"
+            :can-apply="canApply"
+            :busy="busy"
+            test-prefix="port"
+            @discard="form?.reset()"
+            @apply="apply"
+        />
         <LeaveModal :open="leaveGuard.pending()" @answer="leaveGuard.respond" />
     </div>
 </template>

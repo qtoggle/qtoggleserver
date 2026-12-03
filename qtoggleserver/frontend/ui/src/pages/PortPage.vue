@@ -3,6 +3,7 @@ import {computed, ref, watch} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 
 import PortForm from '@/components/ports/PortForm.vue'
+import PageContainer from '@/components/PageContainer.vue'
 import StatusDot from '@/components/ports/StatusDot.vue'
 import {config} from '@/config'
 import {localId, portStatus} from '@/ports/ports'
@@ -61,7 +62,7 @@ watch(() => data.fromServer && !port.value, (missing) => {
 </script>
 
 <template>
-    <div class="mx-auto flex w-full max-w-xl flex-col gap-4">
+    <PageContainer>
         <UBreadcrumb :items="breadcrumbs" data-testid="breadcrumbs" />
         <template v-if="port">
             <h1 class="flex items-center gap-2 text-xl font-semibold" data-testid="port-title">
@@ -75,5 +76,5 @@ watch(() => data.fromServer && !port.value, (missing) => {
                 @removing="removing = $event"
             />
         </template>
-    </div>
+    </PageContainer>
 </template>

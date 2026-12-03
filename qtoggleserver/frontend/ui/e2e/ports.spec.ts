@@ -82,7 +82,7 @@ test.describe('adding a virtual port', () => {
         await expect(page).toHaveURL(/\/ui\/ports\/[^/]+\/added1$/)
         await expect(page.getByTestId('port-title')).toHaveText('added1')
         await expect(page.getByTestId('attr-virtual').locator('[data-static]')).toHaveText('Yes')
-        await page.getByTestId('port-close').click()
+        await page.getByTestId('breadcrumbs').getByRole('link').last().click()
         const row = page.locator('[data-port="added1"]')
         await expect(row).toBeVisible()
         await expect(row.locator('[data-badge="V"]')).toBeVisible()
