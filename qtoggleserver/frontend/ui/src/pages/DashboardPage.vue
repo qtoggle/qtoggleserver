@@ -164,7 +164,7 @@ function addChild({name, type}: {name: string, type: 'panel' | 'group'}): void {
     void changeTree(addNode(data.panels, panelPath.value, node), [...panelPath.value, nameToId(name)])
 }
 
-/** Groups with panels ask first, with the name typed. Anything else goes at once and can be undone. */
+/** Panels ask first. Groups with panels ask too, with the name typed. Every removal can be undone afterwards. */
 async function removeNode(): Promise<void> {
     const path = panelPath.value
     const parent = parentPath.value
@@ -185,6 +185,15 @@ async function removeNode(): Promise<void> {
             void changeTree(changeNode(data.panels, path, () => null), parent)
         }
         return
+    }
+    if (node.type === 'panel') {
+        const d = strings.dashboard
+        const asked = await confirm({
+            title: d.removePanelTitle, name: node.name, action: d.removePanelAction, danger: true
+        })
+        if (!asked) {
+            return
+        }
     }
 
     const removed = JSON.parse(JSON.stringify(node)) as DashboardNode

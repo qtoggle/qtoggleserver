@@ -4,7 +4,7 @@ import {computed} from 'vue'
 import {RouterView, useRoute} from 'vue-router'
 
 import {mobileScreenMode} from '@/client-settings'
-import LogoutButton from '@/components/LogoutButton.vue'
+import AccountMenu from '@/components/AccountMenu.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import {config} from '@/config'
 import {requiredLevel} from '@/router/access'
@@ -47,7 +47,7 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
 
 <template>
     <UDashboardGroup storage="local" storage-key="qtoggleserver-ui">
-        <UDashboardSidebar collapsible :ui="{footer: 'flex-col items-stretch gap-1', ...sidebarUi}">
+        <UDashboardSidebar collapsible :ui="{footer: 'flex-col items-stretch', ...sidebarUi}">
             <template #header="{collapsed}">
                 <span v-if="!collapsed" class="truncate font-semibold">{{ config.display_name }}</span>
             </template>
@@ -59,9 +59,8 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
                     data-testid="menu"
                 />
             </template>
-            <template #footer>
-                <UColorModeButton />
-                <LogoutButton />
+            <template #footer="{collapsed}">
+                <AccountMenu :collapsed="collapsed" />
             </template>
         </UDashboardSidebar>
 

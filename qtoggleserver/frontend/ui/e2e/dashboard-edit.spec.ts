@@ -263,10 +263,11 @@ test('refuses a name that is taken', async ({page}) => {
     await expect(page.getByTestId('node-save')).toBeDisabled()
 })
 
-test('removes a panel at once, and Undo puts it back in its place and opens it', async ({page, request}) => {
+test('asks before removing a panel, then Undo puts it back in its place and opens it', async ({page, request}) => {
     const before = await roots(request)
     await page.getByTestId('remove-node').click()
-    await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
+    await expect(page.getByTestId('confirm-title')).toHaveText('Remove panel Scratch?')
+    await page.getByTestId('confirm-yes').click()
     await expect(page.getByText('Panel removed').first()).toBeVisible()
     await expect(page).toHaveURL(/\/ui\/dashboard$/)
     await expect.poll(async () => (await roots(request)).map(n => n.name)).toEqual(['Home', 'Empty'])
@@ -275,8 +276,19 @@ test('removes a panel at once, and Undo puts it back in its place and opens it',
     await expect.poll(async () => await roots(request)).toEqual(before)
 })
 
+test('keeps the panel when the removal is cancelled', async ({page, request}) => {
+    const before = await roots(request)
+    await page.getByTestId('remove-node').click()
+    await page.getByTestId('confirm-cancel').click()
+    await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
+    await expect(page.getByText('Panel removed')).toHaveCount(0)
+    await expect(page).toHaveURL(/\/ui\/dashboard\/scratch$/)
+    expect(await roots(request)).toEqual(before)
+})
+
 test('does not open a panel again with Undo when the user went elsewhere', async ({page, request}) => {
     await page.getByTestId('remove-node').click()
+    await page.getByTestId('confirm-yes').click()
     await expect(page).toHaveURL(/\/ui\/dashboard$/)
     await page.getByText('Empty').click()
     await expect(page).toHaveURL(/\/ui\/dashboard\/empty$/)
@@ -287,6 +299,7 @@ test('does not open a panel again with Undo when the user went elsewhere', async
 
 test('puts a removed panel back into a dashboard that changed meanwhile', async ({page, request}) => {
     await page.getByTestId('remove-node').click()
+    await page.getByTestId('confirm-yes').click()
     await expect.poll(async () => (await roots(request)).map(n => n.name)).toEqual(['Home', 'Empty'])
     await api(request, 'PUT', '/frontend/dashboard/panels', [...await roots(request), {type: 'panel', name: 'Other'}])
     await page.getByTestId('undo-remove').click()

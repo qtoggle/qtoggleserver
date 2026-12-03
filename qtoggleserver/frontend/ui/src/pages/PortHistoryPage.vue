@@ -4,6 +4,7 @@ import {computed, onBeforeUnmount, ref, shallowRef, watch, watchEffect} from 'vu
 import {useRoute, useRouter} from 'vue-router'
 
 import type {HistorySample} from '@/api/endpoints'
+import ResponsivePopover from '@/components/ResponsivePopover.vue'
 import SegmentedControl from '@/components/SegmentedControl.vue'
 import UPlotChart from '@/components/dashboard/UPlotChart.vue'
 import StatusDot from '@/components/ports/StatusDot.vue'
@@ -394,7 +395,7 @@ function onPointerUp(event: PointerEvent): void {
                         @click="resetZoom"
                     />
                     <div class="ml-auto">
-                        <UPopover @update:open="$event && syncLimits()">
+                        <ResponsivePopover :title="t.options" @update:open="$event && syncLimits()">
                             <UButton
                                 :label="t.options"
                                 icon="i-bi-sliders"
@@ -403,7 +404,7 @@ function onPointerUp(event: PointerEvent): void {
                                 data-testid="history-options"
                             />
                             <template #content>
-                                <div class="flex w-72 flex-col gap-4 p-4" data-testid="history-options-form">
+                                <div class="flex w-full flex-col gap-4 md:w-72" data-testid="history-options-form">
                                     <USwitch
                                         v-if="!boolean"
                                         :model-value="options.smooth"
@@ -448,7 +449,7 @@ function onPointerUp(event: PointerEvent): void {
                                     </template>
                                 </div>
                             </template>
-                        </UPopover>
+                        </ResponsivePopover>
                     </div>
                 </div>
                 <div
