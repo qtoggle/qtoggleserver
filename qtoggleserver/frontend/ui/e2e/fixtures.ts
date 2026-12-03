@@ -1,6 +1,6 @@
 import {spawn} from 'node:child_process'
 import type {ChildProcess} from 'node:child_process'
-import {closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {closeSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
 
@@ -22,6 +22,35 @@ export interface Slave {
 interface Servers {
     url: string
     slave: Slave
+    /** Log files of the main and the slave server. */
+    logs: {main: string, slave: string}
+}
+
+function fileSize(path: string): number {
+    try {
+        return statSync(path).size
+    }
+    catch {
+        return 0
+    }
+}
+
+/** What was written to a file after `offset`. */
+function readFrom(path: string, offset: number): string {
+    const size = fileSize(path)
+    if (size <= offset) {
+        return ''
+    }
+    const buffer = Buffer.alloc(size - offset)
+    const fd = openSync(path, 'r')
+    try {
+        readSync(fd, buffer, 0, buffer.length, offset)
+    }
+    finally {
+        closeSync(fd)
+    }
+
+    return buffer.toString('utf8')
 }
 
 type StorageState = Exclude<BrowserContextOptions['storageState'], string | undefined>
@@ -93,7 +122,7 @@ async function stop(started: Started): Promise<void> {
  * Each worker runs its own main server and slave server, so test files never share data. The ports come from
  * the worker's parallel index, which is reused when a worker restarts.
  */
-export const test = base.extend<{slave: Slave}, {servers: Servers, adminState: StorageState}>({
+export const test = base.extend<{slave: Slave, serverLogs: void}, {servers: Servers, adminState: StorageState}>({
     servers: [async ({}, use, workerInfo) => {
         const dir = mkdtempSync(join(tmpdir(), `qtoggle-e2e-${workerInfo.parallelIndex}-`))
         const port = FIRST_PORT + 2 * workerInfo.parallelIndex
@@ -106,7 +135,11 @@ export const test = base.extend<{slave: Slave}, {servers: Servers, adminState: S
                 waitUntilUp(main, `http://127.0.0.1:${port}/ui/`),
                 waitUntilUp(slave, `${slaveUrl}/api/device`)
             ])
-            await use({url: `http://127.0.0.1:${port}`, slave: {url: slaveUrl, api: `${slaveUrl}/api`, port: slavePort}})
+            await use({
+                url: `http://127.0.0.1:${port}`,
+                slave: {url: slaveUrl, api: `${slaveUrl}/api`, port: slavePort},
+                logs: {main: main.logPath, slave: slave.logPath}
+            })
         }
         finally {
             await Promise.all([stop(main), stop(slave)])
@@ -131,7 +164,25 @@ export const test = base.extend<{slave: Slave}, {servers: Servers, adminState: S
     },
     slave: async ({servers}, use) => {
         await use(servers.slave)
-    }
+    },
+
+    // The servers' logs go away with the worker, so a failed test keeps what they logged during it.
+    serverLogs: [async ({servers}, use, testInfo) => {
+        const start = {main: fileSize(servers.logs.main), slave: fileSize(servers.logs.slave)}
+        await use()
+        if (testInfo.status === testInfo.expectedStatus) {
+            return
+        }
+        for (const name of ['main', 'slave'] as const) {
+            const text = readFrom(servers.logs[name], start[name])
+            if (text) {
+                await testInfo.attach(`${name} server log`, {body: text, contentType: 'text/plain'})
+                if (process.env.CI) {
+                    console.log(`--- ${name} server log for "${testInfo.title}" ---\n${text}`)
+                }
+            }
+        }
+    }, {auto: true}]
 })
 
 /** Use in a spec to start without a login, for tests that log in themselves. */
