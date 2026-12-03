@@ -23,5 +23,5 @@ const preserveAspectRatio = configRef(config, 'preserveAspectRatio', true)
     <UFormField :label="strings.widgets.video.backgroundColor">
         <ColorField v-model="backgroundColor" />
     </UFormField>
-    <UCheckbox v-model="preserveAspectRatio" :label="strings.widgets.video.preserveAspectRatio" />
+    <USwitch v-model="preserveAspectRatio" :label="strings.widgets.video.preserveAspectRatio" />
 </template>

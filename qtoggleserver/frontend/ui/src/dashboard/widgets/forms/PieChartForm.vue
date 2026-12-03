@@ -85,8 +85,8 @@ provide(PORT_PICKED, (port: Port) => {
             :step="1"
         />
     </UFormField>
-    <UCheckbox v-model="showTotal" :label="strings.widgets.chart.showTotal" />
-    <UCheckbox v-model="showLegend" :label="strings.widgets.chart.showLegend" />
+    <USwitch v-model="showTotal" :label="strings.widgets.chart.showTotal" />
+    <USwitch v-model="showLegend" :label="strings.widgets.chart.showLegend" />
     <ListField
         :rows="rows"
         :item-label="strings.widgets.chart.port"

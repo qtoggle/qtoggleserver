@@ -45,8 +45,8 @@ function write(rows: RadioButton[]): void {
     <UFormField v-if="!separateColors" :label="strings.widgets.radio.activeColor">
         <ColorField v-model="activeColor" />
     </UFormField>
-    <UCheckbox v-model="separateColors" :label="strings.widgets.radio.separateColors" />
-    <UCheckbox v-model="vertical" :label="strings.widgets.radio.vertical" />
+    <USwitch v-model="separateColors" :label="strings.widgets.radio.separateColors" />
+    <USwitch v-model="vertical" :label="strings.widgets.radio.vertical" />
     <ListField
         :rows="buttons"
         :item-label="strings.widgets.radio.button"

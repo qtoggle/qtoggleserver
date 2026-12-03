@@ -76,8 +76,8 @@ watch(isNumber, () => {
     <UFormField :label="strings.widgets.port">
         <PortField v-model="portId" />
     </UFormField>
-    <UCheckbox v-model="repeat" :label="strings.widgets.sequence.repeat" />
-    <UCheckbox
+    <USwitch v-model="repeat" :label="strings.widgets.sequence.repeat" />
+    <USwitch
         v-if="repeat"
         v-model="forever"
         :label="strings.widgets.sequence.repeatForever"
@@ -105,7 +105,7 @@ watch(isNumber, () => {
                     @update:model-value="write(replaceAt(steps, index, {value: $event}))"
                 />
             </UFormField>
-            <UCheckbox
+            <USwitch
                 v-else
                 :model-value="Boolean(row.value)"
                 :label="strings.widgets.value"

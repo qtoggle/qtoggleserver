@@ -25,7 +25,6 @@ declare module 'vue' {
     DeviceForm: typeof import('./src/components/devices/DeviceForm.vue')['default']
     DeviceList: typeof import('./src/components/ports/DeviceList.vue')['default']
     DeviceProgress: typeof import('./src/components/devices/DeviceProgress.vue')['default']
-    DeviceStats: typeof import('./src/components/devices/DeviceStats.vue')['default']
     DeviceTable: typeof import('./src/components/devices/DeviceTable.vue')['default']
     DeviceTools: typeof import('./src/components/devices/DeviceTools.vue')['default']
     EndpointList: typeof import('./src/components/devices/tools/EndpointList.vue')['default']

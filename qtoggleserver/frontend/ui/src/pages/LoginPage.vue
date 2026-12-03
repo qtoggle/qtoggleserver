@@ -71,7 +71,7 @@ async function submit(): Promise<void> {
                         class="w-full"
                     />
                 </UFormField>
-                <UCheckbox v-model="state.remember" :label="strings.login.rememberMe" />
+                <USwitch v-model="state.remember" :label="strings.login.rememberMe" />
                 <UAlert
                     v-if="error"
                     color="error"
