@@ -13,7 +13,7 @@ defineProps<{
     <IconChip
         v-if="type === 'boolean'"
         icon="i-bi-toggle-on"
-        color="yellow"
+        color="blue"
         :tooltip="strings.ports.filters.boolean"
         data-chip="boolean"
     />

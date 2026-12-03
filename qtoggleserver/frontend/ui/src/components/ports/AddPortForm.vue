@@ -54,13 +54,19 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-    <form class="flex flex-col gap-4" data-testid="add-port-form" @submit.prevent="submit">
+    <form
+        autocomplete="off"
+        class="flex flex-col gap-4"
+        data-testid="add-port-form"
+        @submit.prevent="submit"
+    >
         <UFormField :label="strings.ports.add.id" required>
             <UInput
                 v-model="id"
                 :placeholder="strings.ports.add.idPlaceholder"
                 class="w-full"
                 autofocus
+                autocomplete="off"
                 data-testid="add-port-id"
             />
         </UFormField>

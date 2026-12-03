@@ -21,6 +21,27 @@ const overlay = 'bg-(--app-canvas)/45 dark:bg-(--app-canvas)/60 backdrop-blur-sm
 // The palette orange is light, so solid warning fills need dark text.
 const solidWarning = {color: 'warning', variant: 'solid', class: 'text-neutral-900'}
 
+// Disabled buttons turn neutral and gray, whatever their color. The `!` beats the per-color classes. The class
+// names are written out in full, so Tailwind can find them.
+const disabledButton = [
+    {
+        variant: ['solid', 'soft', 'subtle'],
+        class: 'disabled:bg-elevated! disabled:text-dimmed! disabled:opacity-100! disabled:ring-0!' +
+            ' aria-disabled:bg-elevated! aria-disabled:text-dimmed! aria-disabled:opacity-100! aria-disabled:ring-0!'
+    },
+    {
+        variant: 'outline',
+        class: 'disabled:bg-transparent! disabled:text-dimmed! disabled:opacity-100! disabled:ring-accented!' +
+            ' aria-disabled:bg-transparent! aria-disabled:text-dimmed! aria-disabled:opacity-100!' +
+            ' aria-disabled:ring-accented!'
+    },
+    {
+        variant: ['ghost', 'link'],
+        class: 'disabled:bg-transparent! disabled:text-dimmed! disabled:opacity-100!' +
+            ' aria-disabled:bg-transparent! aria-disabled:text-dimmed! aria-disabled:opacity-100!'
+    }
+]
+
 // The qtoggleserver that the dev server sends API requests to.
 const API_SERVER_URL = process.env.QTOGGLESERVER_URL ?? 'http://127.0.0.1:8888'
 
@@ -59,7 +80,7 @@ export default defineConfig(({command}) => ({
                 select: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
                 selectMenu: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
                 inputMenu: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
-                button: {compoundVariants: [solidWarning]},
+                button: {compoundVariants: [solidWarning, ...disabledButton]},
                 badge: {compoundVariants: [solidWarning]},
                 dashboardSidebar: {slots: {root: 'dark:bg-(--app-chrome)'}},
                 dashboardNavbar: {slots: {root: 'dark:bg-(--app-chrome)'}},
