@@ -109,4 +109,25 @@ describe('data store', () => {
         await expect(saving).rejects.toThrow('no')
         expect(store.panels).toEqual(next)
     })
+
+    it('sends delayed saves on flush and tells while a save is unanswered', async () => {
+        const store = useDataStore()
+        const flush = vi.fn()
+        const stop = store.onFlush(flush)
+        expect(store.flushSaves()).toBe(false)
+        expect(flush).toHaveBeenCalledOnce()
+
+        let answer!: () => void
+        vi.mocked(putDashboardPanels).mockReturnValueOnce(new Promise<void>((resolve) => {
+            answer = resolve
+        }))
+        const saving = store.savePanels([])
+        stop()
+        expect(store.flushSaves()).toBe(true)
+        expect(flush).toHaveBeenCalledOnce()
+        await vi.waitFor(() => expect(answer).toBeDefined())
+        answer()
+        await saving
+        expect(store.flushSaves()).toBe(false)
+    })
 })
