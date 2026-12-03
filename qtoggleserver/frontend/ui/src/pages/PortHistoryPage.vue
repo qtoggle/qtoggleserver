@@ -341,7 +341,7 @@ function onPointerUp(event: PointerEvent): void {
                         <UButton
                             icon="i-bi-chevron-left"
                             color="neutral"
-                            variant="subtle"
+                            variant="outline"
                             :aria-label="t.previous"
                             data-testid="history-previous"
                             @click="goPrevious"
@@ -349,7 +349,7 @@ function onPointerUp(event: PointerEvent): void {
                         <UButton
                             icon="i-bi-chevron-right"
                             color="neutral"
-                            variant="subtle"
+                            variant="outline"
                             :aria-label="t.next"
                             data-testid="history-next"
                             @click="goNext"
@@ -362,7 +362,7 @@ function onPointerUp(event: PointerEvent): void {
                             :label="item.short"
                             :title="item.label"
                             color="neutral"
-                            :variant="windowChoice === item.value ? 'solid' : 'subtle'"
+                            :variant="windowChoice === item.value ? 'solid' : 'outline'"
                             :data-testid="`history-window-${item.value}`"
                             @click="chooseWindow(item.value)"
                         />
@@ -380,7 +380,7 @@ function onPointerUp(event: PointerEvent): void {
                         :label="t.now"
                         icon="i-bi-clock-history"
                         color="neutral"
-                        variant="subtle"
+                        variant="outline"
                         :disabled="live"
                         data-testid="history-now"
                         @click="goNow"
@@ -389,7 +389,7 @@ function onPointerUp(event: PointerEvent): void {
                         :label="t.resetZoom"
                         icon="i-bi-zoom-out"
                         color="neutral"
-                        variant="subtle"
+                        variant="outline"
                         :disabled="isInitial"
                         data-testid="history-reset"
                         @click="resetZoom"
@@ -400,7 +400,7 @@ function onPointerUp(event: PointerEvent): void {
                                 :label="t.options"
                                 icon="i-bi-sliders"
                                 color="neutral"
-                                variant="subtle"
+                                variant="outline"
                                 data-testid="history-options"
                             />
                             <template #content>
@@ -479,7 +479,7 @@ function onPointerUp(event: PointerEvent): void {
                         :title="t.loading"
                         data-testid="history-loading"
                     >
-                        <UIcon name="i-bi-arrow-repeat" class="size-5 animate-spin" />
+                        <UIcon name="i-bi-arrow-repeat" class="size-4 animate-spin" />
                     </div>
                     <div
                         v-if="loadError"
@@ -492,7 +492,7 @@ function onPointerUp(event: PointerEvent): void {
                         <UButton
                             :label="t.retry"
                             color="neutral"
-                            variant="subtle"
+                            variant="outline"
                             @click="load()"
                         />
                     </div>

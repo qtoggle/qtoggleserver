@@ -243,7 +243,8 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                         <UButton
                             icon="i-bi-plus"
                             :label="strings.dashboard.addWidget"
-                            variant="ghost"
+                            color="neutral"
+                            variant="outline"
                             size="sm"
                             data-testid="add-widget"
                         />
@@ -255,7 +256,8 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                         <UButton
                             icon="i-bi-gear-wide-connected"
                             :label="strings.dashboard.panelSettings"
-                            variant="ghost"
+                            color="neutral"
+                            variant="outline"
                             size="sm"
                             data-testid="panel-settings-open"
                         />
@@ -273,7 +275,7 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                         icon="i-bi-trash"
                         :label="strings.dashboard.remove"
                         color="error"
-                        variant="ghost"
+                        variant="soft"
                         size="sm"
                         data-testid="remove-node"
                         @click="removeNode"
@@ -284,7 +286,8 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                         <UButton
                             icon="i-bi-plus"
                             :label="strings.dashboard.add"
-                            variant="ghost"
+                            color="neutral"
+                            variant="outline"
                             size="sm"
                             data-testid="add-node"
                         />
@@ -302,7 +305,8 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                             <UButton
                                 icon="i-bi-pencil"
                                 :label="strings.dashboard.rename"
-                                variant="ghost"
+                                color="neutral"
+                                variant="outline"
                                 size="sm"
                                 data-testid="rename-group"
                             />
@@ -319,7 +323,7 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                             icon="i-bi-trash"
                             :label="strings.dashboard.remove"
                             color="error"
-                            variant="ghost"
+                            variant="soft"
                             size="sm"
                             data-testid="remove-node"
                             @click="removeNode"
@@ -330,7 +334,8 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                     v-if="canEdit"
                     :icon="editing ? 'i-bi-check' : 'i-bi-pencil'"
                     :label="editing ? strings.dashboard.done : strings.dashboard.edit"
-                    :variant="editing ? 'solid' : 'ghost'"
+                    :color="editing ? 'primary' : 'neutral'"
+                    :variant="editing ? 'solid' : 'outline'"
                     size="sm"
                     data-testid="edit-toggle"
                     @click="editing = !editing"
@@ -343,7 +348,7 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                         :color="isDefault ? 'primary' : 'neutral'"
                         :aria-label="isDefault ? strings.dashboard.isDefault : strings.dashboard.setDefault"
                         :aria-pressed="isDefault"
-                        variant="ghost"
+                        variant="soft"
                         size="sm"
                         data-testid="set-default"
                         :data-default="isDefault"

@@ -5,8 +5,7 @@ defineProps<{to: string}>()
 <template>
     <!-- The link stretches over the whole card, so extra controls in `corner` must sit above it. -->
     <div
-        class="group/card relative flex min-w-0 rounded-lg bg-elevated/50 ring-1 ring-default transition
-            hover:bg-elevated hover:ring-accented dark:bg-elevated dark:hover:bg-accented
+        class="group/card relative flex min-w-0 rounded-lg ring-1 ring-default card-interactive
             has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-primary"
     >
         <RouterLink

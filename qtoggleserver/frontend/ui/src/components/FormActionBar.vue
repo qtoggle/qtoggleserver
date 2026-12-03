@@ -33,7 +33,7 @@ const t = strings.form
             <UButton
                 :label="t.discard"
                 color="neutral"
-                variant="ghost"
+                variant="outline"
                 :disabled="busy"
                 :data-testid="`${testPrefix}-discard`"
                 @click="emit('discard')"

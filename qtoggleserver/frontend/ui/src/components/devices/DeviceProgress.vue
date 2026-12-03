@@ -11,12 +11,12 @@ defineEmits<{stop: []}>()
         role="status"
         data-testid="device-progress"
     >
-        <UIcon name="i-bi-arrow-repeat" class="size-5 shrink-0 animate-spin text-primary" />
+        <UIcon name="i-bi-arrow-repeat" class="size-4 shrink-0 animate-spin text-primary" />
         <span class="flex-1">{{ text }}</span>
         <UButton
             :label="strings.devices.form.stopWaiting"
             color="neutral"
-            variant="ghost"
+            variant="outline"
             size="xs"
             data-testid="device-stop-waiting"
             @click="$emit('stop')"

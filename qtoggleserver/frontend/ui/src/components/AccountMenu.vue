@@ -75,20 +75,20 @@ const items = computed<DropdownMenuItem[][]>(() => [
     >
         <UButton
             color="neutral"
-            variant="ghost"
+            variant="outline"
             block
             class="justify-start gap-2 px-2"
             :title="session.username ?? undefined"
             data-testid="account-menu"
         >
             <UIcon name="i-bi-person-circle" class="size-6 shrink-0" :class="levelColor" />
-            <span v-if="!collapsed" class="flex min-w-0 flex-1 flex-col text-left leading-tight">
+            <span v-if="!collapsed" class="flex min-w-0 flex-1 flex-col text-left leading-4.5">
                 <span class="truncate font-medium text-highlighted" data-testid="account-name">
                     {{ session.username ?? levelName }}
                 </span>
                 <span v-if="session.username" class="truncate text-xs text-muted">{{ levelName }}</span>
             </span>
-            <UIcon v-if="!collapsed" name="i-bi-three-dots" class="size-5 shrink-0 text-muted" />
+            <UIcon v-if="!collapsed" name="i-bi-three-dots" class="size-4 shrink-0 text-muted" />
         </UButton>
     </UDropdownMenu>
 </template>

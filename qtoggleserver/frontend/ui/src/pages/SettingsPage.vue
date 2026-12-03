@@ -54,6 +54,7 @@ const scalingItems = SCALING_FACTORS.map(value => ({label: `${Math.round(value *
                     <UButton
                         icon="i-bi-phone"
                         :label="strings.pwa.installApp"
+                        color="neutral"
                         variant="outline"
                         data-testid="install"
                         @click="install"

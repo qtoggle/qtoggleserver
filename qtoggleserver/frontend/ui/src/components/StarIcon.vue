@@ -18,7 +18,7 @@ const PATH = 'M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.59
         stroke-linecap="round"
         stroke-linejoin="round"
         aria-hidden="true"
-        class="size-5 shrink-0"
+        class="size-4 shrink-0"
     >
         <path :d="PATH" />
     </svg>

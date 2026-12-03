@@ -19,7 +19,7 @@ const emit = defineEmits<{add: [], remove: [index: number]}>()
                 <UButton
                     icon="i-bi-trash"
                     color="neutral"
-                    variant="ghost"
+                    variant="soft"
                     size="xs"
                     :disabled="rows.length <= (min ?? 0)"
                     :aria-label="strings.widgets.remove"

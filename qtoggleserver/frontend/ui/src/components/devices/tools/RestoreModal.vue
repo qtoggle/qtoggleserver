@@ -172,7 +172,7 @@ async function restore(): Promise<void> {
                 <UButton
                     :label="t.close"
                     color="neutral"
-                    variant="ghost"
+                    variant="outline"
                     data-testid="restore-close"
                     @click="open = false"
                 />

@@ -268,7 +268,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
                     :label="f.remove"
                     icon="i-bi-trash"
                     color="error"
-                    variant="subtle"
+                    variant="soft"
                     data-testid="device-remove"
                     @click="confirmRemove"
                 />

@@ -111,6 +111,19 @@ function setTick(index: number | number[] | undefined): void {
 /** A read-only value shows its unit after it, since a hint would float in the middle of the row. */
 const staticUnit = computed(() => (model.value == null || model.value === '' ? null : props.def.unit))
 
+/** The unit hint never wraps. A compact field also lines its value up to the right. */
+const formFieldUi = computed(() => ({
+    hint: 'whitespace-nowrap',
+    ...(compact.value ? {container: 'flex flex-col items-end text-right'} : {})
+}))
+
+/** The last word of the read-only text, which stays on one line with the unit. */
+const staticTail = computed(() => {
+    const text = String(staticText.value ?? '')
+    const cut = text.search(/\S+$/)
+    return {head: text.slice(0, cut), tail: text.slice(cut)}
+})
+
 /** A read-only field shows its value as text. */
 const onOffItems = [
     {value: false, label: strings.attrdefs.off},
@@ -144,7 +157,7 @@ const staticText = computed(() => {
         :error="error || undefined"
         :required="def.required && !readonly"
         :orientation="compact ? 'horizontal' : 'vertical'"
-        :ui="compact ? {container: 'flex flex-col items-end text-right'} : undefined"
+        :ui="formFieldUi"
         :data-testid="`attr-${name}`"
     >
         <div v-if="kind === 'flags'" class="flex flex-wrap gap-1">
@@ -157,7 +170,11 @@ const staticText = computed(() => {
             />
             <span v-if="!flags.length" class="text-sm text-muted">{{ strings.attrdefs.none }}</span>
         </div>
-        <div v-else-if="readonly && meter" class="flex items-center justify-end gap-2 text-sm" data-static>
+        <div
+            v-else-if="readonly && meter"
+            class="flex items-center justify-end gap-2 text-sm"
+            data-static
+        >
             <span
                 v-if="meter.percent != null"
                 class="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-accented"
@@ -182,10 +199,19 @@ const staticText = computed(() => {
                     />
                 </span>
             </span>
-            <span class="min-w-16 text-right tabular-nums" data-testid="meter-text">{{ meter.text }}</span>
+            <span class="min-w-16 text-right whitespace-nowrap tabular-nums" data-testid="meter-text">
+                {{ meter.text }}
+            </span>
         </div>
         <p v-else-if="readonly" class="whitespace-pre-wrap wrap-break-word text-sm" data-static>
-            {{ staticText }}<span v-if="staticUnit" class="text-muted">{{ ` ${staticUnit}` }}</span>
+            <template v-if="staticUnit">
+                {{ staticTail.head }}<span class="whitespace-nowrap">
+                    {{ staticTail.tail }}<span class="text-muted">{{ `\u00a0${staticUnit}` }}</span>
+                </span>
+            </template>
+            <template v-else>
+                {{ staticText }}
+            </template>
         </p>
         <USelect
             v-else-if="kind === 'select'"

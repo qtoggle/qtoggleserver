@@ -264,7 +264,7 @@ onUnmounted(stopPolling)
                 <UButton
                     :label="t.close"
                     color="neutral"
-                    variant="ghost"
+                    variant="outline"
                     :disabled="locked"
                     data-testid="firmware-close"
                     @click="open = false"
