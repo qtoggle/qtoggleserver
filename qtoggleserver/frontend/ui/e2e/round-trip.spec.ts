@@ -30,27 +30,28 @@ function withoutChildren(node: DashboardNode): Record<string, unknown> {
 
 const ORIGINAL_WIDGETS = widgetsOf(FIXTURE)
 
-test.describe.serial('round trip of an old-format dashboard', () => {
-    test('keeps every old key when widgets are opened and saved', async ({page, request}) => {
+// One test per panel, so the two can run on different workers.
+for (const [index, path] of PANEL_PATHS.entries()) {
+    test(`keeps every old key when the widgets of ${path} are opened and saved`, async ({page, request}) => {
+        const edited = new Set(PANELS[index]!.widgets!.map(w => w.id))
+        const expectedLabel = (w: DashboardWidget): string | undefined => edited.has(w.id) ? `${w.label} 2` : w.label
+
         await makeSampleDashboard(request)
         await api(request, 'PUT', '/frontend/dashboard/panels', FIXTURE)
 
-        for (const [index, path] of PANEL_PATHS.entries()) {
-            await page.goto(`/ui/dashboard/${path}`)
-            await page.getByTestId('edit-toggle').click()
-            for (const widget of PANELS[index]!.widgets!) {
-                await page.locator(`[data-widget="${widget.id}"] [data-testid="widget-edit"]`).click()
-                const config = page.getByTestId('widget-config')
-                await expect(config).toBeVisible()
-                await config.getByTestId('widget-label').fill(`${widget.label} 2`)
-                await config.getByTestId('widget-config-done').click()
-                await expect(config).toBeHidden()
-            }
+        await page.goto(`/ui/dashboard/${path}`)
+        await page.getByTestId('edit-toggle').click()
+        for (const widget of PANELS[index]!.widgets!) {
+            await page.locator(`[data-widget="${widget.id}"] [data-testid="widget-edit"]`).click()
+            const config = page.getByTestId('widget-config')
+            await expect(config).toBeVisible()
+            await config.getByTestId('widget-label').fill(`${widget.label} 2`)
+            await config.getByTestId('widget-config-done').click()
+            await expect(config).toBeHidden()
         }
 
         const labels = (nodes: DashboardNode[]): (string | undefined)[] => widgetsOf(nodes).map(w => w.label)
-        await expect.poll(async () => labels(await roots(request)))
-            .toEqual(ORIGINAL_WIDGETS.map(w => `${w.label} 2`))
+        await expect.poll(async () => labels(await roots(request))).toEqual(ORIGINAL_WIDGETS.map(expectedLabel))
 
         const saved = await roots(request)
         expect(saved).toHaveLength(FIXTURE.length)
@@ -60,8 +61,8 @@ test.describe.serial('round trip of an old-format dashboard', () => {
 
         const savedWidgets = widgetsOf(saved)
         expect(savedWidgets.map(w => w.id)).toEqual(ORIGINAL_WIDGETS.map(w => w.id))
-        for (const [index, panel] of PANELS.entries()) {
-            const savedPanel = savedGroup.children![index] as DashboardPanel
+        for (const [i, panel] of PANELS.entries()) {
+            const savedPanel = savedGroup.children![i] as DashboardPanel
             expect(withoutChildren(savedPanel)).toEqual(withoutChildren(panel))
         }
 
@@ -74,7 +75,7 @@ test.describe.serial('round trip of an old-format dashboard', () => {
                     expect(actual[key], `${where}.${key}`).toEqual(value)
                 }
             }
-            expect(actual.label).toBe(`${original.label} 2`)
+            expect(actual.label).toBe(expectedLabel(original))
 
             const originalConfig = original.config ?? {}
             const actualConfig = actual.config ?? {}
@@ -84,4 +85,4 @@ test.describe.serial('round trip of an old-format dashboard', () => {
             expect(Object.keys(actualConfig).filter(k => !(k in originalConfig)), `${where} new keys`).toEqual([])
         }
     })
-})
+}

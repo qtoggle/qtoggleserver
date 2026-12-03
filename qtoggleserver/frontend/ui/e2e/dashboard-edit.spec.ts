@@ -202,6 +202,11 @@ test('stays on the panel when a rename fails to save', async ({page}) => {
 })
 
 test('saves a config change and asks first when the tab closes right after it', async ({page, request}) => {
+    // A paused clock keeps the 0.5 s save from going out on its own on a slow machine, so the close must send it.
+    await page.clock.install()
+    await page.reload()
+    await page.getByTestId('edit-toggle').click()
+    await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000)
     await page.locator('[data-widget="s1"] [data-testid="widget-edit"]').click()
     await page.getByTestId('widget-config').getByTestId('widget-label').fill('Closing')
     let asked = false
