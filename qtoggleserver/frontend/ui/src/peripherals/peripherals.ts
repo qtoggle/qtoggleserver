@@ -35,6 +35,7 @@ export interface PeripheralRow {
     driver: string
     shortDriver: string
     status: PeripheralStatus
+    static: boolean
 }
 
 /** Rows sorted naturally by label, then id. */
@@ -42,7 +43,7 @@ export function peripheralRows(peripherals: Peripheral[]): PeripheralRow[] {
     return peripherals
         .map(p => ({
             id: p.id, label: peripheralLabel(p), driver: p.driver, shortDriver: shortDriver(p.driver),
-            status: peripheralStatus(p)
+            status: peripheralStatus(p), static: p.static
         }))
         .sort((a, b) => collator.compare(a.label, b.label) || collator.compare(a.id, b.id))
 }

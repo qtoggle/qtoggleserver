@@ -39,6 +39,35 @@ test('shows the writable and virtual badges', async ({page}) => {
     await expect(row.locator('[data-status="online"]')).toBeVisible()
 })
 
+test('shows values and sorts the table by a column', async ({page, request}) => {
+    // Other tests on this worker's server change these values, so set the ones checked here.
+    await api(request, 'PATCH', '/ports/relay1/value', false)
+    await api(request, 'PATCH', '/ports/temp1/value', 21)
+    const order = async () => (await page.locator('[data-port]').evaluateAll(
+        rows => rows.map(row => row.getAttribute('data-port'))
+    )).filter(id => id === 'relay1' || id === 'temp1')
+    await expect(page.locator('[data-port="relay1"] [data-cell="value"]')).toHaveText('Off')
+    await expect(page.locator('[data-port="temp1"] [data-cell="value"]')).toHaveText('21')
+    await expect(page.getByTestId('sort-label').locator('xpath=..')).toHaveAttribute('aria-sort', 'ascending')
+    expect(await order()).toEqual(['relay1', 'temp1'])
+
+    await page.getByTestId('sort-value').click()
+    await expect(page.getByTestId('sort-value').locator('xpath=..')).toHaveAttribute('aria-sort', 'ascending')
+    expect(await order()).toEqual(['relay1', 'temp1'])
+    await page.getByTestId('sort-value').click()
+    await expect(page.getByTestId('sort-value').locator('xpath=..')).toHaveAttribute('aria-sort', 'descending')
+    expect(await order()).toEqual(['temp1', 'relay1'])
+
+    await page.getByTestId('sort-label').click()
+    await page.getByTestId('sort-label').click()
+    expect(await order()).toEqual(['temp1', 'relay1'])
+    await page.getByTestId('sort-type').click()
+    expect(await order()).toEqual(['relay1', 'temp1'])
+
+    await page.locator('[data-port="temp1"]').click()
+    await expect(page).toHaveURL(/\/temp1$/)
+})
+
 test('narrows the list by search', async ({page}) => {
     await page.getByTestId('port-search').fill('temp')
     await expect(page.locator('[data-port="temp1"]')).toBeVisible()
@@ -91,7 +120,7 @@ test.describe('adding a virtual port', () => {
     test('adds a number port with limits', async ({page, request}) => {
         await page.getByTestId('add-port').click()
         await page.getByTestId('add-port-id').fill('added2')
-        await page.getByText('Number', {exact: true}).click()
+        await page.getByRole('tab', {name: 'Number', exact: true}).click()
         await expect(page.getByTestId('add-port-step')).toBeHidden()
         await page.getByTestId('add-port-min').fill('0')
         await page.getByTestId('add-port-max').fill('10')
