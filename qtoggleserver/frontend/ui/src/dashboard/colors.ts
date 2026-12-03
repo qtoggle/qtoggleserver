@@ -31,12 +31,15 @@ const THEME: Record<string, string> = {
 
 const NAME_RE = /^@([a-z]+)-color$/
 
-/** A CSS color for a stored color; unknown values give `fallback`. */
+/** The color names a form offers, in the old UI's order: standard ones first, then theme ones. */
+export const COLOR_NAMES = [...Object.keys(STANDARD), ...Object.keys(THEME)]
+
 /** A see-through tint of a color, for idle buttons. */
 export function tint(color: string, percent = 18): string {
     return `color-mix(in srgb, ${color} ${percent}%, transparent)`
 }
 
+/** A CSS color for a stored color; unknown values give `fallback`. */
 export function resolveColor(value: unknown, fallback = STANDARD.blue!): string {
     if (typeof value !== 'string') {
         return fallback

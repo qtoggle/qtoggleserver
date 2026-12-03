@@ -1,0 +1,29 @@
+import {describe, expect, it} from 'vitest'
+
+import type {DeviceAttrs, Port, SlaveDevice} from '@/api/types'
+
+import {portChoices} from './port-choices'
+
+function port(id: string, extra: Partial<Port> = {}): Port {
+    return {id, type: 'boolean', display_name: '', writable: true, enabled: true, value: null, ...extra}
+}
+
+const main = {name: 'main', display_name: 'Main'} as DeviceAttrs
+const slaves = {hub: {name: 'hub', attrs: {name: 'hub', display_name: 'The Hub'}} as SlaveDevice}
+
+describe('portChoices', () => {
+    it('names, sorts and leaves out internal ports', () => {
+        const ports = [port('relay', {display_name: 'Relay'}), port('hub.temp'), port('a', {internal: true})]
+        expect(portChoices(ports, slaves, main, true)).toEqual([
+            {value: 'hub.temp', label: 'temp', device: 'The Hub', phrase: 'The Hub hub temp'},
+            {value: 'relay', label: 'Relay', device: 'Main', phrase: 'Main Relay relay'}
+        ])
+    })
+
+    it('skips the main device when slaves are off, and applies the filter', () => {
+        const ports = [port('relay'), port('temp', {type: 'number'})]
+        expect(portChoices(ports, {}, main, false, p => p.type === 'number')).toEqual([
+            {value: 'temp', label: 'temp', device: '', phrase: 'temp'}
+        ])
+    })
+})

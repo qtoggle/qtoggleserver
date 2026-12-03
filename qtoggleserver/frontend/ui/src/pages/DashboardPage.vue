@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref, watch} from 'vue'
+import {computed, ref, useTemplateRef, watch} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 
 import {AccessLevel} from '@/api/access'
@@ -8,6 +8,7 @@ import type {DashboardPanel} from '@/api/types'
 import GroupList from '@/components/dashboard/GroupList.vue'
 import PanelSettings from '@/components/dashboard/PanelSettings.vue'
 import PanelView from '@/components/dashboard/PanelView.vue'
+import WidgetPicker from '@/components/dashboard/WidgetPicker.vue'
 import {changeNode, nameTaken} from '@/dashboard/edit'
 import {DEFAULT_PANEL_PREF, defaultPanelPath, isPanel, nameToId, pathOf, resolvePath} from '@/dashboard/tree'
 import {useDataStore} from '@/stores/data'
@@ -42,10 +43,28 @@ const isDefault = computed(() => JSON.stringify(defaultPath.value) === JSON.stri
 const canEdit = computed(() => session.accessLevel >= AccessLevel.Admin && isPanel(resolved.value?.node ?? null))
 const editing = ref(false)
 const settingsOpen = ref(false)
-// By its string, since `panelPath` is a new array whenever the panels change, such as after each save.
+const pickerOpen = ref(false)
+const panelView = useTemplateRef<InstanceType<typeof PanelView>>('panelView')
+
+// Added once the picker has closed: its closing gives focus back to the page, which would close the config again.
+let picked: string | null = null
+function pickWidget(type: string): void {
+    picked = type
+    pickerOpen.value = false
+}
+
+function addPicked(): void {
+    if (picked) {
+        panelView.value?.add(picked)
+        picked = null
+    }
+}
+// By its string, since `panelPath` is a new array whenever the panels change, such as after each save. Empty panels
+// open in edit mode, as in the old UI.
 watch(() => panelPath.value.join('/'), () => {
-    editing.value = false
-})
+    const node = resolved.value?.node
+    editing.value = canEdit.value && node?.type === 'panel' && !node.widgets?.length
+}, {immediate: true})
 
 async function saveSettings(changes: {name: string, width: number, height: number}): Promise<void> {
     settingsOpen.value = false
@@ -94,6 +113,18 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
             <UBreadcrumb :items="breadcrumbs" data-testid="breadcrumbs" />
             <div class="flex flex-wrap items-center gap-1">
                 <template v-if="editing">
+                    <UModal v-model:open="pickerOpen" :title="strings.dashboard.pickWidget" @after:leave="addPicked">
+                        <UButton
+                            icon="i-lucide-plus"
+                            :label="strings.dashboard.addWidget"
+                            variant="ghost"
+                            size="sm"
+                            data-testid="add-widget"
+                        />
+                        <template #body>
+                            <WidgetPicker @pick="pickWidget" />
+                        </template>
+                    </UModal>
                     <UModal v-model:open="settingsOpen" :title="strings.dashboard.panelSettings">
                         <UButton
                             icon="i-lucide-settings-2"
@@ -136,6 +167,7 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
         <template v-if="data.loaded && resolved">
             <PanelView
                 v-if="isPanel(resolved.node)"
+                ref="panelView"
                 :key="panelPath.join('/')"
                 :panel="resolved.node"
                 :path="panelPath"

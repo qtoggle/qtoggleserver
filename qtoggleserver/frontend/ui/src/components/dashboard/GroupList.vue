@@ -4,14 +4,15 @@ import {computed, ref} from 'vue'
 import type {DashboardNode} from '@/api/types'
 import {nameToId, sortedChildren} from '@/dashboard/tree'
 import {strings} from '@/strings'
+import {searchRegExp} from '@/utils/search'
 
 const props = defineProps<{nodes: DashboardNode[], path: string[]}>()
 
 const search = ref('')
 const items = computed(() => {
-    const needle = search.value.trim().toLowerCase()
+    const re = searchRegExp(search.value)
     return sortedChildren(props.nodes)
-        .filter(node => !needle || node.name.toLowerCase().includes(needle))
+        .filter(node => !re || re.test(node.name))
         .map(node => ({node, to: `/dashboard/${[...props.path, nameToId(node.name)].join('/')}`}))
 })
 </script>
