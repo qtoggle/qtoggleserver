@@ -2,8 +2,6 @@ import asyncio
 import logging
 import ssl
 
-from qui.exceptions import QUIException
-from qui.web import tornado as qui_tornado
 from tornado.web import Application, HTTPServer, RequestHandler, URLSpec
 
 from qtoggleserver import system
@@ -38,11 +36,6 @@ def _make_routing_table() -> list[URLSpec]:
     # Frontend
 
     if settings.frontend.enabled:
-        try:
-            handlers_list += qui_tornado.make_routing_table()
-        except QUIException:
-            # Like the new UI, a missing build turns off the old one, so the API and /ui/ still work.
-            logger.warning("old frontend is not built, /frontend/ is disabled")
         handlers_list += frontend_web.make_routing_table()
 
         handlers_list += [

@@ -56,6 +56,13 @@ class UIRedirectHandler(RequestHandler):
         self.redirect("ui/")
 
 
+class OldUIRedirectHandler(RequestHandler):
+    """Send the old `/frontend` URLs to the UI root, since old deep links have no 1:1 match."""
+
+    def get(self, path: str = "") -> None:
+        self.redirect(f"{get_base_prefix(self)}ui/")
+
+
 class UIHandler(StaticFileHandler):
     """Serve the built UI; paths that are not files get `index.html`, so client-side routes work on reload."""
 
@@ -104,11 +111,15 @@ class UIHandler(StaticFileHandler):
 
 
 def make_routing_table() -> list[URLSpec]:
+    redirects = [
+        URLSpec(r"^/$", UIRedirectHandler),
+        URLSpec(r"^/frontend(?:/(.*))?$", OldUIRedirectHandler),
+    ]
     if not DIST_DIR.is_dir():
-        logger.warning("new UI is not built, /ui/ is disabled")
-        return []
+        logger.warning("UI is not built, /ui/ is disabled")
+        return redirects
 
-    return [
+    return redirects + [
         URLSpec(r"^/ui$", UIRedirectHandler),
         URLSpec(r"^/ui/(.*)$", UIHandler, {"path": str(DIST_DIR)}),
     ]

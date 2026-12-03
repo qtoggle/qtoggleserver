@@ -1,7 +1,5 @@
 import logging
 
-from qui import constants as qui_constants
-from qui import settings as qui_settings
 from tornado.web import HTTPError
 
 from qtoggleserver import system
@@ -13,6 +11,7 @@ from qtoggleserver.core.api.funcs import ports as ports_api_funcs
 from qtoggleserver.core.api.funcs import reverse as reverse_api_funcs
 from qtoggleserver.core.api.funcs import various as various_api_funcs
 from qtoggleserver.core.api.funcs import webhooks as webhooks_api_funcs
+from qtoggleserver.frontend import web as frontend_web
 from qtoggleserver.frontend.api import funcs as frontend_api_funcs
 from qtoggleserver.peripherals.api import funcs as peripherals_api_funcs
 from qtoggleserver.slaves.api.funcs import devices as slaves_devices_api_funcs
@@ -32,11 +31,7 @@ class NoSuchFunctionHandler(BaseHandler):
 class NotFoundHandler(BaseHandler):
     def get(self) -> None:
         if system.is_setup_mode():
-            base_prefix = self.request.headers.get(qui_constants.BASE_PREFIX_HEADER, "/")
-            if not base_prefix.endswith("/"):
-                base_prefix += "/"
-
-            self.redirect(f"{base_prefix}{qui_settings.frontend_url_prefix}/settings")
+            self.redirect(f"{frontend_web.get_base_prefix(self)}ui/settings")
         else:
             raise HTTPError(404)
 

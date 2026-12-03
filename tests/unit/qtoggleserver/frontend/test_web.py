@@ -107,7 +107,29 @@ class TestUI:
             await AsyncHTTPClient().fetch(f"{base_url}/ui/assets/../../etc/passwd")
 
 
+class TestRedirects:
+    async def test_root_goes_to_ui(self, base_url):
+        response = await fetch(f"{base_url}/")
+        assert response.code == 302
+        assert response.headers["Location"] == "ui/"
+
+    @pytest.mark.parametrize("path", ["/frontend", "/frontend/", "/frontend/dashboard/living-room/sensors"])
+    async def test_old_ui_goes_to_ui_root(self, base_url, path):
+        response = await fetch(f"{base_url}{path}")
+        assert response.code == 302
+        assert response.headers["Location"] == "/ui/"
+
+    async def test_old_ui_keeps_proxy_prefix(self, base_url):
+        response = await fetch(f"{base_url}/frontend/foo", headers={"X-Forwarded-Path": "/proxy/sub"})
+        assert response.headers["Location"] == "/proxy/sub/ui/"
+
+    async def test_other_paths_are_not_redirected(self, base_url):
+        response = await fetch(f"{base_url}/frontendfoo")
+        assert response.code == 404
+
+
 class TestRoutingTable:
-    def test_empty_when_not_built(self, tmp_path, mocker):
+    def test_only_redirects_when_not_built(self, tmp_path, mocker):
         mocker.patch.object(web, "DIST_DIR", tmp_path / "missing")
-        assert web.make_routing_table() == []
+        patterns = [spec.regex.pattern for spec in web.make_routing_table()]
+        assert patterns == ["^/$", "^/frontend(?:/(.*))?$"]
