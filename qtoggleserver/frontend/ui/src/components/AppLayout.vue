@@ -10,11 +10,13 @@ import {config} from '@/config'
 import {requiredLevel} from '@/router/access'
 import {SECTIONS} from '@/sections'
 import {useConnectionStore} from '@/stores/connection'
+import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
 
 const session = useSessionStore()
 const connection = useConnectionStore()
+const data = useDataStore()
 const route = useRoute()
 
 // Sections above the user's level are left out of the menu, as in the old UI.
@@ -78,10 +80,19 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
                 />
             </template>
             <template #body>
-                <RouterView v-if="authorized" />
-                <p v-else class="py-16 text-center text-muted" data-testid="not-authorized">
+                <p v-if="!authorized" class="py-16 text-center text-muted" data-testid="not-authorized">
                     {{ strings.notAuthorized }}
                 </p>
+                <!-- Neither a snapshot nor the server's data is here yet. -->
+                <div
+                    v-else-if="!data.loaded"
+                    class="flex items-center justify-center gap-2 py-16 text-muted"
+                    data-testid="loading"
+                >
+                    <UIcon name="i-lucide-loader-circle" class="animate-spin" />
+                    {{ strings.loadingData }}
+                </div>
+                <RouterView v-else />
             </template>
         </UDashboardPanel>
     </UDashboardGroup>

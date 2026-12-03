@@ -12,10 +12,11 @@ export const SCAN_TIMEOUT = 15
 
 // The old UI's keys, so saved settings carry over.
 export const TARGET_SSID_PREF = ['devices', 'target_wifi_ssid']
-export const TARGET_KEY_PREF = ['devices', 'target_wifi_key']
 export const USE_IP_ADDRESSES_PREF = ['devices', 'use_ip_addresses']
 export const USE_CUSTOM_PASSWORD_PREF = ['devices', 'use_custom_password']
-export const CUSTOM_PASSWORD_PREF = ['devices', 'custom_password']
+
+/** The old UI saved these secrets in the prefs; they are not saved any more, and are removed when found. */
+export const SECRET_PREFS = [['devices', 'target_wifi_key'], ['devices', 'custom_password']]
 
 export const MAX_SSID_LENGTH = 32
 export const MAX_KEY_LENGTH = 64

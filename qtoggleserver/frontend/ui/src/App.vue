@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import {useEventListener} from '@vueuse/core'
-import {ref, watch} from 'vue'
+import {ref, watch, watchEffect} from 'vue'
 import {RouterView, useRoute, useRouter} from 'vue-router'
 
 import {AccessLevel} from '@/api/access'
 import {isSmallScreen} from '@/client-settings'
 import AppLayout from '@/components/AppLayout.vue'
+import {config} from '@/config'
 import {useEventToasts} from '@/notifications/use-notifications'
 import {applyUpdate, install, installAvailable, updateAvailable} from '@/pwa'
 import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
+import {currentPageTitle, windowTitle} from '@/utils/page-title'
 
 const session = useSessionStore()
 const data = useDataStore()
@@ -24,6 +26,10 @@ void router.isReady().then(() => {
 })
 const toast = useToast()
 useEventToasts()
+
+watchEffect(() => {
+    document.title = windowTitle(config.display_name, currentPageTitle() ?? (route.meta.title as string | undefined))
+})
 
 // As in the old UI, the browser asks before leaving while a change is not saved yet.
 useEventListener(window, 'beforeunload', (event) => {

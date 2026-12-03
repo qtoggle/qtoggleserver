@@ -4,6 +4,7 @@ import {computed, inject, ref} from 'vue'
 import type {Port} from '@/api/types'
 import {config as serverConfig} from '@/config'
 import {useDataStore} from '@/stores/data'
+import {portPath} from '@/ports/ports'
 import {strings} from '@/strings'
 import {searchRegExp} from '@/utils/search'
 
@@ -28,6 +29,11 @@ const choices = computed(() => {
     return re ? all.filter(c => re.test(c.phrase)) : all
 })
 
+// Only for a port that exists; one that is gone has no page.
+const portLink = computed(() => model.value && data.ports[model.value]
+    ? portPath(model.value, data.slaves, data.mainDevice?.name ?? '')
+    : null)
+
 function pick(id: string): void {
     model.value = id
     const port = data.ports[id]
@@ -38,16 +44,28 @@ function pick(id: string): void {
 </script>
 
 <template>
-    <USelectMenu
-        v-model:search-term="search"
-        :model-value="model || undefined"
-        :items="choices"
-        value-key="value"
-        description-key="device"
-        :placeholder="strings.widgets.pickPort"
-        ignore-filter
-        class="w-full"
-        data-testid="port-field"
-        @update:model-value="pick"
-    />
+    <div class="flex flex-col gap-1">
+        <USelectMenu
+            v-model:search-term="search"
+            :model-value="model || undefined"
+            :items="choices"
+            value-key="value"
+            description-key="device"
+            :placeholder="strings.widgets.pickPort"
+            ignore-filter
+            class="w-full"
+            data-testid="port-field"
+            @update:model-value="pick"
+        />
+        <UButton
+            v-if="portLink"
+            :to="portLink"
+            :label="strings.widgets.openPort"
+            icon="i-lucide-external-link"
+            variant="link"
+            size="xs"
+            class="self-start px-0"
+            data-testid="port-link"
+        />
+    </div>
 </template>

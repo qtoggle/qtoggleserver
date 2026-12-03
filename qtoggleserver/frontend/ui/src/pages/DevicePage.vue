@@ -8,6 +8,7 @@ import StatusDot from '@/components/ports/StatusDot.vue'
 import {slaveStatus} from '@/ports/devices'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {usePageTitle} from '@/utils/page-title'
 
 const data = useDataStore()
 const route = useRoute()
@@ -31,6 +32,8 @@ const slave = computed(() => {
     return current ?? (leaving.value ? lastSlave.value : null)
 })
 const title = computed(() => slave.value ? slave.value.attrs?.display_name || slave.value.name : '')
+
+usePageTitle(() => title.value)
 
 const breadcrumbs = computed(() => [
     {label: strings.sections.devices, icon: 'i-lucide-server', to: '/devices'},

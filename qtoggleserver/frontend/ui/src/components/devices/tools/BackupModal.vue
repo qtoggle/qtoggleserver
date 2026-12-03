@@ -13,9 +13,13 @@ import type {ToolsTarget} from '@/devices/tools/target'
 import {useBackupEndpoints} from '@/devices/tools/use-endpoints'
 import {strings} from '@/strings'
 import {downloadFile} from '@/utils/download'
+import {useDialogHistory} from '@/utils/dialog-history'
 
 const props = defineProps<{target: ToolsTarget}>()
 const open = defineModel<boolean>('open', {required: true})
+useDialogHistory(() => open.value, () => {
+    open.value = false
+})
 
 const t = strings.devices.tools
 const d = t.backupDialog

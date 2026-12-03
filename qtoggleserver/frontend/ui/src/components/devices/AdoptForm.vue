@@ -2,8 +2,8 @@
 import {computed, ref} from 'vue'
 
 import {
-    adoptErrors, CUSTOM_PASSWORD_PREF, MAX_KEY_LENGTH, MAX_PASSWORD_LENGTH, MAX_SSID_LENGTH, TARGET_KEY_PREF,
-    TARGET_SSID_PREF, USE_CUSTOM_PASSWORD_PREF, USE_IP_ADDRESSES_PREF
+    adoptErrors, MAX_KEY_LENGTH, MAX_PASSWORD_LENGTH, MAX_SSID_LENGTH, SECRET_PREFS, TARGET_SSID_PREF,
+    USE_CUSTOM_PASSWORD_PREF, USE_IP_ADDRESSES_PREF
 } from '@/devices/discover'
 import type {AdoptSettings} from '@/devices/discover'
 import {useDataStore} from '@/stores/data'
@@ -15,13 +15,13 @@ const t = strings.devices.discover.form
 
 const data = useDataStore()
 
-// The old UI offered the hub's own network, and kept the choices as prefs.
+// The old UI offered the hub's own network, and kept the choices as prefs. Secrets are not kept.
 const pref = (path: string[], fallback: unknown): unknown => data.getPref(path) ?? fallback
 const ssid = ref(String(pref(TARGET_SSID_PREF, data.mainDevice?.wifi_ssid ?? '')))
-const key = ref(String(pref(TARGET_KEY_PREF, data.mainDevice?.wifi_key ?? '')))
+const key = ref(String(data.mainDevice?.wifi_key ?? ''))
 const useIpAddresses = ref(pref(USE_IP_ADDRESSES_PREF, false) === true)
 const useCustomPassword = ref(pref(USE_CUSTOM_PASSWORD_PREF, false) === true)
-const customPassword = ref(String(pref(CUSTOM_PASSWORD_PREF, '')))
+const customPassword = ref('')
 const touched = ref(false)
 
 const settings = computed<AdoptSettings>(() => ({
@@ -36,10 +36,9 @@ function submit(): void {
         return
     }
     data.setPref(TARGET_SSID_PREF, ssid.value)
-    data.setPref(TARGET_KEY_PREF, key.value)
     data.setPref(USE_IP_ADDRESSES_PREF, useIpAddresses.value)
     data.setPref(USE_CUSTOM_PASSWORD_PREF, useCustomPassword.value)
-    data.setPref(CUSTOM_PASSWORD_PREF, customPassword.value)
+    SECRET_PREFS.forEach(path => data.removePref(path))
     // The page may reload the prefs right after adopting, so save them now.
     data.flushSaves()
     emit('submit', settings.value)

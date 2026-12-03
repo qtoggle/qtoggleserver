@@ -18,10 +18,14 @@ import {useBackupEndpoints} from '@/devices/tools/use-endpoints'
 import {useDeviceWaiting} from '@/devices/use-device-form'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {useDialogHistory} from '@/utils/dialog-history'
 
 const props = defineProps<{target: ToolsTarget}>()
 const emit = defineEmits<{restored: [name: string, reboot: boolean]}>()
 const open = defineModel<boolean>('open', {required: true})
+useDialogHistory(() => open.value, () => {
+    open.value = false
+})
 
 const t = strings.devices.tools
 const d = t.restoreDialog

@@ -133,7 +133,7 @@ test('checks the fields while typing and shows what the server refused', async (
     await expect(submit).toBeEnabled()
 
     await page.getByTestId('add-peripheral-name').fill('bad name')
-    await expect(form).toContainText('Only letters, digits, underscores and dots are permitted.')
+    await expect(form).toContainText('Only letters, digits, hyphens, underscores and dots are permitted.')
     await expect(submit).toBeDisabled()
 
     await page.getByTestId('add-peripheral-name').fill(STATIC)

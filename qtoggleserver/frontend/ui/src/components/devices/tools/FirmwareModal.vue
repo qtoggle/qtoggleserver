@@ -8,9 +8,13 @@ import type {FirmwareStatus} from '@/devices/tools/firmware'
 import {slaveOf} from '@/devices/tools/target'
 import type {ToolsTarget} from '@/devices/tools/target'
 import {strings} from '@/strings'
+import {useDialogHistory} from '@/utils/dialog-history'
 
 const props = defineProps<{target: ToolsTarget}>()
 const open = defineModel<boolean>('open', {required: true})
+useDialogHistory(() => open.value, () => {
+    open.value = false
+})
 
 const t = strings.devices.tools
 const d = t.firmwareDialog
@@ -236,6 +240,7 @@ onUnmounted(stopPolling)
                             :disabled="busy"
                             class="w-full"
                             data-testid="firmware-version"
+                            @keydown.enter="update"
                         />
                     </UFormField>
                     <UFormField :label="d.url">
@@ -244,6 +249,7 @@ onUnmounted(stopPolling)
                             :disabled="busy"
                             class="w-full"
                             data-testid="firmware-url"
+                            @keydown.enter="update"
                         />
                     </UFormField>
                 </template>

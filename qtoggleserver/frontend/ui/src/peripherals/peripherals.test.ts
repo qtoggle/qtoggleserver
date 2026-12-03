@@ -77,7 +77,7 @@ describe('validateName', () => {
     })
 
     it('refuses bad characters and a leading digit', () => {
-        expect(validateName('my p', slaves)).toBe('Only letters, digits, underscores and dots are permitted.')
+        expect(validateName('my p', slaves)).toBe('Only letters, digits, hyphens, underscores and dots are permitted.')
         expect(validateName('1abc', slaves)).not.toBeNull()
         expect(validateName('a'.repeat(65), slaves)).not.toBeNull()
     })

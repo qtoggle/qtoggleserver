@@ -11,6 +11,7 @@ import {formErrors, formValuesEqual, formValuesFrom, patchBody} from '@/peripher
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {useErrorToast} from '@/utils/use-error-toast'
 import {useLeaveGuard} from '@/utils/use-leave-guard'
 
 import PeripheralFields from './PeripheralFields.vue'
@@ -23,7 +24,7 @@ const t = strings.peripherals.form
 const data = useDataStore()
 const connection = useConnectionStore()
 const router = useRouter()
-const toast = useToast()
+const showError = useErrorToast()
 
 const base = ref(formValuesFrom(props.peripheral))
 const values = ref(formValuesFrom(props.peripheral))
@@ -87,7 +88,7 @@ async function remove(): Promise<void> {
     }
     catch (e) {
         setLeaving(false)
-        toast.add({title: e instanceof APIError ? e.pretty : String(e), color: 'error'})
+        showError(e)
     }
 }
 

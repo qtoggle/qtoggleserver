@@ -167,3 +167,45 @@ test('sends a user back when the port is removed elsewhere', async ({page, reque
     await expect(page.getByText('Page not found.').first()).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`/ui/ports/${await deviceName(request)}$`))
 })
+
+test('does not toast the user\'s own change of a port, but another client\'s', async ({page, request}) => {
+    await openPort(page, request, NUM)
+    await field(page, 'enabled').getByRole('switch').click()
+    await page.getByTestId('port-apply').click()
+    await expect(page.getByText('Port has been updated.').first()).toBeVisible()
+    // A disabled port shows less; this means the server's event has arrived.
+    await expect(field(page, 'value')).toBeHidden()
+    await expect(page.getByText(`Port ${NUM} has been disabled.`)).toHaveCount(0)
+
+    await api(request, 'PATCH', `/ports/${NUM}`, {enabled: true})
+    await expect(page.getByText(`Port ${NUM} has been enabled.`).first()).toBeVisible()
+})
+
+test('applies with Enter in a text field, but not in a text area', async ({page, request}) => {
+    await openPort(page, request, NUM)
+    const expression = field(page, 'expression').locator('textarea')
+    await expression.fill('ADD(1, 2)')
+    await expression.press('Enter')
+    await expect(expression).toHaveValue('ADD(1, 2)\n')
+    await expect(page.getByTestId('port-apply')).toBeEnabled()
+    expect((await port(request, NUM)).expression).toBe('')
+
+    await expression.fill('')
+    await field(page, 'display_name').locator('input').fill('With Enter')
+    await field(page, 'display_name').locator('input').press('Enter')
+    await expect(page.getByText('Port has been updated.').first()).toBeVisible()
+    expect((await port(request, NUM)).display_name).toBe('With Enter')
+})
+
+test('has the app name and the port in the window title', async ({page, request}) => {
+    await openPort(page, request, NUM)
+    await expect(page).toHaveTitle(new RegExp(`^.+ - ${NUM}$`))
+    await field(page, 'display_name').locator('input').fill('Nice name')
+    await page.getByTestId('port-apply').click()
+    await expect(page).toHaveTitle(/^.+ - Nice name$/)
+})
+
+test('does not offer the history without server history', async ({page, request}) => {
+    await openPort(page, request, NUM)
+    await expect(page.getByTestId('port-history')).toBeHidden()
+})
