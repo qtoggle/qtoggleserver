@@ -8,7 +8,7 @@ import LogoutButton from '@/components/LogoutButton.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import {config} from '@/config'
 import {requiredLevel} from '@/router/access'
-import {SECTIONS} from '@/sections'
+import {SECTIONS, sectionOfRoute} from '@/sections'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
@@ -22,7 +22,12 @@ const route = useRoute()
 // Sections above the user's level are left out of the menu, as in the old UI.
 const items = computed<NavigationMenuItem[]>(() => SECTIONS
     .filter(section => session.accessLevel >= section.minLevel)
-    .map(section => ({label: section.title, icon: section.icon, to: section.path})))
+    .map(section => ({
+        label: section.title,
+        icon: section.icon,
+        to: section.path,
+        active: sectionOfRoute(route.name) === section.name
+    })))
 
 // The layout switches through Tailwind's `lg` classes; "always" and "never" override them.
 const sidebarUi = computed(() => {

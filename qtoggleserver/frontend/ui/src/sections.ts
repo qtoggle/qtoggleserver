@@ -25,3 +25,13 @@ export const SECTIONS: Section[] = [
     {name: 'settings', path: '/settings', title: strings.sections.settings, icon: 'i-lucide-settings',
         minLevel: AccessLevel.Admin}
 ]
+
+/** The name of the section a route belongs to, going by the route name prefix ("ports-port" is in "ports"). */
+export function sectionOfRoute(routeName: unknown): string | null {
+    if (typeof routeName !== 'string') {
+        return null
+    }
+    const first = routeName.split('-')[0]
+
+    return first === 'dashboard' ? 'home' : first ?? null
+}

@@ -2,6 +2,7 @@
 // Names a new panel or group, or renames a group.
 import {computed, ref} from 'vue'
 
+import SegmentedControl from '@/components/SegmentedControl.vue'
 import {strings} from '@/strings'
 
 const props = defineProps<{name?: string, chooseType?: boolean, nameTaken: (name: string) => boolean}>()
@@ -31,12 +32,7 @@ function submit(): void {
 <template>
     <form class="flex flex-col gap-4" data-testid="node-form" @submit.prevent="submit">
         <UFormField v-if="chooseType" :label="strings.dashboard.addNew">
-            <URadioGroup
-                v-model="type"
-                :items="types"
-                orientation="horizontal"
-                data-testid="node-type"
-            />
+            <SegmentedControl v-model="type" :items="types" data-testid="node-type" />
         </UFormField>
         <UFormField :label="strings.dashboard.name">
             <UInput
