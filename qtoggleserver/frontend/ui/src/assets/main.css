@@ -23,11 +23,15 @@
     --shadow-float-left: var(--app-shadow-float-left);
 }
 
-/* Cards and rows that can be clicked. Rest, hover and press use the theme's surface shades. A row can set
-   `--card-rest` to start transparent. */
+/* Cards and rows that can be clicked. Their colors and focus halo fade, and a row can set `--card-rest` to start
+   transparent. */
 @utility card-interactive {
     background-color: var(--card-rest, var(--ui-bg-elevated));
-    transition: background-color 150ms ease;
+    outline-style: solid;
+    outline-width: 0;
+    transition-property: background-color, box-shadow, outline-color, outline-width;
+    transition-duration: 150ms;
+    transition-timing-function: ease;
 
     &:hover {
         background-color: var(--ui-bg-accented);
