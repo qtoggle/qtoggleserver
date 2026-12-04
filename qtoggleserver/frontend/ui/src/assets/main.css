@@ -161,9 +161,19 @@
     --ui-success: var(--qt-green-strong);
     --ui-warning: var(--qt-orange);
     --ui-error: var(--qt-red-strong);
+
+    /* The round widgets' shared look, from the old UI: an idle handle, the track's shadow and a pressed handle. */
+    --qt-disabled: var(--qt-lightgray);
+    --round-track: #fff;
+    --round-shadow: 0 0 0.35rem 0 rgb(0 0 0 / 0.1);
+    --round-pressed-shadow: inset 0 0 0.05em 0 rgb(0 0 0 / 0.3);
 }
 
 .dark {
+    --round-shadow: 0 0 0.35rem 0 rgb(0 0 0 / 0.2);
+    --round-pressed-shadow: inset 0 0 0.05em 0 rgb(0 0 0 / 0.8);
+    --qt-disabled: var(--qt-gray);
+    --round-track: var(--ui-bg-elevated);
     --qt-darkgray: var(--app-chrome);
     --qt-gray: #82858b;
     --qt-lightgray: #c2c6cd;
@@ -177,6 +187,23 @@
     --qt-yellow-strong: var(--qt-yellow);
     --qt-cyan-strong: var(--qt-cyan);
     --qt-magenta-strong: var(--qt-magenta);
+}
+
+/* The track of a round widget, and its handle when idle. Sizes come from `components/dashboard/round.ts`. */
+.round-track {
+    border-radius: 9999px;
+    background-color: var(--round-track);
+    box-shadow: var(--round-shadow);
+}
+
+.round-handle {
+    border-radius: 9999px;
+    background-color: var(--qt-disabled);
+}
+
+.round-pressed {
+    box-shadow: var(--round-pressed-shadow);
+    filter: brightness(0.8);
 }
 
 /* "Disable effects": no transitions and no blur, as in the old UI. Spinners keep turning. */

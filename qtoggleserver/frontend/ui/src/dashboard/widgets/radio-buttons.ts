@@ -36,7 +36,7 @@ export function activeRadioIndex(buttons: RadioButton[], value: PortValue | null
     return value == null ? -1 : buttons.findIndex(b => b.value === value)
 }
 
-/** The inactive color is null when unset, meaning a tint of the active one; the old default gray counts as unset. */
+/** The inactive color is null when unset, meaning the idle handle color; the old default gray counts as unset. */
 export function radioColors(config: Config, button: RadioButton): {normal: string | null, active: string} {
     const separate = cfgBoolean(config, 'separateColors')
     const stored = cfgString(config, 'normalColor')

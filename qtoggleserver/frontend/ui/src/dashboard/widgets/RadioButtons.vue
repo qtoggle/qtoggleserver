@@ -2,8 +2,9 @@
 import {computed} from 'vue'
 
 import type {DashboardWidget} from '@/api/types'
+import {BEZEL_EM} from '@/components/dashboard/round'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
-import {DISABLED_COLOR, resolveColor, tint} from '@/dashboard/colors'
+import {DISABLED_COLOR, resolveColor} from '@/dashboard/colors'
 
 import {cfgBoolean, cfgString} from './config'
 import {activeRadioIndex, radioButtons, radioColors} from './radio-buttons'
@@ -25,6 +26,7 @@ const activeIndex = computed(() => activeRadioIndex(buttons.value, optimistic.sh
 
 // Sizes are in cqmin of one button's cell; the old UI used a smaller label when the widget has its own.
 const labelHeight = computed(() => props.widget.label ? 15 : 20)
+const diameter = computed(() => `${90 - labelHeight.value}cqmin`)
 const labelFontSize = computed(() => props.widget.label ? 10 : 13)
 
 function buttonStyle(index: number): Record<string, string> {
@@ -32,10 +34,12 @@ function buttonStyle(index: number): Record<string, string> {
     const active = w.disabled.value ? DISABLED_COLOR : resolveColor(colors.active)
 
     if (index === activeIndex.value) {
-        return {backgroundColor: active, border: `1.5cqmin solid ${active}`}
+        return {backgroundColor: active, boxShadow: 'var(--round-pressed-shadow)'}
     }
-    const normal = colors.normal && !w.disabled.value ? resolveColor(colors.normal) : tint(active, 30)
-    return {backgroundColor: normal, border: `1.5cqmin solid ${tint(active, 70)}`}
+    // As in the old UI, only separate colors outline their idle buttons.
+    const outline = cfgBoolean(config.value, 'separateColors') ? `max(1px, 0.0125em) solid ${active}` : 'none'
+    const normal = colors.normal && !w.disabled.value ? resolveColor(colors.normal) : DISABLED_COLOR
+    return {backgroundColor: normal, border: outline}
 }
 
 async function press(index: number): Promise<void> {
@@ -73,15 +77,20 @@ async function press(index: number): Promise<void> {
                     {{ button.label }}
                 </span>
                 <div class="flex items-center justify-center" :style="{height: `${95 - labelHeight}cqmin`}">
-                    <button
-                        type="button"
-                        class="aspect-square touch-none rounded-full select-none
-                            transition-[background-color,border-color]"
-                        :style="{width: `${90 - labelHeight}cqmin`, ...buttonStyle(index)}"
-                        data-testid="radio-button"
-                        :data-active="index === activeIndex"
-                        @pointerdown.prevent="press(index)"
-                    />
+                    <div
+                        class="round-track"
+                        :style="{width: diameter, height: diameter, padding: BEZEL_EM}"
+                    >
+                        <button
+                            type="button"
+                            class="round-handle block size-full touch-none select-none
+                                transition-[background-color,box-shadow]"
+                            :style="buttonStyle(index)"
+                            data-testid="radio-button"
+                            :data-active="index === activeIndex"
+                            @pointerdown.prevent="press(index)"
+                        />
+                    </div>
                 </div>
             </div>
         </div>
