@@ -84,7 +84,7 @@ test('hides offline and disabled devices, and saves the choice in the old UI pre
     await request.patch(`/api/devices/${SLAVE_NAME}`, {data: {enabled: false, poll_interval: 0, listen_enabled: true}})
     await page.goto('/ui/devices')
     const row = page.locator(`[data-device="${SLAVE_NAME}"]`)
-    await expect(row.locator('[data-status="disabled"]')).toBeVisible()
+    await expect(row.locator('[data-status="offline"]')).toBeVisible()
 
     await page.getByTestId('show-disabled').click()
     await expect(row).toBeHidden()
@@ -141,7 +141,7 @@ test('disables a device and enables it again', async ({page, request, slave}) =>
     await field(page, 'enabled').getByRole('switch').click()
     await page.getByTestId('device-apply').click()
     await expect(page.getByText('Device has been updated.').first()).toBeVisible()
-    await expect(page.getByTestId('device-title').locator('[data-status="disabled"]')).toBeVisible()
+    await expect(page.getByTestId('device-title').locator('[data-status="offline"]')).toBeVisible()
     await expect(field(page, 'name')).toBeHidden()
 
     await field(page, 'enabled').getByRole('switch').click()
