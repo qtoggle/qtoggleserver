@@ -1,6 +1,6 @@
 import type {DeviceAttrs, SlaveDevice} from '@/api/types'
 
-export type DeviceStatus = 'main' | 'online' | 'permanently-offline' | 'offline' | 'disabled'
+export type DeviceStatus = 'main' | 'online' | 'permanently-offline' | 'offline'
 
 export interface DeviceEntry {
     name: string
@@ -22,8 +22,9 @@ export function slaveStatus(slave: SlaveDevice): DeviceStatus {
     if (slave.online) {
         return 'online'
     }
+    // A disabled device shows as offline, like its ports.
     if (!slave.enabled) {
-        return 'disabled'
+        return 'offline'
     }
     return isPermanentlyOffline(slave) ? 'permanently-offline' : 'offline'
 }

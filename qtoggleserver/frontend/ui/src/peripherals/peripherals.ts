@@ -1,6 +1,5 @@
 import type {Peripheral, SlaveDevice} from '@/api/types'
 import {collator} from '@/ports/devices'
-import type {DeviceStatus} from '@/ports/devices'
 import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
 
@@ -9,7 +8,7 @@ const F = strings.peripherals.form
 /** What the server accepts as a name. */
 const NAME_RE = /^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$/
 
-export type PeripheralStatus = Extract<DeviceStatus, 'online' | 'offline' | 'disabled'>
+export type PeripheralStatus = 'online' | 'offline' | 'disabled'
 
 /** As in the old UI: an enabled peripheral is online unless it says otherwise. */
 export function peripheralStatus(peripheral: Peripheral): PeripheralStatus {
