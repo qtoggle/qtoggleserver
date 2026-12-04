@@ -20,18 +20,13 @@ const THEME: Record<string, string> = {
     error: 'var(--qt-error)'
 }
 
-/** What buttons show while they can't be used, instead of their own color: the old `@disabled-color`. */
-export const DISABLED_COLOR = THEME.disabled!
+/** What round widgets show while idle or unusable, instead of their own color: the old `@disabled-color` fill. */
+export const DISABLED_COLOR = 'var(--qt-disabled)'
 
 const NAME_RE = /^@([a-z]+)-color$/
 
 /** The color names a form offers, in the old UI's order: standard ones first, then theme ones. */
 export const COLOR_NAMES = [...Object.keys(STANDARD), ...Object.keys(THEME)]
-
-/** A see-through tint of a color, for idle buttons. */
-export function tint(color: string, percent = 18): string {
-    return `color-mix(in srgb, ${color} ${percent}%, transparent)`
-}
 
 /** A CSS color for a stored color; unknown values give `fallback`. */
 export function resolveColor(value: unknown, fallback = STANDARD.blue!): string {

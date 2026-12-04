@@ -3,6 +3,7 @@ import {useElementSize} from '@vueuse/core'
 import {computed, useTemplateRef} from 'vue'
 
 import type {DashboardWidget} from '@/api/types'
+import {BEZEL_EM, PADDING_EM} from '@/components/dashboard/round'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
 import {DISABLED_COLOR, resolveColor} from '@/dashboard/colors'
 import {strings} from '@/strings'
@@ -45,35 +46,38 @@ function press(direction: 1 | -1): void {
         :error-message="w.errorMessage.value"
         :interactive="w.interactive.value"
     >
-        <div ref="content" class="flex size-full items-center justify-center">
+        <div ref="content" class="size-full" :style="{padding: PADDING_EM}">
             <div
-                class="flex gap-[1.5cqmin] overflow-hidden rounded-full bg-default p-[1.5cqmin] shadow-md"
-                :class="vertical ? 'h-full max-h-full w-[70cqmin] flex-col-reverse' : 'h-[70cqmin] w-full flex-row'"
+                class="round-track flex size-full overflow-hidden"
+                :class="vertical ? 'flex-col-reverse' : 'flex-row'"
+                :style="{gap: BEZEL_EM, padding: BEZEL_EM}"
                 data-testid="inc-dec-bezel"
             >
                 <button
                     type="button"
-                    class="flex flex-1 items-center justify-center text-default select-none
-                        transition-[filter,background-color] active:brightness-80"
+                    class="flex flex-1 items-center justify-center select-none
+                        transition-[filter,background-color,box-shadow] active:brightness-80
+                        active:[box-shadow:var(--round-pressed-shadow)]"
                     :class="vertical ? 'rounded-b-full' : 'rounded-l-full'"
                     :style="{backgroundColor: decColor}"
                     :aria-label="strings.dashboard.decrease"
                     data-testid="dec-button"
                     @click="press(-1)"
                 >
-                    <UIcon name="i-bi-dash" class="size-[35cqmin] text-white" />
+                    <UIcon name="i-bi-dash" class="size-[35cqmin] [color:var(--round-track)]" />
                 </button>
                 <button
                     type="button"
-                    class="flex flex-1 items-center justify-center text-default select-none
-                        transition-[filter,background-color] active:brightness-80"
+                    class="flex flex-1 items-center justify-center select-none
+                        transition-[filter,background-color,box-shadow] active:brightness-80
+                        active:[box-shadow:var(--round-pressed-shadow)]"
                     :class="vertical ? 'rounded-t-full' : 'rounded-r-full'"
                     :style="{backgroundColor: incColor}"
                     :aria-label="strings.dashboard.increase"
                     data-testid="inc-button"
                     @click="press(1)"
                 >
-                    <UIcon name="i-bi-plus" class="size-[35cqmin] text-white" />
+                    <UIcon name="i-bi-plus" class="size-[35cqmin] [color:var(--round-track)]" />
                 </button>
             </div>
         </div>

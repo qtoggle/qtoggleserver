@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import {useElementSize} from '@vueuse/core'
 import {computed, ref, useTemplateRef} from 'vue'
 
 import type {DashboardWidget} from '@/api/types'
+import {BEZEL_EM, useCellSize} from '@/components/dashboard/round'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
 import {DISABLED_COLOR, resolveColor} from '@/dashboard/colors'
+import {CELL_PADDING} from '@/dashboard/layout'
 
 import {cfgString} from './config'
 import {onOffButtonState, onOffButtonValue} from './logic'
@@ -32,16 +33,16 @@ async function switchTo(target: boolean): Promise<void> {
     }
 }
 
-// Geometry: a pill along the longer side, with a round handle.
+// Geometry: a pill along the longer side, 2:1 when there is room, with the cell padding free around it.
 const content = useTemplateRef<HTMLElement>('content')
-const {width, height} = useElementSize(content)
+const {width, height, cell} = useCellSize(content)
 const horizontal = computed(() => width.value >= height.value)
-const length = computed(() => {
-    const longSide = Math.max(width.value, height.value)
-    return Math.min(longSide, 2 * Math.min(width.value, height.value)) * 0.9
-})
+const length = computed(() => Math.min(Math.max(width.value, height.value), 2 * Math.min(width.value, height.value)))
 const thickness = computed(() => length.value / 2)
-const travel = computed(() => length.value - thickness.value)
+const padding = computed(() => CELL_PADDING * cell.value)
+const trackThickness = computed(() => thickness.value - 2 * padding.value)
+const trackLength = computed(() => length.value - 2 * padding.value)
+const travel = computed(() => thickness.value)
 
 // Dragging: past halfway switches, as in the old UI; a near-still press is a tap.
 /** `moved` is the pointer's own travel, unclamped: a tap is a press that barely moves, in any direction. */
@@ -97,11 +98,10 @@ const handlePosition = computed(() => {
     >
         <div ref="content" class="flex size-full items-center justify-center">
             <div
-                class="relative cursor-pointer touch-none rounded-full bg-accented transition-colors select-none"
+                class="round-track relative cursor-pointer touch-none overflow-hidden select-none"
                 :style="{
-                    width: `${horizontal ? length : thickness}px`,
-                    height: `${horizontal ? thickness : length}px`,
-                    backgroundColor: on.shown.value ? color : undefined
+                    width: `${horizontal ? trackLength : trackThickness}px`,
+                    height: `${horizontal ? trackThickness : trackLength}px`
                 }"
                 data-testid="onoff-track"
                 :data-on="on.shown.value"
@@ -110,21 +110,33 @@ const handlePosition = computed(() => {
                 @pointerup="onPointerUp"
                 @pointercancel="drag = null"
             >
+                <!-- The ON and OFF texts ride with the handle, one pill step away, so the free part shows its word. -->
                 <div
-                    class="absolute flex items-center justify-center rounded-full bg-default font-semibold shadow"
-                    :class="drag ? 'transition-colors' : 'transition-[transform,color]'"
+                    class="absolute"
+                    :class="drag ? '' : 'transition-transform'"
                     :style="{
-                        width: `${thickness * 0.84}px`,
-                        height: `${thickness * 0.84}px`,
-                        left: `${thickness * 0.08}px`,
-                        top: horizontal ? `${thickness * 0.08}px` : undefined,
-                        bottom: horizontal ? undefined : `${thickness * 0.08}px`,
-                        fontSize: `${thickness * 0.25}px`,
-                        color: on.shown.value ? color : undefined,
+                        width: `${trackThickness}px`,
+                        height: `${trackThickness}px`,
+                        padding: BEZEL_EM,
+                        left: 0,
+                        top: horizontal ? 0 : undefined,
+                        bottom: horizontal ? undefined : 0,
+                        fontSize: `${thickness * 0.3}px`,
                         transform: horizontal ? `translateX(${handlePosition}px)` : `translateY(${-handlePosition}px)`
                     }"
                 >
-                    {{ on.shown.value === null ? '' : on.shown.value ? 'ON' : 'OFF' }}
+                    <div
+                        class="round-handle size-full transition-colors"
+                        :style="{backgroundColor: on.shown.value ? color : undefined}"
+                    />
+                    <span
+                        class="pointer-events-none absolute inset-0 flex items-center justify-center leading-none"
+                        :style="{transform: horizontal ? `translateX(${-travel}px)` : `translateY(${travel}px)`}"
+                    >ON</span>
+                    <span
+                        class="pointer-events-none absolute inset-0 flex items-center justify-center leading-none"
+                        :style="{color, transform: horizontal ? `translateX(${travel}px)` : `translateY(${-travel}px)`}"
+                    >OFF</span>
                 </div>
             </div>
         </div>

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import {useElementSize} from '@vueuse/core'
 import {computed, ref, useTemplateRef} from 'vue'
 
 import type {DashboardWidget} from '@/api/types'
+import {BEZEL, useCellSize} from '@/components/dashboard/round'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
 import {DISABLED_COLOR, resolveColor} from '@/dashboard/colors'
 import {CELL_PADDING} from '@/dashboard/layout'
@@ -25,8 +25,6 @@ const props = defineProps<{
 const TEXT_FACTOR = 0.2
 const TICKS_FACTOR_HORIZONTAL = 0.2
 const TICKS_FACTOR_VERTICAL = 0.3
-/** Fraction of a cell. */
-const BEZEL = 0.025
 /** Loose snapping pulls the handle in within this many cells of a tick. */
 const LOOSE_SNAP_CELLS = 0.1
 /** Moves after a release or a change from elsewhere ease in; a drag follows the pointer at once. */
@@ -45,13 +43,7 @@ const port = computed(() => w.port(config.value.portId))
 
 // Geometry in pixels, from the content box; one cell is the grid's font size.
 const content = useTemplateRef<HTMLElement>('content')
-const {width, height} = useElementSize(content)
-const cell = computed(() => {
-    // The font size isn't reactive; reading the size makes this recompute when the panel resizes.
-    void width.value
-    void height.value
-    return content.value ? parseFloat(getComputedStyle(content.value).fontSize) : 0
-})
+const {width, height, cell} = useCellSize(content)
 const vertical = computed(() => width.value <= height.value)
 const length = computed(() => vertical.value ? height.value : width.value)
 
@@ -143,8 +135,8 @@ const trackStyle = computed(() => ({
     width: vertical.value ? `${trackThickness.value}px` : '100%',
     height: vertical.value ? '100%' : `${trackThickness.value}px`,
     margin: vertical.value ? '0 auto' : undefined,
-    border: `${bezel.value}px solid var(--ui-bg-elevated)`,
-    background: props.ticksOnly ? 'var(--ui-bg-elevated)' : trackBackground.value
+    border: `${bezel.value}px solid var(--round-track)`,
+    background: props.ticksOnly ? 'var(--round-track)' : trackBackground.value
 }))
 
 /** As in the old UI, the whole track is colored; the cover hides the part past the handle, leaving a thin outline. */
@@ -199,7 +191,7 @@ const handleStyle = computed(() => ({
     height: `${handleSize.value}px`,
     margin: `${bezel.value}px`,
     background: shown.value?.progress ? 'transparent' : valueColor.value,
-    border: `${bezel.value}px solid ${shown.value?.progress ? valueColor.value : 'var(--ui-bg-elevated)'}`,
+    border: `${bezel.value}px solid ${shown.value?.progress ? valueColor.value : 'var(--round-track)'}`,
     ...(vertical.value ? {bottom: `${position.value}px`, left: 0} : {left: `${position.value}px`, top: 0})
 }))
 
@@ -297,7 +289,7 @@ async function onPointerUp(): Promise<void> {
             </div>
             <div class="relative flex-1" :style="{padding: `${padding}px`}">
                 <div
-                    class="relative overflow-hidden rounded-full shadow-md"
+                    class="round-track relative overflow-hidden"
                     :class="readonly ? '' : 'cursor-pointer touch-none select-none'"
                     :style="trackStyle"
                     data-testid="analog-track"
@@ -308,14 +300,14 @@ async function onPointerUp(): Promise<void> {
                 >
                     <div
                         v-if="!ticksOnly"
-                        class="absolute bg-elevated"
+                        class="absolute bg-(--round-track)"
                         :class="[drag ? '' : MOVE_TRANSITION, coverRound]"
                         :style="coverStyle"
                         data-testid="analog-cover"
                     />
                     <div
                         v-if="!readonly"
-                        class="absolute flex items-center justify-center rounded-full shadow"
+                        class="absolute flex items-center justify-center rounded-full"
                         :class="[drag ? '' : MOVE_TRANSITION, shown?.progress ? 'animate-spin border-dashed' : '']"
                         :style="handleStyle"
                         data-testid="analog-handle"
