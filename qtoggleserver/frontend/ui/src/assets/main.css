@@ -33,12 +33,13 @@
     transition-duration: 150ms;
     transition-timing-function: ease;
 
+    /* Hover and press mix the card color with black or white, so they keep its hue. */
     &:hover {
-        background-color: var(--ui-bg-accented);
+        background-color: color-mix(in oklab, var(--ui-bg-elevated), var(--app-card-shade) 5%);
     }
 
     &:active:not(:has(button:active)) {
-        background-color: color-mix(in oklab, var(--ui-bg-accented), var(--ui-text) 6%);
+        background-color: color-mix(in oklab, var(--ui-bg-elevated), var(--app-card-shade) 10%);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -76,6 +77,8 @@
     /* The dashboard's dark canvas color, used for the modal glass in both themes. */
     --app-canvas: #0b0d11;
     --ui-text-inverted: var(--ui-color-neutral-50);
+    /* Hovered and pressed cards darken. */
+    --app-card-shade: black;
 }
 
 .dark {
@@ -97,6 +100,8 @@
     /* The same shade as the palette's darkgray, so dark chrome and the dashboard color match. */
     --app-chrome: #14171d;
     --app-input: #0f1014;
+    /* Hovered and pressed cards lighten. */
+    --app-card-shade: white;
     --app-shadow-float: 0 8px 28px -6px rgb(0 0 0 / 0.4), 0 1px 5px rgb(0 0 0 / 0.25);
     --app-shadow-float-left: -8px 0 28px -6px rgb(0 0 0 / 0.4), -1px 0 5px rgb(0 0 0 / 0.25);
 }
