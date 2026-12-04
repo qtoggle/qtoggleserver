@@ -343,10 +343,11 @@ defineExpose({add})
 
 <template>
     <div ref="room" class="flex h-full min-h-0 justify-center" data-testid="panel-room">
-        <!-- Everything inside is sized in em, one em being a cell, as in the old UI. -->
+        <!-- Everything inside is sized in em, one em being a cell, as in the old UI. The filter keeps Chrome from
+             running color fades on the GPU, which can flash a fade's first frame again at its end (as in QUI). -->
         <div
             v-if="cellSize > 0"
-            class="relative shrink-0"
+            class="relative shrink-0 [filter:blur(0)]"
             :class="[editing ? 'edit-grid rounded-sm ring-1 ring-default' : '',
                      drag?.moved && !drag.released ? (drag.mode === 'move' ? 'grabbing' : 'resizing') : '']"
             :style="{fontSize: `${cellSize}px`, width: `${columns}em`, height: `${rows}em`}"

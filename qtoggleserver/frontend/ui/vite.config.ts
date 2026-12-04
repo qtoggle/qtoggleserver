@@ -20,16 +20,22 @@ const softFocusRing = [
     focusRing('neutral', 'focus-visible:ring-inverted')
 ]
 
-// In dark mode, soft fields use the darker input shade instead of the card shade.
-const softVariant = {
+// Focus fades in: the halo (outline) grows from 0 and the ring (box-shadow) changes color.
+const FOCUS_FADE = 'outline-solid outline-0' +
+    ' transition-[color,background-color,border-color,box-shadow,outline-color,outline-width]'
+
+// Fields default to soft. In dark mode, soft fields use the darker input shade instead of the card shade.
+const fieldTheme = (slots: Record<string, string> = {}) => ({
+    slots: {base: FOCUS_FADE, ...slots},
     variants: {
         variant: {
             soft: 'dark:bg-(--app-input) dark:ring dark:ring-inset dark:ring-default' +
                 ' dark:hover:bg-(--app-chrome) dark:focus:bg-(--app-chrome)'
         }
     },
-    compoundVariants: softFocusRing
-}
+    compoundVariants: softFocusRing,
+    defaultVariants: {variant: 'soft'}
+})
 
 // Modal glass: the dark canvas color with a blur. Lighter in the light theme.
 const overlay = 'bg-(--app-canvas)/45 dark:bg-(--app-canvas)/60 backdrop-blur-sm'
@@ -60,10 +66,11 @@ const disabledButton = [
 
 // Button scheme: solid for the main action, neutral outline for the others, soft red for destructive ones. Ghost
 // buttons (Nuxt UI's own close buttons) get a soft neutral fill. Icons snap to the 16px grid of Bootstrap Icons, and
-// the press darkening (`filter`) fades like the colors do.
+// the press darkening (`filter`) and the focus halo fade like the colors do.
 const buttonTheme = {
     slots: {
-        base: 'transition-[color,background-color,border-color,box-shadow,opacity,filter]'
+        base: 'outline-solid outline-0' +
+            ' transition-[color,background-color,border-color,box-shadow,outline-color,outline-width,opacity,filter]'
     },
     variants: {
         size: {
@@ -113,9 +120,9 @@ export default defineConfig(({command}) => ({
                 },
                 popover: {slots: {content: 'shadow-float! ring ring-default dark:ring-accented dark:bg-elevated'}},
                 dropdownMenu: {slots: {content: 'shadow-float! ring ring-default dark:ring-accented dark:bg-elevated'}},
-                select: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
-                selectMenu: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
-                inputMenu: {slots: {content: 'dark:bg-elevated'}, ...softVariant, defaultVariants: {variant: 'soft'}},
+                select: fieldTheme({content: 'dark:bg-elevated'}),
+                selectMenu: fieldTheme({content: 'dark:bg-elevated'}),
+                inputMenu: fieldTheme({content: 'dark:bg-elevated'}),
                 button: buttonTheme,
                 badge: {compoundVariants: [solidWarning]},
                 dashboardSidebar: {slots: {root: 'dark:bg-(--app-chrome)'}},
@@ -174,13 +181,13 @@ export default defineConfig(({command}) => ({
                     upload: 'i-bi-upload',
                     warning: 'i-bi-exclamation-triangle'
                 },
-                input: {...softVariant, defaultVariants: {variant: 'soft'}},
-                textarea: {...softVariant, defaultVariants: {variant: 'soft'}},
-                inputNumber: {...softVariant, defaultVariants: {variant: 'soft'}},
-                inputTags: {...softVariant, defaultVariants: {variant: 'soft'}},
-                inputDate: {...softVariant, defaultVariants: {variant: 'soft'}},
-                inputTime: {...softVariant, defaultVariants: {variant: 'soft'}},
-                pinInput: {...softVariant, defaultVariants: {variant: 'soft'}}
+                input: fieldTheme(),
+                textarea: fieldTheme(),
+                inputNumber: fieldTheme(),
+                inputTags: fieldTheme(),
+                inputDate: fieldTheme(),
+                inputTime: fieldTheme(),
+                pinInput: fieldTheme()
             },
             // Bundle every icon we use. Devices often have no internet, so the online icon API is not an option.
             icon: {

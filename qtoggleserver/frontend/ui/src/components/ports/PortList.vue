@@ -201,7 +201,8 @@ onUnmounted(() => stopWaiting?.())
                         <button
                             type="button"
                             class="flex w-full cursor-pointer items-center gap-1 rounded px-3 py-2 text-left font-medium
-                                outline-primary/25 hover:text-highlighted focus-visible:outline-3 focus-visible:ring
+                                outline-0 outline-solid outline-primary/25 transition-[color,box-shadow,outline-width]
+                                hover:text-highlighted focus-visible:outline-3 focus-visible:ring
                                 focus-visible:ring-primary"
                             :class="sortKey === column.key ? 'text-highlighted' : ''"
                             :title="formatText(strings.ports.sortBy, {column: column.label})"
@@ -238,7 +239,8 @@ onUnmounted(() => stopWaiting?.())
                             <div class="min-w-0">
                                 <RouterLink
                                     :to="portPath(item)"
-                                    class="block truncate rounded font-normal outline-primary/25 focus-visible:outline-3
+                                    class="block truncate rounded font-normal outline-0 outline-solid outline-primary/25
+                                        transition-[color,box-shadow,outline-width] focus-visible:outline-3
                                         focus-visible:ring focus-visible:ring-primary"
                                     @click.stop
                                 >
