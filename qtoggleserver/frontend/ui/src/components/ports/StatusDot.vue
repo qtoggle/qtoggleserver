@@ -11,10 +11,11 @@ const colors: Record<string, string> = {
     'main': 'bg-primary',
     'online': 'bg-(--qt-green)',
     'permanently-offline': 'bg-(--qt-orange)',
-    'offline': 'bg-(--qt-gray)',
-    'disabled': 'bg-(--qt-lightgray)'
+    // Disabled is the brighter gray in dark and the darker one in light. Offline takes the other.
+    'offline': 'bg-(--qt-lightgray) dark:bg-(--qt-gray)',
+    'disabled': 'bg-(--qt-gray) dark:bg-(--qt-lightgray)'
 }
-const color = computed(() => colors[props.status] ?? 'bg-(--qt-gray)')
+const color = computed(() => colors[props.status] ?? colors.offline)
 </script>
 
 <template>
