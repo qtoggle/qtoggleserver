@@ -17,7 +17,7 @@ describe('slaveStatus', () => {
         expect(slaveStatus(slave('a', {poll_interval: 0}))).toBe('permanently-offline')
         expect(slaveStatus(slave('a', {poll_interval: 0, listen_enabled: true}))).toBe('offline')
         expect(slaveStatus(slave('a'))).toBe('offline')
-        expect(slaveStatus(slave('a', {enabled: false, poll_interval: 0}))).toBe('offline')
+        expect(slaveStatus(slave('a', {enabled: false, poll_interval: 0}))).toBe('disabled')
     })
 })
 
