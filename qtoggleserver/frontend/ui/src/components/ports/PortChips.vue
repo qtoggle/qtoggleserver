@@ -19,21 +19,21 @@ defineProps<{
     />
     <IconChip
         v-else-if="type === 'number'"
-        icon="i-bi-hash"
+        icon="i-qt-chip-hash"
         color="blue"
         :tooltip="strings.ports.filters.number"
         data-chip="number"
     />
     <IconChip
         v-if="writable"
-        icon="i-bi-pencil"
+        icon="i-qt-chip-pencil"
         color="cyan"
         :tooltip="strings.ports.writable"
         data-badge="W"
     />
     <IconChip
         v-if="virtual"
-        icon="i-bi-braces"
+        icon="i-qt-chip-braces"
         color="magenta"
         :tooltip="strings.ports.virtual"
         data-badge="V"

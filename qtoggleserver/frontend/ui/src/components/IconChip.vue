@@ -17,12 +17,13 @@ const COLORS: Record<ChipColor, string> = {
     <UTooltip :text="tooltip">
         <span
             class="inline-flex shrink-0 items-center justify-center"
-            :class="[COLORS[color], 'size-5 rounded text-base']"
+            :class="[COLORS[color], 'size-5 rounded']"
             role="img"
             :title="tooltip"
             :aria-label="tooltip"
         >
-            <UIcon :name="icon" />
+            <!-- 12px suits the 12px grid of our chip glyphs. Not `size-3`, which main.css snaps to 16px. -->
+            <UIcon :name="icon" class="size-[0.75rem]" />
         </span>
     </UTooltip>
 </template>
