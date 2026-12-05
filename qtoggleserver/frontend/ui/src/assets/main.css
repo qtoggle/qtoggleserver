@@ -75,7 +75,7 @@
     --app-shadow-float: 0 8px 24px -6px rgb(0 0 0 / 0.14), 0 1px 4px rgb(0 0 0 / 0.06);
     --app-shadow-float-left: -8px 0 24px -6px rgb(0 0 0 / 0.14), -1px 0 4px rgb(0 0 0 / 0.06);
     /* The dashboard's dark canvas color, used for the modal glass in both themes. */
-    --app-canvas: #0b0d11;
+    --app-canvas: #0a0c10;
     --ui-text-inverted: var(--ui-color-neutral-50);
     /* Hovered and pressed cards darken. */
     --app-card-shade: black;
@@ -88,7 +88,7 @@
     --ui-text-inverted: var(--ui-color-neutral-900);
 
     /* Page canvas, then chrome, cards and accented surfaces, each a step lighter. Taken from the design. */
-    --ui-bg: #0b0d11;
+    --ui-bg: #0a0c10;
     --ui-bg-muted: var(--app-chrome);
     --ui-bg-elevated: #1a1d25;
     --ui-bg-accented: #282c31;
@@ -132,11 +132,11 @@
     --qt-blue: #51a1ff;
     --qt-magenta: #c07aff;
     --qt-red: #ff6467;
-    --qt-orange: #ffa979;
+    --qt-orange: #ffaa79;
     --qt-yellow: #f7e56d;
     --qt-green: #00d391;
-    --qt-cyan: #00b7da;
-    --qt-highlight: #ffaa79;
+    --qt-cyan: #00d2f2;
+    --qt-highlight: var(--qt-orange);
     --qt-info: #51a1ff;
     --qt-error: #ff6467;
     --qt-warning: var(--qt-orange);
@@ -163,7 +163,7 @@
     --ui-error: var(--qt-red-strong);
 
     /* The round widgets' shared look, from the old UI: an idle handle, the track's shadow and a pressed handle. */
-    --qt-disabled: var(--qt-lightgray);
+    --qt-disabled: var(--qt-gray);
     --round-track: #fff;
     --round-shadow: 0 0 0.35rem 0 rgb(0 0 0 / 0.1);
     --round-pressed-shadow: inset 0 0 0.05em 0 rgb(0 0 0 / 0.3);
@@ -172,13 +172,11 @@
 .dark {
     --round-shadow: 0 0 0.35rem 0 rgb(0 0 0 / 0.2);
     --round-pressed-shadow: inset 0 0 0.05em 0 rgb(0 0 0 / 0.8);
-    --qt-disabled: var(--qt-gray);
     --round-track: var(--ui-bg-elevated);
     --qt-darkgray: var(--app-chrome);
     --qt-gray: #82858b;
     --qt-lightgray: #c2c6cd;
-    --qt-magenta: #d9b0ff;
-    --qt-cyan: #00d2f2;
+    --qt-magenta: #c78bff;
     --qt-blue-strong: var(--qt-blue);
     --qt-green-strong: var(--qt-green);
     --qt-orange-strong: var(--qt-orange);

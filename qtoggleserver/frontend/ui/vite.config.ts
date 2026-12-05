@@ -208,8 +208,9 @@ export default defineConfig(({command}) => ({
                 start_url: './',
                 scope: './',
                 display: 'standalone',
-                theme_color: '#62abea',
-                background_color: '#444444',
+                // The palette blue (interactive) and the dark theme's darkgray.
+                theme_color: '#51a1ff',
+                background_color: '#14171d',
                 icons: [
                     {src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png'},
                     {src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png'},
