@@ -2,7 +2,7 @@
 import {computed} from 'vue'
 
 import type {DashboardWidget} from '@/api/types'
-import {BEZEL_EM} from '@/components/dashboard/round'
+import {BEZEL_CSS} from '@/components/dashboard/round'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
 import {DISABLED_COLOR, resolveColor} from '@/dashboard/colors'
 
@@ -79,7 +79,7 @@ async function press(index: number): Promise<void> {
                 <div class="flex items-center justify-center" :style="{height: `${95 - labelHeight}cqmin`}">
                     <div
                         class="round-track"
-                        :style="{width: diameter, height: diameter, padding: BEZEL_EM}"
+                        :style="{width: diameter, height: diameter, padding: BEZEL_CSS}"
                     >
                         <button
                             type="button"
