@@ -2,7 +2,7 @@
 import {computed, ref, useTemplateRef} from 'vue'
 
 import type {DashboardWidget} from '@/api/types'
-import {BEZEL_EM, useCellSize} from '@/components/dashboard/round'
+import {bezelPx, useCellSize} from '@/components/dashboard/round'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
 import {DISABLED_COLOR, resolveColor} from '@/dashboard/colors'
 import {CELL_PADDING} from '@/dashboard/layout'
@@ -40,9 +40,11 @@ const horizontal = computed(() => width.value >= height.value)
 const length = computed(() => Math.min(Math.max(width.value, height.value), 2 * Math.min(width.value, height.value)))
 const thickness = computed(() => length.value / 2)
 const padding = computed(() => CELL_PADDING * cell.value)
-const trackThickness = computed(() => thickness.value - 2 * padding.value)
-const trackLength = computed(() => length.value - 2 * padding.value)
-const travel = computed(() => thickness.value)
+// Whole pixels, so the bezel is even on all sides.
+const trackThickness = computed(() => Math.round(thickness.value - 2 * padding.value))
+const trackLength = computed(() => Math.round(length.value - 2 * padding.value))
+const travel = computed(() => trackLength.value - trackThickness.value)
+const bezel = computed(() => bezelPx(cell.value))
 
 // Dragging: past halfway switches, as in the old UI; a near-still press is a tap.
 /** `moved` is the pointer's own travel, unclamped: a tap is a press that barely moves, in any direction. */
@@ -117,7 +119,7 @@ const handlePosition = computed(() => {
                     :style="{
                         width: `${trackThickness}px`,
                         height: `${trackThickness}px`,
-                        padding: BEZEL_EM,
+                        padding: `${bezel}px`,
                         left: 0,
                         top: horizontal ? 0 : undefined,
                         bottom: horizontal ? undefined : 0,

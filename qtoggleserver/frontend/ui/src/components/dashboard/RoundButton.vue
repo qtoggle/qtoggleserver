@@ -2,7 +2,7 @@
 // The round button face of PushButton and SequencePushButton; pointer handlers pass through to the button.
 import {CELL_PADDING} from '@/dashboard/layout'
 
-import {BEZEL_EM} from './round'
+import {BEZEL_CSS} from './round'
 
 defineOptions({inheritAttrs: false})
 defineProps<{color: string, pressed: boolean}>()
@@ -14,7 +14,7 @@ const diameter = `calc(100cqmin - ${2 * CELL_PADDING}em)`
     <div class="flex size-full items-center justify-center">
         <div
             class="round-track"
-            :style="{width: diameter, height: diameter, padding: BEZEL_EM}"
+            :style="{width: diameter, height: diameter, padding: BEZEL_CSS}"
         >
             <button
                 type="button"

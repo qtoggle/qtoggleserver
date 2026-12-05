@@ -2,7 +2,7 @@
 import {computed, ref, useTemplateRef} from 'vue'
 
 import type {DashboardWidget} from '@/api/types'
-import {BEZEL, useCellSize} from '@/components/dashboard/round'
+import {bezelPx, useCellSize} from '@/components/dashboard/round'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
 import {DISABLED_COLOR, resolveColor} from '@/dashboard/colors'
 import {CELL_PADDING} from '@/dashboard/layout'
@@ -64,8 +64,9 @@ const ticksFactor = computed(() => {
 const fullThickness = computed(() => vertical.value ? width.value : height.value)
 const thickness = computed(() => fullThickness.value * (1 - ticksFactor.value))
 const padding = computed(() => CELL_PADDING * cell.value)
-const bezel = computed(() => props.ticksOnly ? 0 : BEZEL * cell.value)
-const trackThickness = computed(() => thickness.value - 2 * padding.value)
+const bezel = computed(() => props.ticksOnly ? 0 : bezelPx(cell.value))
+// Whole pixels, so the bezel is even on all sides.
+const trackThickness = computed(() => Math.round(thickness.value - 2 * padding.value))
 const handleSize = computed(() => trackThickness.value - 4 * bezel.value)
 /** How far the handle or fill can travel, in pixels. */
 const usefulLength = computed(() => props.readonly

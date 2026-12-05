@@ -8,8 +8,13 @@ import {CELL_PADDING} from '@/dashboard/layout'
 /** The gap between a handle and its track's edge, as a fraction of a cell. */
 export const BEZEL = 0.025
 
-/** The same two sizes as CSS lengths; one `em` is one cell inside a widget. */
-export const BEZEL_EM = `${BEZEL}em`
+/** The bezel in whole pixels, as in the old UI. A fraction would round differently on each side. */
+export function bezelPx(cell: number): number {
+    return Math.max(1, Math.round(BEZEL * cell))
+}
+
+/** The bezel and the cell padding as CSS lengths, for elements whose `em` is one cell. */
+export const BEZEL_CSS = `max(1px, round(${BEZEL}em, 1px))`
 export const PADDING_EM = `${CELL_PADDING}em`
 
 /** The content box size in pixels, and the cell size, which is the grid's font size. */
