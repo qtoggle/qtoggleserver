@@ -1288,11 +1288,13 @@ class Slave(logging_utils.LoggableMixin):
 
         await self.trigger_update()
 
-        # Trigger a port-update so that online attribute is pushed to consumers
-        for port in self._get_local_ports():
-            if port.is_enabled():
-                port.invalidate_attrs()
-                await port.trigger_update()
+        # Trigger a port-update so that online attribute is pushed to consumers. Without polling,
+        # fetch_and_update_ports() above already sent a port-add or port-update for each port.
+        if self._poll_interval:
+            for port in self._get_local_ports():
+                if port.is_enabled():
+                    port.invalidate_attrs()
+                    await port.trigger_update()
 
         if not self._ready:
             self.debug("device is ready")
