@@ -3,7 +3,7 @@ import {useElementSize} from '@vueuse/core'
 import {computed, useTemplateRef} from 'vue'
 
 import type {DashboardWidget} from '@/api/types'
-import {BEZEL_EM, PADDING_EM} from '@/components/dashboard/round'
+import {BEZEL_CSS, PADDING_EM} from '@/components/dashboard/round'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
 import {DISABLED_COLOR, resolveColor} from '@/dashboard/colors'
 import {strings} from '@/strings'
@@ -50,7 +50,7 @@ function press(direction: 1 | -1): void {
             <div
                 class="round-track flex size-full overflow-hidden"
                 :class="vertical ? 'flex-col-reverse' : 'flex-row'"
-                :style="{gap: BEZEL_EM, padding: BEZEL_EM}"
+                :style="{gap: BEZEL_CSS, padding: BEZEL_CSS}"
                 data-testid="inc-dec-bezel"
             >
                 <button
