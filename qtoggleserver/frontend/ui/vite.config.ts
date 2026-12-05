@@ -24,12 +24,13 @@ const softFocusRing = [
 const FOCUS_FADE = 'outline-solid outline-0' +
     ' transition-[color,background-color,border-color,box-shadow,outline-color,outline-width]'
 
-// Fields default to soft. In dark mode, soft fields use the darker input shade instead of the card shade.
+// Fields default to soft, with a ring so they stand out from the page. In dark mode, soft fields use the darker input
+// shade instead of the card shade.
 const fieldTheme = (slots: Record<string, string> = {}) => ({
     slots: {base: FOCUS_FADE, ...slots},
     variants: {
         variant: {
-            soft: 'dark:bg-(--app-input) dark:ring dark:ring-inset dark:ring-default' +
+            soft: 'ring ring-inset ring-accented dark:bg-(--app-input) dark:ring-default' +
                 ' dark:hover:bg-(--app-chrome) dark:focus:bg-(--app-chrome)'
         }
     },
