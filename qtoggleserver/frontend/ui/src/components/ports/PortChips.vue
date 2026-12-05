@@ -26,7 +26,7 @@ defineProps<{
     />
     <IconChip
         v-if="writable"
-        icon="i-qt-chip-pencil"
+        icon="i-qt-chip-writable"
         color="cyan"
         :tooltip="strings.ports.writable"
         data-badge="W"

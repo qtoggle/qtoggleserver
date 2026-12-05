@@ -65,6 +65,8 @@ const fullThickness = computed(() => vertical.value ? width.value : height.value
 const thickness = computed(() => fullThickness.value * (1 - ticksFactor.value))
 const padding = computed(() => CELL_PADDING * cell.value)
 const bezel = computed(() => props.ticksOnly ? 0 : bezelPx(cell.value))
+// The handle keeps its track-colored ring even without a bezel, as in the old UI, so it never touches the edge.
+const ring = computed(() => bezelPx(cell.value))
 // Whole pixels, so the bezel is even on all sides.
 const trackThickness = computed(() => Math.round(thickness.value - 2 * padding.value))
 const handleSize = computed(() => trackThickness.value - 4 * bezel.value)
@@ -192,7 +194,7 @@ const handleStyle = computed(() => ({
     height: `${handleSize.value}px`,
     margin: `${bezel.value}px`,
     background: shown.value?.progress ? 'transparent' : valueColor.value,
-    border: `${bezel.value}px solid ${shown.value?.progress ? valueColor.value : 'var(--round-track)'}`,
+    border: `${ring.value}px solid ${shown.value?.progress ? valueColor.value : 'var(--round-track)'}`,
     ...(vertical.value ? {bottom: `${position.value}px`, left: 0} : {left: `${position.value}px`, top: 0})
 }))
 
