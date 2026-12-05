@@ -71,7 +71,7 @@ function added(id: string): void {
             >
                 <span class="flex items-center gap-2.5">
                     <StatusDot :status="row.status" />
-                    <span class="flex min-w-0 flex-col">
+                    <span class="flex min-h-10 min-w-0 flex-col justify-center">
                         <span class="truncate font-normal">{{ row.label }}</span>
                         <span v-if="row.label !== row.id" class="truncate text-xs text-muted">{{ row.id }}</span>
                     </span>
