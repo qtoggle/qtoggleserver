@@ -838,3 +838,37 @@ class TestProvisioningKeptOnEvents:
 
         assert slave.get_provisioning_attrs() == {"display_name": "Mine"}
         assert slave.get_cached_attr("version") == "2"
+
+
+class TestHandleOnline:
+    """Test the port-update events Slave._handle_online() sends."""
+
+    @pytest.fixture
+    def port(self, slave, mocker):
+        port = mocker.MagicMock()
+        port.is_enabled.return_value = True
+        port.trigger_update = mocker.AsyncMock()
+        for name in (
+            "apply_provisioning",
+            "fetch_and_update_device",
+            "fetch_and_update_ports",
+            "trigger_update",
+            "save",
+        ):
+            mocker.patch.object(slave, name, mocker.AsyncMock())
+        mocker.patch.object(slave, "_get_local_ports", return_value=[port])
+
+        return port
+
+    async def test_no_port_update_without_polling(self, slave, port) -> None:
+        """Test that ports get no extra port-update when fetching them already sent one."""
+        await slave._handle_online()
+        slave.fetch_and_update_ports.assert_awaited_once()
+        port.trigger_update.assert_not_awaited()
+
+    async def test_port_update_with_polling(self, slave, port) -> None:
+        """Test that ports get a port-update when polling, since nothing was fetched."""
+        slave._poll_interval = 5
+        await slave._handle_online()
+        slave.fetch_and_update_ports.assert_not_awaited()
+        port.trigger_update.assert_awaited_once()

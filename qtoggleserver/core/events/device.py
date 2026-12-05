@@ -25,5 +25,11 @@ class FullUpdate(DeviceEvent):
     REQUIRED_ACCESS = core_api.ACCESS_LEVEL_VIEWONLY
     TYPE = "full-update"
 
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+
+        # It has no params, so sessions can queue one without triggering it
+        self._params = {}
+
     def is_duplicate(self, event: Event) -> bool:
         return isinstance(event, self.__class__)

@@ -4,6 +4,7 @@ from collections import deque
 
 import pytest
 
+from qtoggleserver.core.events import FullUpdate
 from qtoggleserver.core.sessions import DuplicateListenError, Session
 
 
@@ -22,7 +23,7 @@ class MockEvent:
             self._duplicate_of = [duplicate_of]
 
     def is_duplicate(self, other: MockEvent) -> bool:
-        return other in self._duplicate_of or self in other._duplicate_of
+        return other in self._duplicate_of or self in getattr(other, "_duplicate_of", [])
 
     def __repr__(self) -> str:
         return f"MockEvent({self.name!r})"
@@ -215,21 +216,26 @@ class TestSessionPush:
         assert e1 in session.queue
         assert e2 in session.queue
 
-    def test_queue_size_limit_drops_oldest(self, session, mocker):
-        """Should drop the oldest event when the queue is full."""
+    async def test_full_queue_is_replaced_with_full_update(self, session, mocker):
+        """Should replace all queued events with a full-update when the queue is full."""
 
         mocker.patch("qtoggleserver.core.sessions.settings.core.event_queue_size", 3)
-        e1 = MockEvent("e1")
-        e2 = MockEvent("e2")
-        e3 = MockEvent("e3")
-        e4 = MockEvent("e4")
-        session.push(e1)
-        session.push(e2)
-        session.push(e3)
-        session.push(e4)
-        assert len(session.queue) == 3
-        assert e1 not in session.queue  # e1 is the oldest, dropped first
-        assert e4 in session.queue
+        events = [MockEvent(f"e{i}") for i in range(1, 5)]
+        for e in events:
+            session.push(e)
+        assert len(session.queue) == 2
+        assert session.queue[0] is events[3]
+        assert isinstance(session.queue[1], FullUpdate)
+        assert await session.queue[1].to_json() == {"type": "full-update", "params": {}}
+
+    def test_queue_below_limit_is_kept(self, session, mocker):
+        """Should keep all events while the queue is not full."""
+
+        mocker.patch("qtoggleserver.core.sessions.settings.core.event_queue_size", 3)
+        events = [MockEvent(f"e{i}") for i in range(1, 4)]
+        for e in events:
+            session.push(e)
+        assert list(session.queue) == events[::-1]
 
     def test_queue_uses_deque(self, session):
         """Queue should be a deque instance."""
