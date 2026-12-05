@@ -60,7 +60,7 @@ const items = computed(() => {
             >
                 <span class="flex items-center gap-2.5">
                     <StatusDot :status="item.status" />
-                    <span class="flex min-w-0 flex-col">
+                    <span class="flex min-h-10 min-w-0 flex-col justify-center">
                         <span class="truncate font-normal">{{ item.label }}</span>
                         <span v-if="item.label !== item.name" class="truncate text-xs text-muted">{{ item.name }}</span>
                     </span>

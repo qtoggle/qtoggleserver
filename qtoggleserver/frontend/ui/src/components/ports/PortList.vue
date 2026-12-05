@@ -236,7 +236,7 @@ onUnmounted(() => stopWaiting?.())
                     </td>
                     <td class="min-w-0 px-3 py-3">
                         <div class="flex items-center gap-2">
-                            <div class="min-w-0">
+                            <div class="flex min-h-10 min-w-0 flex-col justify-center">
                                 <RouterLink
                                     :to="portPath(item)"
                                     class="block truncate rounded font-normal outline-0 outline-solid outline-primary/25
@@ -276,7 +276,7 @@ onUnmounted(() => stopWaiting?.())
                 :data-port="item.id"
             >
                 <StatusDot :status="item.status" />
-                <span class="flex min-w-0 flex-1 flex-col">
+                <span class="flex min-h-10 min-w-0 flex-1 flex-col justify-center">
                     <span class="truncate font-normal">{{ item.label }}</span>
                     <span v-if="item.subLabel" class="truncate text-xs text-muted">{{ item.subLabel }}</span>
                 </span>
