@@ -43,9 +43,36 @@ jobs:
         run: npm test
       - name: Build
         run: npx vite build
-  ui-e2e:
-    name: Test UI end to end
+  test-python:
+    name: Test Python
     runs-on: ubuntu-latest
+    steps:
+      - name: Source code checkout
+        uses: actions/checkout@v4
+      - name: Replace source version
+        uses: qtoggle/actions-common/actions/replace-source-version@v1
+        with:
+          files: qtoggleserver/frontend/package.json
+      - name: Install Postgres
+        run: sudo apt-get -y update && sudo apt-get -y install postgresql
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Install UV
+        uses: astral-sh/setup-uv@v6
+      - name: Install Python deps
+        run: uv sync --extra opt
+      - name: Run PyTest
+        run: uv run pytest
+  test-ui:
+    # The end-to-end tests are split across runners, so they finish about when the Python tests do.
+    name: Test UI (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - name: Source code checkout
         uses: actions/checkout@v4
@@ -75,29 +102,7 @@ jobs:
         run: npx playwright install --with-deps --only-shell chromium
       - name: Run end-to-end tests
         working-directory: qtoggleserver/frontend/ui
-        run: npm run e2e
-  test:
-    name: Run Tests
-    runs-on: ubuntu-latest
-    steps:
-      - name: Source code checkout
-        uses: actions/checkout@v4
-      - name: Replace source version
-        uses: qtoggle/actions-common/actions/replace-source-version@v1
-        with:
-          files: qtoggleserver/frontend/package.json
-      - name: Install Postgres
-        run: sudo apt-get -y update && sudo apt-get -y install postgresql
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.14'
-      - name: Install UV
-        uses: astral-sh/setup-uv@v6
-      - name: Install Python deps
-        run: uv sync --extra opt
-      - name: Run PyTest
-        run: uv run pytest
+        run: npm run e2e -- --shard=${{ matrix.shard }}/4
   build:
     name: Build Package
     if: startsWith(github.ref, 'refs/tags/version-')
@@ -105,7 +110,8 @@ jobs:
       - lint-python
       - lint-js
       - check-ui
-      - test
+      - test-python
+      - test-ui
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source code
