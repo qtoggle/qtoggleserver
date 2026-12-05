@@ -60,6 +60,11 @@
 }
 
 @layer base {
+    /* Like an app, the UI does not zoom; this also stops double-tap zoom and the tap delay. */
+    html {
+        touch-action: manipulation;
+    }
+
     body {
         font-weight: 300;
         /* 1.5 gives whole-pixel lines at the common sizes (12, 14, 16, 18px), so centered icons stay sharp. */
