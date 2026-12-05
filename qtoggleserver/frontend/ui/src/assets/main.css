@@ -26,7 +26,7 @@
 /* Cards and rows that can be clicked. Their colors and focus halo fade, and a row can set `--card-rest` to start
    transparent. */
 @utility card-interactive {
-    background-color: var(--card-rest, var(--ui-bg-elevated));
+    background-color: var(--card-rest, var(--app-card));
     outline-style: solid;
     outline-width: 0;
     transition-property: background-color, box-shadow, outline-color, outline-width;
@@ -35,11 +35,11 @@
 
     /* Hover and press mix the card color with black or white, so they keep its hue. */
     &:hover {
-        background-color: color-mix(in oklab, var(--ui-bg-elevated), var(--app-card-shade) 5%);
+        background-color: color-mix(in oklab, var(--app-card), var(--app-card-shade) 5%);
     }
 
     &:active:not(:has(button:active)) {
-        background-color: color-mix(in oklab, var(--ui-bg-elevated), var(--app-card-shade) 10%);
+        background-color: color-mix(in oklab, var(--app-card), var(--app-card-shade) 10%);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -66,6 +66,8 @@
     }
 
     body {
+        /* The page sits below the chrome and the cards, in both themes; components keep --ui-bg. */
+        background-color: var(--app-page);
         font-weight: 300;
         /* 1.5 gives whole-pixel lines at the common sizes (12, 14, 16, 18px), so centered icons stay sharp. */
         line-height: 1.5;
@@ -77,6 +79,10 @@
 :root,
 .light {
     --ui-bg: var(--qt-white);
+    --app-page: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 50%);
+    --app-card: var(--qt-white);
+    /* Light fields are white on the gray page and tinted on white dialogs and popovers. */
+    --app-field: var(--qt-white);
     --ui-bg-muted: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 25%);
     --ui-bg-elevated: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 25%);
     --ui-bg-accented: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 75%);
@@ -100,9 +106,15 @@
     --app-card-shade: black;
 }
 
+[role="dialog"] {
+    --app-field: color-mix(in srgb, var(--ui-bg-elevated) 50%, transparent);
+}
+
 /* Dark layers step from root through darkgray (the chrome) toward gray; text steps from white toward gray. */
 .dark {
     --ui-bg: var(--qt-root);
+    --app-page: var(--qt-root);
+    --app-card: var(--ui-bg-elevated);
     --app-chrome: var(--qt-darkgray);
     --app-input: color-mix(in srgb, var(--qt-root), var(--qt-darkgray) 50%);
     --ui-bg-muted: var(--qt-darkgray);

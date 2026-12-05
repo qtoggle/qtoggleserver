@@ -35,7 +35,7 @@ const tip = computed(() => props.state === 'normal'
         <div
             class="relative m-[0.03em] flex h-[calc(100%-0.06em)] flex-col rounded-[0.08em]
                 transition-[opacity,filter]"
-            :class="[hasFrame ? 'bg-elevated/60 ring-1 ring-accented dark:bg-elevated' : '',
+            :class="[hasFrame ? 'bg-(--app-card) ring-1 ring-accented' : '',
                      faded ? 'opacity-50 grayscale' : '']"
             :data-state="state"
             :data-status="state"

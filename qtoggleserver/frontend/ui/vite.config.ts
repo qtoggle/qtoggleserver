@@ -24,12 +24,12 @@ const softFocusRing = [
 const FOCUS_FADE = 'outline-solid outline-0' +
     ' transition-[color,background-color,border-color,box-shadow,outline-color,outline-width]'
 
-// Fields default to soft. In dark mode, soft fields use the darker input shade instead of the card shade.
+// Fields default to soft: light ones use --app-field (see main.css), dark ones the darker input shade.
 const fieldTheme = (slots: Record<string, string> = {}) => ({
     slots: {base: FOCUS_FADE, ...slots},
     variants: {
         variant: {
-            soft: 'dark:bg-(--app-input) dark:ring dark:ring-inset dark:ring-default' +
+            soft: 'bg-(--app-field) dark:bg-(--app-input) dark:ring dark:ring-inset dark:ring-default' +
                 ' dark:hover:bg-(--app-chrome) dark:focus:bg-(--app-chrome)'
         }
     },
@@ -125,8 +125,8 @@ export default defineConfig(({command}) => ({
                 inputMenu: fieldTheme({content: 'dark:bg-elevated'}),
                 button: buttonTheme,
                 badge: {compoundVariants: [solidWarning]},
-                dashboardSidebar: {slots: {root: 'dark:bg-(--app-chrome)'}},
-                dashboardNavbar: {slots: {root: 'pt-px dark:bg-(--app-chrome)'}},
+                dashboardSidebar: {slots: {root: 'bg-default dark:bg-(--app-chrome)'}},
+                dashboardNavbar: {slots: {root: 'pt-px bg-default dark:bg-(--app-chrome)'}},
                 // Nuxt UI draws the toast's close button as a link. The fill matches the other close buttons.
                 toast: {
                     slots: {
