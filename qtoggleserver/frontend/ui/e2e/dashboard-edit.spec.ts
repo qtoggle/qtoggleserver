@@ -84,9 +84,14 @@ test('refuses to drop a widget onto another', async ({page, request}) => {
     expect((await panel(request, 'Scratch'))?.widgets?.[0]).toMatchObject({left: 0, top: 0})
 })
 
-test('removes a widget at once and brings it back with Undo', async ({page, request}) => {
+async function removeFromConfig(page: Page, id: string): Promise<void> {
+    await page.locator(`[data-widget="${id}"] [data-testid="widget-edit"]`).click()
+    await page.getByTestId('widget-config-remove').click()
+}
+
+test('removes a widget from its config at once and brings it back with Undo', async ({page, request}) => {
     const before = (await panel(request, 'Scratch'))!
-    await page.locator('[data-widget="s2"]').getByTestId('widget-remove').click()
+    await removeFromConfig(page, 's2')
     await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
     await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.map(w => w.id)).toEqual(['s1'])
     await expect(page.getByText('Widget removed').first()).toBeVisible()
@@ -106,7 +111,7 @@ test('removes a widget from its config and undoes it with its unsaved changes', 
 })
 
 test('puts a removed widget back into a dashboard that changed meanwhile', async ({page, request}) => {
-    await page.locator('[data-widget="s2"]').getByTestId('widget-remove').click()
+    await removeFromConfig(page, 's2')
     await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.length).toBe(1)
     // Another client moves the first widget over the removed one's spot and adds a panel.
     const current: DashboardNode[] = await (await request.get('/api/frontend/dashboard/panels')).json()
@@ -123,7 +128,7 @@ test('puts a removed widget back into a dashboard that changed meanwhile', async
 })
 
 test('says so when Undo cannot put a widget back', async ({page, request}) => {
-    await page.locator('[data-widget="s2"]').getByTestId('widget-remove').click()
+    await removeFromConfig(page, 's2')
     await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.length).toBe(1)
     await api(request, 'PUT', '/frontend/dashboard/panels', SAMPLE_PANELS)
     await page.getByTestId('undo-remove').click()

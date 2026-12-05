@@ -389,17 +389,6 @@ defineExpose({add})
                     data-testid="widget-edit"
                     @pointerdown="begin($event, widget, 'move')"
                 >
-                    <UButton
-                        icon="i-bi-trash"
-                        color="error"
-                        variant="soft"
-                        size="xs"
-                        class="absolute top-2 right-2"
-                        :aria-label="strings.dashboard.remove"
-                        data-testid="widget-remove"
-                        @pointerdown.stop
-                        @click="remove(widget)"
-                    />
                     <!-- The hit area is bigger than the grip, which suits touch. -->
                     <div
                         v-if="!fixedSize(widget)"
