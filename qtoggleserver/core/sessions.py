@@ -103,12 +103,11 @@ class Session(logging_utils.LoggableMixin):
             self.debug("dropped %d duplicate event(s) %s", dropped, event)
         self.queue = filtered
 
-        # Ensure max queue size
-        while len(self.queue) >= settings.core.event_queue_size:
-            # This is a debug and not a warning because we often expect event drops from queues belonging to sessions
-            # that are no longer active and will simply no longer consume the events
-            self.debug("queue full, dropping oldest event")
-            self.queue.pop()
+        # A client that misses events can't tell what changed, so replace them all with one that makes it reload
+        if len(self.queue) >= settings.core.event_queue_size:
+            # Debug, not warning: queues of sessions that are no longer active often fill up
+            self.debug("queue full, replacing %d events with a full-update", len(self.queue))
+            self.queue = deque([core_events.FullUpdate()])
 
         self.queue.appendleft(event)
 
