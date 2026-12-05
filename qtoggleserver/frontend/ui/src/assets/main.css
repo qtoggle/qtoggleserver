@@ -67,39 +67,53 @@
     }
 }
 
+/* Surfaces, borders and text are mixes of five palette anchors: root, darkgray, gray, lightgray and white. Light
+   layers step from white toward lightgray; text steps from darkgray toward lightgray. */
 :root,
 .light {
-    --ui-bg: var(--ui-color-neutral-50);
-    --ui-bg-muted: var(--ui-color-neutral-100);
+    --ui-bg: var(--qt-white);
+    --ui-bg-muted: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 25%);
+    --ui-bg-elevated: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 25%);
+    --ui-bg-accented: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 75%);
+    --ui-bg-inverted: var(--qt-darkgray);
+    --ui-border: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 75%);
+    --ui-border-muted: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 75%);
+    --ui-border-accented: var(--qt-lightgray);
+    --ui-border-inverted: var(--qt-darkgray);
+    --ui-text-highlighted: var(--qt-darkgray);
+    --ui-text: color-mix(in srgb, var(--qt-darkgray), var(--qt-gray) 25%);
+    --ui-text-toned: color-mix(in srgb, var(--qt-darkgray), var(--qt-gray) 50%);
+    --ui-text-muted: var(--qt-gray);
+    --ui-text-dimmed: color-mix(in srgb, var(--qt-gray), var(--qt-lightgray) 50%);
+    --ui-text-inverted: var(--qt-white);
+    /* The modal glass uses the dark root color in both themes. */
+    --app-canvas: var(--qt-root);
     /* Floating layers: a wide soft shadow all around, plus a tight one at the edge. */
     --app-shadow-float: 0 8px 24px -6px rgb(0 0 0 / 0.14), 0 1px 4px rgb(0 0 0 / 0.06);
     --app-shadow-float-left: -8px 0 24px -6px rgb(0 0 0 / 0.14), -1px 0 4px rgb(0 0 0 / 0.06);
-    /* The dashboard's dark canvas color, used for the modal glass in both themes. */
-    --app-canvas: #0a0c10;
-    --ui-text-inverted: var(--ui-color-neutral-50);
     /* Hovered and pressed cards darken. */
     --app-card-shade: black;
 }
 
+/* Dark layers step from root through darkgray (the chrome) toward gray; text steps from white toward gray. */
 .dark {
-    --ui-text-highlighted: var(--ui-color-neutral-50);
-    --ui-bg-inverted: var(--ui-color-neutral-50);
-    --ui-border-inverted: var(--ui-color-neutral-50);
-    --ui-text-inverted: var(--ui-color-neutral-900);
-
-    /* Page canvas, then chrome, cards and accented surfaces, each a step lighter. Taken from the design. */
-    --ui-bg: #0a0c10;
-    --ui-bg-muted: var(--app-chrome);
-    --ui-bg-elevated: #1a1d25;
-    --ui-bg-accented: #282c31;
-    --ui-border: #1f232a;
-    --ui-border-muted: #1a1d22;
-    --ui-border-accented: #2a2e35;
-    --ui-text-muted: #83868c;
-    --ui-text-dimmed: #686d76;
-    /* The same shade as the palette's darkgray, so dark chrome and the dashboard color match. */
-    --app-chrome: #14171d;
-    --app-input: #0f1014;
+    --ui-bg: var(--qt-root);
+    --app-chrome: var(--qt-darkgray);
+    --app-input: color-mix(in srgb, var(--qt-root), var(--qt-darkgray) 50%);
+    --ui-bg-muted: var(--qt-darkgray);
+    --ui-bg-elevated: color-mix(in srgb, var(--qt-darkgray), var(--qt-gray) 5%);
+    --ui-bg-accented: color-mix(in srgb, var(--qt-darkgray), var(--qt-gray) 18%);
+    --ui-bg-inverted: var(--qt-white);
+    --ui-border: color-mix(in srgb, var(--qt-darkgray), var(--qt-gray) 10%);
+    --ui-border-muted: color-mix(in srgb, var(--qt-darkgray), var(--qt-gray) 5%);
+    --ui-border-accented: color-mix(in srgb, var(--qt-darkgray), var(--qt-gray) 20%);
+    --ui-border-inverted: var(--qt-white);
+    --ui-text-highlighted: var(--qt-white);
+    --ui-text: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 30%);
+    --ui-text-toned: var(--qt-lightgray);
+    --ui-text-muted: var(--qt-gray);
+    --ui-text-dimmed: color-mix(in srgb, var(--qt-gray), var(--qt-darkgray) 24%);
+    --ui-text-inverted: var(--qt-darkgray);
     /* Hovered and pressed cards lighten. */
     --app-card-shade: white;
     --app-shadow-float: 0 8px 28px -6px rgb(0 0 0 / 0.4), 0 1px 5px rgb(0 0 0 / 0.25);
@@ -125,6 +139,8 @@
 /* The dashboard's color names, from the old UI, as picked for this theme. */
 :root,
 .light {
+    /* The deepest background: the dark page and the modal glass. */
+    --qt-root: #0a0c10;
     --qt-darkgray: #2c3034;
     --qt-gray: #686d75;
     --qt-lightgray: #dbdee3;
@@ -173,7 +189,7 @@
     --round-shadow: 0 0 0.35rem 0 rgb(0 0 0 / 0.2);
     --round-pressed-shadow: inset 0 0 0.05em 0 rgb(0 0 0 / 0.8);
     --round-track: var(--ui-bg-elevated);
-    --qt-darkgray: var(--app-chrome);
+    --qt-darkgray: #14171d;
     --qt-gray: #82858b;
     --qt-lightgray: #c2c6cd;
     --qt-magenta: #c78bff;
