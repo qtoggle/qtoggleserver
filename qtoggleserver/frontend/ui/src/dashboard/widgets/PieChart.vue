@@ -44,7 +44,7 @@ const total = computed(() => pieTotalText(config.value, slices.value))
                         :d="arc.path"
                         :style="{fill: resolveColor(arc.slice.color)}"
                         :opacity="arc.slice.faded ? 0.2 : 1"
-                        stroke="var(--ui-bg-elevated)"
+                        stroke="var(--app-card)"
                         stroke-width="0.5"
                         data-testid="pie-slice"
                     >
