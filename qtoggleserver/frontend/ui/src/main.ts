@@ -36,3 +36,5 @@ if (!config.debug) {
 app.mount('#app')
 
 addEventListener('pagehide', flushSnapshot)
+// Safari tabs ignore user-scalable=no, but stop pinch zoom when its gesture events are canceled.
+document.addEventListener('gesturestart', event => event.preventDefault())
