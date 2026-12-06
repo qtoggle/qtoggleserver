@@ -228,7 +228,7 @@ The UI lives in `qtoggleserver/frontend/ui/`. It is a Vue 3 + TypeScript single-
 
 **Server side** (`qtoggleserver/frontend/`):
 - `web.py` — serves `ui/dist/`, injects the server config and `<base href>` into `index.html`, and honors `X-Forwarded-Path`.
-- `api/funcs.py` — UI-only API calls (dashboard panels, prefs).
+- `api/funcs.py` — frontend API calls (dashboard panels, prefs), used by both UIs.
 - `events.py` — frontend events (e.g. `DashboardUpdateEvent`).
 
 **Layout (`ui/src/`):**
