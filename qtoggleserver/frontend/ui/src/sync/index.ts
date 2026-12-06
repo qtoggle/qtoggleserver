@@ -230,6 +230,10 @@ async function load(): Promise<void> {
     const canView = accessLevel >= AccessLevel.ViewOnly
     reloadNeeded = false
     loading = true
+    if (retryTimer != null) {
+        clearTimeout(retryTimer)
+        retryTimer = null
+    }
 
     try {
         const [mainDevice, ports, slaves, peripherals, prefs, panels] = await Promise.all([

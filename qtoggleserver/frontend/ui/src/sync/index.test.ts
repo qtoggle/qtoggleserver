@@ -268,6 +268,23 @@ describe('sync', () => {
         expect(writeSnapshot).not.toHaveBeenCalled()
     })
 
+    it('keeps one retry timer when a load fails again after reconnecting', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        vi.mocked(getPorts).mockRejectedValue(new APIError('busy', 503, 'busy'))
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+        expect(getPorts).toHaveBeenCalledOnce()
+
+        listenQueue.shift()!.reject(new APIError('disconnected', 0, 'lost'))
+        await vi.advanceTimersByTimeAsync(1000)
+        await answerListen()
+        expect(getPorts).toHaveBeenCalledTimes(2)
+
+        // The first retry timer is gone, so only the newest one loads again.
+        await vi.advanceTimersByTimeAsync(3500)
+        expect(getPorts).toHaveBeenCalledTimes(3)
+    })
+
     it('saves pending changes when flushed or stopped', async () => {
         startSync(AccessLevel.ViewOnly)
         await answerListen()
