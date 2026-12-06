@@ -9,7 +9,6 @@ export interface ServerConfig {
     slaves_enabled: boolean
     discover_enabled: boolean
     history_enabled: boolean
-    setup_mode: boolean
 }
 
 /** Used for missing values, such as when the Vite dev server serves the page. */
@@ -20,8 +19,7 @@ const DEFAULT_CONFIG: ServerConfig = {
     base_prefix: '/',
     slaves_enabled: true,
     discover_enabled: false,
-    history_enabled: true,
-    setup_mode: false
+    history_enabled: true
 }
 
 export function parseConfig(text: string | null | undefined): ServerConfig {

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from tornado.web import HTTPError, RequestHandler, StaticFileHandler, URLSpec
 
-from qtoggleserver import system, version
+from qtoggleserver import version
 from qtoggleserver.conf import settings
 from qtoggleserver.core import history
 from qtoggleserver.slaves.discover import is_enabled as is_discover_enabled
@@ -46,7 +46,6 @@ def make_server_config(base_prefix: str) -> dict:
         "slaves_enabled": settings.slaves.enabled,
         "discover_enabled": is_discover_enabled(),
         "history_enabled": history.is_enabled(),
-        "setup_mode": system.is_setup_mode(),
     }
 
 

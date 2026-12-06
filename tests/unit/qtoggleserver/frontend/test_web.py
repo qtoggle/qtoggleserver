@@ -25,7 +25,6 @@ def dist_dir(tmp_path, mocker):
     mocker.patch.object(web, "DIST_DIR", tmp_path)
     mocker.patch.object(web, "is_discover_enabled", return_value=False)
     mocker.patch.object(web.history, "is_enabled", return_value=True)
-    mocker.patch.object(web.system, "is_setup_mode", return_value=False)
 
     return tmp_path
 
