@@ -96,9 +96,14 @@ describe('validateAttr', () => {
         expect(validateAttr({type: 'number'}, Number.NaN)).toBe('Value must be a valid real number.')
     })
 
-    it('accepts an empty number unless required', () => {
-        expect(validateAttr({type: 'number'}, null)).toBeNull()
-        expect(validateAttr({type: 'number', required: true}, null)).toBe('This field is required.')
+    it('wants a number, even when not required', () => {
+        expect(validateAttr({type: 'number'}, null)).toBe('This field is required.')
+        expect(validateAttr({type: 'number'}, '')).toBe('This field is required.')
+    })
+
+    it('wants required text', () => {
+        expect(validateAttr({type: 'string', required: true}, '')).toBe('This field is required.')
+        expect(validateAttr({type: 'string'}, '')).toBeNull()
     })
 
     it('wants min plus a multiple of the step', () => {

@@ -167,8 +167,9 @@ function isMultiple(offset: number, step: number): boolean {
 }
 
 function validateNumber(def: Attrdef, value: unknown): string | null {
+    // No number attribute takes null, so a cleared field can't be sent.
     if (value == null || value === '') {
-        return def.required ? strings.attrdefs.validation.required : null
+        return strings.attrdefs.validation.required
     }
 
     const invalid = def.integer ? strings.attrdefs.validation.integer : strings.attrdefs.validation.real
@@ -196,6 +197,9 @@ function validateNumber(def: Attrdef, value: unknown): string | null {
 
 function validateText(def: Attrdef, value: unknown): string | null {
     const text = String(value ?? '')
+    if (def.required && !text) {
+        return strings.attrdefs.validation.required
+    }
     if (def.min != null && text.length < def.min) {
         return formatText(strings.attrdefs.validation.minLength, {count: def.min})
     }

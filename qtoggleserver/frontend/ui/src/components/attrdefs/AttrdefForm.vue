@@ -101,7 +101,7 @@ function warningFor({name, def}: OrderedAttrdef): string | null {
     return updatedWarnings.value[name] ?? def.checkWarning?.(values[name]) ?? null
 }
 
-/** The edited values, ready to send. Empty numbers are left out. */
+/** The edited values, ready to send. Null values are left out. */
 function changes(): Record<string, unknown> {
     const result: Record<string, unknown> = {}
     for (const {name, def} of editedEntries.value) {
