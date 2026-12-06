@@ -19,7 +19,6 @@ import {mainTarget} from '@/devices/tools/target'
 import {trackOccurrence} from '@/devices/wait'
 import {useConnectionStore} from '@/stores/connection'
 import {strings} from '@/strings'
-import {expectEvent} from '@/sync/expected'
 import {confirm} from '@/utils/use-confirm'
 import {useErrorToast} from '@/utils/use-error-toast'
 import {useLeaveGuard} from '@/utils/use-leave-guard'
@@ -61,7 +60,6 @@ async function apply(): Promise<void> {
     errorMessage.value = null
     // A change such as the Wi-Fi network cuts this browser's own connection, which then comes back.
     const offline = trackOccurrence(() => connection.status === 'disconnected')
-    const expected = expectEvent('device-update')
     try {
         await patchDevice(changes)
         current.markApplied(Object.keys(changes))
@@ -83,7 +81,6 @@ async function apply(): Promise<void> {
     }
     finally {
         offline.stop()
-        expected.cancel()
         busy.value = false
     }
 }

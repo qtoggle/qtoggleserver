@@ -67,7 +67,7 @@ export function describeEvents(
 ): EventMessage[] {
     // Changes this session made itself are not news to the user.
     const relevant = events.filter(e => !(isExpectedEvent(e) &&
-        (e.type === 'port-update' || e.type === 'device-update' || e.type === 'slave-device-update')))
+        (e.type === 'port-update' || e.type === 'slave-device-update')))
 
     const groups = new PortGroups()
     for (const event of relevant) {
