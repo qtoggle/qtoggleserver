@@ -61,8 +61,8 @@ async function reboot(name: string): Promise<void> {
     const offline = trackOccurrence(() => !isOnline(name))
     try {
         await postReset(false, slaveOf({name, slave: props.target.slave}))
-        await waitReconnect(offline, () => isOnline(name))
-        if (!errorMessage.value) {
+        // Not after a stopped wait, or after leaving the page, which stops it too.
+        if (await waitReconnect(offline, () => isOnline(name)) === 'done') {
             toast.add({title: t.rebooted, color: 'success'})
         }
     }

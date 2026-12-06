@@ -33,7 +33,7 @@ describe('useDeviceWaiting', () => {
         online.value = false
         await nextTick()
         online.value = true
-        await done
+        expect(await done).toBe('done')
         expect(w.progress.value).toBeNull()
         expect(w.errorMessage.value).toBeNull()
     })
@@ -50,7 +50,7 @@ describe('useDeviceWaiting', () => {
         const w = inSetup(useDeviceWaiting)
         const done = w.waitReconnect(trackOccurrence(() => false), () => true)
         w.stop()
-        await done
+        expect(await done).toBe('stopped')
         expect(w.errorMessage.value).toBeNull()
         expect(w.progress.value).toBeNull()
     })

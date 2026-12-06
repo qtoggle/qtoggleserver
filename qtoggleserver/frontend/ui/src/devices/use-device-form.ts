@@ -40,7 +40,9 @@ export function useDeviceWaiting() {
     }
 
     /** Wait for the device to go offline and come back, as it does after changes such as the Wi-Fi network. */
-    async function waitReconnect(offline: ReturnType<typeof trackOccurrence>, isOnline: () => boolean): Promise<void> {
+    async function waitReconnect(
+        offline: ReturnType<typeof trackOccurrence>, isOnline: () => boolean
+    ): Promise<WaitResult> {
         try {
             let result = await waitFor(f.waitingReconnect, () => offline.seen.value, GO_OFFLINE_TIMEOUT)
             if (result === 'done') {
@@ -49,6 +51,8 @@ export function useDeviceWaiting() {
             if (result === 'timeout') {
                 errorMessage.value = f.reconnectTimeout
             }
+
+            return result
         }
         finally {
             offline.stop()
