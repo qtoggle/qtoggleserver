@@ -1,4 +1,4 @@
-import {apiCall} from './client'
+import {apiCall, isClockSkewed} from './client'
 
 export type AccessLevelName = 'admin' | 'normal' | 'viewonly' | 'none'
 
@@ -16,8 +16,19 @@ const LEVELS: Record<AccessLevelName, AccessLevel> = {
     none: AccessLevel.None
 }
 
-export async function getAccess(): Promise<AccessLevel> {
+async function askAccess(): Promise<AccessLevel> {
     const response = await apiCall<{level: AccessLevelName}>({path: '/access'})
 
     return LEVELS[response.level] ?? AccessLevel.None
+}
+
+export async function getAccess(): Promise<AccessLevel> {
+    const skewKnown = isClockSkewed()
+    const level = await askAccess()
+    // The first answer may show a wrong local clock, which got our `iat` rejected. Retries leave `iat` out.
+    if (level === AccessLevel.None && !skewKnown && isClockSkewed()) {
+        return askAccess()
+    }
+
+    return level
 }

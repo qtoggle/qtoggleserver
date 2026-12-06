@@ -43,11 +43,16 @@ export function setRequestObserver(observer: RequestObserver | null): void {
     requestObserver = observer
 }
 
+/** Whether the local clock is known to be far from the server's. */
+export function isClockSkewed(): boolean {
+    return serverTimeOffset != null && Math.abs(serverTimeOffset) >= MAX_TIME_SKEW
+}
+
 function makeAuthHeader(username: string, passwordHash: string): string {
     const claims: Record<string, string | number> = {usr: username, ori: 'consumer', iss: 'qToggle'}
 
     // With a wrong local clock, a sent `iat` would be rejected; without one, the server skips the check.
-    if (serverTimeOffset == null || Math.abs(serverTimeOffset) < MAX_TIME_SKEW) {
+    if (!isClockSkewed()) {
         claims.iat = Math.round(Date.now() / 1000)
     }
 
