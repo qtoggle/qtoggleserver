@@ -95,8 +95,9 @@ function useSnapshot(key: string): void {
     }, SNAPSHOT_SAVE_DELAY)
     snapshotSaver = saver
     // Not `$subscribe()`: its deep watch walks the whole store on every value change.
-    stopWatchingStore = data.$onAction(({name, after}) => {
-        if (SAVED_ACTIONS.has(name)) {
+    stopWatchingStore = data.$onAction(({name, args, after}) => {
+        // A restored snapshot is already saved.
+        if (SAVED_ACTIONS.has(name) && args[1] !== 'snapshot') {
             after(() => saver.call())
         }
     }, true)

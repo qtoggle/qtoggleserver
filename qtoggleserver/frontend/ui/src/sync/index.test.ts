@@ -206,6 +206,9 @@ describe('sync', () => {
         expect(Object.keys(useDataStore().ports)).toEqual(['old'])
         expect(useDataStore().fromServer).toBe(false)
 
+        await vi.advanceTimersByTimeAsync(5000)
+        expect(writeSnapshot).not.toHaveBeenCalled()
+
         await answerListen()
         expect(Object.keys(useDataStore().ports)).toEqual(['a'])
         expect(useDataStore().fromServer).toBe(true)
