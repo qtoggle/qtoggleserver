@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // For OnOffButton and OnOffIndicator, which share their config.
-import {computed} from 'vue'
+import {computed, onMounted} from 'vue'
 
 import type {Port} from '@/api/types'
 import {useDataStore} from '@/stores/data'
@@ -21,6 +21,16 @@ const inverted = configRef(config, 'inverted', false)
 const offValue = configRef(config, 'offValue', 0)
 const onValue = configRef(config, 'onValue', 1)
 const isNumber = computed(() => data.ports[portId.value]?.type === 'number')
+
+// The old UI reads missing values as "not the other one", so the defaults shown must be in the config too.
+onMounted(() => {
+    if (config().offValue === undefined) {
+        config().offValue = 0
+    }
+    if (config().onValue === undefined) {
+        config().onValue = 1
+    }
+})
 </script>
 
 <template>

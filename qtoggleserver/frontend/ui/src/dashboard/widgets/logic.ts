@@ -30,7 +30,10 @@ export function onOffButtonValue(port: Port | null, config: Config, on: boolean)
     return cfgBoolean(config, 'inverted') ? !on : on
 }
 
-/** `OnOffIndicator`: like the button, but a missing on or off value means "not the other one", as in the old UI. */
+/**
+ * `OnOffIndicator`: like the button, but a null on or off value means "not the other one", as in the old UI.
+ * A missing one gets the button's default.
+ */
 export function onOffIndicatorState(port: Port | null, config: Config): boolean | null {
     const value = port?.value
     if (value == null) {
@@ -40,8 +43,8 @@ export function onOffIndicatorState(port: Port | null, config: Config): boolean 
         return cfgBoolean(config, 'inverted') ? !value : !!value
     }
 
-    const onValue = config?.onValue
-    const offValue = config?.offValue
+    const onValue = config?.onValue === undefined ? 1 : config.onValue
+    const offValue = config?.offValue === undefined ? 0 : config.offValue
     const hasOn = typeof onValue === 'number'
     const hasOff = typeof offValue === 'number'
     if (hasOn && value === onValue) {

@@ -31,12 +31,18 @@ describe('OnOffButton', () => {
 })
 
 describe('OnOffIndicator', () => {
-    it('treats a missing on or off value as "not the other one"', () => {
-        expect(onOffIndicatorState(num(7), {offValue: 0})).toBe(true)
-        expect(onOffIndicatorState(num(0), {offValue: 0})).toBe(false)
-        expect(onOffIndicatorState(num(7), {onValue: 1})).toBe(false)
+    it('treats a null on or off value as "not the other one"', () => {
+        expect(onOffIndicatorState(num(7), {offValue: 0, onValue: null})).toBe(true)
+        expect(onOffIndicatorState(num(0), {offValue: 0, onValue: null})).toBe(false)
+        expect(onOffIndicatorState(num(7), {onValue: 1, offValue: null})).toBe(false)
         expect(onOffIndicatorState(num(7), {onValue: 1, offValue: 0})).toBeNull()
         expect(onOffIndicatorState(bool(false), {inverted: true})).toBe(true)
+    })
+
+    it('uses 0 and 1 for missing off and on values', () => {
+        expect(onOffIndicatorState(num(1), {})).toBe(true)
+        expect(onOffIndicatorState(num(0), {})).toBe(false)
+        expect(onOffIndicatorState(num(7), {})).toBeNull()
     })
 })
 
