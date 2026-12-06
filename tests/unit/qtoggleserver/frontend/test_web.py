@@ -112,6 +112,10 @@ class TestUI:
         absolute = await fetch(f"{base_url}/ui//etc/passwd")
         assert existing.code == missing.code == absolute.code == 404
 
+    async def test_nul_byte_is_not_found(self, base_url):
+        response = await fetch(f"{base_url}/ui/a%00b")
+        assert response.code == 404
+
     async def test_index_is_not_served_raw_through_assets(self, base_url):
         response = await fetch(f"{base_url}/ui/assets/%2e%2e/index.html")
         assert response.code == 200

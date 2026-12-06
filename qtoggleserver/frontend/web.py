@@ -61,7 +61,10 @@ class UIHandler(StaticFileHandler):
     async def get(self, path: str, include_body: bool = True) -> None:
         # Normalize first, so `..` or an absolute path can't reach, or reveal, files outside the dist dir.
         root = DIST_DIR.resolve()
-        full = (root / path).resolve()
+        try:
+            full = (root / path).resolve()
+        except ValueError as e:  # A NUL byte in the path
+            raise HTTPError(404) from e
         if not full.is_relative_to(root):
             raise HTTPError(404)
 
