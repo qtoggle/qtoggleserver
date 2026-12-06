@@ -109,7 +109,7 @@ function discover(): void {
                 </span>
                 <span class="flex flex-col gap-1 text-sm text-toned">
                     <span v-if="row.address" class="flex items-center gap-2" :title="t.columns.address">
-                        <UIcon name="i-bi-hdd-network" class="size-4 shrink-0 text-muted" />
+                        <UIcon name="i-bi-router" class="size-4 shrink-0 text-muted" />
                         <span class="truncate" data-cell="address">{{ row.address }}</span>
                     </span>
                     <span v-if="row.firmware" class="flex items-center gap-2" :title="t.columns.firmware">

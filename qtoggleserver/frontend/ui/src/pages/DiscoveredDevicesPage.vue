@@ -140,7 +140,7 @@ onUnmounted(() => {
 })
 
 const breadcrumbs = [
-    {label: strings.sections.devices, icon: 'i-bi-hdd-network', to: '/devices'},
+    {label: strings.sections.devices, icon: 'i-bi-router', to: '/devices'},
     {label: t.breadcrumb}
 ]
 </script>

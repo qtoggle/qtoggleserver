@@ -45,7 +45,7 @@ const title = computed(() => slave.value ? slave.value.attrs?.display_name || sl
 usePageTitle(() => title.value)
 
 const breadcrumbs = computed(() => [
-    {label: strings.sections.devices, icon: 'i-bi-hdd-network', to: '/devices'},
+    {label: strings.sections.devices, icon: 'i-bi-router', to: '/devices'},
     ...(title.value ? [{label: title.value}] : [])
 ])
 
