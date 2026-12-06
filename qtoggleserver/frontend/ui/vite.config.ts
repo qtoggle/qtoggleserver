@@ -227,7 +227,7 @@ export default defineConfig(({command}) => ({
                 scope: './',
                 display: 'standalone',
                 // The palette blue (interactive) and the dark theme's darkgray.
-                theme_color: '#51a1ff',
+                theme_color: '#14171d',
                 background_color: '#14171d',
                 icons: [
                     {src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png'},

@@ -14,8 +14,10 @@ import {useConnectionStore} from '@/stores/connection'
 import {useSessionStore} from '@/stores/session'
 import {flushSnapshot, pauseWhileHidden} from '@/sync'
 import {initPWA} from '@/pwa'
+import {syncThemeColor} from '@/utils/theme-color'
 
 applyClientSettings()
+syncThemeColor()
 initPWA()
 
 const app = createApp(App)
