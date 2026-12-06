@@ -22,6 +22,7 @@ const t = strings.devices
 
 const data = useDataStore()
 const router = useRouter()
+const toast = useToast()
 const search = ref('')
 const addOpen = ref(false)
 useDialogHistory(() => addOpen.value, () => {
@@ -51,7 +52,7 @@ const openNewDevice = useOpenNewDevice()
 // The device shows up in the store with the server's `slave-device-add` event, which may come after the answer.
 function added(name: string): void {
     addOpen.value = false
-    useToast().add({title: t.addForm.added, color: 'success'})
+    toast.add({title: t.addForm.added, color: 'success'})
     openNewDevice(name)
 }
 
