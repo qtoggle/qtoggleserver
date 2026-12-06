@@ -12,8 +12,10 @@ from qtoggleserver.frontend import web
 
 
 INDEX_HTML = (
-    '<html><head><base href="/ui/"><script id="server-config" type="application/json">{}</script></head></html>'
+    '<html><head><base href="/ui/"><title>qToggleServer</title>'
+    '<script id="server-config" type="application/json">{}</script></head></html>'
 )
+MANIFEST = {"name": "qToggleServer", "short_name": "qToggleServer", "description": "", "display": "standalone"}
 
 
 @pytest.fixture
@@ -22,6 +24,7 @@ def dist_dir(tmp_path, mocker):
     (tmp_path / "assets" / "app-abc123.js").write_text("console.log(1)")
     (tmp_path / "index.html").write_text(INDEX_HTML)
     (tmp_path / "favicon.svg").write_text("<svg/>")
+    (tmp_path / "manifest.webmanifest").write_text(json.dumps(MANIFEST))
     mocker.patch.object(web, "DIST_DIR", tmp_path)
     mocker.patch.object(web, "is_discover_enabled", return_value=False)
     mocker.patch.object(web.history, "is_enabled", return_value=True)
@@ -62,6 +65,24 @@ class TestUI:
         assert config["history_enabled"] is True
         assert config["display_name"] == "qToggleServer"
         assert b'<base href="/ui/">' in response.body
+
+    async def test_manifest_and_title_use_configured_names(self, base_url, mocker):
+        mocker.patch.object(web.settings.frontend, "display_name", "Home <Hub>")
+        mocker.patch.object(web.settings.frontend, "display_short_name", "Home")
+        mocker.patch.object(web.settings.frontend, "description", "Lights and heating")
+
+        response = await fetch(f"{base_url}/ui/manifest.webmanifest")
+        assert response.code == 200
+        assert response.headers["Content-Type"] == "application/manifest+json"
+        assert response.headers["Cache-Control"] == "no-cache"
+        manifest = json.loads(response.body)
+        assert manifest["name"] == "Home <Hub>"
+        assert manifest["short_name"] == "Home"
+        assert manifest["description"] == "Lights and heating"
+        assert manifest["display"] == "standalone"
+
+        response = await fetch(f"{base_url}/ui/")
+        assert b"<title>Home &lt;Hub&gt;</title>" in response.body
 
     async def test_client_routes_get_index(self, base_url):
         response = await fetch(f"{base_url}/ui/ports/some.port.id")
