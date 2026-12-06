@@ -60,7 +60,14 @@ class UIHandler(StaticFileHandler):
     """Serve the built UI; paths that are not files get `index.html`, so client-side routes work on reload."""
 
     async def get(self, path: str, include_body: bool = True) -> None:
-        if path.startswith("assets/") or (path not in ("", "index.html") and (DIST_DIR / path).is_file()):
+        # Normalize first, so `..` or an absolute path can't reach, or reveal, files outside the dist dir.
+        root = DIST_DIR.resolve()
+        full = (root / path).resolve()
+        if not full.is_relative_to(root):
+            raise HTTPError(404)
+
+        path = full.relative_to(root).as_posix()
+        if path.startswith("assets/") or (path != "index.html" and full.is_file()):
             await super().get(path, include_body)
             return
 

@@ -106,6 +106,19 @@ class TestUI:
         with pytest.raises(HTTPClientError):
             await AsyncHTTPClient().fetch(f"{base_url}/ui/assets/../../etc/passwd")
 
+    async def test_files_outside_dist_are_not_revealed(self, base_url, dist_dir):
+        (dist_dir.parent / "secret.txt").write_text("x")
+        existing = await fetch(f"{base_url}/ui/..%2Fsecret.txt")
+        missing = await fetch(f"{base_url}/ui/..%2Fmissing.txt")
+        absolute = await fetch(f"{base_url}/ui//etc/passwd")
+        assert existing.code == missing.code == absolute.code == 404
+
+    async def test_index_is_not_served_raw_through_assets(self, base_url):
+        response = await fetch(f"{base_url}/ui/assets/%2e%2e/index.html")
+        assert response.code == 200
+        assert get_config(response.body)["base_prefix"] == "/"
+        assert response.headers["Cache-Control"] == "no-cache"
+
 
 class TestRedirects:
     async def test_root_goes_to_ui(self, base_url):
