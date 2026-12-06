@@ -429,7 +429,6 @@ export function valueAttrdef(port: Port): Attrdef {
         display_name: t.value,
         type: port.type,
         modifiable: !!port.writable,
-        required: false,
         unit: port.unit,
         min: port.min,
         max: port.max,
