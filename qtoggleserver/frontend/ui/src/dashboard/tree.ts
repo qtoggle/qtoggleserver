@@ -1,4 +1,4 @@
-import type {DashboardGroup, DashboardNode, DashboardPanel} from '@/api/types'
+import type {DashboardNode, DashboardPanel} from '@/api/types'
 
 /** Where the old UI keeps the default panel's id path in the prefs. */
 export const DEFAULT_PANEL_PREF = ['dashboard', 'default_panel']
@@ -39,10 +39,6 @@ export function pathOf(trail: DashboardNode[]): string[] {
 /** Children in natural order by name, as the old UI listed them. */
 export function sortedChildren(nodes: DashboardNode[]): DashboardNode[] {
     return [...nodes].sort((a, b) => collator.compare(a.name, b.name))
-}
-
-export function isGroup(node: DashboardNode | null): node is DashboardGroup {
-    return node?.type === 'group'
 }
 
 export function isPanel(node: DashboardNode | null): node is DashboardPanel {
