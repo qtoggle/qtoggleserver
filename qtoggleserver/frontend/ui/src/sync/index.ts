@@ -13,7 +13,6 @@ import {matchExpectedEvent} from './expected'
 import {Listener, RETRY_INTERVAL} from './listener'
 import {deleteSnapshot, readSnapshot, snapshotKey, writeSnapshot} from './snapshot'
 
-export type EventSubscriber = (event: ServerEvent) => void
 export type BatchSubscriber = (events: ServerEvent[]) => void
 
 /** Milliseconds between snapshot saves, at most. */
@@ -30,18 +29,10 @@ let reloadNeeded = false
 /** Events that arrive while loading; applied after the loaded data, in order. */
 let pendingEvents: ServerEvent[] = []
 let retryTimer: ReturnType<typeof setTimeout> | null = null
-const subscribers = new Set<EventSubscriber>()
 const batchSubscribers = new Set<BatchSubscriber>()
 let snapshotSaver: Debounced | null = null
 let currentSnapshotKey: string | null = null
 let stopWatchingStore: (() => void) | null = null
-
-/** Get every server event, after the data store has applied it. Returns a function that unsubscribes. */
-export function subscribe(subscriber: EventSubscriber): () => void {
-    subscribers.add(subscriber)
-
-    return () => subscribers.delete(subscriber)
-}
 
 /**
  * Get each batch of live events before the data store applies them, so the old state can be compared with the new.
@@ -204,10 +195,6 @@ function applyEvent(event: ServerEvent): void {
         if (renamed) {
             void refreshPeripherals()
         }
-    }
-
-    for (const subscriber of subscribers) {
-        subscriber(event)
     }
 }
 

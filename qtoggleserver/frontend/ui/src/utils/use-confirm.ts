@@ -35,7 +35,3 @@ export function answerConfirm(yes: boolean): void {
     pendingConfirm.value = null
     pending?.resolve(yes)
 }
-
-export function useConfirm(): {confirm: typeof confirm} {
-    return {confirm}
-}

@@ -13,7 +13,7 @@ import {useDataStore} from '@/stores/data'
 import {setCredentials} from '@/api/credentials'
 
 import {
-    flushSnapshot, pauseWhileHidden, startSync, stopSync, stopSyncAndForget, subscribe, subscribeBeforeApply
+    flushSnapshot, pauseWhileHidden, startSync, stopSync, stopSyncAndForget, subscribeBeforeApply
 } from './index'
 import {deleteSnapshot, readSnapshot, writeSnapshot} from './snapshot'
 
@@ -143,19 +143,12 @@ describe('sync', () => {
         expect(getPorts).toHaveBeenCalledTimes(2)
     })
 
-    it('reloads on full-update and passes events to subscribers', async () => {
-        const seen: string[] = []
-        const unsubscribe = subscribe(event => seen.push(event.type))
+    it('reloads on full-update', async () => {
         startSync(AccessLevel.ViewOnly)
         await answerListen()
 
         await answerListen([{type: 'full-update', params: {}}, {type: 'value-change', params: {id: 'a', value: true}}])
         expect(getPorts).toHaveBeenCalledTimes(2)
-        expect(seen).toEqual(['full-update', 'value-change'])
-
-        unsubscribe()
-        await answerListen([{type: 'port-remove', params: {id: 'a'}}])
-        expect(seen).toHaveLength(2)
     })
 
     it('retries a failed load', async () => {
