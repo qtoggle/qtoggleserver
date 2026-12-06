@@ -168,7 +168,6 @@
        background and with light text on top. The dark theme uses the palette colors as they are. */
     --qt-blue-strong: color-mix(in oklab, var(--qt-blue) 78%, black);
     --qt-green-strong: color-mix(in oklab, var(--qt-green) 70%, black);
-    --qt-orange-strong: color-mix(in oklab, var(--qt-orange) 68%, black);
     --qt-red-strong: color-mix(in oklab, var(--qt-red) 80%, black);
     --qt-yellow-strong: color-mix(in oklab, var(--qt-yellow) 60%, black);
     --qt-cyan-strong: color-mix(in oklab, var(--qt-cyan) 75%, black);
@@ -202,7 +201,6 @@
     --qt-magenta: #c78bff;
     --qt-blue-strong: var(--qt-blue);
     --qt-green-strong: var(--qt-green);
-    --qt-orange-strong: var(--qt-orange);
     --qt-warning-text: var(--qt-orange);
     --qt-red-strong: var(--qt-red);
     --qt-yellow-strong: var(--qt-yellow);

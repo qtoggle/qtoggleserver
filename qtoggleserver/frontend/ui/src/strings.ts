@@ -29,7 +29,6 @@ export const strings = {
         installDescription: 'Adds the app to this device, to run in its own window.'
     },
     ports: {
-        chooseDevice: 'Choose device',
         searchDevices: 'Search devices...',
         searchPorts: 'Search ports...',
         offlineDevices: 'Offline devices',
@@ -449,7 +448,6 @@ export const strings = {
         pickWidget: 'Pick a widget',
         duplicate: 'Duplicate',
         move: 'Move',
-        moveTo: 'Move to panel',
         moveTitle: 'Move widget %(name)s',
         moveText: 'It goes to the first free spot of the chosen panel.',
         movePick: 'Pick a panel',
@@ -521,7 +519,6 @@ export const strings = {
         maximumValue: 'Maximum value',
         minimumColor: 'Min color',
         maximumColor: 'Max color',
-        automatic: 'Automatic',
         add: 'Add',
         remove: 'Remove',
         value: 'Value',
@@ -571,8 +568,7 @@ export const strings = {
             repeat: 'Repeat',
             repeatForever: 'Repeat forever',
             repeatCount: 'Repeat count (times)',
-            step: 'Step',
-            steps: 'Sequence'
+            step: 'Step'
         },
         video: {
             url: 'URL',
