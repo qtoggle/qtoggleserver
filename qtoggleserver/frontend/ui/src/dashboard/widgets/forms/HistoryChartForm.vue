@@ -4,6 +4,7 @@ import {computed, onMounted, watch} from 'vue'
 
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {deepEqual} from '@/utils/deep-equal'
 
 import {BOOLEAN_INFOS, NUMBER_INFOS} from '../bar-chart'
 import ColorField from './ColorField.vue'
@@ -71,14 +72,21 @@ function limit(key: 'min' | 'max') {
 const min = limit('min')
 const max = limit('max')
 
+// Only real changes are written, as any write saves the dashboard.
+function store(key: string, value: unknown): void {
+    if (!deepEqual(config()[key], value)) {
+        config()[key] = value
+    }
+}
+
 // The old UI needs these stored; the defaults shown must be in the config too.
 function storeDefaults(): void {
     if (bar.value) {
-        config().timeGroups = groupsFromKey(groups.value)
-        config().barInfo = barInfo.value
+        store('timeGroups', groupsFromKey(groups.value))
+        store('barInfo', barInfo.value)
     }
     else {
-        config().timeInterval = timeInterval.value
+        store('timeInterval', timeInterval.value)
     }
 }
 
@@ -86,7 +94,7 @@ onMounted(storeDefaults)
 // A port of another type has other bar information.
 watch(isNumber, () => {
     if (bar.value) {
-        config().barInfo = barInfo.value
+        store('barInfo', barInfo.value)
     }
 })
 </script>
