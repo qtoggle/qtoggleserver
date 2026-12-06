@@ -103,6 +103,12 @@ jobs:
       - name: Run end-to-end tests
         working-directory: qtoggleserver/frontend/ui
         run: npm run e2e -- --shard=${{ matrix.shard }}/4
+      - name: Store test traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-results-${{ matrix.shard }}
+          path: qtoggleserver/frontend/ui/test-results/
   build:
     name: Build Package
     if: startsWith(github.ref, 'refs/tags/version-')
