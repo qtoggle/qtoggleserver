@@ -38,6 +38,12 @@ const fieldTheme = (slots: Record<string, string> = {}) => ({
     defaultVariants: {variant: 'soft'}
 })
 
+// List items: the one under the pointer or keyboard is gray, the selected one has a blue tint, as the old UI marked
+// selection in blue. Nuxt UI's faint elevated tints were hard to see.
+const HIGHLIGHT = 'data-highlighted:not-data-disabled:before:bg-accented'
+const listItem = `${HIGHLIGHT} data-[state=checked]:before:bg-primary/10 data-[state=checked]:text-primary` +
+    ' data-[state=checked]:data-highlighted:before:bg-primary/15 data-[state=checked]:data-highlighted:text-primary'
+
 // Modal glass: the dark canvas color with a blur. Lighter in the light theme.
 const overlay = 'bg-(--app-canvas)/45 dark:bg-(--app-canvas)/60 backdrop-blur-sm'
 
@@ -120,12 +126,23 @@ export default defineConfig(({command}) => ({
                     variants: {side: {right: {content: 'shadow-float-left!'}}}
                 },
                 popover: {slots: {content: 'shadow-float! ring ring-default dark:ring-accented dark:bg-elevated'}},
-                dropdownMenu: {slots: {content: 'shadow-float! ring ring-default dark:ring-accented dark:bg-elevated'}},
-                select: fieldTheme({content: 'dark:bg-elevated'}),
-                selectMenu: fieldTheme({content: 'dark:bg-elevated'}),
-                inputMenu: fieldTheme({content: 'dark:bg-elevated'}),
+                dropdownMenu: {
+                    slots: {
+                        content: 'shadow-float! ring ring-default dark:ring-accented dark:bg-elevated',
+                        item: HIGHLIGHT
+                    }
+                },
+                select: fieldTheme({content: 'dark:bg-elevated', item: listItem}),
+                selectMenu: fieldTheme({content: 'dark:bg-elevated', item: listItem}),
+                inputMenu: fieldTheme({content: 'dark:bg-elevated', item: listItem}),
                 button: buttonTheme,
                 badge: {compoundVariants: [solidWarning]},
+                navigationMenu: {
+                    compoundVariants: [
+                        {variant: 'pill', active: true, highlight: false, class: {link: 'before:bg-primary/10'}},
+                        {variant: 'pill', active: false, disabled: false, class: {link: 'hover:before:bg-accented'}}
+                    ]
+                },
                 dashboardSidebar: {slots: {root: 'bg-(--app-chrome)'}},
                 dashboardNavbar: {slots: {root: 'pt-px bg-(--app-chrome)'}},
                 // Nuxt UI draws the toast's close button as a link. The fill matches the other close buttons.
