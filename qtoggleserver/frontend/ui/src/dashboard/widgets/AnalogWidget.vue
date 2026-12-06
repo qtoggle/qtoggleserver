@@ -255,8 +255,14 @@ async function onPointerUp(): Promise<void> {
 
     const raw = ended.tick?.value ?? factorToValue(config.value, ended.factor)
     const value = roundForWrite(config.value, port.value, raw)
-    if (value !== portValue.value) {
-        settled.set(value)
+    // Compared with what is shown, so dragging back during a pending write still writes.
+    if (value !== settled.shown.value) {
+        if (value === portValue.value) {
+            settled.clear()
+        }
+        else {
+            settled.set(value)
+        }
         if (!await w.write(config.value.portId, value)) {
             settled.clear()
         }
