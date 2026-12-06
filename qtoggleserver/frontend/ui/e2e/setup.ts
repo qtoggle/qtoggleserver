@@ -29,14 +29,13 @@ export const SAMPLE_PANELS = [{type: 'group', name: 'Home', children: [{
     ]
 }]}]
 
-/** Ports and a one-panel dashboard, made once per server. */
+/** Ports and a one-panel dashboard. The worker's server is shared, so the ports are made once and the rest is reset. */
 export async function makeSampleDashboard(request: APIRequestContext): Promise<void> {
     const ports: {id: string}[] = await (await request.get('/api/ports')).json()
-    if (ports.some(p => p.id === 'relay1')) {
-        return
+    if (!ports.some(p => p.id === 'relay1')) {
+        await api(request, 'POST', '/ports', {id: 'relay1', type: 'boolean'})
+        await api(request, 'POST', '/ports', {id: 'temp1', type: 'number', min: -20, max: 50})
     }
-    await api(request, 'POST', '/ports', {id: 'relay1', type: 'boolean'})
-    await api(request, 'POST', '/ports', {id: 'temp1', type: 'number', min: -20, max: 50})
     await api(request, 'PATCH', '/ports/relay1/value', false)
     await api(request, 'PATCH', '/ports/temp1/value', 21)
     await api(request, 'PUT', '/frontend/dashboard/panels', SAMPLE_PANELS)
