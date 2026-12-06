@@ -18,10 +18,7 @@ export interface PortFilter {
 
 const all = {value: DEFAULT_FILTER, label: strings.ports.filters.all}
 
-// Only virtual ports report `virtual`, so `!port.virtual` means "real". Only an enabled port has a meaningful online
-// state: a disabled peripheral or slave port reports `online: false` while a disabled virtual port omits `online`
-// entirely, so both online choices require `enabled` and a disabled port shows up under "All" alone. That matches
-// the status dot, which a disabled port doesn't get.
+// Only virtual ports report `virtual`. Both online choices need `enabled`, as a disabled port's `online` means nothing.
 export const PORT_FILTERS: PortFilter[] = [
     {
         name: 'online',
