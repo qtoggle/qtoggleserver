@@ -317,6 +317,11 @@ $.widget('qtoggle.basechart', $.qui.basewidget, {
 
         if (scaleName === 'y') {
             options.callback = function (value, index, values) { /* Show units on vertical axis */
+                if (typeof value === 'number') {
+                    /* Tick values are sums of the step, e.g. 5.800000000000001 */
+                    value = Math.round(value * 1e6) / 1e6
+                }
+
                 return `${value}${this.options.unitOfMeasurement || ''}`
             }.bind(this)
         }
