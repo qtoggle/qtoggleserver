@@ -1,10 +1,10 @@
 import {strings} from '@/strings'
 import {netmaskFromLen, netmaskToLen} from '@/utils/network'
 
-import {combineAttrdefs, orderedAttrdefs} from './build'
+import {combineAttrdefs} from './build'
 import {configChoices, provisioningConfigs} from './provisioning'
 import {TIMEZONES} from './timezones'
-import type {Attrdef, Attrdefs, OrderedAttrdef} from './types'
+import type {Attrdef, Attrdefs} from './types'
 
 const d = strings.attrdefs.device
 
@@ -399,9 +399,6 @@ export const STD_DEVICE_ATTRDEFS: Attrdefs = Object.fromEntries(
     Object.entries(STD_DEFS).map(([name, def]) => [name, {...def, known: true}])
 )
 
-/** Definitions of attributes that devices don't declare themselves but that are known. */
-export const ADDITIONAL_DEVICE_ATTRDEFS: Attrdefs = {}
-
 /** Passwords that are set show as a mask, so the real ones are never kept in the page. */
 export function preprocessDeviceAttrs(attrs: Record<string, unknown>): Record<string, unknown> {
     const result: Record<string, unknown> = {}
@@ -415,7 +412,7 @@ export function preprocessDeviceAttrs(attrs: Record<string, unknown>): Record<st
 /** The definitions that apply to a device: standard and own combined, without those it does not have. */
 export function deviceAttrdefs(attrs: Record<string, unknown>): Attrdefs {
     const own = attrs.definitions && typeof attrs.definitions === 'object' ? attrs.definitions as Attrdefs : {}
-    const defs = combineAttrdefs(STD_DEVICE_ATTRDEFS, combineAttrdefs(own, ADDITIONAL_DEVICE_ATTRDEFS))
+    const defs = combineAttrdefs(STD_DEVICE_ATTRDEFS, own)
 
     // Without choices, the configuration name is a plain text field.
     const configs = configChoices(attrs.vendor, provisioningConfigs.value)
@@ -428,9 +425,4 @@ export function deviceAttrdefs(attrs: Record<string, unknown>): Attrdefs {
 
         return def.common || showAnyway || name in attrs
     }))
-}
-
-/** The definitions to show for a device, in display order. */
-export function buildDeviceAttrdefs(attrs: Record<string, unknown>): OrderedAttrdef[] {
-    return orderedAttrdefs(deviceAttrdefs(attrs))
 }

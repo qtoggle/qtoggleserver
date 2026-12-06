@@ -1,12 +1,12 @@
 import {afterEach, describe, expect, it} from 'vitest'
 
-import {fieldKind, validateAttr, valueFromUI, valueToUI} from './build'
+import {fieldKind, orderedAttrdefs, validateAttr, valueFromUI, valueToUI} from './build'
 import {
-    buildDeviceAttrdefs, deviceAttrdefs, NO_EVENT_DEVICE_ATTRS, preprocessDeviceAttrs, STD_DEVICE_ATTRDEFS
+    deviceAttrdefs, NO_EVENT_DEVICE_ATTRS, preprocessDeviceAttrs, STD_DEVICE_ATTRDEFS
 } from './device'
 import {provisioningConfigs, resetProvisioningConfigs} from './provisioning'
 
-const names = (attrs: Record<string, unknown>): string[] => buildDeviceAttrdefs(attrs).map(e => e.name)
+const names = (attrs: Record<string, unknown>): string[] => orderedAttrdefs(deviceAttrdefs(attrs)).map(e => e.name)
 
 describe('STD_DEVICE_ATTRDEFS', () => {
     it('marks every definition as known', () => {
@@ -81,7 +81,7 @@ describe('preprocessDeviceAttrs', () => {
     })
 })
 
-describe('buildDeviceAttrdefs', () => {
+describe('deviceAttrdefs in order', () => {
     const attrs = {name: 'd', display_name: '', version: '1', api_version: '1.4', flags: [], uptime: 5}
 
     it('shows the attributes the device has, in the old order, and the passwords always', () => {
@@ -92,11 +92,11 @@ describe('buildDeviceAttrdefs', () => {
     })
 
     it('puts the definitions that are not known in the other section, after the known ones', () => {
-        const entries = buildDeviceAttrdefs({
+        const entries = orderedAttrdefs(deviceAttrdefs({
             ...attrs,
             tick_interval: 50,
             definitions: {tick_interval: {display_name: 'Tick Interval', type: 'number', modifiable: true}}
-        })
+        }))
         expect(entries.at(-1)).toMatchObject({name: 'tick_interval', def: {section: 'other', modifiable: true}})
     })
 
@@ -106,7 +106,7 @@ describe('buildDeviceAttrdefs', () => {
     })
 
     it('groups the definitions in sections', () => {
-        const entries = buildDeviceAttrdefs({...attrs, wifi_ssid: 'x', ip_address: ''})
+        const entries = orderedAttrdefs(deviceAttrdefs({...attrs, wifi_ssid: 'x', ip_address: ''}))
         const starts = entries.filter((e, i) => e.def.section !== entries[i - 1]?.def.section).map(e => e.name)
         expect(starts).toEqual(['name', 'admin_password', 'uptime', 'wifi_ssid', 'ip_address', 'flags'])
     })
