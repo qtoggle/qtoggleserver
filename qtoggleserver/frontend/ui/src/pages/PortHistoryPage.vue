@@ -4,6 +4,7 @@ import {computed, onBeforeUnmount, ref, shallowRef, watch, watchEffect} from 'vu
 import {useRoute, useRouter} from 'vue-router'
 
 import type {HistorySample} from '@/api/endpoints'
+import {roundPortValue} from '@/api/values'
 import ResponsivePopover from '@/components/ResponsivePopover.vue'
 import SegmentedControl from '@/components/SegmentedControl.vue'
 import UPlotChart from '@/components/dashboard/UPlotChart.vue'
@@ -234,7 +235,7 @@ const xRange = computed<[number, number]>(() => [range.value.from / 1000, range.
 const empty = computed(() => !loading.value && !loadError.value && samples.value.length === 0)
 
 function formatValue(y: number): string {
-    return boolean.value ? (y ? t.on : t.off) : `${y}${unit.value}`
+    return boolean.value ? (y ? t.on : t.off) : `${roundPortValue(y)}${unit.value ? ` ${unit.value}` : ''}`
 }
 
 function tooltip(index: number): string {
