@@ -14,8 +14,8 @@ const FAILURES = {
 }
 
 /**
- * A removal that shows a toast with Undo instead of asking first. `restore` puts the item back into the dashboard as
- * it is when Undo is clicked, not as it was at removal, so changes made meanwhile are kept.
+ * A toast with Undo after a removal. `restore` puts the item back into the dashboard as it is when Undo is clicked,
+ * so changes made meanwhile are kept.
  */
 export function useUndoToast(): (
     title: string, restore: (roots: DashboardNode[]) => Restored, afterUndo?: () => void | Promise<void>
