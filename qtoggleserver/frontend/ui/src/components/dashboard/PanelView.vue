@@ -13,6 +13,7 @@ import {useUndoToast} from '@/dashboard/use-undo'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {debounce} from '@/utils/debounce'
+import {confirm} from '@/utils/use-confirm'
 import {useErrorToast} from '@/utils/use-error-toast'
 
 import '@/dashboard/widgets'
@@ -197,7 +198,12 @@ function end(event: PointerEvent): void {
         : {...w, width: d.rect.width, height: d.rect.height}))
 }
 
-function remove(widget: DashboardWidget): void {
+async function remove(widget: DashboardWidget): Promise<void> {
+    const d = strings.dashboard
+    const name = widget.label || (strings.widgets.names[widget.type] ?? widget.type)
+    if (!await confirm({title: d.removeWidgetTitle, name, action: d.removeWidgetAction, danger: true})) {
+        return
+    }
     const widgets = props.panel.widgets ?? []
     const saved = widgets.find(w => w.id === widget.id)
     if (!saved) {
@@ -430,7 +436,7 @@ defineExpose({add})
                     @done="closeConfig"
                     @duplicate="duplicate"
                     @move="moveTo"
-                    @remove="remove(draft)"
+                    @remove="void remove(draft)"
                 />
             </template>
         </USlideover>
