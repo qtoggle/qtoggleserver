@@ -45,8 +45,8 @@ watch(() => session.startError, (error) => {
     }
 })
 
-// Once per page load, as in the old UI.
-const stopPasswordCheck = watch(() => data.loaded && data.mainDevice, (device) => {
+// Once per page load, as in the old UI. A snapshot may be older than a password change.
+const stopPasswordCheck = watch(() => data.fromServer && data.mainDevice, (device) => {
     if (!device || session.accessLevel < AccessLevel.Admin) {
         return
     }
