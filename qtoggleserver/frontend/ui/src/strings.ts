@@ -468,6 +468,8 @@ export const strings = {
         removeGroupText: 'Its %(count)s panels are removed too.',
         removeGroupTextOne: 'Its panel is removed too.',
         removeGroupAction: 'Remove group',
+        removeWidgetTitle: 'Remove widget %(name)s?',
+        removeWidgetAction: 'Remove widget',
         setDefaultTip: 'Make this the panel that opens first',
         isDefaultTip: 'This panel opens first',
         defaultPanel: 'Default panel',

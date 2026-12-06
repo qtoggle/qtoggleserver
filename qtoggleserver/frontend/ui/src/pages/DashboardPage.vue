@@ -164,7 +164,7 @@ function addChild({name, type}: {name: string, type: 'panel' | 'group'}): void {
     void changeTree(addNode(data.panels, panelPath.value, node), [...panelPath.value, nameToId(name)])
 }
 
-/** Panels ask first. Groups with panels ask too, with the name typed. Every removal can be undone afterwards. */
+/** Every removal asks first, and a group with panels wants its name typed. Panels and empty groups can be undone. */
 async function removeNode(): Promise<void> {
     const path = panelPath.value
     const parent = parentPath.value
@@ -174,8 +174,8 @@ async function removeNode(): Promise<void> {
     }
     const {node, index} = located
     const count = panelCount(node)
+    const d = strings.dashboard
     if (node.type === 'group' && count) {
-        const d = strings.dashboard
         const asked = await confirm({
             title: d.removeGroupTitle, name: node.name, action: d.removeGroupAction, danger: true,
             description: count === 1 ? d.removeGroupTextOne : formatText(d.removeGroupText, {count}),
@@ -186,14 +186,11 @@ async function removeNode(): Promise<void> {
         }
         return
     }
-    if (node.type === 'panel') {
-        const d = strings.dashboard
-        const asked = await confirm({
-            title: d.removePanelTitle, name: node.name, action: d.removePanelAction, danger: true
-        })
-        if (!asked) {
-            return
-        }
+    const asked = await confirm(node.type === 'panel'
+        ? {title: d.removePanelTitle, name: node.name, action: d.removePanelAction, danger: true}
+        : {title: d.removeGroupTitle, name: node.name, action: d.removeGroupAction, danger: true})
+    if (!asked) {
+        return
     }
 
     const removed = JSON.parse(JSON.stringify(node)) as DashboardNode
