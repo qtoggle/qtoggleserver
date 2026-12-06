@@ -12,14 +12,20 @@ import {resolveColor} from '@/dashboard/colors'
 import {fetchHistory} from '@/dashboard/history'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {deepEqual} from '@/utils/deep-equal'
 
+import type {LineChartConfig} from './line-chart'
 import {acceptLiveSample, lineChartConfig, lineChartPoints} from './line-chart'
 import {portUsable, useWidget} from './use-widget'
 
 const props = defineProps<{widget: DashboardWidget}>()
 
 const data = useDataStore()
-const config = computed(() => lineChartConfig(props.widget.config))
+// Kept while equal, as each dashboard save brings new objects and a new config rebuilds the chart.
+const config = computed((old?: LineChartConfig) => {
+    const next = lineChartConfig(props.widget.config)
+    return old && deepEqual(old, next) ? old : next
+})
 const valid = computed(() => serverConfig.history_enabled && portUsable(w.port(config.value.portId)))
 const w = useWidget(() => props.widget, {isValid: () => valid.value, ports: () => [config.value.portId]})
 const port = computed(() => w.port(config.value.portId))

@@ -12,20 +12,27 @@ import {chartAxis, cssColor} from '@/dashboard/chart-colors'
 import {resolveColor} from '@/dashboard/colors'
 import {fetchHistory} from '@/dashboard/history'
 import {useDataStore} from '@/stores/data'
+import {deepEqual} from '@/utils/deep-equal'
 
+import type {BarChartConfig} from './bar-chart'
 import {barChartConfig, barValues, groupEdges, groupLabel, usesEdgeValues} from './bar-chart'
+import {cfgString} from './config'
 import {acceptLiveSample} from './line-chart'
 import {portUsable, useWidget} from './use-widget'
 
 const props = defineProps<{widget: DashboardWidget}>()
 
 const data = useDataStore()
-const portId = computed(() => typeof props.widget.config?.portId === 'string' ? props.widget.config.portId : '')
+const portId = computed(() => cfgString(props.widget.config, 'portId'))
 const valid = computed(() => serverConfig.history_enabled && portUsable(w.port(portId.value)))
 const w = useWidget(() => props.widget, {isValid: () => valid.value, ports: () => [portId.value]})
 const port = computed(() => w.port(portId.value))
 const boolean = computed(() => port.value?.type === 'boolean')
-const config = computed(() => barChartConfig(props.widget.config, boolean.value))
+// Kept while equal, as each dashboard save brings new objects and a new config rebuilds the chart.
+const config = computed((old?: BarChartConfig) => {
+    const next = barChartConfig(props.widget.config, boolean.value)
+    return old && deepEqual(old, next) ? old : next
+})
 
 const now = ref(Date.now())
 const edges = shallowRef<number[]>([])
@@ -62,7 +69,8 @@ async function load(): Promise<void> {
 }
 
 // Groups move on when the current one ends, so that refetches as well.
-watch([config, valid, () => data.loadCount, edges], load, {immediate: true})
+watch([() => config.value.portId, () => config.value.info, valid, () => data.loadCount, edges], load,
+    {immediate: true})
 
 watch(() => port.value?.value, (value) => {
     const timestamp = Date.now()
