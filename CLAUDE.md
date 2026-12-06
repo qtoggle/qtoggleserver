@@ -16,11 +16,21 @@ ruff format qtoggleserver    # format
 
 Pre-commit hooks run `ruff check` and `ruff format` automatically.
 
-Frontend (run from `qtoggleserver/frontend/`):
+Old frontend (run from `qtoggleserver/frontend/`), served at `/frontend/`:
 ```bash
-npx webpack --mode production   # build — output goes to dist/
+npm ci                          # install deps
+npx webpack --mode production   # build, output goes to dist/
 npx eslint js/                  # lint JS
 QUI_PATH=/path/to/qui npx webpack --mode development  # dev build with local QUI checkout
+```
+
+UI (Vue 3 + TypeScript, run from `qtoggleserver/frontend/ui/`), served at `/ui/` next to the old one:
+```bash
+npm ci                 # install deps
+npm run dev            # dev server at http://localhost:5173/ui/, proxies /api to QTOGGLESERVER_URL (default 127.0.0.1:8888)
+npm run build          # type check, then build into dist/ (served by qtoggleserver/frontend/web.py)
+npm run lint && npm run typecheck && npm test
+npm run e2e            # build, then run the Playwright tests in parallel; each worker starts its own servers (8900+)
 ```
 
 ## Architecture
@@ -46,7 +56,7 @@ Most peripheral drivers, lib handlers (MQTT, webhooks templates, etc.) and proto
 
 If asked about a specific driver/integration (MQTT, Modbus, EQ3BT, Zigbee2MQTT, Pushover, etc.) and it's not found under `qtoggleserver/`, check the matching sibling `../qtoggleserver-<name>` repo before concluding it doesn't exist. Changes to an addon should be made and committed in that addon's own repo, not here.
 
-The frontend (`qui-server` dependency) similarly has its framework source in a sibling `../qui` repo; see `QUI_PATH` below for developing against a local checkout.
+The old frontend (`qui-server` dependency) has its framework source in a sibling `../qui` repo. See `QUI_PATH` above for developing against a local checkout.
 
 ## Key Conventions
 
@@ -185,9 +195,13 @@ async def get_something(request: core_api.APIRequest) -> dict:
 
 ## Frontend
 
-The frontend lives at `qtoggleserver/frontend/` and is a single-page application built with vanilla ES2018 modules, webpack 4, and LESS.
+The server serves two UIs. `/` redirects to the new one at `/ui/`. The old one stays at `/frontend/` for now. Old PWA installs keep opening it.
 
-**UI framework** — [`@qtoggle/qui`](https://github.com/qtoggle/qui) (QUI). Imported via the `$qui/` path alias. The webpack config delegates to `qui/webpack/webpack-common.js`; set `QUI_PATH` env var to use a local checkout instead of the npm package.
+### Old frontend
+
+It lives at `qtoggleserver/frontend/` and is a single-page app built with vanilla ES2018 modules, webpack 4 and LESS. QUI serves it. If it is not built, the server logs a warning and serves only the API and `/ui/`.
+
+**UI framework** — [`@qtoggle/qui`](https://github.com/qtoggle/qui) (QUI). Imported via the `$qui/` path alias. The webpack config delegates to `qui/webpack/webpack-common.js`. Set the `QUI_PATH` env var to use a local checkout instead of the npm package.
 
 **Path aliases:**
 - `$qui/` → QUI framework (`node_modules/@qtoggle/qui/js/`)
@@ -195,15 +209,38 @@ The frontend lives at `qtoggleserver/frontend/` and is a single-page application
 - `$node/` → `node_modules/`
 
 **Directory layout (`js/`):**
-- `api/` — thin wrappers around every HTTP endpoint (`ports.js`, `devices.js`, `notifications.js`, etc.). `base.js` handles request signing, time-skew, and error normalisation into `APIError`.
-- `cache.js` — loads and caches device attributes and port list; exposes `Cache.load()`, `Cache.reload()`, `Cache.getMainDevice()`, etc.
-- `events.js` — subscribes to the server notifications (listen) stream and dispatches events to registered listeners.
-- `auth.js` — manages the current access level; exposes `Auth.init()` and access-level-change signals.
+- `api/` — thin wrappers around every HTTP endpoint. `base.js` handles request signing, time-skew, and error normalisation into `APIError`.
+- `cache.js` — loads and caches device attributes and the port list.
+- `events.js` — subscribes to the server notifications (listen) stream and dispatches events to listeners.
+- `auth.js` — manages the current access level.
 - `dashboard/`, `ports/`, `devices/`, `peripherals/`, `settings/`, `login/` — one QUI *section* per area of the UI.
 - `common/` — shared form mixins and page components (backup/restore, firmware update, reboot, etc.).
 - `widgets/` — reusable QUI widgets specific to this app.
 
-**Key conventions:**
-- 4-space indent, single quotes, no semicolons, 120-char line limit (enforced by ESLint via `eslint.config.mjs`).
-- Sections are registered with `Sections.register(SectionClass)` in `index.js`; each section class lives in its own subdirectory and is a QUI `Section` subclass.
-- Server-side frontend events (`DashboardUpdateEvent`, etc.) are defined in `qtoggleserver/frontend/events.py` and extend `core_events.Event`; the frontend's `events.js` handles them via the notifications API.
+**Conventions:**
+- 4-space indent, single quotes, no semicolons, 120-char line limit (ESLint, `eslint.config.mjs`).
+- Sections are registered with `Sections.register(SectionClass)` in `index.js`. Each section class is a QUI `Section` subclass in its own subdirectory.
+- Server-side frontend events (`DashboardUpdateEvent`, etc.) are defined in `qtoggleserver/frontend/events.py`.
+
+### New UI
+
+The UI lives in `qtoggleserver/frontend/ui/`. It is a Vue 3 + TypeScript single-page app, built with Vite, styled with Nuxt UI and Tailwind, and managed with Pinia and Vue Router. The server serves the build at `/ui/`.
+
+**Server side** (`qtoggleserver/frontend/`):
+- `web.py` — serves `ui/dist/`, injects the server config and `<base href>` into `index.html`, and honors `X-Forwarded-Path`.
+- `api/funcs.py` — frontend API calls (dashboard panels, prefs), used by both UIs.
+- `events.py` — frontend events (e.g. `DashboardUpdateEvent`).
+
+**Layout (`ui/src/`):**
+- `api/` — HTTP client, request signing, endpoints and types.
+- `stores/` — Pinia stores (session, connection, data).
+- `sync/` — loads data and keeps it fresh from the listen stream.
+- `pages/` — one component per route; `router/` holds the routes.
+- `components/` — shared and per-area components (`dashboard/`, `ports/`, `devices/`, `peripherals/`, `settings/`, `attrdefs/`).
+- `dashboard/`, `ports/`, `devices/`, `peripherals/`, `attrdefs/`, `notifications/` — non-visual logic for each area.
+- `utils/` — small helpers. `e2e/` — Playwright tests.
+
+**Conventions:**
+- 4-space indent, single quotes, no semicolons, 120-char line limit (ESLint, `eslint.config.ts`).
+- Unit tests sit next to the code as `*.test.ts` (Vitest). End-to-end tests are in `e2e/` and run against real servers; import `test` from `e2e/fixtures.ts`, which gives each worker its own server and slave, already logged in.
+- Keep the dashboard and prefs JSON formats compatible. `e2e/round-trip.spec.ts` guards this.

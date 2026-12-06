@@ -1,6 +1,7 @@
 import logging
 import os
 import subprocess
+import time
 
 import psutil
 
@@ -24,15 +25,30 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 
+SETUP_MODE_CACHE_TIME = 5
+
+_setup_mode_cache: tuple[float, bool] | None = None
+
+
 def is_setup_mode() -> bool:
+    # The command blocks the event loop and runs on page loads and 404s, so its answer is reused for a few seconds.
+    global _setup_mode_cache
+
     if not settings.system.setup_mode_cmd:
         return False
 
+    now = time.monotonic()
+    if _setup_mode_cache and now - _setup_mode_cache[0] < SETUP_MODE_CACHE_TIME:
+        return _setup_mode_cache[1]
+
     try:
         subprocess.check_call(settings.system.setup_mode_cmd, stderr=subprocess.STDOUT, shell=True)
-        return True
+        setup_mode = True
     except subprocess.CalledProcessError:
-        return False
+        setup_mode = False
+
+    _setup_mode_cache = (now, setup_mode)
+    return setup_mode
 
 
 def reboot() -> None:

@@ -1,0 +1,175 @@
+import {createPinia, setActivePinia} from 'pinia'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+
+import {sessionId} from '@/api/client'
+import {putDashboardPanels, putPrefs} from '@/api/endpoints'
+
+import type {Port} from '@/api/types'
+
+import {useDataStore} from './data'
+
+vi.mock('@/api/endpoints', () => ({
+    putPrefs: vi.fn(async () => {}),
+    putDashboardPanels: vi.fn(async () => {})
+}))
+
+function makePort(id: string, extra: Partial<Port> = {}): Port {
+    return {id, type: 'boolean', display_name: '', writable: true, enabled: true, value: false, ...extra}
+}
+
+describe('data store', () => {
+    beforeEach(() => setActivePinia(createPinia()))
+
+    it('keeps unchanged ports on reload, so their views do not redraw', () => {
+        const store = useDataStore()
+        store.setLoaded({mainDevice: null, ports: [makePort('a'), makePort('b')], slaves: [], peripherals: [],
+            prefs: {}, panels: []})
+        const portA = store.ports.a
+        const portB = store.ports.b
+
+        const ports = [makePort('a'), makePort('b', {value: true}), makePort('c')]
+        store.setLoaded({mainDevice: null, ports, slaves: [], peripherals: [], prefs: {}, panels: []})
+        expect(store.ports.a).toBe(portA)
+        expect(store.ports.b).not.toBe(portB)
+        expect(store.ports.b!.value).toBe(true)
+        expect(Object.keys(store.ports)).toEqual(['a', 'b', 'c'])
+
+        store.setLoaded({mainDevice: null, ports: [makePort('c')], slaves: [], peripherals: [], prefs: {},
+            panels: []})
+        expect(Object.keys(store.ports)).toEqual(['c'])
+    })
+
+    it('applies events', () => {
+        const store = useDataStore()
+        store.setLoaded({mainDevice: null, ports: [makePort('a')], slaves: [], peripherals: [], prefs: {},
+            panels: []})
+
+        store.applyEvent({type: 'value-change', params: {id: 'a', value: true}})
+        expect(store.ports.a!.value).toBe(true)
+
+        store.applyEvent({type: 'value-change', params: {id: 'unknown', value: 1}})
+        expect(store.ports.unknown).toBeUndefined()
+
+        store.applyEvent({type: 'port-add', params: makePort('b')})
+        store.applyEvent({type: 'port-update', params: makePort('a', {display_name: 'A'})})
+        expect(store.ports.a!.display_name).toBe('A')
+        store.applyEvent({type: 'port-remove', params: {id: 'b'}})
+        expect(Object.keys(store.ports)).toEqual(['a'])
+
+        const attrs = {name: 's', display_name: '', version: '1', api_version: '1.4', flags: []}
+        const slave = {
+            name: 's', enabled: true, online: true, scheme: 'http', host: 'h', port: 80, path: '/', poll_interval: 0,
+            listen_enabled: true, attrs
+        }
+        store.applyEvent({type: 'slave-device-add', params: slave})
+        expect(store.slaves.s).toEqual(slave)
+        store.applyEvent({type: 'slave-device-remove', params: {name: 's'}})
+        expect(store.slaves).toEqual({})
+    })
+
+    it('applies peripheral events and answers', () => {
+        const store = useDataStore()
+        const peripheral = {id: 'p', name: 'p', display_name: '', driver: 'a.B', params: {}, force_enabled: null,
+            enabled: true, online: true, static: false}
+        store.applyEvent({type: 'peripheral-add', params: peripheral})
+        expect(store.peripherals.p).toEqual(peripheral)
+        store.applyEvent({type: 'peripheral-update', params: {...peripheral, online: false}})
+        expect(store.peripherals.p!.online).toBe(false)
+        store.setPeripheral({...peripheral, id: 'q', name: 'q'}, 'p')
+        expect(Object.keys(store.peripherals)).toEqual(['q'])
+        store.applyEvent({type: 'peripheral-remove', params: {id: 'q'}})
+        expect(store.peripherals).toEqual({})
+    })
+
+    describe('prefs', () => {
+        beforeEach(() => vi.useFakeTimers())
+        afterEach(() => {
+            vi.useRealTimers()
+            vi.mocked(putPrefs).mockClear()
+        })
+
+        it('reads and sets nested prefs, keeping the others, and saves after a second', () => {
+            const store = useDataStore()
+            const prefs = {ports: {filter_type: 'all'}, dashboard: {x: 1}}
+            store.setLoaded({mainDevice: null, ports: [], slaves: [], peripherals: [], prefs, panels: []})
+            expect(store.getPref(['ports', 'filter_type'])).toBe('all')
+            expect(store.getPref(['nope', 'deeper'])).toBeUndefined()
+
+            store.setPref(['dashboard', 'default_panel'], ['a', 'b'])
+            store.setPref(['new', 'key'], true)
+            expect(store.prefs).toEqual({ports: {filter_type: 'all'}, dashboard: {x: 1, default_panel: ['a', 'b']},
+                new: {key: true}})
+            expect(putPrefs).not.toHaveBeenCalled()
+            vi.advanceTimersByTime(1000)
+            expect(putPrefs).toHaveBeenCalledOnce()
+            expect(putPrefs).toHaveBeenCalledWith(store.prefs)
+        })
+
+        it('removes a pref, keeping the others, and does nothing for a missing one', () => {
+            const store = useDataStore()
+            store.setLoaded({mainDevice: null, ports: [], slaves: [], peripherals: [],
+                prefs: {devices: {a: 1, b: 2}}, panels: []})
+            store.removePref(['devices', 'x'])
+            store.removePref(['nope', 'deeper'])
+            vi.advanceTimersByTime(1000)
+            expect(putPrefs).not.toHaveBeenCalled()
+
+            store.removePref(['devices', 'a'])
+            expect(store.prefs).toEqual({devices: {b: 2}})
+            vi.advanceTimersByTime(1000)
+            expect(putPrefs).toHaveBeenCalledWith({devices: {b: 2}})
+        })
+    })
+
+    it('replaces the panels on dashboard-update', () => {
+        const store = useDataStore()
+        store.applyEvent({type: 'dashboard-update', params: {panels: [{type: 'panel', name: 'P'}]}})
+        expect(store.panels).toEqual([{type: 'panel', name: 'P'}])
+    })
+
+    it('counts dashboard changes by other clients, but not its own', () => {
+        const store = useDataStore()
+        store.applyEvent({type: 'dashboard-update', params: {panels: []}, session_id: sessionId})
+        expect(store.externalDashboardChanges).toBe(0)
+        store.applyEvent({type: 'dashboard-update', params: {panels: []}, session_id: 'other'})
+        store.applyEvent({type: 'dashboard-update', params: {panels: []}})
+        expect(store.externalDashboardChanges).toBe(2)
+    })
+
+    it('shows saved panels at once and puts the old ones back when saving fails', async () => {
+        const store = useDataStore()
+        const old = [{type: 'panel' as const, name: 'A'}]
+        const next = [{type: 'panel' as const, name: 'B'}]
+        store.panels = old
+        await store.savePanels(next)
+        expect(store.panels).toEqual(next)
+        expect(putDashboardPanels).toHaveBeenCalledWith(next)
+
+        vi.mocked(putDashboardPanels).mockRejectedValueOnce(new Error('no'))
+        const saving = store.savePanels(old)
+        expect(store.panels).toEqual(old)
+        await expect(saving).rejects.toThrow('no')
+        expect(store.panels).toEqual(next)
+    })
+
+    it('sends delayed saves on flush and tells while a save is unanswered', async () => {
+        const store = useDataStore()
+        const flush = vi.fn()
+        const stop = store.onFlush(flush)
+        expect(store.flushSaves()).toBe(false)
+        expect(flush).toHaveBeenCalledOnce()
+
+        let answer!: () => void
+        vi.mocked(putDashboardPanels).mockReturnValueOnce(new Promise<void>((resolve) => {
+            answer = resolve
+        }))
+        const saving = store.savePanels([])
+        stop()
+        expect(store.flushSaves()).toBe(true)
+        expect(flush).toHaveBeenCalledOnce()
+        await vi.waitFor(() => expect(answer).toBeDefined())
+        answer()
+        await saving
+        expect(store.flushSaves()).toBe(false)
+    })
+})

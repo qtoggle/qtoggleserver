@@ -1,0 +1,330 @@
+[
+    {
+        "type": "group",
+        "name": "Living Room",
+        "futureField": 1,
+        "children": [
+            {
+                "type": "panel",
+                "name": "Sensors",
+                "width": 8,
+                "height": 7,
+                "futureField": {"nested": [1, 2]},
+                "widgets": [
+                    {
+                        "type": "BarChart",
+                        "id": "1a2b3c01",
+                        "label": "Temp bars",
+                        "left": 0,
+                        "top": 0,
+                        "width": 4,
+                        "height": 2,
+                        "config": {
+                            "portId": "temp1",
+                            "color": "@orange-color",
+                            "timeInterval": null,
+                            "timeGroups": {"multiplier": 12, "unit": "hour"},
+                            "min": -10,
+                            "max": 40,
+                            "unit": "°C",
+                            "multiplier": 1.5,
+                            "decimals": 2,
+                            "inverted": false,
+                            "barInfo": "average"
+                        }
+                    },
+                    {
+                        "type": "LineChart",
+                        "id": "1a2b3c02",
+                        "label": "Temp line",
+                        "left": 4,
+                        "top": 0,
+                        "width": 4,
+                        "height": 2,
+                        "config": {
+                            "portId": "temp1",
+                            "color": "@green-color",
+                            "timeInterval": 3600,
+                            "timeGroups": null,
+                            "min": 0,
+                            "max": 35,
+                            "unit": "C",
+                            "multiplier": 2,
+                            "decimals": 3,
+                            "inverted": true,
+                            "smoothLevel": 2,
+                            "fillArea": true,
+                            "showDataPoints": true
+                        }
+                    },
+                    {
+                        "type": "PieChart",
+                        "id": "1a2b3c03",
+                        "label": "Temp pie",
+                        "left": 0,
+                        "top": 2,
+                        "width": 3,
+                        "height": 3,
+                        "config": {
+                            "max": 60,
+                            "unit": "°C",
+                            "multiplier": 0.5,
+                            "decimals": 1,
+                            "showTotal": false,
+                            "showLegend": false,
+                            "portIds": ["temp1", "temp1"],
+                            "labels": ["First", "Second"],
+                            "colors": ["@red-color", "@cyan-color"]
+                        },
+                        "futureField": "kept"
+                    },
+                    {
+                        "type": "OnOffIndicator",
+                        "id": "1a2b3c04",
+                        "label": "Relay lamp",
+                        "left": 3,
+                        "top": 2,
+                        "width": 1,
+                        "height": 1,
+                        "config": {
+                            "color": "@magenta-color",
+                            "portId": "relay1",
+                            "inverted": true,
+                            "offValue": 0,
+                            "onValue": 1
+                        }
+                    },
+                    {
+                        "type": "ProgressBar",
+                        "id": "1a2b3c05",
+                        "label": "Temp bar",
+                        "left": 4,
+                        "top": 2,
+                        "width": 3,
+                        "height": 1,
+                        "config": {
+                            "portId": "temp1",
+                            "min": -20,
+                            "max": 50,
+                            "minColor": "@blue-color",
+                            "maxColor": "@red-color",
+                            "negativeProgress": true,
+                            "displayValue": false,
+                            "displayUnit": false,
+                            "unit": "deg",
+                            "decimals": 2,
+                            "snap": "none",
+                            "displayTicks": true,
+                            "displayTicksUnits": true,
+                            "colorTicks": true,
+                            "ticksStep": 10,
+                            "ticksCount": 0,
+                            "customTicks": []
+                        }
+                    },
+                    {
+                        "type": "TextIndicator",
+                        "id": "1a2b3c06",
+                        "label": "Temp text",
+                        "left": 4,
+                        "top": 3,
+                        "width": 2,
+                        "height": 1,
+                        "config": {
+                            "portId": "temp1",
+                            "falseText": "Cold",
+                            "falseColor": "@blue-color",
+                            "trueText": "Hot",
+                            "trueColor": "@red-color",
+                            "displayUnit": false,
+                            "unit": "°C",
+                            "decimals": 1,
+                            "color": "@yellow-color",
+                            "size": 7,
+                            "customText": false,
+                            "text": "{{value}} degrees",
+                            "customValues": [
+                                {"value": 0, "text": "Freezing", "color": "@blue-color"},
+                                {"value": 20, "text": "Warm", "color": "@orange-color"}
+                            ]
+                        }
+                    },
+                    {
+                        "type": "MJPEGVideo",
+                        "id": "1a2b3c07",
+                        "label": "Camera",
+                        "left": 0,
+                        "top": 5,
+                        "width": 3,
+                        "height": 2,
+                        "config": {
+                            "url": "http://camera.local/stream.mjpeg",
+                            "backgroundColor": "@darkgray-color",
+                            "preserveAspectRatio": false
+                        }
+                    }
+                ]
+            },
+            {
+                "type": "panel",
+                "name": "Controls",
+                "width": 8,
+                "height": 6,
+                "widgets": [
+                    {
+                        "type": "IncDecButtons",
+                        "id": "2a2b3c01",
+                        "label": "Thermostat",
+                        "left": 0,
+                        "top": 0,
+                        "width": 2,
+                        "height": 1,
+                        "requestTimeout": 12,
+                        "config": {
+                            "portId": "temp1",
+                            "min": 5,
+                            "max": 30,
+                            "increment": 0.5,
+                            "decColor": "@blue-color",
+                            "incColor": "@red-color"
+                        }
+                    },
+                    {
+                        "type": "PushButton",
+                        "id": "2a2b3c02",
+                        "label": "Pulse",
+                        "left": 2,
+                        "top": 0,
+                        "width": 1,
+                        "height": 1,
+                        "requestTimeout": 7,
+                        "config": {
+                            "color": "@green-color",
+                            "portId": "relay1",
+                            "inverted": true,
+                            "pressedValue": 1,
+                            "releasedValue": 0,
+                            "timeout": 2500
+                        }
+                    },
+                    {
+                        "type": "RadioButtons",
+                        "id": "2a2b3c03",
+                        "label": "Presets",
+                        "left": 3,
+                        "top": 0,
+                        "requestTimeout": 9,
+                        "config": {
+                            "normalColor": "@lightgray-color",
+                            "activeColor": "@orange-color",
+                            "separateColors": true,
+                            "portId": "temp1",
+                            "vertical": false,
+                            "values": [10, 20, 30],
+                            "labels": ["Low", "Mid", "High"],
+                            "colors": ["@blue-color", "@yellow-color", "@red-color"]
+                        }
+                    },
+                    {
+                        "type": "SequencePushButton",
+                        "id": "2a2b3c04",
+                        "label": "Blink",
+                        "left": 0,
+                        "top": 1,
+                        "width": 2,
+                        "height": 1,
+                        "config": {
+                            "color": "@magenta-color",
+                            "portId": "relay1",
+                            "values": [true, false, true, false],
+                            "delays": [300, 300, 300, 0],
+                            "repeatCount": 3
+                        }
+                    },
+                    {
+                        "type": "OnOffButton",
+                        "id": "2a2b3c05",
+                        "label": "Switch",
+                        "left": 2,
+                        "top": 1,
+                        "width": 2,
+                        "height": 1,
+                        "requestTimeout": 6,
+                        "config": {
+                            "color": "@cyan-color",
+                            "portId": "relay1",
+                            "inverted": true,
+                            "offValue": 0,
+                            "onValue": 1
+                        }
+                    },
+                    {
+                        "type": "MultiValueSlider",
+                        "id": "2a2b3c06",
+                        "label": "Modes",
+                        "left": 0,
+                        "top": 2,
+                        "width": 4,
+                        "height": 2,
+                        "requestTimeout": 10,
+                        "config": {
+                            "portId": "temp1",
+                            "min": 0,
+                            "max": 40,
+                            "minColor": "@blue-color",
+                            "maxColor": "@orange-color",
+                            "negativeProgress": false,
+                            "displayValue": true,
+                            "displayUnit": true,
+                            "unit": "°C",
+                            "decimals": 0,
+                            "snap": "strict",
+                            "displayTicks": true,
+                            "displayTicksUnits": true,
+                            "colorTicks": true,
+                            "ticksStep": 1,
+                            "ticksCount": 0,
+                            "customTicks": [
+                                {"value": 0, "label": "Off", "color": "@gray-color"},
+                                {"value": 18, "label": "Eco", "color": "@green-color"},
+                                {"value": 24, "label": "Comfort", "color": "@orange-color"}
+                            ]
+                        }
+                    },
+                    {
+                        "type": "Slider",
+                        "id": "2a2b3c07",
+                        "label": "Level",
+                        "left": 0,
+                        "top": 4,
+                        "width": 4,
+                        "height": 1,
+                        "requestTimeout": 11,
+                        "config": {
+                            "portId": "temp1",
+                            "min": -10,
+                            "max": 45,
+                            "minColor": "@cyan-color",
+                            "maxColor": "@magenta-color",
+                            "negativeProgress": true,
+                            "displayValue": true,
+                            "displayUnit": false,
+                            "unit": "deg",
+                            "decimals": 2,
+                            "snap": "loose",
+                            "displayTicks": true,
+                            "displayTicksUnits": false,
+                            "colorTicks": false,
+                            "ticksStep": 5,
+                            "ticksCount": 4,
+                            "customTicks": [
+                                {"value": -10, "label": "Min"},
+                                {"value": 45, "label": "Max"}
+                            ]
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+]

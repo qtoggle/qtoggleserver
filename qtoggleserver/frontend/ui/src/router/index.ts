@@ -1,0 +1,87 @@
+import type {Component} from 'vue'
+import {createRouter, createWebHistory} from 'vue-router'
+
+import {AccessLevel} from '@/api/access'
+import {config, uiBase} from '@/config'
+import {DISCOVER_PATH} from '@/devices/discover'
+import DashboardPage from '@/pages/DashboardPage.vue'
+import DiscoveredDevicesPage from '@/pages/DiscoveredDevicesPage.vue'
+import DevicePage from '@/pages/DevicePage.vue'
+import DevicesPage from '@/pages/DevicesPage.vue'
+import LoginPage from '@/pages/LoginPage.vue'
+import NotFoundPage from '@/pages/NotFoundPage.vue'
+import PeripheralPage from '@/pages/PeripheralPage.vue'
+import PeripheralsPage from '@/pages/PeripheralsPage.vue'
+import PortHistoryPage from '@/pages/PortHistoryPage.vue'
+import PortPage from '@/pages/PortPage.vue'
+import PortsPage from '@/pages/PortsPage.vue'
+import SettingsPage from '@/pages/SettingsPage.vue'
+import {SECTIONS} from '@/sections'
+import {useSessionStore} from '@/stores/session'
+import {strings} from '@/strings'
+import {closeAllDialogs} from '@/utils/dialog-history'
+
+import {checkAccess} from './access'
+
+/** The page of each section in `SECTIONS`. */
+const PAGES: Record<string, Component> = {
+    home: DashboardPage, ports: PortsPage, devices: DevicesPage, peripherals: PeripheralsPage, settings: SettingsPage
+}
+
+export const router = createRouter({
+    history: createWebHistory(uiBase),
+    routes: [
+        ...SECTIONS.map(section => ({
+            path: section.path,
+            name: section.name,
+            component: PAGES[section.name]!,
+            meta: {title: section.title, minLevel: section.minLevel}
+        })),
+        {path: '/login', name: 'login', component: LoginPage, meta: {public: true, title: strings.login.title}},
+        // `/` opens the default panel; these never redirect, so breadcrumbs can always go back.
+        {path: '/dashboard', name: 'dashboard', component: DashboardPage, meta: {title: strings.sections.dashboard}},
+        {
+            path: '/dashboard/:path+', name: 'dashboard-path', component: DashboardPage,
+            meta: {title: strings.sections.dashboard}
+        },
+        {
+            path: '/ports/:device', name: 'ports-device', component: PortsPage,
+            meta: {title: strings.sections.ports, minLevel: AccessLevel.Admin}
+        },
+        {
+            path: '/ports/:device/:port', name: 'ports-port', component: PortPage,
+            meta: {title: strings.sections.ports, minLevel: AccessLevel.Admin}
+        },
+        {
+            path: '/ports/:device/:port/history', name: 'ports-port-history', component: PortHistoryPage,
+            meta: {title: strings.sections.ports, minLevel: AccessLevel.Admin}
+        },
+        ...(config.slaves_enabled && config.discover_enabled
+            ? [{
+                    path: DISCOVER_PATH, name: 'devices-discover', component: DiscoveredDevicesPage,
+                    meta: {title: strings.devices.discover.title, minLevel: AccessLevel.Admin}
+                }]
+            : []),
+        ...(config.slaves_enabled
+            ? [{
+                    path: '/devices/:device', name: 'devices-device', component: DevicePage,
+                    meta: {title: strings.sections.devices, minLevel: AccessLevel.Admin}
+                }]
+            : []),
+        {
+            path: '/peripherals/:peripheral', name: 'peripherals-peripheral', component: PeripheralPage,
+            meta: {title: strings.sections.peripherals, minLevel: AccessLevel.Admin}
+        },
+        {path: '/:path(.*)*', name: 'not-found', component: NotFoundPage}
+    ]
+})
+
+// Dialogs leave their history entries behind otherwise.
+router.beforeEach(closeAllDialogs)
+
+router.beforeEach(async (to) => {
+    const session = useSessionStore()
+    await session.whenReady
+
+    return checkAccess(to, session.accessLevel)
+})

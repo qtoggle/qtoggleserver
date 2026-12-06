@@ -1,0 +1,181 @@
+<script setup lang="ts">
+import {computed, ref, watch} from 'vue'
+import {useRouter} from 'vue-router'
+
+import {deletePeripheral, getPeripherals, patchPeripheral} from '@/api/endpoints'
+import {APIError} from '@/api/errors'
+import type {Peripheral} from '@/api/types'
+import FormActionBar from '@/components/FormActionBar.vue'
+import FormSection from '@/components/FormSection.vue'
+import LeaveModal from '@/components/LeaveModal.vue'
+import {formErrors, formValuesEqual, formValuesFrom, patchBody} from '@/peripherals/peripherals'
+import {useConnectionStore} from '@/stores/connection'
+import {useDataStore} from '@/stores/data'
+import {strings} from '@/strings'
+import {confirm} from '@/utils/use-confirm'
+import {useErrorToast} from '@/utils/use-error-toast'
+import {useLeaveGuard} from '@/utils/use-leave-guard'
+
+import PeripheralFields from './PeripheralFields.vue'
+
+const props = defineProps<{peripheral: Peripheral}>()
+const emit = defineEmits<{leaving: [leaving: boolean]}>()
+
+const t = strings.peripherals.form
+const fs = strings.form
+
+const data = useDataStore()
+const connection = useConnectionStore()
+const router = useRouter()
+const showError = useErrorToast()
+
+const base = ref(formValuesFrom(props.peripheral))
+const values = ref(formValuesFrom(props.peripheral))
+const busy = ref(false)
+const leaving = ref(false)
+const apiError = ref<string | null>(null)
+
+const readonly = computed(() => props.peripheral.static)
+const errors = computed(() => formErrors(values.value, data.slaves))
+const dirty = computed(() => !readonly.value && !formValuesEqual(values.value, base.value))
+
+// Changes from the server show up, unless the user is in the middle of editing.
+watch(() => formValuesFrom(props.peripheral), (next) => {
+    if (!dirty.value) {
+        values.value = next
+    }
+    base.value = next
+}, {deep: true})
+
+function setLeaving(value: boolean): void {
+    leaving.value = value
+    emit('leaving', value)
+}
+
+async function apply(): Promise<void> {
+    if (!dirty.value || !errors.value.valid || busy.value) {
+        return
+    }
+    busy.value = true
+    apiError.value = null
+    const sent = values.value
+    setLeaving(true)
+    try {
+        const peripheral = await patchPeripheral(props.peripheral.id, patchBody(sent))
+        // The server's event shows the change, and tells the user about it; a renamed one needs its new place now.
+        if (peripheral.id !== props.peripheral.id) {
+            data.setPeripheral(peripheral, props.peripheral.id)
+        }
+        base.value = formValuesFrom(peripheral)
+        values.value = base.value
+        if (peripheral.id !== props.peripheral.id) {
+            await router.replace(`/peripherals/${encodeURIComponent(peripheral.id)}`)
+        }
+    }
+    catch (e) {
+        apiError.value = e instanceof APIError ? e.pretty : String(e)
+        // The server may have rebuilt the peripheral before failing, so what the store holds can be out of date.
+        await getPeripherals().then(items => data.setPeripherals(items), () => undefined)
+    }
+    finally {
+        busy.value = false
+        setLeaving(false)
+    }
+}
+
+function discard(): void {
+    values.value = base.value
+    apiError.value = null
+}
+
+async function confirmRemove(): Promise<void> {
+    const name = props.peripheral.display_name || props.peripheral.id
+    if (await confirm({title: t.removeTitle, name, description: t.removeText, action: t.removeAction, danger: true})) {
+        await remove()
+    }
+}
+
+async function remove(): Promise<void> {
+    setLeaving(true)
+    try {
+        await deletePeripheral(props.peripheral.id)
+        await router.replace('/peripherals')
+    }
+    catch (e) {
+        setLeaving(false)
+        showError(e)
+    }
+}
+
+const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
+</script>
+
+<template>
+    <form
+        autocomplete="off"
+        class="flex flex-col"
+        data-testid="peripheral-form"
+        @submit.prevent="apply"
+    >
+        <UAlert
+            v-if="readonly"
+            :description="t.static"
+            color="info"
+            variant="subtle"
+            icon="i-bi-lock"
+            class="mb-6"
+            data-testid="peripheral-static"
+        />
+        <PeripheralFields
+            v-model="values"
+            :errors="errors"
+            test-prefix="peripheral"
+            :readonly="readonly"
+            sectioned
+        >
+            <template #general>
+                <!-- The id comes from the server, so it shows as text, like the other forms' read-only fields. -->
+                <div class="flex items-center justify-between gap-4 text-sm">
+                    <span class="font-medium">{{ t.id }}</span>
+                    <span class="text-muted" data-testid="peripheral-id">{{ peripheral.id }}</span>
+                </div>
+            </template>
+        </PeripheralFields>
+        <UAlert
+            v-if="apiError"
+            :description="apiError"
+            color="error"
+            variant="subtle"
+            icon="i-bi-exclamation-triangle"
+            class="mb-6"
+            data-testid="peripheral-error"
+        />
+        <FormSection
+            v-if="!readonly"
+            :title="fs.dangerTitle"
+            :description="t.dangerDescription"
+            danger
+        >
+            <div>
+                <UButton
+                    :label="t.remove"
+                    icon="i-bi-trash"
+                    color="error"
+                    variant="soft"
+                    data-testid="peripheral-remove"
+                    @click="confirmRemove"
+                />
+            </div>
+        </FormSection>
+        <FormActionBar
+            :visible="dirty"
+            :can-apply="errors.valid && connection.canWrite"
+            :busy="busy"
+            test-prefix="peripheral"
+            submit
+            @discard="discard"
+            @apply="apply"
+        />
+        <LeaveModal :open="leaveGuard.pending()" @answer="leaveGuard.respond" />
+    </form>
+</template>

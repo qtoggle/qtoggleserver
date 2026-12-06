@@ -1,0 +1,59 @@
+<script setup lang="ts">
+import type {BackupEndpoint} from '@/devices/tools/backup'
+import {endpointName} from '@/devices/tools/backup'
+import type {StepState} from '@/devices/tools/run'
+
+defineProps<{
+    endpoints: BackupEndpoint[]
+    states: Record<string, StepState>
+    disabled: boolean
+}>()
+const selected = defineModel<Record<string, boolean>>({required: true})
+</script>
+
+<template>
+    <ul class="flex flex-col gap-3" data-testid="endpoint-list">
+        <li
+            v-for="e in endpoints"
+            :key="e.path"
+            :data-testid="`endpoint-${endpointName(e.path)}`"
+            :data-status="states[endpointName(e.path)]?.status ?? 'pending'"
+        >
+            <div class="flex items-center gap-2">
+                <USwitch
+                    v-model="selected[endpointName(e.path)]"
+                    :label="e.displayName"
+                    :disabled="disabled"
+                    class="flex-1"
+                />
+                <UIcon
+                    v-if="states[endpointName(e.path)]?.status === 'running'"
+                    name="i-bi-arrow-repeat"
+                    class="size-4 animate-spin text-primary"
+                />
+                <UIcon
+                    v-else-if="states[endpointName(e.path)]?.status === 'done'"
+                    name="i-bi-check-circle"
+                    class="size-4 text-success"
+                />
+                <UIcon
+                    v-else-if="states[endpointName(e.path)]?.status === 'failed'"
+                    name="i-bi-x-circle"
+                    class="size-4 text-error"
+                />
+                <UIcon
+                    v-else-if="states[endpointName(e.path)]?.status === 'skipped'"
+                    name="i-bi-exclamation-triangle"
+                    class="size-4 text-warning"
+                />
+            </div>
+            <p
+                v-if="states[endpointName(e.path)]?.message"
+                class="mt-1 pl-6 text-sm"
+                :class="states[endpointName(e.path)]?.status === 'failed' ? 'text-error' : 'text-warning'"
+            >
+                {{ states[endpointName(e.path)]?.message }}
+            </p>
+        </li>
+    </ul>
+</template>

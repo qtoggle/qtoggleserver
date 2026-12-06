@@ -1,0 +1,306 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+@import "@fontsource/roboto/latin-300.css";
+@import "@fontsource/roboto/latin-ext-300.css";
+@import "@fontsource/roboto/latin-400.css";
+@import "@fontsource/roboto/latin-ext-400.css";
+@import "@fontsource/roboto/latin-500.css";
+@import "@fontsource/roboto/latin-ext-500.css";
+@import "@fontsource/roboto/latin-600.css";
+@import "@fontsource/roboto/latin-ext-600.css";
+@import "@fontsource/roboto/latin-700.css";
+@import "@fontsource/roboto/latin-ext-700.css";
+
+@theme {
+    --font-sans: 'Roboto', sans-serif;
+    /* The builder's export says 100, but its font import has no weight below 300, so it showed Light. */
+    --font-weight-normal: 300;
+}
+
+/* The `shadow-float` utilities read the theme's shadows at run time, so the dark theme can swap them. */
+@theme inline {
+    --shadow-float: var(--app-shadow-float);
+    --shadow-float-left: var(--app-shadow-float-left);
+}
+
+/* Cards and rows that can be clicked. Their colors and focus halo fade, and a row can set `--card-rest` to start
+   transparent. */
+@utility card-interactive {
+    background-color: var(--card-rest, var(--ui-bg-elevated));
+    outline-style: solid;
+    outline-width: 0;
+    transition-property: background-color, box-shadow, outline-color, outline-width;
+    transition-duration: 150ms;
+    transition-timing-function: ease;
+
+    /* Hover and press mix the card color with black or white, so they keep its hue. */
+    &:hover {
+        background-color: color-mix(in oklab, var(--ui-bg-elevated), var(--app-card-shade) 5%);
+    }
+
+    &:active:not(:has(button:active)) {
+        background-color: color-mix(in oklab, var(--ui-bg-elevated), var(--app-card-shade) 10%);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        transition: none;
+    }
+}
+
+/* Bootstrap Icons sit on a 16px grid. Sizes that are not a multiple of it blur the strokes, so they snap to 16px.
+   The extra class gives this rule priority over the plain size utility. */
+@layer utilities {
+    .iconify.size-3,
+    .iconify.size-3\.5,
+    .iconify.size-4\.5,
+    .iconify.size-5 {
+        width: 1rem;
+        height: 1rem;
+    }
+}
+
+@layer base {
+    /* Like an app, the UI does not zoom; this also stops double-tap zoom and the tap delay. */
+    html {
+        touch-action: manipulation;
+    }
+
+    body {
+        font-weight: 300;
+        /* 1.5 gives whole-pixel lines at the common sizes (12, 14, 16, 18px), so centered icons stay sharp. */
+        line-height: 1.5;
+    }
+}
+
+/* Surfaces, borders and text are mixes of five palette anchors: root, darkgray, gray, lightgray and white. Light
+   layers step from white toward lightgray; text steps from darkgray toward lightgray. */
+:root,
+.light {
+    --ui-bg: var(--qt-white);
+    /* The sidebar and top bar sit a shade below the page, as in the dark theme. */
+    --app-chrome: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 15%);
+    --ui-bg-muted: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 25%);
+    --ui-bg-elevated: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 25%);
+    --ui-bg-accented: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 75%);
+    --ui-bg-inverted: var(--qt-darkgray);
+    --ui-border: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 75%);
+    --ui-border-muted: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 75%);
+    --ui-border-accented: var(--qt-lightgray);
+    --ui-border-inverted: var(--qt-darkgray);
+    --ui-text-highlighted: var(--qt-darkgray);
+    --ui-text: color-mix(in srgb, var(--qt-darkgray), var(--qt-gray) 25%);
+    --ui-text-toned: color-mix(in srgb, var(--qt-darkgray), var(--qt-gray) 50%);
+    --ui-text-muted: var(--qt-gray);
+    --ui-text-dimmed: color-mix(in srgb, var(--qt-gray), var(--qt-lightgray) 50%);
+    --ui-text-inverted: var(--qt-white);
+    /* The modal glass uses the dark root color in both themes. */
+    --app-canvas: var(--qt-root);
+    /* Floating layers: a wide soft shadow all around, plus a tight one at the edge. */
+    --app-shadow-float: 0 8px 24px -6px rgb(0 0 0 / 0.14), 0 1px 4px rgb(0 0 0 / 0.06);
+    --app-shadow-float-left: -8px 0 24px -6px rgb(0 0 0 / 0.14), -1px 0 4px rgb(0 0 0 / 0.06);
+    /* Hovered and pressed cards darken. */
+    --app-card-shade: black;
+}
+
+/* Dark layers step from root through darkgray (the chrome) toward gray; text steps from white toward gray. */
+.dark {
+    --ui-bg: var(--qt-root);
+    --app-chrome: var(--qt-darkgray);
+    --app-input: color-mix(in srgb, var(--qt-root), var(--qt-darkgray) 50%);
+    --ui-bg-muted: var(--qt-darkgray);
+    --ui-bg-elevated: color-mix(in srgb, var(--qt-darkgray), var(--qt-gray) 5%);
+    --ui-bg-accented: color-mix(in srgb, var(--qt-darkgray), var(--qt-gray) 18%);
+    --ui-bg-inverted: var(--qt-white);
+    --ui-border: color-mix(in srgb, var(--qt-darkgray), var(--qt-gray) 10%);
+    --ui-border-muted: color-mix(in srgb, var(--qt-darkgray), var(--qt-gray) 5%);
+    --ui-border-accented: color-mix(in srgb, var(--qt-darkgray), var(--qt-gray) 20%);
+    --ui-border-inverted: var(--qt-white);
+    --ui-text-highlighted: var(--qt-white);
+    --ui-text: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 30%);
+    --ui-text-toned: var(--qt-lightgray);
+    --ui-text-muted: var(--qt-gray);
+    --ui-text-dimmed: color-mix(in srgb, var(--qt-gray), var(--qt-darkgray) 24%);
+    --ui-text-inverted: var(--qt-darkgray);
+    /* Hovered and pressed cards lighten. */
+    --app-card-shade: white;
+    --app-shadow-float: 0 8px 28px -6px rgb(0 0 0 / 0.4), 0 1px 5px rgb(0 0 0 / 0.25);
+    --app-shadow-float-left: -8px 0 28px -6px rgb(0 0 0 / 0.4), -1px 0 5px rgb(0 0 0 / 0.25);
+}
+
+/* A new page fades in and lifts a little. There is no leave animation, so navigation never waits. */
+.page-enter-active {
+    transition: opacity 180ms ease-out, transform 180ms ease-out;
+}
+
+.page-enter-from {
+    opacity: 0;
+    transform: translateY(8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page-enter-active {
+        transition: none;
+    }
+}
+
+/* The dashboard's color names, from the old UI, as picked for this theme. */
+:root,
+.light {
+    /* The deepest background: the dark page and the modal glass. */
+    --qt-root: #0a0c10;
+    --qt-darkgray: #2c3034;
+    --qt-gray: #686d75;
+    --qt-lightgray: #dbdee3;
+    --qt-white: #f9fbfb;
+    --qt-blue: #51a1ff;
+    --qt-magenta: #c07aff;
+    --qt-red: #ff6467;
+    --qt-orange: #ffaa79;
+    --qt-yellow: #f7e56d;
+    --qt-green: #00d391;
+    --qt-cyan: #00d2f2;
+    --qt-highlight: var(--qt-orange);
+    --qt-info: #51a1ff;
+    --qt-error: #ff6467;
+    --qt-warning: var(--qt-orange);
+
+    /* Text-safe versions for the light theme: each is the palette color darkened to reach 4.5:1 on the page
+       background and with light text on top. The dark theme uses the palette colors as they are. */
+    --qt-blue-strong: color-mix(in oklab, var(--qt-blue) 78%, black);
+    --qt-green-strong: color-mix(in oklab, var(--qt-green) 70%, black);
+    --qt-red-strong: color-mix(in oklab, var(--qt-red) 80%, black);
+    --qt-yellow-strong: color-mix(in oklab, var(--qt-yellow) 60%, black);
+    --qt-cyan-strong: color-mix(in oklab, var(--qt-cyan) 75%, black);
+    --qt-magenta-strong: color-mix(in oklab, var(--qt-magenta) 80%, black);
+    --qt-gray-strong: var(--qt-gray);
+    /* Warning text is the palette orange, a bit darker. Fills, rings and borders keep the exact orange. */
+    --qt-warning-text: color-mix(in oklab, var(--qt-orange) 80%, black);
+
+    /* Nuxt UI's semantic colors, taken from the palette. */
+    --ui-primary: var(--qt-blue-strong);
+    --ui-secondary: var(--qt-blue-strong);
+    --ui-info: var(--qt-blue-strong);
+    --ui-success: var(--qt-green-strong);
+    --ui-warning: var(--qt-orange);
+    --ui-error: var(--qt-red-strong);
+
+    /* The round widgets' shared look, from the old UI: an idle handle, the track's shadow and a pressed handle. */
+    --qt-disabled: var(--qt-gray);
+    --round-track: #fff;
+    --round-shadow: 0 0 0.35rem 0 rgb(0 0 0 / 0.1);
+    --round-pressed-shadow: inset 0 0 0.05em 0 rgb(0 0 0 / 0.3);
+}
+
+.dark {
+    --round-shadow: 0 0 0.35rem 0 rgb(0 0 0 / 0.2);
+    --round-pressed-shadow: inset 0 0 0.05em 0 rgb(0 0 0 / 0.8);
+    --round-track: var(--ui-bg-elevated);
+    --qt-darkgray: #14171d;
+    --qt-gray: #82858b;
+    --qt-lightgray: #c2c6cd;
+    --qt-magenta: #c78bff;
+    --qt-blue-strong: var(--qt-blue);
+    --qt-green-strong: var(--qt-green);
+    --qt-warning-text: var(--qt-orange);
+    --qt-red-strong: var(--qt-red);
+    --qt-yellow-strong: var(--qt-yellow);
+    --qt-cyan-strong: var(--qt-cyan);
+    --qt-magenta-strong: var(--qt-magenta);
+}
+
+/* The track of a round widget, and its handle when idle. Sizes come from `components/dashboard/round.ts`. */
+.round-track {
+    border-radius: 9999px;
+    background-color: var(--round-track);
+    box-shadow: var(--round-shadow);
+}
+
+.round-handle {
+    border-radius: 9999px;
+    background-color: var(--qt-disabled);
+}
+
+.round-pressed {
+    box-shadow: var(--round-pressed-shadow);
+    filter: brightness(0.8);
+}
+
+/* "Disable effects": no transitions and no blur, as in the old UI. Spinners keep turning. */
+.effects-disabled *,
+.effects-disabled *::before,
+.effects-disabled *::after {
+    transition: none !important;
+    backdrop-filter: none !important;
+}
+
+/* Tailwind 4 no longer gives buttons a pointer cursor. Disabled controls keep the default one. */
+@layer base {
+    button:not(:disabled),
+    [role="button"]:not([aria-disabled="true"]),
+    a[href],
+    summary,
+    label[for],
+    select:not(:disabled),
+    [role="tab"],
+    [role="menuitem"],
+    [role="menuitemcheckbox"],
+    [role="menuitemradio"],
+    [role="option"],
+    [role="switch"],
+    [role="checkbox"],
+    [role="radio"] {
+        cursor: pointer;
+    }
+
+    [aria-disabled="true"],
+    [data-disabled] {
+        cursor: default;
+    }
+}
+
+/* Nuxt UI colors warning text with `text-warning`, and fills use the same color, so these rules override the text. */
+.text-warning,
+.disabled\:text-warning:disabled,
+.aria-disabled\:text-warning[aria-disabled="true"] {
+    color: var(--qt-warning-text);
+}
+
+/* The link variant fades its text on hover and press. */
+.text-warning\/75,
+.hover\:text-warning\/75:hover,
+.active\:text-warning\/75:active {
+    color: color-mix(in oklab, var(--qt-warning-text) 75%, transparent);
+}
+
+@layer base {
+    /* Controls fade between states, and darken a little when pressed. In the base layer, so utilities still win. */
+    button,
+    [role="button"],
+    [role="tab"],
+    [role="switch"],
+    [role="menuitem"],
+    [role="option"],
+    a[href] {
+        transition-property: color, background-color, border-color, box-shadow, opacity, filter;
+        transition-duration: 150ms;
+        transition-timing-function: ease;
+    }
+
+    button:not(:disabled, [aria-disabled="true"], [data-no-press]):active,
+    [role="button"]:not([aria-disabled="true"], [data-no-press]):active {
+        filter: brightness(0.92);
+        transition-duration: 100ms;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        button,
+        [role="button"],
+        [role="tab"],
+        [role="switch"],
+        [role="menuitem"],
+        [role="option"],
+        a[href] {
+            transition-duration: 0ms;
+        }
+    }
+}

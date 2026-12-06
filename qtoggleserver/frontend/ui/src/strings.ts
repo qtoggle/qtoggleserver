@@ -1,0 +1,948 @@
+/** All user-facing text, kept in one place so translations can be added later. API error texts are in `api/`. */
+export const strings = {
+    appName: 'qToggleServer',
+
+    sections: {
+        dashboard: 'Dashboard',
+        ports: 'Ports',
+        devices: 'Devices',
+        peripherals: 'Peripherals',
+        settings: 'Settings'
+    },
+    settings: {
+        browser: 'This browser',
+        browserDescription: 'These settings are kept in this browser only.',
+        theme: 'Theme',
+        themes: {light: 'Light', dark: 'Dark', auto: 'System'},
+        mobileScreenMode: 'Mobile screen mode',
+        mobileScreenModes: {auto: 'Auto', always: 'Always', never: 'Never'},
+        scalingFactor: 'UI scaling factor',
+        effectsDisabled: 'Disable effects',
+        appVersion: 'App version'
+    },
+    pwa: {
+        updateAvailable: 'A new version is available.',
+        reload: 'Reload',
+        installPrompt: 'Install the app?',
+        install: 'Install',
+        installApp: 'Install app',
+        installDescription: 'Adds the app to this device, to run in its own window.'
+    },
+    ports: {
+        searchDevices: 'Search devices...',
+        searchPorts: 'Search ports...',
+        offlineDevices: 'Offline devices',
+        noDevices: 'No devices match.',
+        noPorts: 'No ports.',
+        noMatches: 'Nothing matches.',
+        mainDevice: 'Main device',
+        statuses: {
+            'main': 'Main device',
+            'online': 'Online',
+            'permanently-offline': 'Offline, and never checked',
+            'offline': 'Offline',
+            'disabled': 'Disabled'
+        },
+        writable: 'Writable',
+        virtual: 'Virtual',
+        columns: {status: 'Status', name: 'Name', value: 'Value', type: 'Type', flags: 'Flags'},
+        sortBy: 'Sort by %(column)s',
+        portCount: {one: '1 port', many: '%(count)s ports'},
+        filtersButton: 'Filters',
+        resetFilters: 'Reset filters',
+        filters: {
+            all: 'All',
+            online: 'Online status',
+            offline: 'Offline',
+            onlineChoice: 'Online',
+            enabled: 'Enabled status',
+            disabledChoice: 'Disabled',
+            enabledChoice: 'Enabled',
+            type: 'Type',
+            boolean: 'Boolean',
+            number: 'Number',
+            writable: 'Writable',
+            readOnly: 'Read-only',
+            writableChoice: 'Writable',
+            virtual: 'Virtual',
+            virtualChoice: 'Virtual',
+            real: 'Real'
+        },
+        add: {
+            button: 'Add',
+            title: 'Add virtual port',
+            id: 'Identifier',
+            idPlaceholder: 'my_port_1',
+            invalidId: 'Only letters, digits, hyphens, underscores and dots are permitted.',
+            reservedId: 'This identifier is reserved for the ports of device "%(device)s".',
+            type: 'Type',
+            min: 'Minimum value',
+            max: 'Maximum value',
+            integer: 'Integer',
+            step: 'Step',
+            cancel: 'Cancel',
+            submit: 'Add',
+            added: 'The port has been added.'
+        },
+        form: {
+            device: 'Device',
+            deviceDescription: 'Device to which the port belongs.',
+            history: 'History',
+            historyLabel: 'Historical values',
+            historyDescription: 'Display a chart with historical port values.',
+            dangerDescription: 'Remove this port and its value for good.',
+            remove: 'Remove port',
+            removeTitle: 'Remove port %(name)s?',
+            removeText: 'This virtual port and its value will be deleted.',
+            removeAction: 'Remove port',
+            updated: 'Port has been updated.',
+            invalidValue: 'Invalid value.'
+        },
+        history: {
+            title: 'History',
+            pageTitle: '%(port)s History',
+            noHistory: 'Port history is not available.',
+            loading: 'Loading...',
+            noData: 'No history in this period.',
+            loadFailed: 'Loading the history failed.',
+            retry: 'Retry',
+            window: 'Time window',
+            custom: 'Custom',
+            previous: 'Previous period',
+            next: 'Next period',
+            now: 'Now',
+            resetZoom: 'Last day',
+            zoomHint: 'Drag on the chart to zoom in time. Scroll to zoom, Shift and scroll to move.',
+            options: 'Options',
+            smooth: 'Smooth lines',
+            fillArea: 'Fill area',
+            showDataPoints: 'Show data points',
+            pointsOff: 'Off',
+            pointsAuto: 'Auto',
+            pointsOn: 'On',
+            max: 'Maximum value',
+            min: 'Minimum value',
+            limitDescription: 'Leave empty for automatic adjustment.',
+            on: 'On',
+            off: 'Off',
+            windows: {
+                60: '1 minute',
+                600: '10 minutes',
+                3600: '1 hour',
+                86400: '1 day',
+                604800: '1 week',
+                2678400: '1 month',
+                31622400: '1 year',
+                315532800: '10 years'
+            } as Record<number, string>,
+            windowsShort: {
+                60: '1m',
+                600: '10m',
+                3600: '1h',
+                86400: '1d',
+                604800: '1w',
+                2678400: '1M',
+                31622400: '1Y',
+                315532800: '10Y'
+            } as Record<number, string>
+        }
+    },
+    attrdefs: {
+        sections: {
+            value: {title: 'Value', description: 'The current value of the port.'},
+            general: {title: 'General', description: 'Identity and state.'},
+            details: {title: 'Details', description: 'The name and the kind of this port.'},
+            limits: {title: 'Limits', description: 'The values this port accepts.'},
+            expressions: {title: 'Expressions', description: 'Work out the value, or change it on the way in or out.'},
+            writing: {title: 'Writing', description: 'What to do when a write does not go through.'},
+            history: {title: 'History', description: 'How often values are saved, and for how long.'},
+            connection: {title: 'Connection', description: 'How this server talks to the device.'},
+            security: {title: 'Security', description: 'The passwords that protect the device.'},
+            time: {title: 'Time', description: 'The clock of the device and how long it has been up.'},
+            wifi: {title: 'Wi-Fi', description: 'The wireless network the device connects to.'},
+            network: {title: 'Network', description: 'The address of the device on the network.'},
+            system: {title: 'System', description: 'Load and health of the device.'},
+            advanced: {title: 'Advanced', description: 'Features, configuration and virtual ports.'},
+            other: {title: 'Other', description: 'Settings that this device or port adds itself.'}
+        } as Record<string, {title: string, description: string}>,
+        updatedMeanwhile: 'Value has been updated in the meantime.',
+        provisioned: 'Value will be provisioned when device gets back online.',
+        validation: {
+            integer: 'Value must be a valid integer number.',
+            real: 'Value must be a valid real number.',
+            multiple: 'Value must be %(min)s + a multiple of %(step)s.',
+            minLength: 'Enter a text of at least %(count)s characters.',
+            maxLength: 'Enter a text of at most %(count)s characters.',
+            pattern: 'Value has an invalid format.',
+            required: 'This field is required.'
+        },
+        yes: 'Yes',
+        no: 'No',
+        on: 'On',
+        off: 'Off',
+        none: '-',
+        custom: 'custom...',
+        customPlaceholder: 'custom configuration...',
+        choose: 'Choose...',
+        value: 'Value',
+        ticksOff: 'off',
+        never: 'never',
+        ago: '%(age)s ago',
+        age: {seconds: '%(count)s s', minutes: '%(count)s min', hours: '%(count)s h', days: '%(count)s days'},
+        durations: {
+            milliseconds: '%(count)s milliseconds',
+            second: '1 second',
+            seconds: '%(count)s seconds',
+            minute: '1 minute',
+            minutes: '%(count)s minutes',
+            hour: '1 hour',
+            hours: '%(count)s hours',
+            day: '1 day',
+            week: '1 week',
+            month: '1 month',
+            year: '1 year',
+            disabled: 'disabled',
+            onChange: 'when value changes',
+            forever: 'forever',
+            immediately: 'immediately'
+        },
+        expressionReasons: {
+            'unknown-function': 'Unknown function "%(token)s".',
+            'invalid-number-of-arguments': 'Invalid number of arguments for function "%(token)s".',
+            'invalid-argument-kind': 'Invalid argument %(num)s kind for function "%(token)s" at position %(pos)s.',
+            'unbalanced-parentheses': 'Unbalanced parentheses.',
+            'unexpected-end': 'Expression is unterminated.',
+            'unexpected-character': 'Unexpected character "%(token)s" at position %(pos)s.',
+            'empty': 'Expression is empty.',
+            'too-long': 'Expression is too long.',
+            'missing-attr-prefix': 'Missing attribute prefix at position %(pos)s.',
+            'transform-not-supported': 'Expression "%(token)s" is not supported in transform expressions.'
+        } as Record<string, string>,
+        port: {
+            id: {name: 'Port Identifier', description: 'The unique identifier of the port.'},
+            enabled: {name: 'Enabled'},
+            online: {name: 'Online'},
+            lastRead: {name: 'Last Read', description: 'The last time when the port was read successfully.'},
+            expires: {
+                name: 'Expires',
+                description: 'For how many seconds after a successful read the port value stays valid. ' +
+                    'An expired port is offline. 0 means that the port value never expires.',
+                unit: 's'
+            },
+            type: {
+                name: 'Type', description: 'The data type of the port value.',
+                boolean: 'Boolean', number: 'Number'
+            },
+            displayName: {name: 'Display Name', description: 'A friendly name to be used when showing the port.'},
+            unit: {name: 'Unit', description: 'The unit of measurement for the value of this port.'},
+            writable: {name: 'Writable', description: 'Tells if values can be written to the port.'},
+            persisted: {
+                name: 'Persist Value',
+                description: 'Controls whether the port value is preserved and restored when device is restarted.'
+            },
+            internal: {
+                name: 'Internal',
+                description: "Indicates that the port's usage is limited to the device internal scope and has no " +
+                    'meaning outside of it.'
+            },
+            min: {name: 'Minimum Value', description: 'The minimum accepted value for this port.'},
+            max: {name: 'Maximum Value', description: 'The maximum accepted value for this port.'},
+            integer: {
+                name: 'Integer Values',
+                description: 'Indicates that only integer values are accepted for this port.'
+            },
+            step: {name: 'Step', description: "Indicates the granularity for this port's value."},
+            virtual: {name: 'Virtual Port', description: 'Tells whether this is a virtual port or not.'},
+            expression: {name: 'Expression', description: 'An expression that controls the port value.'},
+            deviceExpression: {
+                description: 'An expression that controls the port value directly on the device.',
+                name1: 'Device Expression',
+                nameN: 'Device(%(nth)s) Expression'
+            },
+            transformWrite: {
+                name: 'Write Transform Expression',
+                description: 'An expression to be applied on the value when written to the port.'
+            },
+            transformRead: {
+                name: 'Read Transform Expression',
+                description: 'An expression to be applied on the value read from the port.'
+            },
+            writeRetryCount: {name: 'Write Retries', description: 'How many times a failed write is retried.'},
+            writeRetryInterval: {
+                name: 'Write Retry Interval',
+                description: 'The time to wait between write attempts.'
+            },
+            enforceValue: {
+                name: 'Enforce Value',
+                description: 'Writes the last written value again whenever the port changes to something else.'
+            },
+            historyInterval: {
+                name: 'History Sampling Interval',
+                description: 'Determines how often the port value will be sampled and saved to history.'
+            },
+            deviceHistoryInterval: {
+                description: 'Determines how often the port value will be sampled and saved to history, ' +
+                    'directly on the device.',
+                name1: 'Device History Sampling Interval',
+                nameN: 'Device(%(nth)s) History Sampling Interval'
+            },
+            historyRetention: {
+                name: 'History Retention Duration',
+                description: 'Determines for how long historical data will be kept for this port.'
+            },
+            deviceHistoryRetention: {
+                description: 'Determines for how long historical data will be kept for this port, ' +
+                    'directly on the device.',
+                name1: 'Device History Retention',
+                nameN: 'Device(%(nth)s) History Retention'
+            }
+        },
+        device: {
+            passwordDescription: 'Please set a password. Leaving this password empty is extremely unsafe!',
+            unset: '(unset)',
+            name: {
+                name: 'Device Name',
+                description: 'A unique name given to the device (usually its hostname).'
+            },
+            displayName: {name: 'Display Name', description: 'A friendly name to be used when showing the device.'},
+            version: {name: 'Firmware Version'},
+            firmwareAutoUpdate: {
+                name: 'Firmware Auto-update',
+                description: 'Automatically check and apply firmware updates.'
+            },
+            apiVersion: {
+                name: 'API Version',
+                description: 'The qToggle API version implemented and supported by the device.'
+            },
+            vendor: {name: 'Vendor'},
+            adminPassword: {
+                name: 'Administrator Password',
+                description: "The administrator's password, required to perform administrative tasks."
+            },
+            normalPassword: {
+                name: 'Normal Password',
+                description: "The normal user's password, required to perform regular tasks."
+            },
+            viewonlyPassword: {
+                name: 'View-only Password',
+                description: "The view-only user's password required for view-only privileges."
+            },
+            date: {
+                name: 'System Date/Time',
+                description: "The current system date and time, in your app's timezone."
+            },
+            timezone: {name: 'Timezone'},
+            uptime: {
+                name: 'Uptime',
+                description: 'The number of seconds passed since the device has been turned on.',
+                unit: 's'
+            },
+            wifiSsid: {
+                name: 'Wi-Fi Network',
+                description: 'Your Wi-Fi network name. Leave empty when not using Wi-Fi.'
+            },
+            wifiKey: {
+                name: 'Wi-Fi Key',
+                description: 'Your Wi-Fi network key (password). Leave empty for an open Wi-Fi network.'
+            },
+            wifiBssid: {
+                name: 'Wi-Fi BSSID',
+                description: 'A specific BSSID (MAC address) of a Wi-Fi access point. ' +
+                    'Leave empty for automatic selection.'
+            },
+            wifiBssidCurrent: {
+                name: 'Wi-Fi BSSID (Current)',
+                description: 'The BSSID (MAC address) of the access point to which the device is currently connected.'
+            },
+            wifiSignal: {
+                name: 'Wi-Fi Strength',
+                description: 'Indicates the quality of the Wi-Fi connection.',
+                levels: ['weak', 'fair', 'good', 'excellent']
+            },
+            ipAddress: {
+                name: 'IP Address',
+                description: 'Manually configured IP address. Leave empty for automatic (DHCP) configuration.'
+            },
+            ipNetmask: {
+                name: 'Network Mask',
+                description: 'Manually configured network mask. Leave empty for automatic (DHCP) configuration.'
+            },
+            ipGateway: {
+                name: 'Gateway',
+                description: 'Manually configured gateway (default route). Leave empty for automatic (DHCP) ' +
+                    'configuration.'
+            },
+            ipDns: {
+                name: 'DNS Server',
+                description: 'Manually configured DNS server. Leave empty for automatic (DHCP) configuration.'
+            },
+            ipAddressCurrent: {name: 'IP Address (Current)'},
+            ipNetmaskCurrent: {name: 'Network Mask (Current)'},
+            ipGatewayCurrent: {name: 'Gateway (Current)'},
+            ipDnsCurrent: {name: 'DNS Server (Current)'},
+            cpuUsage: {name: 'CPU Usage'},
+            memUsage: {name: 'Memory Usage'},
+            storageUsage: {name: 'Storage Usage'},
+            temperature: {name: 'Temperature'},
+            batteryLevel: {name: 'Battery Level'},
+            lowBattery: {name: 'Low Battery'},
+            flags: {
+                name: 'Device Features',
+                description: 'Device flags that indicate support for various optional functions.'
+            },
+            configName: {name: 'Configuration Name', description: 'Indicates a particular device configuration.'},
+            virtualPorts: {
+                name: 'Virtual Ports',
+                description: 'Indicates the maximum number of virtual ports supported by the device.'
+            }
+        }
+    },
+    dashboard: {
+        search: 'Search...',
+        meta: {
+            widgets: {zero: 'No widgets', one: '1 widget', many: '%(count)s widgets'},
+            panels: {one: '1 panel', many: '%(count)s panels'},
+            groups: {one: '1 group', many: '%(count)s groups'},
+            emptyGroup: 'Empty group'
+        },
+        widgetStatus: {
+            progress: 'Working...',
+            error: 'The last change failed.',
+            invalid: 'Not available now. Its port may be missing, disabled or offline.'
+        },
+        empty: 'No panels yet.',
+        noMatches: 'Nothing matches.',
+        setDefault: 'Set as default',
+        isDefault: 'Default panel',
+        changed: 'The dashboard has been changed.',
+        widgetNotSupported: 'Not part of the new UI yet',
+        decrease: 'Decrease',
+        tooMuchHistory: 'Please choose a smaller interval of time!',
+        on: 'On',
+        off: 'Off',
+        increase: 'Increase',
+        remaining: 'Remaining',
+        edit: 'Edit',
+        done: 'Done',
+        panelSettings: 'Panel settings',
+        name: 'Name',
+        width: 'Width',
+        height: 'Height',
+        save: 'Save',
+        cancel: 'Cancel',
+        remove: 'Remove',
+        widgetRemoved: 'Widget removed',
+        panelRemoved: 'Panel removed',
+        groupRemoved: 'Group removed',
+        undo: 'Undo',
+        undoFailed: 'Could not undo the change.',
+        undoNoPanel: 'The panel is gone, so the widget cannot be put back.',
+        undoNoGroup: 'The group is gone, so it cannot be put back.',
+        undoNameTaken: 'Something with this name exists now, so it cannot be put back.',
+        resize: 'Resize',
+        nameRequired: 'Please enter a name.',
+        nameExists: 'This name already exists!',
+        widgetsDontFit: 'Some widgets would not fit. Move them first.',
+        saveFailed: 'The dashboard could not be saved.',
+        addWidget: 'Add widget',
+        pickWidget: 'Pick a widget',
+        duplicate: 'Duplicate',
+        move: 'Move',
+        moveTitle: 'Move widget %(name)s',
+        moveText: 'It goes to the first free spot of the chosen panel.',
+        movePick: 'Pick a panel',
+        moveAction: 'Move',
+        panel: 'Panel',
+        group: 'Group',
+        add: 'Add',
+        addNew: 'Add new',
+        addPanelOrGroup: 'Add panel or group',
+        namePlaceholder: 'e.g. Living Room',
+        rename: 'Rename',
+        renameGroup: 'Rename group',
+        removePanelTitle: 'Remove panel %(name)s?',
+        removePanelAction: 'Remove panel',
+        removeGroupTitle: 'Remove group %(name)s?',
+        removeGroupText: 'Its %(count)s panels are removed too.',
+        removeGroupTextOne: 'Its panel is removed too.',
+        removeGroupAction: 'Remove group',
+        removeWidgetTitle: 'Remove widget %(name)s?',
+        removeWidgetAction: 'Remove widget',
+        setDefaultTip: 'Make this the panel that opens first',
+        isDefaultTip: 'This panel opens first',
+        defaultPanel: 'Default panel',
+        defaultPanelHelp: 'Opens when you go to the dashboard.'
+    },
+    widgets: {
+        categories: {
+            charts: 'Charts',
+            displays: 'Displays',
+            media: 'Media',
+            pushButtons: 'Push Buttons',
+            slidersKnobs: 'Sliders/Knobs'
+        },
+        names: {
+            BarChart: 'Bar Chart',
+            LineChart: 'Line Chart',
+            PieChart: 'Pie Chart',
+            OnOffIndicator: 'On/Off Indicator',
+            ProgressBar: 'Progress Bar',
+            TextIndicator: 'Text Indicator',
+            MJPEGVideo: 'MJPEG Video',
+            IncDecButtons: 'Increase/Decrease Button',
+            PushButton: 'Push Button',
+            RadioButtons: 'Radio Buttons',
+            SequencePushButton: 'Sequence Push Button',
+            MultiValueSlider: 'Multi-value Slider',
+            OnOffButton: 'On/Off Button',
+            Slider: 'Slider'
+        } as Record<string, string>,
+        label: 'Label',
+        port: 'Port',
+        pickPort: 'Pick a port',
+        openPort: 'Open the port page',
+        color: 'Color',
+        requestTimeout: 'Request timeout (seconds)',
+        requestTimeoutHelp: 'How long to wait for the new port value to take effect, when setting it. ' +
+            'Value 0 disables waiting for confirmation altogether.',
+        invertedLogic: 'Inverted logic',
+        offValue: 'Off value',
+        onValue: 'On value',
+        pressedValue: 'Pressed value',
+        releasedValue: 'Released value',
+        releaseTimeout: 'Release timeout (milliseconds)',
+        releaseTimeoutHelp: 'Sets the time after which the button is automatically released. ' +
+            'Value 0 disables automatic release.',
+        unit: 'Unit',
+        decimals: 'Decimals',
+        minimumValue: 'Minimum value',
+        maximumValue: 'Maximum value',
+        minimumColor: 'Min color',
+        maximumColor: 'Max color',
+        add: 'Add',
+        remove: 'Remove',
+        value: 'Value',
+        text: 'Text',
+        delay: 'Delay (milliseconds)',
+        size: 'Size',
+        textIndicator: {
+            falseText: 'False text',
+            trueText: 'True text',
+            falseColor: 'False color',
+            trueColor: 'True color',
+            displayUnit: 'Display unit',
+            customText: 'Custom text',
+            customTextHelp: 'Use {{value}} as a placeholder for the current port value.',
+            customValues: 'Custom values',
+            customValue: 'Custom value'
+        },
+        analog: {
+            negativeProgress: 'Negative values progress',
+            negativeProgressHelp: 'The negatives of defined values will be shown as widget progress.',
+            displayValue: 'Display value',
+            snapping: 'Snapping',
+            snap: {none: 'None', loose: 'Loose', strict: 'Strict'},
+            displayTicks: 'Display ticks',
+            displayTicksUnits: 'Display ticks units',
+            colorTicks: 'Color tick labels',
+            ticksStep: 'Ticks step',
+            ticks: 'Ticks',
+            customTicks: 'Custom ticks',
+            tick: 'Tick',
+            tickLabel: 'Tick label',
+            tickColor: 'Tick color'
+        },
+        incDec: {
+            increment: 'Increment',
+            decreaseColor: 'Decrease color',
+            increaseColor: 'Increase color'
+        },
+        radio: {
+            normalColor: 'Normal color',
+            activeColor: 'Active color',
+            separateColors: 'Separate colors',
+            vertical: 'Vertical',
+            button: 'Button'
+        },
+        sequence: {
+            repeat: 'Repeat',
+            repeatForever: 'Repeat forever',
+            repeatCount: 'Repeat count (times)',
+            step: 'Step'
+        },
+        video: {
+            url: 'URL',
+            backgroundColor: 'Background color',
+            preserveAspectRatio: 'Preserve aspect ratio'
+        },
+        chart: {
+            barInformation: 'Bar information',
+            barInfo: {
+                'difference': 'Difference',
+                'maximum': 'Maximum',
+                'minimum': 'Minimum',
+                'average': 'Average',
+                'changes': 'Changes',
+                'on-time': 'On time',
+                'off-time': 'Off time'
+            } as Record<string, string>,
+            timeInterval: 'Time interval',
+            timeGroups: 'Time groups',
+            minHelp: 'Lower chart limit. Leave empty for automatic adjustment.',
+            maxHelp: 'Upper chart limit. Leave empty for automatic adjustment.',
+            multiplier: 'Multiplier',
+            multiplierHelp: 'A multiplying factor for port values.',
+            inverted: 'Inverted logic',
+            smoothing: 'Smoothing',
+            smooth: ['Off', 'Slight', 'Medium', 'Strong'],
+            fillArea: 'Fill area',
+            showDataPoints: 'Show data points',
+            showTotal: 'Show total',
+            showLegend: 'Show legend',
+            ports: 'Ports',
+            port: 'Port',
+            maxHelpPie: 'The value that fills the whole chart. Used with a single port.',
+            every: {
+                second: 'every second',
+                minute: 'every minute',
+                hour: 'every hour',
+                day: 'every day',
+                weekDay: 'every day',
+                month: 'every month'
+            } as Record<string, string>,
+            spans: {
+                second: ['second', 'seconds'],
+                minute: ['minute', 'minutes'],
+                hour: ['hour', 'hours'],
+                day: ['day', 'days'],
+                week: ['week', 'weeks'],
+                month: ['month', 'months'],
+                year: ['year', 'years']
+            } as Record<string, string[]>
+        },
+        colors: {
+            darkgray: 'Dark Gray',
+            gray: 'Gray',
+            lightgray: 'Light Gray',
+            white: 'White',
+            blue: 'Blue',
+            magenta: 'Magenta',
+            red: 'Red',
+            orange: 'Orange',
+            yellow: 'Yellow',
+            green: 'Green',
+            cyan: 'Cyan',
+            background: 'Background Color',
+            foreground: 'Foreground Color',
+            border: 'Border Color',
+            disabled: 'Disabled Color',
+            interactive: 'Interactive Color',
+            highlight: 'Highlight Color',
+            danger: 'Danger Color',
+            warning: 'Warning Color',
+            info: 'Information Color',
+            error: 'Error Color'
+        } as Record<string, string>
+    },
+    devices: {
+        search: 'Search devices...',
+        offlineDevices: 'Offline devices',
+        disabledDevices: 'Disabled devices',
+        columns: {device: 'Device', address: 'IP address', vendor: 'Vendor', firmware: 'Firmware'},
+        none: 'No devices yet.',
+        noMatches: 'No devices match.',
+        add: 'Add device',
+        statuses: {
+            'online': 'Online',
+            'permanently-offline': 'Offline, and never checked',
+            'offline': 'Offline',
+            'disabled': 'Disabled'
+        },
+        addForm: {
+            title: 'Add device',
+            url: 'URL',
+            urlPlaceholder: 'http://192.168.1.123/device',
+            urlInvalid: 'Enter a valid URL.',
+            password: 'Password',
+            cancel: 'Cancel',
+            submit: 'Add',
+            discover: 'Discover',
+            added: 'The device has been added.'
+        },
+        discover: {
+            title: 'Discovered devices',
+            breadcrumb: 'Discover',
+            search: 'Search discovered devices...',
+            scanning: 'Discovering devices...',
+            refresh: 'Refresh',
+            none: 'No new devices were found.',
+            noneHint: 'Make sure the device is powered on and connected to this hub, then refresh.',
+            noMatches: 'No devices match.',
+            scanFailed: 'Discovering devices failed.',
+            retry: 'Try again',
+            columns: {name: 'Display name', id: 'Name'},
+            adopt: 'Adopt',
+            adopting: 'Adopting...',
+            adopted: 'The device has been adopted.',
+            adoptFailed: 'Adopting the device failed.',
+            form: {
+                title: 'Adopt device',
+                ssid: 'Target Wi-Fi network',
+                ssidDescription: 'The name of the Wi-Fi network to be used by adopted devices.',
+                ssidRequired: 'Enter the name of the Wi-Fi network.',
+                key: 'Target Wi-Fi key',
+                keyDescription: 'The key (password) of the Wi-Fi network to be used by adopted devices.',
+                useIpAddresses: 'Use IP addresses',
+                useIpAddressesDescription: 'Use IP addresses instead of hostnames when adopting devices ' +
+                    '(on networks with missing local DNS resolving).',
+                useCustomPassword: 'Use custom password',
+                useCustomPasswordDescription: 'Set a custom password instead of the hub auto-generated one ' +
+                    'on adopted devices.',
+                customPassword: 'Custom password',
+                customPasswordRequired: 'Enter a password.',
+                noAdminPassword: 'You don\'t have an administrator password. Please set one before adopting devices.',
+                cancel: 'Cancel',
+                submit: 'Adopt'
+            }
+        },
+        form: {
+            url: 'URL',
+            enabled: 'Enabled',
+            pollInterval: 'Polling Interval',
+            listenEnabled: 'Enable Listening',
+            lastSeen: 'Last Seen',
+            remove: 'Remove device',
+            removeTitle: 'Remove device %(name)s?',
+            removeText: 'This server stops polling the device, and its ports disappear from here. ' +
+                'The device itself is not changed.',
+            removeAction: 'Remove device',
+            updated: 'Device has been updated.',
+            dangerDescription: 'Stop polling this device and drop its ports from here.',
+            confirmConfig: 'Are you sure you want to change the device configuration?',
+            confirmRename: 'Are you sure you want to rename the device?',
+            confirmReconnect: 'Device will reconnect. Are you sure?',
+            confirmTitle: 'Apply changes?',
+            confirmApply: 'Apply',
+            waitingOnline: 'Waiting for the device to come online...',
+            waitingReconnect: 'Waiting for the device to reconnect...',
+            offlineTimeout: 'Device is offline.',
+            reconnectTimeout: 'Timeout waiting for device to reconnect.',
+            stopWaiting: 'Stop waiting'
+        },
+        tools: {
+            title: 'Device management',
+            description: 'Reboot, update, reset, back up or restore this device.',
+            ports: 'Ports',
+            reboot: 'Reboot',
+            firmware: 'Firmware',
+            factoryReset: 'Factory reset',
+            backup: 'Backup',
+            restore: 'Restore',
+            rebootTitle: 'Reboot device %(name)s?',
+            rebootText: 'The device restarts. It is offline for a short time.',
+            rebootAction: 'Reboot',
+            factoryResetTitle: 'Reset device %(name)s?',
+            factoryResetText: 'All its settings and data are erased, and it goes back to factory defaults. ' +
+                'This cannot be undone.',
+            factoryResetAction: 'Reset device',
+            rebooted: 'Device has been rebooted.',
+            wasReset: 'Device has been reset.',
+            waitingDisconnect: 'Waiting for the device to disconnect...',
+            disconnectTimeout: 'Timeout waiting for device to disconnect.',
+            close: 'Close',
+            firmwareDialog: {
+                title: 'Update firmware',
+                currentVersion: 'Current version',
+                status: 'Status',
+                latestVersion: 'Latest version',
+                releaseDate: 'Release date',
+                advanced: 'Advanced',
+                advancedDescription: 'Update to a specific version or from a URL.',
+                version: 'Version',
+                url: 'URL',
+                versionOrUrl: 'Either a version or a URL must be given!',
+                versionAndUrl: 'Version and URL cannot be both given!',
+                update: 'Update',
+                loading: 'Loading...',
+                updated: 'Firmware has been updated.',
+                statuses: {
+                    'updatable': 'newer version available',
+                    'uptodate': 'up to date',
+                    'not-available': 'not available',
+                    'checking': 'checking',
+                    'downloading': 'downloading',
+                    'validating': 'validating',
+                    'extracting': 'extracting',
+                    'flashing': 'flashing',
+                    'restarting': 'restarting',
+                    'error': 'an error occurred'
+                } as Record<string, string>
+            },
+            backupDialog: {
+                title: 'Back up configuration',
+                description: 'Choose what to save in the backup file.',
+                create: 'Create',
+                loadFailed: 'Failed to obtain backup information.',
+                skipped: 'Backup has been skipped.'
+            },
+            restoreDialog: {
+                title: 'Restore configuration',
+                description: 'Choose a backup file, then what to restore from it.',
+                file: 'Backup file',
+                invalidFile: 'Please supply a valid backup file!',
+                rebootAfter: 'Reboot device',
+                rebootAfterDescription: 'Reboot after restoring, so that all changes take effect.',
+                restore: 'Restore',
+                restored: 'Configuration has been restored.',
+                skipped: 'Restore has been skipped.',
+                problemDevice: 'Problematic device has URL "%(url)s", at position %(position)s.',
+                problemPort: 'Problematic port has id "%(id)s".'
+            },
+            endpoints: {
+                device: 'Device',
+                ports: 'Ports',
+                webhooks: 'Webhooks',
+                reverse: 'Reverse API Calls',
+                slaves: 'Slave Devices'
+            }
+        },
+        poll: {
+            disabled: '(disabled)',
+            second: '1 second',
+            seconds: '%(count)s seconds',
+            minute: '1 minute',
+            minutes: '%(count)s minutes',
+            hour: '1 hour',
+            hours: '%(count)s hours',
+            day: '1 day'
+        }
+    },
+    peripherals: {
+        search: 'Search peripherals...',
+        add: 'Add peripheral',
+        none: 'No peripherals yet.',
+        noMatches: 'No peripherals match.',
+        columns: {peripheral: 'Peripheral', driver: 'Driver'},
+        static: 'Static',
+        staticTip: 'Defined in the server configuration',
+        statuses: {
+            online: 'Online',
+            offline: 'Offline',
+            disabled: 'Disabled'
+        },
+        form: {
+            id: 'ID',
+            name: 'Name',
+            namePlaceholder: 'my_peripheral',
+            nameInvalid: 'Only letters, digits, hyphens, underscores and dots are permitted.',
+            nameReserved: 'This name is reserved for the ports of device "%(device)s".',
+            displayName: 'Display name',
+            driver: 'Driver',
+            driverPlaceholder: 'qtoggleserver.mypackage.MyPeripheral',
+            params: 'Parameters',
+            paramsDescription: 'A JSON object with the driver\'s settings.',
+            paramsInvalid: 'Enter a valid JSON',
+            paramsNotObject: 'Enter a JSON object, such as {"key": "value"}.',
+            sections: {
+                general: {title: 'General', description: 'How this peripheral is named.'},
+                driver: {title: 'Driver', description: 'The code that runs this peripheral, and its settings.'},
+                advanced: {title: 'Advanced', description: 'Control whether the peripheral runs.'}
+            },
+            forceEnabled: 'Force enabled',
+            forceEnabledDescription: 'Override the automatic enabled state. Auto follows the ports.',
+            forceEnabledChoices: {disabled: 'Disabled', auto: 'Auto', enabled: 'Enabled'},
+            static: 'This peripheral is defined in the server configuration, so it cannot be changed or removed.',
+            dangerDescription: 'Stop this peripheral and drop its ports for good.',
+            remove: 'Remove peripheral',
+            removeTitle: 'Remove peripheral %(name)s?',
+            removeText: 'The peripheral stops working, and its ports disappear.',
+            removeAction: 'Remove peripheral',
+            cancel: 'Cancel',
+            add: 'Add'
+        }
+    },
+    form: {
+        apply: 'Apply',
+        discard: 'Discard',
+        unapplied: 'Unapplied changes',
+        dangerTitle: 'Danger zone'
+    },
+    confirm: {
+        cancel: 'Cancel',
+        typeToConfirm: 'Type %(name)s to confirm.'
+    },
+    leave: {
+        title: 'Unapplied changes',
+        question: 'There are changes that have not been applied. Leave anyway?',
+        leave: 'Leave',
+        stay: 'Stay'
+    },
+    pageNotFound: 'Page not found.',
+
+    login: {
+        title: 'Login',
+        username: 'Username',
+        password: 'Password',
+        rememberMe: 'Remember me',
+        submit: 'Login',
+        failed: 'Login failed!',
+        usernameRequired: 'Username is required.',
+        authenticating: 'Authenticating...',
+        authFailed: 'Authentication failed',
+        logout: 'Logout',
+        // By access level number: admin 30, normal 20, view-only 10, none 0.
+        levels: {30: 'Administrator', 20: 'Normal', 10: 'View only', 0: 'No access'} as Record<number, string>
+    },
+    notAuthorized: 'You are not authorized to access this page!',
+    loadingData: 'Loading data...',
+    adminPasswordWarning: 'Please go to Settings to set an administrator password.',
+
+    events: {
+        deviceEnabled: 'Device %(device)s has been enabled.',
+        deviceDisabled: 'Device %(device)s has been disabled.',
+        deviceOnline: 'Device %(device)s is now online.',
+        deviceOffline: 'Device %(device)s is offline.',
+        deviceAdded: 'Device %(device)s has been added.',
+        deviceRemoved: 'Device %(device)s has been removed.',
+        portEnabled: 'Port %(port)s has been enabled.',
+        portDisabled: 'Port %(port)s has been disabled.',
+        portOnline: 'Port %(port)s is now online.',
+        portsOnline: '%(count)s ports are now online.',
+        portOffline: 'Port %(port)s is offline.',
+        portsOffline: '%(count)s ports are offline.',
+        portAdded: 'Port %(port)s has been added.',
+        portsAdded: '%(count)s ports have been added.',
+        portRemoved: 'Port %(port)s has been removed.',
+        portsRemoved: '%(count)s ports have been removed.',
+        peripheralAdded: 'Peripheral %(peripheral)s has been added.',
+        peripheralUpdated: 'Peripheral %(peripheral)s has been updated.',
+        peripheralRemoved: 'Peripheral %(peripheral)s has been removed.',
+        peripheralEnabled: 'Peripheral %(peripheral)s has been enabled.',
+        peripheralDisabled: 'Peripheral %(peripheral)s has been disabled.',
+        peripheralOnline: 'Peripheral %(peripheral)s is now online.',
+        peripheralOffline: 'Peripheral %(peripheral)s is offline.'
+    },
+    reconnecting: 'Reconnecting...',
+    status: {
+        ok: 'Connected',
+        syncing: 'Syncing...',
+        error: 'The last request failed.',
+        disconnected: 'Disconnected'
+    },
+
+    connection: {
+        idle: 'Not connected',
+        connecting: 'Connecting...',
+        connected: 'Connected',
+        disconnected: 'Disconnected'
+    },
+
+    errors: {
+        disconnected: 'Connection with the server was lost.',
+        timeout: 'Timeout waiting for a response from the server.',
+        unexpected: 'Unexpected error while communicating with the server.',
+        adminRequired: 'Administrator access level required.',
+        normalRequired: 'Normal access level or higher required.',
+        viewonlyRequired: 'View-only access level or higher required.'
+    }
+}

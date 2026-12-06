@@ -1,0 +1,28 @@
+<script setup lang="ts">
+import {computed} from 'vue'
+
+import type {DeviceStatus} from '@/ports/devices'
+import type {PortStatus} from '@/ports/ports'
+import {strings} from '@/strings'
+
+const props = defineProps<{status: DeviceStatus | PortStatus}>()
+
+const colors: Record<string, string> = {
+    'main': 'bg-primary',
+    'online': 'bg-(--qt-green)',
+    'permanently-offline': 'bg-(--qt-orange)',
+    // Disabled is the brighter gray in dark and the darker one in light. Offline takes the other.
+    'offline': 'bg-(--qt-lightgray) dark:bg-(--qt-gray)',
+    'disabled': 'bg-(--qt-gray) dark:bg-(--qt-lightgray)'
+}
+const color = computed(() => colors[props.status] ?? colors.offline)
+</script>
+
+<template>
+    <span
+        class="inline-block size-2.5 shrink-0 rounded-full"
+        :class="color"
+        :title="strings.ports.statuses[status]"
+        :data-status="status"
+    />
+</template>

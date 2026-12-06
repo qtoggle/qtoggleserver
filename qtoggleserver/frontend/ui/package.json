@@ -1,0 +1,49 @@
+{
+    "name": "qtoggleserver-ui",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "vue-tsc --build && vite build",
+        "typecheck": "vue-tsc --build",
+        "lint": "eslint .",
+        "test": "vitest run",
+        "e2e": "vite build && playwright test"
+    },
+    "dependencies": {
+        "@fontsource/roboto": "^5.3.0",
+        "@iconify/vue": "^5.0.5",
+        "@noble/hashes": "^2.4.0",
+        "@nuxt/ui": "^4.13.0",
+        "@vueuse/core": "^14.4.0",
+        "pinia": "^4.1.0",
+        "tailwindcss": "^4.3.5",
+        "uplot": "^1.6.32",
+        "vue": "^3.5.45",
+        "vue-router": "^5.5.1"
+    },
+    "devDependencies": {
+        "@iconify-json/bi": "^1.2.7",
+        "@playwright/test": "1.65.1",
+        "@stylistic/eslint-plugin": "^5.10.0",
+        "@types/node": "^26.6.6",
+        "@vitejs/plugin-vue": "^6.0.11",
+        "@vue/eslint-config-typescript": "^14.9.0",
+        "@vue/tsconfig": "^0.9.1",
+        "eslint": "^10.15.0",
+        "eslint-plugin-vue": "^10.12.1",
+        "fake-indexeddb": "^6.2.8",
+        "happy-dom": "^21.0.4",
+        "typescript": "^6.0.3",
+        "vite": "^8.3.8",
+        "vite-plugin-pwa": "^2.0.0",
+        "vitest": "^5.1.1",
+        "vue-tsc": "^3.3.14",
+        "workbox-build": "^7.4.1",
+        "workbox-window": "^7.4.1"
+    },
+    "allowScripts": {
+        "vue-demi": false
+    }
+}

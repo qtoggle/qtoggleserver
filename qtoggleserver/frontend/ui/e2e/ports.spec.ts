@@ -1,0 +1,219 @@
+import type {APIRequestContext} from '@playwright/test'
+
+import {expect, test} from './fixtures'
+import {api, makeSampleDashboard} from './setup'
+
+async function prefs(request: APIRequestContext): Promise<Record<string, unknown>> {
+    return (await request.get('/api/frontend/prefs')).json()
+}
+
+/** Forget the ports prefs, keeping the rest, so tests don't see each other's filters. */
+async function resetPortsPrefs(request: APIRequestContext): Promise<void> {
+    const rest = await prefs(request)
+    delete rest.ports
+    await api(request, 'PUT', '/frontend/prefs', rest)
+}
+
+test.beforeEach(async ({page, request}) => {
+    await makeSampleDashboard(request)
+    await resetPortsPrefs(request)
+    await page.goto('/ui/ports')
+    await page.locator('[data-device]').first().click()
+})
+
+test.afterEach(async ({request}) => {
+    await resetPortsPrefs(request)
+})
+
+test('lists the main device, opens its ports and shows the device in the breadcrumbs', async ({page}) => {
+    await expect(page).toHaveURL(/\/ui\/ports\/[^/]+$/)
+    await expect(page.getByTestId('breadcrumbs').getByRole('link')).toHaveCount(2)
+    await expect(page.locator('[data-port="relay1"]')).toBeVisible()
+    await expect(page.locator('[data-port="temp1"]')).toBeVisible()
+})
+
+test('shows the writable and virtual badges', async ({page}) => {
+    const row = page.locator('[data-port="relay1"]')
+    await expect(row.locator('[data-badge="W"]')).toBeVisible()
+    await expect(row.locator('[data-badge="V"]')).toBeVisible()
+    await expect(row.locator('[data-status="online"]')).toBeVisible()
+})
+
+test('shows values and sorts the table by a column', async ({page, request}) => {
+    // Other tests on this worker's server change these values, so set the ones checked here.
+    await api(request, 'PATCH', '/ports/relay1/value', false)
+    await api(request, 'PATCH', '/ports/temp1/value', 21)
+    const order = async () => (await page.locator('[data-port]').evaluateAll(
+        rows => rows.map(row => row.getAttribute('data-port'))
+    )).filter(id => id === 'relay1' || id === 'temp1')
+    await expect(page.locator('[data-port="relay1"] [data-cell="value"]')).toHaveText('Off')
+    await expect(page.locator('[data-port="temp1"] [data-cell="value"]')).toHaveText('21')
+    await expect(page.getByTestId('sort-label').locator('xpath=..')).toHaveAttribute('aria-sort', 'ascending')
+    expect(await order()).toEqual(['relay1', 'temp1'])
+
+    await page.getByTestId('sort-value').click()
+    await expect(page.getByTestId('sort-value').locator('xpath=..')).toHaveAttribute('aria-sort', 'ascending')
+    expect(await order()).toEqual(['relay1', 'temp1'])
+    await page.getByTestId('sort-value').click()
+    await expect(page.getByTestId('sort-value').locator('xpath=..')).toHaveAttribute('aria-sort', 'descending')
+    expect(await order()).toEqual(['temp1', 'relay1'])
+
+    await page.getByTestId('sort-label').click()
+    await page.getByTestId('sort-label').click()
+    expect(await order()).toEqual(['temp1', 'relay1'])
+    await page.getByTestId('sort-type').click()
+    expect(await order()).toEqual(['relay1', 'temp1'])
+
+    await page.locator('[data-port="temp1"]').click()
+    await expect(page).toHaveURL(/\/temp1$/)
+})
+
+test('narrows the list by search', async ({page}) => {
+    await page.getByTestId('port-search').fill('temp')
+    await expect(page.locator('[data-port="temp1"]')).toBeVisible()
+    await expect(page.locator('[data-port="relay1"]')).toBeHidden()
+    await page.getByTestId('port-search').fill('nothing like it')
+    await expect(page.getByText('Nothing matches.')).toBeVisible()
+})
+
+test('filters by type, saves the filter and keeps it after a reload', async ({page, request}) => {
+    await page.getByTestId('filters-button').click()
+    await page.getByTestId('filter-type').getByRole('tab', {name: 'Number'}).click()
+    await expect(page.locator('[data-port="relay1"]')).toBeHidden()
+    await expect(page.locator('[data-port="temp1"]')).toBeVisible()
+    await expect(page.getByTestId('filters-count')).toHaveText('1')
+    await expect.poll(async () => ((await prefs(request)).ports as Record<string, string>)?.filter_type)
+        .toBe('number')
+
+    await page.reload()
+    await expect(page.locator('[data-port="temp1"]')).toBeVisible()
+    await expect(page.locator('[data-port="relay1"]')).toBeHidden()
+    await expect(page.getByTestId('filters-count')).toHaveText('1')
+
+    await page.getByTestId('filters-button').click()
+    await page.getByTestId('filters-reset').click()
+    await expect(page.locator('[data-port="relay1"]')).toBeVisible()
+    await expect(page.getByTestId('filters-count')).toBeHidden()
+})
+
+test.describe('on a phone', () => {
+    test.use({viewport: {width: 390, height: 844}})
+
+    test('shows the filters in a modal that the Back button closes', async ({page}) => {
+        const url = page.url()
+        await page.getByTestId('filters-button').click()
+        const dialog = page.getByRole('dialog')
+        await expect(dialog.getByTestId('filters')).toBeVisible()
+        await dialog.getByTestId('filter-type').getByRole('tab', {name: 'Number'}).click()
+        await expect(page.getByTestId('filters-count')).toHaveText('1')
+        await page.goBack()
+        await expect(dialog).toHaveCount(0)
+        await expect(page).toHaveURL(url)
+    })
+})
+
+test.describe('adding a virtual port', () => {
+    test.afterEach(async ({request}) => {
+        await request.delete('/api/ports/added1')
+        await request.delete('/api/ports/added2')
+    })
+
+    test('adds a port that then shows in the list', async ({page}) => {
+        await page.getByTestId('add-port').click()
+        await page.getByTestId('add-port-id').fill('added1')
+        await page.getByTestId('add-port-submit').click()
+        await expect(page.getByTestId('add-port-form')).toBeHidden()
+        await expect(page.getByText('The port has been added.').first()).toBeVisible()
+        await expect(page).toHaveURL(/\/ui\/ports\/[^/]+\/added1$/)
+        await expect(page.getByTestId('port-title')).toHaveText('added1')
+        await expect(page.getByTestId('attr-virtual').locator('[data-static]')).toHaveText('Yes')
+        await page.getByTestId('breadcrumbs').getByRole('link').last().click()
+        const row = page.locator('[data-port="added1"]')
+        await expect(row).toBeVisible()
+        await expect(row.locator('[data-badge="V"]')).toBeVisible()
+    })
+
+    test('adds a number port with limits', async ({page, request}) => {
+        await page.getByTestId('add-port').click()
+        await page.getByTestId('add-port-id').fill('added2')
+        await page.getByRole('tab', {name: 'Number', exact: true}).click()
+        await expect(page.getByTestId('add-port-step')).toBeHidden()
+        await page.getByTestId('add-port-min').fill('0')
+        await page.getByTestId('add-port-max').fill('10')
+        await expect(page.getByTestId('add-port-step')).toBeVisible()
+        await page.getByTestId('add-port-submit').click()
+        await expect(page).toHaveURL(/\/ui\/ports\/[^/]+\/added2$/)
+        const port = await (await request.get('/api/ports')).json()
+        expect(port.find((p: {id: string}) => p.id === 'added2')).toMatchObject({type: 'number', min: 0, max: 10})
+    })
+
+    test('refuses an invalid id', async ({page}) => {
+        await page.getByTestId('add-port').click()
+        await page.getByTestId('add-port-id').fill('1bad id')
+        await expect(page.getByTestId('add-port-id-error')).toHaveText(/Only letters, digits/)
+        await expect(page.getByTestId('add-port-submit')).toBeDisabled()
+    })
+
+    test('shows the server\'s error for an id that exists', async ({page}) => {
+        await page.getByTestId('add-port').click()
+        await page.getByTestId('add-port-id').fill('relay1')
+        await page.getByTestId('add-port-submit').click()
+        await expect(page.getByTestId('add-port-error')).toBeVisible()
+        await expect(page.getByTestId('add-port-form')).toBeVisible()
+    })
+})
+
+test('searches the device chooser and hides nothing else for the main device', async ({page, request}) => {
+    await page.goto('/ui/ports')
+    await expect(page.locator('[data-device] [data-status="main"]')).toBeVisible()
+    await page.getByTestId('device-search').fill('no such device')
+    await expect(page.getByText('No devices match.')).toBeVisible()
+    await page.getByTestId('device-search').fill('')
+
+    // The main device stays when offline devices are hidden.
+    await page.getByTestId('show-offline').click()
+    await expect(page.locator('[data-device]')).toHaveCount(1)
+    await expect.poll(async () => ((await prefs(request)).ports as Record<string, boolean>)?.show_offline_devices)
+        .toBe(false)
+})
+
+test('sends an unknown device back to the chooser', async ({page}) => {
+    await page.goto('/ui/ports/no-such-device')
+    await expect(page.getByText('Page not found.').first()).toBeVisible()
+    await expect(page).toHaveURL(/\/ui\/ports$/)
+})
+
+test('links a port to its page', async ({page}) => {
+    await page.locator('[data-port="relay1"]').click()
+    await expect(page).toHaveURL(/\/ui\/ports\/[^/]+\/relay1$/)
+})
+
+test('closes the add port dialog with Back or Escape, and submits it with Enter', async ({page, request}) => {
+    await page.getByTestId('add-port').click()
+    await expect(page.getByTestId('add-port-form')).toBeVisible()
+    await page.goBack()
+    await expect(page.getByTestId('add-port-form')).toBeHidden()
+    await expect(page).toHaveURL(/\/ui\/ports\/[^/]+$/)
+
+    await page.getByTestId('add-port').click()
+    await page.getByTestId('add-port-id').press('Escape')
+    await expect(page.getByTestId('add-port-form')).toBeHidden()
+
+    await page.getByTestId('add-port').click()
+    await page.getByTestId('add-port-id').fill('added1')
+    await page.getByTestId('add-port-id').press('Enter')
+    await expect(page).toHaveURL(/\/ui\/ports\/[^/]+\/added1$/)
+    // Back from the new port is the list, not the dialog that added it.
+    await page.goBack()
+    await expect(page).toHaveURL(/\/ui\/ports\/[^/]+$/)
+    await expect(page.getByTestId('add-port-form')).toBeHidden()
+    await request.delete('/api/ports/added1')
+})
+
+test('says that hyphens are allowed in a port id', async ({page}) => {
+    await page.getByTestId('add-port').click()
+    await page.getByTestId('add-port-id').fill('1bad id')
+    await expect(page.getByTestId('add-port-id-error')).toContainText('hyphens')
+    await page.getByTestId('add-port-id').fill('with-hyphen')
+    await expect(page.getByTestId('add-port-id-error')).toBeHidden()
+})
