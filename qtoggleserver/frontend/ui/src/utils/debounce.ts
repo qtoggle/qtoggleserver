@@ -1,12 +1,12 @@
 export interface Debounced {
-    /** Run after `delayMs` without another call. */
+    /** Run after `delayMs`. */
     call(): void
     /** Run now if a call is pending. */
     flush(): void
     cancel(): void
 }
 
-export function debounce(fn: () => void, delayMs: number): Debounced {
+function delayed(fn: () => void, delayMs: number, restart: boolean): Debounced {
     let timer: ReturnType<typeof setTimeout> | null = null
 
     function cancel(): void {
@@ -18,6 +18,9 @@ export function debounce(fn: () => void, delayMs: number): Debounced {
 
     return {
         call() {
+            if (timer != null && !restart) {
+                return
+            }
             cancel()
             timer = setTimeout(() => {
                 timer = null
@@ -32,4 +35,14 @@ export function debounce(fn: () => void, delayMs: number): Debounced {
         },
         cancel
     }
+}
+
+/** Run `delayMs` after the last call. */
+export function debounce(fn: () => void, delayMs: number): Debounced {
+    return delayed(fn, delayMs, true)
+}
+
+/** Run `delayMs` after the first pending call, so steady calls still run every `delayMs`. */
+export function throttle(fn: () => void, delayMs: number): Debounced {
+    return delayed(fn, delayMs, false)
 }

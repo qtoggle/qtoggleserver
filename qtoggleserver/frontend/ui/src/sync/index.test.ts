@@ -242,6 +242,16 @@ describe('sync', () => {
         expect(writeSnapshot).toHaveBeenCalledOnce()
     })
 
+    it('keeps saving while events keep coming', async () => {
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+        for (let i = 0; i < 12; i++) {
+            await answerListen([{type: 'value-change', params: {id: 'a', value: i % 2 === 0}}])
+            await vi.advanceTimersByTimeAsync(1000)
+        }
+        expect(writeSnapshot).toHaveBeenCalledTimes(2)
+    })
+
     it('does not overwrite the snapshot with partial data while loading fails', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {})
         vi.mocked(getPorts).mockRejectedValue(new APIError('busy', 503, 'busy'))

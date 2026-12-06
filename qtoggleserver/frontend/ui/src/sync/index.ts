@@ -6,7 +6,7 @@ import type {ServerEvent} from '@/api/types'
 import {config} from '@/config'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
-import {debounce} from '@/utils/debounce'
+import {throttle} from '@/utils/debounce'
 import type {Debounced} from '@/utils/debounce'
 
 import {matchExpectedEvent} from './expected'
@@ -88,7 +88,7 @@ function useSnapshot(key: string): void {
         }
     })
 
-    const saver = debounce(() => {
+    const saver = throttle(() => {
         if (data.loaded) {
             void writeSnapshot(key, data.toLoadedData())
         }
