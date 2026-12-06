@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {useMediaQuery} from '@vueuse/core'
-import {computed, onUnmounted, ref, watch} from 'vue'
+import {computed, ref} from 'vue'
 import {useRouter} from 'vue-router'
 
 import type {SlaveDevice} from '@/api/types'
@@ -16,6 +16,7 @@ import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
 import {searchRegExp} from '@/utils/search'
 import {useDialogHistory} from '@/utils/dialog-history'
+import {useOpenWhenLoaded} from '@/utils/open-when-loaded'
 
 import AddPortForm from './AddPortForm.vue'
 import PortChips from './PortChips.vue'
@@ -71,9 +72,9 @@ function ariaSort(key: PortSortKey): 'ascending' | 'descending' | 'none' {
     return sortKey.value !== key ? 'none' : descending.value ? 'descending' : 'ascending'
 }
 
-const portPath = (item: PortEntry): string => `${deviceBase.value}/${encodeURIComponent(localId(item.id, props.slave))}`
+const portPath = (id: string): string => `${deviceBase.value}/${encodeURIComponent(localId(id, props.slave))}`
 function open(item: PortEntry): void {
-    void router.push(portPath(item))
+    void router.push(portPath(item.id))
 }
 
 function chosen(filterName: string): string {
@@ -87,38 +88,14 @@ function resetFilters(): void {
     PORT_FILTERS.forEach(filter => data.setPref(filterPref(filter), DEFAULT_FILTER))
 }
 
-/** How long to wait for the server to announce a new port, in milliseconds. */
-const OPEN_NEW_PORT_TIMEOUT = 10 * 1000
-let stopWaiting: (() => void) | null = null
-
 // The port shows up in the store with the server's `port-add` event, which may come after the answer.
+const openNewPort = useOpenWhenLoaded(id => !!data.ports[id], portPath)
+
 function added(id: string): void {
     addOpen.value = false
     toast.add({title: strings.ports.add.added, color: 'success'})
-
-    stopWaiting?.()
-    const open = (): void => {
-        stopWaiting?.()
-        void router.push(`${deviceBase.value}/${encodeURIComponent(localId(id, props.slave))}`)
-    }
-    if (data.ports[id]) {
-        open()
-        return
-    }
-    const stopWatch = watch(() => data.ports[id], (port) => {
-        if (port) {
-            open()
-        }
-    })
-    const timer = setTimeout(() => stopWaiting?.(), OPEN_NEW_PORT_TIMEOUT)
-    stopWaiting = () => {
-        stopWatch()
-        clearTimeout(timer)
-        stopWaiting = null
-    }
+    openNewPort(id)
 }
-
-onUnmounted(() => stopWaiting?.())
 </script>
 
 <template>
@@ -238,7 +215,7 @@ onUnmounted(() => stopWaiting?.())
                         <div class="flex items-center gap-2">
                             <div class="flex min-h-10 min-w-0 flex-col justify-center">
                                 <RouterLink
-                                    :to="portPath(item)"
+                                    :to="portPath(item.id)"
                                     class="block truncate rounded font-normal outline-0 outline-solid outline-primary/25
                                         transition-[color,box-shadow,outline-width] focus-visible:outline-3
                                         focus-visible:ring focus-visible:ring-primary"
@@ -270,7 +247,7 @@ onUnmounted(() => stopWaiting?.())
             <RouterLink
                 v-for="item in items"
                 :key="item.id"
-                :to="portPath(item)"
+                :to="portPath(item.id)"
                 class="flex items-center gap-3 rounded-lg px-3 py-3 ring-1 ring-default card-interactive
                     outline-primary/25 focus-visible:outline-3 focus-visible:ring-primary"
                 :data-port="item.id"
