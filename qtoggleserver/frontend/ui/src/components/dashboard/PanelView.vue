@@ -180,7 +180,7 @@ function end(event: PointerEvent): void {
     if (!d) {
         return
     }
-    if (d.mode === 'move' && Math.hypot(event.clientX - d.x, event.clientY - d.y) < CLICK_SLOP) {
+    if (d.mode === 'move' && !d.moved && Math.hypot(event.clientX - d.x, event.clientY - d.y) < CLICK_SLOP) {
         drag.value = null
         const widget = props.panel.widgets?.find(w => w.id === d.id)
         if (widget) {
