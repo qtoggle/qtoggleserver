@@ -219,24 +219,11 @@ export default defineConfig(({command}) => ({
             registerType: 'prompt',
             // Registered in `src/pwa.ts`, only where service workers are allowed (HTTPS or localhost).
             injectRegister: false,
-            manifest: {
-                name: 'qToggleServer',
-                short_name: 'qToggleServer',
-                description: 'An application to control qToggleServer',
-                start_url: './',
-                scope: './',
-                display: 'standalone',
-                // The dark theme's darkgray, for both.
-                theme_color: '#14171d',
-                background_color: '#14171d',
-                icons: [
-                    {src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png'},
-                    {src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png'},
-                    {src: 'icons/icon.svg', sizes: 'any', type: 'image/svg+xml'}
-                ]
-            },
+            // A plain file in `public/`, so the server can put the configured names in, and kept out of the cache.
+            manifest: false,
+            includeAssets: ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon.svg'],
             workbox: {
-                // Only hashed assets; the plugin adds the manifest icons. `index.html` carries config the server writes
+                // Only hashed assets, plus the icons above. `index.html` carries config the server writes
                 // per request, so a cached copy would go stale. API calls are never cached.
                 globPatterns: ['assets/**/*.{js,css,woff2}'],
                 navigateFallback: null
