@@ -17,7 +17,7 @@ export const SECTIONS: Section[] = [
         minLevel: AccessLevel.ViewOnly},
     {name: 'ports', path: '/ports', title: strings.sections.ports, icon: 'i-bi-plug', minLevel: AccessLevel.Admin},
     ...(config.slaves_enabled
-        ? [{name: 'devices', path: '/devices', title: strings.sections.devices, icon: 'i-bi-hdd-network',
+        ? [{name: 'devices', path: '/devices', title: strings.sections.devices, icon: 'i-bi-router',
                 minLevel: AccessLevel.Admin}]
         : []),
     {name: 'peripherals', path: '/peripherals', title: strings.sections.peripherals, icon: 'i-bi-cpu',
