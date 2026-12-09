@@ -94,6 +94,8 @@ test('brings back the scroll position when going back, and opens new pages at th
     await page.setViewportSize({width: 800, height: 220})
     const scroller = page.locator('.app-scroll')
     await expect.poll(() => scroller.evaluate(e => e.scrollHeight - e.clientHeight)).toBeGreaterThan(20)
+    // The page's entrance animation moves it, which briefly makes the scroll range larger.
+    await expect(page.locator('.page-enter-active')).toHaveCount(0)
     await scroller.evaluate((e) => {
         e.scrollTop = e.scrollHeight
     })
