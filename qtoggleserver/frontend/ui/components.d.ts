@@ -21,6 +21,7 @@ declare module 'vue' {
     AttrdefForm: typeof import('./src/components/attrdefs/AttrdefForm.vue')['default']
     BackupModal: typeof import('./src/components/devices/tools/BackupModal.vue')['default']
     CardGrid: typeof import('./src/components/CardGrid.vue')['default']
+    ChoiceSelect: typeof import('./src/components/attrdefs/ChoiceSelect.vue')['default']
     ComboField: typeof import('./src/components/attrdefs/ComboField.vue')['default']
     ConfirmDialog: typeof import('./src/components/ConfirmDialog.vue')['default']
     DeviceForm: typeof import('./src/components/devices/DeviceForm.vue')['default']

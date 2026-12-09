@@ -4,6 +4,8 @@ import {computed, ref, watch} from 'vue'
 import type {ChoiceItem} from '@/attrdefs/build'
 import {strings} from '@/strings'
 
+import ChoiceSelect from './ChoiceSelect.vue'
+
 const props = defineProps<{items: ChoiceItem[], maxlength?: number}>()
 const model = defineModel<string>({required: true})
 
@@ -28,7 +30,10 @@ watch(() => props.items, () => {
 const selected = computed(() => custom.value ? CUSTOM : known(model.value) ? model.value : undefined)
 const allItems = computed(() => [...props.items, {label: strings.attrdefs.custom, value: CUSTOM}])
 
-function select(value: string | number): void {
+function select(value: string | number | undefined): void {
+    if (value === undefined) {
+        return
+    }
     if (value === CUSTOM) {
         custom.value = true
         return
@@ -40,11 +45,10 @@ function select(value: string | number): void {
 
 <template>
     <div class="flex flex-col gap-2">
-        <USelect
+        <ChoiceSelect
             :model-value="selected"
             :items="allItems"
             :placeholder="strings.attrdefs.choose"
-            class="w-full"
             data-testid="combo-select"
             @update:model-value="select"
         />

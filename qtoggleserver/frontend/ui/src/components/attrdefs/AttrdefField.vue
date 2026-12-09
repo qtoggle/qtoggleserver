@@ -12,6 +12,7 @@ import {strings} from '@/strings'
 
 import SegmentedControl from '@/components/SegmentedControl.vue'
 
+import ChoiceSelect from './ChoiceSelect.vue'
 import ComboField from './ComboField.vue'
 
 const props = defineProps<{
@@ -213,11 +214,10 @@ const staticText = computed(() => {
                 {{ staticText }}
             </template>
         </p>
-        <USelect
+        <ChoiceSelect
             v-else-if="kind === 'select'"
             v-model="choiceModel"
             :items="items"
-            class="w-full"
         />
         <ComboField
             v-else-if="kind === 'combo'"
