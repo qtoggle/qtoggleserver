@@ -225,7 +225,8 @@ const staticText = computed(() => {
             :items="items"
             :maxlength="def.maxLength"
         />
-        <USwitch v-else-if="kind === 'checkbox'" v-model="boolModel" />
+        <!-- An explicit label keeps reka from reading the label's `innerText`, which forces a layout per switch. -->
+        <USwitch v-else-if="kind === 'checkbox'" v-model="boolModel" :aria-label="label ?? attrLabel(name, def)" />
         <SegmentedControl
             v-else-if="kind === 'buttons'"
             :model-value="model as boolean"
