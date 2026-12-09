@@ -109,6 +109,25 @@ test('brings back the scroll position when going back, and opens new pages at th
     await expect.poll(() => scroller.evaluate(e => e.scrollTop)).toBe(offset)
 })
 
+test('renders only the rows in view of a long list, and the rest while scrolling', async ({page, request}) => {
+    const ids = Array.from({length: 120}, (_, i) => `many${String(i + 1).padStart(3, '0')}`)
+    await Promise.all(ids.map(id => api(request, 'POST', '/ports', {id, type: 'boolean'})))
+    try {
+        await page.getByTestId('port-search').fill('many')
+        await expect(page.locator('[data-port="many001"]')).toBeVisible()
+        expect(await page.locator('[data-port]').count()).toBeLessThan(60)
+
+        await page.locator('.app-scroll').evaluate((e) => {
+            e.scrollTop = e.scrollHeight
+        })
+        await expect(page.locator('[data-port="many120"]')).toBeVisible()
+        await expect(page.locator('[data-port="many001"]')).toHaveCount(0)
+    }
+    finally {
+        await Promise.all(ids.map(id => api(request, 'DELETE', `/ports/${id}`)))
+    }
+})
+
 test('filters by type, saves the filter and keeps it after a reload', async ({page, request}) => {
     await page.getByTestId('filters-button').click()
     await page.getByTestId('filter-type').getByRole('tab', {name: 'Number'}).click()
