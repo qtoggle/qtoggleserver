@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {useElementSize} from '@vueuse/core'
-import {computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch} from 'vue'
+import {computed, nextTick, onBeforeUnmount, provide, ref, useTemplateRef, watch} from 'vue'
 
 import type {DashboardNode, DashboardPanel, DashboardWidget} from '@/api/types'
 import {effectsDisabled, isSmallScreen, mobileScreenMode} from '@/client-settings'
@@ -22,6 +22,7 @@ import {findWidget, widgetSize} from '@/dashboard/widgets/registry'
 import {useDialogHistory} from '@/utils/dialog-history'
 
 import WidgetConfig from './WidgetConfig.vue'
+import {CELL_SIZE_KEY} from './round'
 import WidgetHost from './WidgetHost.vue'
 
 const props = defineProps<{panel: DashboardPanel, path: string[], editing?: boolean}>()
@@ -47,6 +48,7 @@ const cellSize = computed(() => {
         smallScreen: isSmallScreen()
     })
 })
+provide(CELL_SIZE_KEY, cellSize)
 
 // A click moves the pointer less than this, in pixels; more makes it a drag.
 const CLICK_SLOP = 4
