@@ -26,7 +26,6 @@ import StatusDot from './StatusDot.vue'
 const props = defineProps<{slave: SlaveDevice | null}>()
 
 const data = useDataStore()
-const toast = useToast()
 const router = useRouter()
 // Per device, so each device's list keeps its own.
 const listKey = `ports:${props.slave?.name ?? ''}`
@@ -96,7 +95,6 @@ const openNewPort = useOpenWhenLoaded(id => !!data.ports[id], portPath)
 
 function added(id: string): void {
     addOpen.value = false
-    toast.add({title: strings.ports.add.added, color: 'success'})
     openNewPort(id)
 }
 </script>

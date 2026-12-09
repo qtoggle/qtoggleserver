@@ -81,8 +81,7 @@ export const strings = {
             integer: 'Integer',
             step: 'Step',
             cancel: 'Cancel',
-            submit: 'Add',
-            added: 'The port has been added.'
+            submit: 'Add'
         },
         form: {
             device: 'Device',
@@ -666,8 +665,7 @@ export const strings = {
             password: 'Password',
             cancel: 'Cancel',
             submit: 'Add',
-            discover: 'Discover',
-            added: 'The device has been added.'
+            discover: 'Discover'
         },
         discover: {
             title: 'Discovered devices',
@@ -683,7 +681,6 @@ export const strings = {
             columns: {name: 'Display name', id: 'Name'},
             adopt: 'Adopt',
             adopting: 'Adopting...',
-            adopted: 'The device has been adopted.',
             adoptFailed: 'Adopting the device failed.',
             form: {
                 title: 'Adopt device',

@@ -156,7 +156,7 @@ test.describe('adding a virtual port', () => {
         await page.getByTestId('add-port-id').fill('added1')
         await page.getByTestId('add-port-submit').click()
         await expect(page.getByTestId('add-port-form')).toBeHidden()
-        await expect(page.getByText('The port has been added.').first()).toBeVisible()
+        await expect(page.getByText('Port added1 has been added.').first()).toBeVisible()
         await expect(page).toHaveURL(/\/ui\/ports\/[^/]+\/added1$/)
         await expect(page.getByTestId('port-title')).toHaveText('added1')
         await expect(page.getByTestId('attr-virtual').locator('[data-static]')).toHaveText('Yes')

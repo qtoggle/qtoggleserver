@@ -19,7 +19,6 @@ import {useDialogHistory} from '@/utils/dialog-history'
 
 const t = strings.devices.discover
 
-const toast = useToast()
 const showError = useErrorToast()
 const openNewDevice = useOpenNewDevice()
 
@@ -118,7 +117,6 @@ async function adopt(row: DiscoveredRow, settings: AdoptSettings): Promise<void>
         })
         const response = await postSlaveDevice(body)
         devices.value = devices.value.filter(d => d !== row.device)
-        toast.add({title: t.adopted, color: 'success'})
         openNewDevice((response as {name?: string} | null)?.name || row.name)
     }
     catch (e) {
