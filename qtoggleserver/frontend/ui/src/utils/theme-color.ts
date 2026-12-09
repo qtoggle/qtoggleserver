@@ -41,12 +41,22 @@ let themeCounter: Ref<number> | null = null
 export function themeChanges(): Ref<number> {
     if (!themeCounter) {
         const counter = ref(0)
-        new MutationObserver(() => counter.value++).observe(
-            document.documentElement, {attributes: true, attributeFilter: ['class']}
-        )
+        onClassChange(() => counter.value++)
         themeCounter = counter
     }
     return themeCounter
+}
+
+/** Call `listener` when the root element's class changes. Writes that leave it the same don't count. */
+function onClassChange(listener: () => void): void {
+    const root = document.documentElement
+    let last = root.className
+    new MutationObserver(() => {
+        if (root.className !== last) {
+            last = root.className
+            listener()
+        }
+    }).observe(root, {attributes: true, attributeFilter: ['class']})
 }
 
 /** Keep the `theme-color` meta tag at the color of `--app-chrome`, updating it whenever the theme class changes. */
@@ -67,5 +77,5 @@ export function syncThemeColor(): void {
         }
     }
     update()
-    new MutationObserver(update).observe(document.documentElement, {attributes: true, attributeFilter: ['class']})
+    onClassChange(update)
 }
