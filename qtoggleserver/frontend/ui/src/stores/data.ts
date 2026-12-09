@@ -9,16 +9,18 @@ import {deepEqual} from '@/utils/deep-equal'
 
 /** Make `target` hold `items`, replacing only entries that changed, so views of unchanged ones don't redraw. */
 function reconcile<T>(target: Record<string, T>, items: T[], keyOf: (item: T) => string): void {
+    // Compared raw: reading through reactive proxies makes this many times slower, and nothing here needs tracking.
+    const raw = toRaw(target)
     const keys = new Set<string>()
     for (const item of items) {
         const key = keyOf(item)
         keys.add(key)
-        if (!deepEqual(target[key], item)) {
+        if (!deepEqual(raw[key], item)) {
             target[key] = item
         }
     }
 
-    for (const key of Object.keys(target)) {
+    for (const key of Object.keys(raw)) {
         if (!keys.has(key)) {
             delete target[key]
         }
@@ -89,16 +91,16 @@ export const useDataStore = defineStore('data', () => {
     }
 
     function setLoaded(data: LoadedData, source: 'server' | 'snapshot' = 'server'): void {
-        if (!deepEqual(mainDevice.value, data.mainDevice)) {
+        if (!deepEqual(toRaw(mainDevice.value), data.mainDevice)) {
             mainDevice.value = data.mainDevice
         }
         reconcile(ports.value, data.ports, port => port.id)
         reconcile(slaves.value, data.slaves, slave => slave.name)
         reconcile(peripherals.value, data.peripherals ?? [], peripheral => peripheral.id)
-        if (!deepEqual(prefs.value, data.prefs)) {
+        if (!deepEqual(toRaw(prefs.value), data.prefs)) {
             prefs.value = data.prefs
         }
-        if (!deepEqual(panels.value, data.panels)) {
+        if (!deepEqual(toRaw(panels.value), data.panels)) {
             panels.value = data.panels
         }
         loaded.value = true
