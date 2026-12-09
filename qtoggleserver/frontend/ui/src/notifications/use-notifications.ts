@@ -7,19 +7,16 @@ import {useDataStore} from '@/stores/data'
 import {subscribeBeforeApply} from '@/sync'
 import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
+import {closeToastLater} from '@/utils/toast-timers'
 
 import {describeEvents, type EventMessage} from './describe'
 
 /** Routes that show the dashboard; `home` does when there's no default panel. */
 const DASHBOARD_ROUTES = new Set(['home', 'dashboard', 'dashboard-path'])
 
-/** Nuxt UI's default toast duration. */
-const TOAST_DURATION = 5000
-
 interface OpenGroup {
     toastId: string
     ids: Set<string>
-    updates: number
 }
 
 /** Show toasts for server events. Call once, from a component inside `UApp`. */
@@ -37,20 +34,19 @@ export function useEventToasts(): void {
         if (!group || !open || !toast.toasts.value.some(t => t.id === open.toastId && t.open)) {
             const id = String(toast.add({title: message.text, color: message.type}).id)
             if (group) {
-                openGroups.set(group.key, {toastId: id, ids: new Set(group.ids), updates: 0})
+                openGroups.set(group.key, {toastId: id, ids: new Set(group.ids)})
             }
             return
         }
 
         group.ids.forEach(id => open.ids.add(id))
-        open.updates++
-        // Same id: Nuxt UI updates the toast in place. Its timer only restarts when the duration changes.
+        // Same id: Nuxt UI updates the toast in place.
         toast.add({
             id: open.toastId,
             title: open.ids.size > 1 ? formatText(group.many, {count: open.ids.size}) : message.text,
-            color: message.type,
-            duration: TOAST_DURATION - open.updates % 2
+            color: message.type
         })
+        closeToastLater(toast, open.toastId)
     }
 
     const unsubscribe = subscribeBeforeApply((events) => {

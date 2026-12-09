@@ -14,6 +14,7 @@ import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
 import {currentPageTitle, windowTitle} from '@/utils/page-title'
+import {TOASTER_PROPS, useToastTimers} from '@/utils/toast-timers'
 
 const session = useSessionStore()
 const data = useDataStore()
@@ -27,6 +28,7 @@ void router.isReady().then(() => {
 })
 const toast = useToast()
 useEventToasts()
+useToastTimers()
 
 watchEffect(() => {
     document.title = windowTitle(config.display_name, currentPageTitle() ?? (route.meta.title as string | undefined))
@@ -87,7 +89,7 @@ const stopInstallOffer = watch(installAvailable, (available) => {
 </script>
 
 <template>
-    <UApp>
+    <UApp :toaster="TOASTER_PROPS">
         <div
             v-if="!session.ready || !routerReady"
             class="flex min-h-screen items-center justify-center gap-2 text-muted"
