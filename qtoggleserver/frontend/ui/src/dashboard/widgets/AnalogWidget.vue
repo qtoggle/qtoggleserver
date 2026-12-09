@@ -203,7 +203,7 @@ const handleStyle = computed(() => ({
     height: `${handleSize.value}px`,
     margin: `${bezel.value}px`,
     background: shown.value?.progress ? 'transparent' : valueColor.value,
-    border: `${ring.value}px solid ${shown.value?.progress ? valueColor.value : 'var(--round-track)'}`,
+    border: `${ring.value}px solid var(--round-track)`,
     ...(vertical.value ? {bottom: `${position.value}px`, left: 0} : {left: `${position.value}px`, top: 0})
 }))
 
@@ -337,10 +337,29 @@ async function onPointerUp(): Promise<void> {
                     <div
                         v-if="!readonly"
                         class="absolute flex items-center justify-center rounded-full"
-                        :class="[drag ? '' : MOVE_TRANSITION, shown?.progress ? 'animate-spin border-dashed' : '']"
+                        :class="drag ? '' : MOVE_TRANSITION"
                         :style="handleStyle"
                         data-testid="analog-handle"
-                    />
+                    >
+                        <!-- The old UI's progress disk: a faint ring and a spinning quarter arc. -->
+                        <svg
+                            v-if="shown?.progress"
+                            class="size-full animate-spin"
+                            viewBox="0 0 100 100"
+                            fill="none"
+                            stroke-width="12.5"
+                            :stroke="valueColor"
+                            data-testid="analog-progress"
+                        >
+                            <circle
+                                cx="50"
+                                cy="50"
+                                r="43.75"
+                                stroke-opacity="0.2"
+                            />
+                            <path d="M 50 6.25 A 43.75 43.75 0 0 1 93.75 50" />
+                        </svg>
+                    </div>
                     <div
                         v-if="config.displayValue && shown"
                         class="pointer-events-none absolute flex items-center justify-center font-medium leading-none"
