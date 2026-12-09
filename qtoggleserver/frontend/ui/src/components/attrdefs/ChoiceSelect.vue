@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed} from 'vue'
+import {computed, ref} from 'vue'
 
 import type {ChoiceItem} from '@/attrdefs/build'
 
@@ -13,6 +13,9 @@ const model = defineModel<string | number>()
 const LONG_LIST = 50
 
 const long = computed(() => props.items.length > LONG_LIST)
+const open = ref(false)
+// A closed select only shows the chosen item, so it gets no others to render.
+const shownItems = computed(() => open.value ? props.items : props.items.filter(item => item.value === model.value))
 </script>
 
 <template>
@@ -28,7 +31,8 @@ const long = computed(() => props.items.length > LONG_LIST)
     <USelect
         v-else
         v-model="model"
-        :items="items"
+        v-model:open="open"
+        :items="shownItems"
         :placeholder="placeholder"
         class="w-full"
     />
