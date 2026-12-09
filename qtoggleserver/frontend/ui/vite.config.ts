@@ -137,6 +137,18 @@ export default defineConfig(({command}) => ({
                 inputMenu: fieldTheme({content: 'dark:bg-elevated', item: listItem}),
                 button: buttonTheme,
                 badge: {compoundVariants: [solidWarning]},
+                // Off is a plain gray, so it doesn't look disabled; disabled fades toward the page.
+                switch: {
+                    slots: {base: 'data-[state=unchecked]:bg-(--qt-gray)'},
+                    variants: {
+                        disabled: {
+                            true: {
+                                base: 'data-[state=unchecked]:bg-(--qt-lightgray) ' +
+                                    'dark:data-[state=unchecked]:bg-(--qt-darkgray)'
+                            }
+                        }
+                    }
+                },
                 navigationMenu: {
                     compoundVariants: [
                         {variant: 'pill', active: true, highlight: false, class: {link: 'before:bg-primary/10'}},
