@@ -76,6 +76,37 @@ test('narrows the list by search', async ({page}) => {
     await expect(page.getByText('Nothing matches.')).toBeVisible()
 })
 
+test('keeps the search after opening a port and going back', async ({page}) => {
+    await page.getByTestId('port-search').fill('temp')
+    await page.locator('[data-port="temp1"]').click()
+    await expect(page).toHaveURL(/\/temp1$/)
+    await page.goBack()
+    await expect(page.getByTestId('port-search')).toHaveValue('temp')
+    await expect(page.locator('[data-port="relay1"]')).toBeHidden()
+
+    // Going up through the breadcrumbs keeps it too.
+    await page.locator('[data-port="temp1"]').click()
+    await page.getByTestId('breadcrumbs').getByRole('link').last().click()
+    await expect(page.getByTestId('port-search')).toHaveValue('temp')
+})
+
+test('brings back the scroll position when going back, and opens new pages at the top', async ({page}) => {
+    await page.setViewportSize({width: 800, height: 220})
+    const scroller = page.locator('.app-scroll')
+    await expect.poll(() => scroller.evaluate(e => e.scrollHeight - e.clientHeight)).toBeGreaterThan(20)
+    await scroller.evaluate((e) => {
+        e.scrollTop = e.scrollHeight
+    })
+    const offset = await scroller.evaluate(e => e.scrollTop)
+
+    await page.locator('[data-port]').last().click()
+    await expect(page).not.toHaveURL(/\/ui\/ports\/[^/]+$/)
+    await expect.poll(() => scroller.evaluate(e => e.scrollTop)).toBe(0)
+
+    await page.goBack()
+    await expect.poll(() => scroller.evaluate(e => e.scrollTop)).toBe(offset)
+})
+
 test('filters by type, saves the filter and keeps it after a reload', async ({page, request}) => {
     await page.getByTestId('filters-button').click()
     await page.getByTestId('filter-type').getByRole('tab', {name: 'Number'}).click()

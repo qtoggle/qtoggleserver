@@ -9,6 +9,7 @@ import StatusIndicator from '@/components/StatusIndicator.vue'
 import {config} from '@/config'
 import {requiredLevel} from '@/router/access'
 import {usePageKey} from '@/router/page-key'
+import {SCROLL_CLASS} from '@/router/scroll'
 import {SECTIONS, sectionOfRoute} from '@/sections'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
@@ -66,7 +67,7 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
             </template>
         </UDashboardSidebar>
 
-        <UDashboardPanel>
+        <UDashboardPanel :ui="{body: SCROLL_CLASS}">
             <template #header>
                 <UDashboardNavbar :title="route.meta.title" :toggle="{class: toggleClass}">
                     <template #right>

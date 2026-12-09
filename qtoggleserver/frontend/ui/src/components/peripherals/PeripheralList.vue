@@ -10,6 +10,7 @@ import StatusDot from '@/components/ports/StatusDot.vue'
 import {peripheralRows, rowSearchText} from '@/peripherals/peripherals'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {useListState} from '@/utils/list-state'
 import {searchRegExp} from '@/utils/search'
 import {useDialogHistory} from '@/utils/dialog-history'
 
@@ -19,7 +20,7 @@ const t = strings.peripherals
 
 const data = useDataStore()
 const router = useRouter()
-const search = ref('')
+const search = useListState('peripherals:search', '')
 const addOpen = ref(false)
 useDialogHistory(() => addOpen.value, () => {
     addOpen.value = false

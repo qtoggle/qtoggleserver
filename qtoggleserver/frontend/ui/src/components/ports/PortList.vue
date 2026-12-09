@@ -14,6 +14,7 @@ import {canAddVirtualPort, devicePorts, localId, portEntry, sortEntries} from '@
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
+import {useListState} from '@/utils/list-state'
 import {searchRegExp} from '@/utils/search'
 import {useDialogHistory} from '@/utils/dialog-history'
 import {useOpenWhenLoaded} from '@/utils/open-when-loaded'
@@ -27,7 +28,9 @@ const props = defineProps<{slave: SlaveDevice | null}>()
 const data = useDataStore()
 const toast = useToast()
 const router = useRouter()
-const search = ref('')
+// Per device, so each device's list keeps its own.
+const listKey = `ports:${props.slave?.name ?? ''}`
+const search = useListState(`${listKey}:search`, '')
 const addOpen = ref(false)
 useDialogHistory(() => addOpen.value, () => {
     addOpen.value = false
@@ -51,9 +54,9 @@ const items = computed(() => {
         descending.value)
 })
 
-// Per visit: the sort is not saved.
-const sortKey = ref<PortSortKey>('label')
-const descending = ref(false)
+// Kept for the session only, not saved.
+const sortKey = useListState<PortSortKey>(`${listKey}:sort`, 'label')
+const descending = useListState(`${listKey}:descending`, false)
 const isTable = useMediaQuery('(min-width: 768px)')
 
 const COLUMNS: {key: PortSortKey, label: string, class: string}[] = [

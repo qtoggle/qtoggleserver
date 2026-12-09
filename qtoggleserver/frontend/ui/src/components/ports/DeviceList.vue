@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref} from 'vue'
+import {computed} from 'vue'
 
 import CardGrid from '@/components/CardGrid.vue'
 import LinkCard from '@/components/LinkCard.vue'
@@ -10,12 +10,13 @@ import {deviceEntries} from '@/ports/devices'
 import {portCountText, portCounts} from '@/ports/ports'
 import {SHOW_OFFLINE_DEVICES_PREF, showOfflineDevices} from '@/ports/prefs'
 import {strings} from '@/strings'
+import {useListState} from '@/utils/list-state'
 import {searchRegExp} from '@/utils/search'
 
 import StatusDot from './StatusDot.vue'
 
 const data = useDataStore()
-const search = ref('')
+const search = useListState('port-devices:search', '')
 
 const showOffline = computed({
     get: () => showOfflineDevices(data.getPref(SHOW_OFFLINE_DEVICES_PREF)),

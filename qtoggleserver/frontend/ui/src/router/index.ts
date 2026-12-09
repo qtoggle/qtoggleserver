@@ -22,6 +22,7 @@ import {strings} from '@/strings'
 import {closeAllDialogs} from '@/utils/dialog-history'
 
 import {checkAccess} from './access'
+import {restoreScroll, trackScroll} from './scroll'
 
 /** The page of each section in `SECTIONS`. */
 const PAGES: Record<string, Component> = {
@@ -30,6 +31,7 @@ const PAGES: Record<string, Component> = {
 
 export const router = createRouter({
     history: createWebHistory(uiBase),
+    scrollBehavior: restoreScroll,
     routes: [
         ...SECTIONS.map(section => ({
             path: section.path,
@@ -78,6 +80,7 @@ export const router = createRouter({
 
 // Dialogs leave their history entries behind otherwise.
 router.beforeEach(closeAllDialogs)
+trackScroll(router)
 
 router.beforeEach(async (to) => {
     const session = useSessionStore()

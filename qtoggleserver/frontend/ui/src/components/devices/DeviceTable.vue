@@ -13,6 +13,7 @@ import {deviceRows, rowSearchText, SHOW_DISABLED_PREF, SHOW_OFFLINE_PREF, showBy
 import {portCountText, portCounts} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {useListState} from '@/utils/list-state'
 import {searchRegExp} from '@/utils/search'
 import {useDialogHistory} from '@/utils/dialog-history'
 
@@ -23,7 +24,7 @@ const t = strings.devices
 const data = useDataStore()
 const router = useRouter()
 const toast = useToast()
-const search = ref('')
+const search = useListState('devices:search', '')
 const addOpen = ref(false)
 useDialogHistory(() => addOpen.value, () => {
     addOpen.value = false

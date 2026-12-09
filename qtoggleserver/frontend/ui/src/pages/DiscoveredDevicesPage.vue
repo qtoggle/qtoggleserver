@@ -12,6 +12,7 @@ import type {AdoptSettings, DiscoveredRow} from '@/devices/discover'
 import {useOpenNewDevice} from '@/devices/open-new'
 import {expectEvent} from '@/sync/expected'
 import {strings} from '@/strings'
+import {useListState} from '@/utils/list-state'
 import {searchRegExp} from '@/utils/search'
 import {useErrorToast} from '@/utils/use-error-toast'
 import {useDialogHistory} from '@/utils/dialog-history'
@@ -26,7 +27,7 @@ const devices = ref<DiscoveredDevice[]>([])
 const scanning = ref(false)
 const scanError = ref<string | null>(null)
 const progress = ref(0)
-const search = ref('')
+const search = useListState('discovered:search', '')
 const adoptTarget = ref<DiscoveredRow | null>(null)
 const adopting = ref(new Set<string>())
 
