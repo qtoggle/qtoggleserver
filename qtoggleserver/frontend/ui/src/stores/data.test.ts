@@ -1,5 +1,6 @@
 import {createPinia, setActivePinia} from 'pinia'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {isReactive} from 'vue'
 
 import {sessionId} from '@/api/client'
 import {putDashboardPanels, putPrefs} from '@/api/endpoints'
@@ -19,6 +20,16 @@ function makePort(id: string, extra: Partial<Port> = {}): Port {
 
 describe('data store', () => {
     beforeEach(() => setActivePinia(createPinia()))
+
+    it('gives raw objects for the snapshot, not reactive ones', () => {
+        const store = useDataStore()
+        store.setLoaded({mainDevice: null, ports: [makePort('a')], slaves: [], peripherals: [], prefs: {a: {}},
+            panels: []})
+        const data = store.toLoadedData()
+        expect(isReactive(data.ports[0])).toBe(false)
+        expect(isReactive(data.prefs)).toBe(false)
+        expect(data.ports).toEqual([makePort('a')])
+    })
 
     it('keeps unchanged ports on reload, so their views do not redraw', () => {
         const store = useDataStore()

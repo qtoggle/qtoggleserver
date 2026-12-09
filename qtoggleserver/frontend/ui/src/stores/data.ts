@@ -108,14 +108,15 @@ export const useDataStore = defineStore('data', () => {
         }
     }
 
+    /** Raw objects, not reactive proxies, which make saving the snapshot many times slower. */
     function toLoadedData(): LoadedData {
         return {
-            mainDevice: mainDevice.value,
-            ports: Object.values(ports.value),
-            slaves: Object.values(slaves.value),
-            peripherals: Object.values(peripherals.value),
-            prefs: prefs.value,
-            panels: panels.value
+            mainDevice: toRaw(mainDevice.value),
+            ports: Object.values(toRaw(ports.value)),
+            slaves: Object.values(toRaw(slaves.value)),
+            peripherals: Object.values(toRaw(peripherals.value)),
+            prefs: toRaw(prefs.value),
+            panels: toRaw(panels.value)
         }
     }
 

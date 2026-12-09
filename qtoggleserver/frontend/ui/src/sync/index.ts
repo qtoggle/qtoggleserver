@@ -17,6 +17,8 @@ export type BatchSubscriber = (events: ServerEvent[]) => void
 
 /** Milliseconds between snapshot saves, at most. */
 const SNAPSHOT_SAVE_DELAY = 5000
+/** Port values change all the time and are fetched again on start, so they alone are saved far less often. */
+const VALUE_SAVE_DELAY = 60000
 /** Store actions that change data worth saving. */
 const SAVED_ACTIONS = new Set(['setLoaded', 'applyEvent'])
 
@@ -30,7 +32,7 @@ let reloadNeeded = false
 let pendingEvents: ServerEvent[] = []
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 const batchSubscribers = new Set<BatchSubscriber>()
-let snapshotSaver: Debounced | null = null
+let snapshotSavers: Debounced[] = []
 let currentSnapshotKey: string | null = null
 let stopWatchingStore: (() => void) | null = null
 
@@ -84,19 +86,22 @@ function useSnapshot(key: string): void {
             void writeSnapshot(key, data.toLoadedData())
         }
     }, SNAPSHOT_SAVE_DELAY)
-    snapshotSaver = saver
+    const valueSaver = throttle(() => saver.call(), VALUE_SAVE_DELAY)
+    // The value saver goes first, so flushing it still reaches the main saver.
+    snapshotSavers = [valueSaver, saver]
     // Not `$subscribe()`: its deep watch walks the whole store on every value change.
     stopWatchingStore = data.$onAction(({name, args, after}) => {
         // A restored snapshot is already saved.
         if (SAVED_ACTIONS.has(name) && args[1] !== 'snapshot') {
-            after(() => saver.call())
+            const valueOnly = name === 'applyEvent' && (args[0] as ServerEvent).type === 'value-change'
+            after(() => (valueOnly ? valueSaver : saver).call())
         }
     }, true)
 }
 
 /** Save now, for example before the page goes away. */
 export function flushSnapshot(): void {
-    snapshotSaver?.flush()
+    snapshotSavers.forEach(saver => saver.flush())
 }
 
 /**
@@ -133,7 +138,7 @@ export async function stopSyncAndForget(): Promise<void> {
 
 export function stopSync(): void {
     flushSnapshot()
-    snapshotSaver = null
+    snapshotSavers = []
     currentSnapshotKey = null
     stopWatchingStore?.()
     stopWatchingStore = null
