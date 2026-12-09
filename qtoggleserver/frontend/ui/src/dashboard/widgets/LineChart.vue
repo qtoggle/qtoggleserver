@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import uPlot from 'uplot'
-import {computed, ref, shallowRef, watch, watchEffect} from 'vue'
+import {computed, ref, shallowRef, useTemplateRef, watch, watchEffect} from 'vue'
 
 import type {HistorySample} from '@/api/endpoints'
 import type {DashboardWidget} from '@/api/types'
+import {useCellSize} from '@/components/dashboard/round'
 import UPlotChart from '@/components/dashboard/UPlotChart.vue'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
 import {config as serverConfig} from '@/config'
-import {chartAxis, cssColor, cssColorAlpha} from '@/dashboard/chart-colors'
+import {cssColor, cssColorAlpha} from '@/dashboard/chart-colors'
 import {resolveColor} from '@/dashboard/colors'
+import {CELL_PADDING, LABEL_FONT_SIZE} from '@/dashboard/layout'
 import {fetchHistory} from '@/dashboard/history'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
@@ -16,6 +18,7 @@ import {deepEqual} from '@/utils/deep-equal'
 
 import type {LineChartConfig} from './line-chart'
 import {acceptLiveSample, lineChartConfig, lineChartPoints} from './line-chart'
+import {widgetChartLayout} from './chart-axes'
 import {portUsable, useWidget} from './use-widget'
 
 const props = defineProps<{widget: DashboardWidget}>()
@@ -98,25 +101,31 @@ function tooltip(index: number): string {
     return `${new Date(xs[index]! * 1000).toLocaleString()}: ${value}`
 }
 
+const content = useTemplateRef<HTMLElement>('content')
+const {cell} = useCellSize(content)
+// Labels as large as the widget's own, as in the old UI.
+const fontSize = computed(() => Math.round(cell.value * LABEL_FONT_SIZE))
+
 const options = computed<Omit<uPlot.Options, 'width' | 'height'>>(() => {
     const c = config.value
     const color = resolveColor(c.color)
-    const {fontSize, ...axis} = chartAxis()
+    const layout = widgetChartLayout(fontSize.value, true)
     const yRange: uPlot.Scale.Range | undefined = boolean.value
         ? [-0.05, 1.05]
         : c.min == null && c.max == null ? undefined : (_u, min, max) => [c.min ?? min, c.max ?? max]
 
     return {
         legend: {show: false},
+        padding: layout.padding,
         cursor: {drag: {x: false, y: false}},
         scales: {x: {time: true}, y: {range: yRange}},
         axes: [
-            axis,
+            layout.x,
             boolean.value
-                ? {...axis, splits: () => [0, 1], values: (_u, ticks) => ticks.map(v => v
+                ? {...layout.y, splits: () => [0, 1], values: (_u, ticks) => ticks.map(v => v
                         ? strings.dashboard.on
                         : strings.dashboard.off)}
-                : {...axis, size: fontSize * 5, values: (_u, ticks) => ticks.map(v => `${v}${c.unit}`)}
+                : {...layout.y, values: (_u, ticks) => ticks.map(v => `${v}${c.unit}`)}
         ],
         series: [{}, {
             stroke: () => cssColor(color),
@@ -137,9 +146,14 @@ const options = computed<Omit<uPlot.Options, 'width' | 'height'>>(() => {
         :interactive="w.interactive.value"
         has-frame
     >
-        <div class="absolute inset-0 p-[3cqmin]" data-testid="line-chart">
+        <div
+            ref="content"
+            class="absolute inset-0"
+            :style="{padding: `${CELL_PADDING}em`}"
+            data-testid="line-chart"
+        >
             <UPlotChart
-                v-if="valid"
+                v-if="valid && fontSize > 0"
                 :options="options"
                 :data="plotData"
                 :x-range="xRange"
