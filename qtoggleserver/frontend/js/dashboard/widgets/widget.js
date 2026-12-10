@@ -97,6 +97,9 @@ class Widget extends mix().with(ViewMixin) {
         this._width = 1
         this._height = 1
 
+        /* Fields this frontend doesn't know, such as the new UI's; kept so saving doesn't drop them. */
+        this._otherJSON = {}
+
         if (this.constructor.width != null) {
             this._width = this.constructor.width
         }
@@ -1080,6 +1083,7 @@ class Widget extends mix().with(ViewMixin) {
      */
     toJSON() {
         let json = {
+            ...this._otherJSON,
             id: this._id,
             label: this._label,
             left: this._left,
@@ -1105,6 +1109,9 @@ class Widget extends mix().with(ViewMixin) {
      * @param {Object} json
      */
     fromJSON(json) {
+        let {id, label, left, top, width, height, requestTimeout, config, ...other} = json
+        this._otherJSON = other
+
         if (json.id != null) {
             this._id = json.id
         }
