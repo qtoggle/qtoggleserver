@@ -4,6 +4,7 @@ import {computed, watch} from 'vue'
 import type {PortValue} from '@/api/types'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {DEFAULT_COLOR} from '@/dashboard/colors'
 
 import ColorField from './ColorField.vue'
 import {configRef} from './context'
@@ -24,7 +25,7 @@ const props = defineProps<{config: Record<string, unknown>}>()
 
 const data = useDataStore()
 const config = (): Record<string, unknown> => props.config
-const color = configRef(config, 'color', '@blue-color')
+const color = configRef(config, 'color', DEFAULT_COLOR)
 const portId = configRef(config, 'portId', '')
 const repeatCount = configRef<number>(config, 'repeatCount', 1)
 const port = computed(() => data.ports[portId.value])

@@ -48,7 +48,7 @@ describe('OnOffIndicator', () => {
 
 describe('TextIndicator', () => {
     it('shows boolean texts and colors', () => {
-        expect(textIndicatorDisplay(bool(true), {})).toEqual({text: 'On', color: '@blue-color'})
+        expect(textIndicatorDisplay(bool(true), {})).toEqual({text: 'On', color: '@cyan-color'})
         expect(textIndicatorDisplay(bool(false), {falseText: 'Closed', falseColor: '@red-color'}))
             .toEqual({text: 'Closed', color: '@red-color'})
         expect(textIndicatorDisplay(bool(null), {})).toEqual({text: '', color: null})

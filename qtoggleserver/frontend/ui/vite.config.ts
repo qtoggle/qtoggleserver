@@ -38,8 +38,8 @@ const fieldTheme = (slots: Record<string, string> = {}) => ({
     defaultVariants: {variant: 'soft'}
 })
 
-// List items: the one under the pointer or keyboard is gray, the selected one has a blue tint, as the old UI marked
-// selection in blue. Nuxt UI's faint elevated tints were hard to see.
+// List items: the one under the pointer or keyboard is gray, the selected one has an accent tint, as the old UI
+// marked selection in its accent. Nuxt UI's faint elevated tints were hard to see.
 const HIGHLIGHT = 'data-highlighted:not-data-disabled:before:bg-accented'
 const listItem = `${HIGHLIGHT} data-[state=checked]:before:bg-primary/10 data-[state=checked]:text-primary` +
     ' data-[state=checked]:data-highlighted:before:bg-primary/15 data-[state=checked]:data-highlighted:text-primary'
@@ -103,8 +103,8 @@ export default defineConfig(({command}) => ({
         ui({
             ui: {
                 colors: {
-                    primary: 'blue',
-                    secondary: 'blue',
+                    primary: 'cyan',
+                    secondary: 'cyan',
                     info: 'blue',
                     success: 'green',
                     warning: 'orange',

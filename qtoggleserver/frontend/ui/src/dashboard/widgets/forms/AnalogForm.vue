@@ -4,6 +4,7 @@ import {computed} from 'vue'
 
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {DEFAULT_COLOR} from '@/dashboard/colors'
 
 import ColorField from './ColorField.vue'
 import {configRef} from './context'
@@ -30,7 +31,7 @@ const portId = configRef(config, 'portId', '')
 const min = configRef(config, 'min', 0)
 const max = configRef(config, 'max', 100)
 const minColor = configRef(config, 'minColor', '@gray-color')
-const maxColor = configRef(config, 'maxColor', '@blue-color')
+const maxColor = configRef(config, 'maxColor', DEFAULT_COLOR)
 const negativeProgress = configRef(config, 'negativeProgress', false)
 const displayValue = configRef(config, 'displayValue', true)
 const displayUnit = configRef(config, 'displayUnit', true)
@@ -52,7 +53,7 @@ const ticks = computed<Tick[]>(() => {
     return list.filter(t => typeof t?.value === 'number').map(t => ({
         value: t.value!,
         label: typeof t.label === 'string' ? t.label : '',
-        color: typeof t.color === 'string' ? t.color : '@blue-color'
+        color: typeof t.color === 'string' ? t.color : DEFAULT_COLOR
     }))
 })
 const customTicks = computed({

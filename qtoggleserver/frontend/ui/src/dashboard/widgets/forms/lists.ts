@@ -25,7 +25,7 @@ export function valueBounds(port: Port | undefined): {min?: number, max?: number
 }
 
 /** Colors for new rows in a list, so they start out different. */
-const PALETTE = ['@blue-color', '@orange-color', '@green-color', '@red-color', '@magenta-color', '@cyan-color',
+const PALETTE = ['@cyan-color', '@orange-color', '@green-color', '@red-color', '@magenta-color', '@blue-color',
     '@yellow-color']
 
 export function paletteColor(index: number): string {

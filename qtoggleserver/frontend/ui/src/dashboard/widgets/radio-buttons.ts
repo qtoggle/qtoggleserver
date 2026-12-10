@@ -1,5 +1,6 @@
 // Value and color rules of the `RadioButtons` widget, apart from its template so they can be tested.
 import type {PortValue} from '@/api/types'
+import {DEFAULT_COLOR} from '@/dashboard/colors'
 
 import {cfgBoolean, cfgNumber, cfgString} from './config'
 
@@ -41,7 +42,7 @@ export function radioColors(config: Config, button: RadioButton): {normal: strin
     const separate = cfgBoolean(config, 'separateColors')
     const stored = cfgString(config, 'normalColor')
     const normal = stored && stored !== '@gray-color' ? stored : null
-    const shared = cfgString(config, 'activeColor') || '@blue-color'
+    const shared = cfgString(config, 'activeColor') || DEFAULT_COLOR
 
     return {normal, active: separate ? button.color : shared}
 }

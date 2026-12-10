@@ -3,6 +3,7 @@ import {computed} from 'vue'
 
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {DEFAULT_COLOR} from '@/dashboard/colors'
 
 import ColorField from './ColorField.vue'
 import {configRef} from './context'
@@ -28,11 +29,11 @@ const portId = configRef(config, 'portId', '')
 const falseText = configRef(config, 'falseText', 'Off')
 const trueText = configRef(config, 'trueText', 'On')
 const falseColor = configRef(config, 'falseColor', '@disabled-color')
-const trueColor = configRef(config, 'trueColor', '@blue-color')
+const trueColor = configRef(config, 'trueColor', DEFAULT_COLOR)
 const displayUnit = configRef(config, 'displayUnit', true)
 const unit = configRef(config, 'unit', '')
 const decimals = configRef(config, 'decimals', 0)
-const color = configRef(config, 'color', '@blue-color')
+const color = configRef(config, 'color', DEFAULT_COLOR)
 const size = configRef(config, 'size', 5)
 const customText = configRef(config, 'customText', false)
 const text = configRef(config, 'text', '{{value}}')
@@ -46,7 +47,7 @@ const rows = computed<CustomValue[]>(() => {
     return list.map(v => ({
         value: typeof v?.value === 'number' ? v.value : 0,
         text: typeof v?.text === 'string' ? v.text : '',
-        color: typeof v?.color === 'string' ? v.color : '@blue-color'
+        color: typeof v?.color === 'string' ? v.color : DEFAULT_COLOR
     }))
 })
 const customValues = computed({

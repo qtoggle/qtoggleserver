@@ -1,6 +1,6 @@
 // The value model shared by Slider, ProgressBar and MultiValueSlider, ported from the old `analog-widget.js`.
 import type {Port} from '@/api/types'
-import {resolveColor} from '@/dashboard/colors'
+import {DEFAULT_COLOR, resolveColor} from '@/dashboard/colors'
 
 import {cfgBoolean, cfgNumber, cfgString} from './config'
 
@@ -48,7 +48,7 @@ export function analogConfig(config: Record<string, unknown> | undefined, ticksO
         min: cfgNumber(config, 'min', 0),
         max: cfgNumber(config, 'max', 100),
         minColor: cfgString(config, 'minColor', '@gray-color'),
-        maxColor: cfgString(config, 'maxColor', '@blue-color'),
+        maxColor: cfgString(config, 'maxColor', DEFAULT_COLOR),
         negativeProgress: cfgBoolean(config, 'negativeProgress'),
         displayValue: cfgBoolean(config, 'displayValue', true),
         displayUnit: cfgBoolean(config, 'displayUnit', true),

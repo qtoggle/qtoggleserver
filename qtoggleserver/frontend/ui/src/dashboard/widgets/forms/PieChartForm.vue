@@ -3,6 +3,7 @@ import {computed, provide} from 'vue'
 
 import type {Port} from '@/api/types'
 import {strings} from '@/strings'
+import {DEFAULT_COLOR} from '@/dashboard/colors'
 
 import {MAX_PORTS} from '../pie-chart'
 import ColorField from './ColorField.vue'
@@ -112,7 +113,7 @@ provide(PORT_PICKED, (port: Port) => {
             </UFormField>
             <UFormField :label="strings.widgets.color">
                 <ColorField
-                    :model-value="row.color || '@blue-color'"
+                    :model-value="row.color || DEFAULT_COLOR"
                     @update:model-value="write(replaceAt(rows, index, {color: $event}))"
                 />
             </UFormField>
