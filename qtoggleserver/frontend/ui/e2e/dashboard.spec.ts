@@ -166,9 +166,43 @@ test('shows a widget whose port cannot be used faded to gray', async ({page, req
         await expect(frame('w1')).toHaveAttribute('data-status', 'normal')
         await frame('w2').hover()
         await expect(page.getByRole('tooltip').first()).toContainText('Not available now')
+        // It fades in, and out once the pointer leaves.
+        const tip = page.locator('[data-slot="content"]').filter({hasText: 'Not available now'})
+        await expect(tip).toHaveCSS('animation-name', 'fade-in')
+        await page.mouse.move(0, 0)
+        await expect(tip).toHaveAttribute('data-state', 'closed')
+        await expect(tip).toHaveCSS('animation-name', 'fade-out')
+        await expect(tip).toHaveCount(0)
     }
     finally {
         await api(request, 'PATCH', '/ports/temp1', {enabled: true})
     }
     await expect(frame('w2')).toHaveAttribute('data-status', 'normal')
+})
+
+test('fades in a spinner while a change is sent, with no tooltip', async ({page, request}) => {
+    await api(request, 'PATCH', '/ports/relay1/value', false)
+    // Hold the write back, so the widget stays busy.
+    let release: () => void = () => {}
+    await page.route(/\/api\/ports\/relay1\/value/, async (route) => {
+        if (route.request().method() === 'PATCH') {
+            await new Promise<void>(resolve => (release = resolve))
+        }
+        await route.continue()
+    })
+    await page.goto('/ui/dashboard/home/main')
+    const widget = page.locator('[data-widget="w1"]')
+    await widget.getByTestId('onoff-track').click()
+    await expect(widget.getByTestId('widget-status')).toHaveAttribute('data-status', 'progress')
+    // It starts transparent, then fades in.
+    const spinner = widget.getByTestId('widget-spinner')
+    await expect(spinner).toHaveCSS('opacity', '0')
+    await expect(spinner).toHaveCSS('opacity', '1')
+    await widget.hover()
+    await page.waitForTimeout(500)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+
+    release()
+    await expect(widget.getByTestId('widget-status')).toHaveAttribute('data-status', 'normal')
+    await expect(spinner).toHaveCount(0)
 })
