@@ -1,7 +1,7 @@
 // Value and color rules of the `RadioButtons` widget, apart from its template so they can be tested.
 import type {PortValue} from '@/api/types'
 
-import {cfgBoolean, cfgString} from './config'
+import {cfgBoolean, cfgNumber, cfgString} from './config'
 
 type Config = Record<string, unknown> | undefined
 
@@ -47,8 +47,16 @@ export function radioColors(config: Config, button: RadioButton): {normal: strin
 }
 
 /** The widget size in cells: a row of buttons, or a column when vertical. */
+/** Cells per button, each way. Widgets saved without it keep the old one cell. */
+export const NEW_RADIO_BUTTON_SIZE = 2
+
+export function radioButtonSize(config: Config): number {
+    return Math.max(1, Math.round(cfgNumber(config, 'buttonSize', 1)))
+}
+
 export function radioSize(config: Config): {width: number, height: number} {
     const count = radioButtons(config).length
+    const size = radioButtonSize(config)
 
-    return cfgBoolean(config, 'vertical') ? {width: 1, height: count} : {width: count, height: 1}
+    return cfgBoolean(config, 'vertical') ? {width: size, height: count * size} : {width: count * size, height: size}
 }

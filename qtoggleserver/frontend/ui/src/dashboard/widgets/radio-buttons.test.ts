@@ -37,5 +37,7 @@ describe('RadioButtons', () => {
         expect(radioSize({values: [1, 2, 3]})).toEqual({width: 3, height: 1})
         expect(radioSize({values: [1, 2, 3], vertical: true})).toEqual({width: 1, height: 3})
         expect(radioSize(undefined)).toEqual({width: 2, height: 1})
+        expect(radioSize({values: [1, 2, 3], buttonSize: 2})).toEqual({width: 6, height: 2})
+        expect(radioSize({values: [1, 2, 3], buttonSize: 2, vertical: true})).toEqual({width: 2, height: 6})
     })
 })

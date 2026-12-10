@@ -569,6 +569,7 @@ export const strings = {
             activeColor: 'Active color',
             separateColors: 'Separate colors',
             vertical: 'Vertical',
+            buttonSize: 'Button size (cells)',
             button: 'Button'
         },
         sequence: {

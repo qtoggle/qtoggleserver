@@ -338,7 +338,9 @@ async function place(panel: DashboardPanel, widget: DashboardWidget): Promise<vo
 function add(type: string): void {
     const definition = findWidget(type)
     const size = definition?.size ? {} : definition?.newSize ?? {width: 1, height: 1}
-    void place(props.panel, {type, id: newWidgetId(data.panels), label: '', left: 0, top: 0, ...size, config: {}})
+    void place(props.panel, {
+        type, id: newWidgetId(data.panels), label: '', left: 0, top: 0, ...size, config: {...definition?.newConfig}
+    })
 }
 
 function duplicate(): void {

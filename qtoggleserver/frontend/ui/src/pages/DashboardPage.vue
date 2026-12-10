@@ -12,7 +12,7 @@ import PanelSettings from '@/components/dashboard/PanelSettings.vue'
 import PanelView from '@/components/dashboard/PanelView.vue'
 import WidgetPicker from '@/components/dashboard/WidgetPicker.vue'
 import {addNode, changeNode, locateNode, nameTaken, panelCount, restoreNode} from '@/dashboard/edit'
-import {DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH} from '@/dashboard/layout'
+import {NEW_PANEL_HEIGHT, NEW_PANEL_WIDTH} from '@/dashboard/layout'
 import {DEFAULT_PANEL_PREF, defaultPanelPath, isPanel, nameToId, pathOf, resolvePath} from '@/dashboard/tree'
 import {useUndoToast} from '@/dashboard/use-undo'
 import {useDataStore} from '@/stores/data'
@@ -167,7 +167,7 @@ function addChild({name, type}: {name: string, type: 'panel' | 'group'}): void {
     addOpen.value = false
     const node: DashboardNode = type === 'group'
         ? {type, name, children: []}
-        : {type, name, width: DEFAULT_PANEL_WIDTH, height: DEFAULT_PANEL_HEIGHT, widgets: []}
+        : {type, name, width: NEW_PANEL_WIDTH, height: NEW_PANEL_HEIGHT, widgets: []}
     void changeTree(addNode(data.panels, panelPath.value, node), [...panelPath.value, nameToId(name)])
 }
 

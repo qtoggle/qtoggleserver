@@ -25,6 +25,7 @@ const normalColor = configRef(config, 'normalColor', '@gray-color')
 const activeColor = configRef(config, 'activeColor', '@blue-color')
 const separateColors = configRef(config, 'separateColors', false)
 const vertical = configRef(config, 'vertical', false)
+const buttonSize = configRef(config, 'buttonSize', 1)
 const bounds = computed(() => valueBounds(data.ports[portId.value]))
 const buttons = computed(() => radioButtons(props.config))
 
@@ -47,6 +48,14 @@ function write(rows: RadioButton[]): void {
     </UFormField>
     <USwitch v-model="separateColors" :label="strings.widgets.radio.separateColors" />
     <USwitch v-model="vertical" :label="strings.widgets.radio.vertical" />
+    <UFormField :label="strings.widgets.radio.buttonSize">
+        <NumberField
+            v-model="buttonSize"
+            :min="1"
+            :max="10"
+            data-testid="radio-button-size"
+        />
+    </UFormField>
     <ListField
         :rows="buttons"
         :item-label="strings.widgets.radio.button"

@@ -4,6 +4,10 @@
 export const DEFAULT_PANEL_WIDTH = 5
 export const DEFAULT_PANEL_HEIGHT = 5
 
+/** Size of a new panel. */
+export const NEW_PANEL_WIDTH = 15
+export const NEW_PANEL_HEIGHT = 15
+
 /** Fractions of a cell. */
 export const CELL_SPACING = 0.05
 export const CELL_PADDING = 0.05
