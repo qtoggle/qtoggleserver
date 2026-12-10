@@ -242,9 +242,24 @@ describe('sync', () => {
         startSync(AccessLevel.ViewOnly)
         await answerListen()
         for (let i = 0; i < 12; i++) {
+            await answerListen([{type: 'port-update', params: {...makePort('a'), display_name: `A${i}`}}])
+            await vi.advanceTimersByTimeAsync(1000)
+        }
+        expect(writeSnapshot).toHaveBeenCalledTimes(2)
+    })
+
+    it('saves changes of values alone at most once a minute', async () => {
+        startSync(AccessLevel.ViewOnly)
+        await answerListen()
+        await vi.advanceTimersByTimeAsync(5000)
+        expect(writeSnapshot).toHaveBeenCalledOnce()
+
+        for (let i = 0; i < 30; i++) {
             await answerListen([{type: 'value-change', params: {id: 'a', value: i % 2 === 0}}])
             await vi.advanceTimersByTimeAsync(1000)
         }
+        expect(writeSnapshot).toHaveBeenCalledOnce()
+        await vi.advanceTimersByTimeAsync(35000)
         expect(writeSnapshot).toHaveBeenCalledTimes(2)
     })
 

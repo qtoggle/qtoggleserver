@@ -34,7 +34,7 @@ describe('list editing', () => {
     })
 
     it('cycles through colors', () => {
-        expect(paletteColor(0)).toBe('@blue-color')
+        expect(paletteColor(0)).toBe('@cyan-color')
         expect(paletteColor(7)).toBe(paletteColor(0))
     })
 })

@@ -6,9 +6,9 @@ import {RouterView, useRoute, useRouter} from 'vue-router'
 import {mobileScreenMode} from '@/client-settings'
 import AccountMenu from '@/components/AccountMenu.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
-import {config} from '@/config'
 import {requiredLevel} from '@/router/access'
 import {usePageKey} from '@/router/page-key'
+import {SCROLL_CLASS} from '@/router/scroll'
 import {SECTIONS, sectionOfRoute} from '@/sections'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
@@ -43,21 +43,25 @@ const sidebarUi = computed(() => {
     }
 })
 const toggleClass = computed(() => ({always: 'lg:inline-flex', never: 'hidden', auto: ''})[mobileScreenMode.value])
+const collapseClass = computed(() => ({always: 'lg:hidden', never: 'flex', auto: ''})[mobileScreenMode.value])
 
 const authorized = computed(() => session.accessLevel >= requiredLevel(route))
 </script>
 
 <template>
     <UDashboardGroup storage="local" storage-key="qtoggleserver-ui">
-        <UDashboardSidebar collapsible :ui="{footer: 'flex-col items-stretch', ...sidebarUi}">
-            <template #header="{collapsed}">
-                <span v-if="!collapsed" class="truncate font-semibold">{{ config.display_name }}</span>
-            </template>
+        <!-- Equal gaps on all sides. The top is 1px short: the menu draws its highlight 1px inside its links. -->
+        <UDashboardSidebar
+            id="main"
+            collapsible
+            :ui="{body: 'pt-[calc(--spacing(4)-1px)]', footer: 'flex-col items-stretch pb-4', ...sidebarUi}"
+        >
             <template #default="{collapsed}">
                 <UNavigationMenu
                     :items="items"
                     orientation="vertical"
                     :collapsed="collapsed"
+                    tooltip
                     data-testid="menu"
                 />
             </template>
@@ -66,9 +70,13 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
             </template>
         </UDashboardSidebar>
 
-        <UDashboardPanel>
+        <UDashboardPanel :ui="{body: SCROLL_CLASS}">
             <template #header>
                 <UDashboardNavbar :title="route.meta.title" :toggle="{class: toggleClass}">
+                    <!-- Folds the sidebar to its icons; the browser keeps the choice. -->
+                    <template #leading>
+                        <UDashboardSidebarCollapse :class="collapseClass" data-testid="sidebar-collapse" />
+                    </template>
                     <template #right>
                         <StatusIndicator />
                     </template>

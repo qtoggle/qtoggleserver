@@ -41,7 +41,7 @@ test('lists no devices at first and adds one by its URL, retrying with /api', as
 
     await expect(page).toHaveURL(new RegExp(`/ui/devices/${SLAVE_NAME}$`))
     await expect(page.getByTestId('device-title')).toHaveText('E2E Slave')
-    await expect(page.getByText('The device has been added.').first()).toBeVisible()
+    await expect(page.getByText('Device E2E Slave has been added.').first()).toBeVisible()
     const added = await slaveInfo(request)
     expect(added).toMatchObject({scheme: 'http', host: '127.0.0.1', port: slave.port, path: '/api'})
 })

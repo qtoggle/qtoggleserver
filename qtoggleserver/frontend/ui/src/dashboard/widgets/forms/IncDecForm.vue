@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {strings} from '@/strings'
+import {DEFAULT_COLOR} from '@/dashboard/colors'
 
 import ColorField from './ColorField.vue'
 import {configRef} from './context'
@@ -13,8 +14,8 @@ const portId = configRef(config, 'portId', '')
 const min = configRef(config, 'min', 0)
 const max = configRef(config, 'max', 100)
 const increment = configRef(config, 'increment', 1)
-const decColor = configRef(config, 'decColor', '@blue-color')
-const incColor = configRef(config, 'incColor', '@blue-color')
+const decColor = configRef(config, 'decColor', DEFAULT_COLOR)
+const incColor = configRef(config, 'incColor', DEFAULT_COLOR)
 </script>
 
 <template>

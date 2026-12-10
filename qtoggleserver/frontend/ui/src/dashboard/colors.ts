@@ -23,13 +23,16 @@ const THEME: Record<string, string> = {
 /** What round widgets show while idle or unusable, instead of their own color: the old `@disabled-color` fill. */
 export const DISABLED_COLOR = 'var(--qt-disabled)'
 
+/** The accent color, for widgets whose config has no color of their own. The old UI used `@blue-color`. */
+export const DEFAULT_COLOR = '@cyan-color'
+
 const NAME_RE = /^@([a-z]+)-color$/
 
 /** The color names a form offers, in the old UI's order: standard ones first, then theme ones. */
 export const COLOR_NAMES = [...Object.keys(STANDARD), ...Object.keys(THEME)]
 
 /** A CSS color for a stored color; unknown values give `fallback`. */
-export function resolveColor(value: unknown, fallback = STANDARD.blue!): string {
+export function resolveColor(value: unknown, fallback = STANDARD.cyan!): string {
     if (typeof value !== 'string') {
         return fallback
     }

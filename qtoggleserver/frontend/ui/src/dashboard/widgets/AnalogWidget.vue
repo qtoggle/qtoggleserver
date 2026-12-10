@@ -4,8 +4,10 @@ import {computed, ref, useTemplateRef} from 'vue'
 import type {DashboardWidget} from '@/api/types'
 import {bezelPx, useCellSize} from '@/components/dashboard/round'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
+import {cssColor} from '@/dashboard/chart-colors'
 import {DISABLED_COLOR, resolveColor} from '@/dashboard/colors'
 import {CELL_PADDING} from '@/dashboard/layout'
+import {contrastRatio, cssColorChannels, themeChanges} from '@/utils/theme-color'
 
 import type {Tick} from './analog'
 import {
@@ -29,8 +31,8 @@ const TICKS_FACTOR_VERTICAL = 0.3
 const LOOSE_SNAP_CELLS = 0.1
 /** Moves after a release or a change from elsewhere ease in; a drag follows the pointer at once. */
 const MOVE_TRANSITION = 'transition-[left,bottom,width,height,background-color]'
-/** Text over the colored part stays readable on any color. */
-const ON_FILL_TEXT = 'text-white [text-shadow:0_0_2px_rgb(0_0_0/0.5)]'
+/** Below this contrast with the fill, text over it takes the page background color, as in the old UI. */
+const MIN_TEXT_CONTRAST = 1.5
 
 const config = computed(() => analogConfig(props.widget.config, props.ticksOnly))
 const ticks = computed(() => analogTicks(config.value, props.ticksOnly))
@@ -113,12 +115,6 @@ const shown = computed(() => {
     return {value, factor: tick?.factor ?? valueToFactor(config.value, value), tick, progress}
 })
 
-/** Without its own min color, the fill is the solid max color; the old default gray to blue looked muddy. */
-const gradient = computed(() => {
-    const min = props.widget.config?.minColor
-    return typeof min === 'string' && min !== '' && min !== config.value.maxColor
-})
-
 const valueColor = computed(() => {
     // The old UI used the disabled color when there was no value; a slider that can't be used gets it too.
     if (!shown.value || (w.disabled.value && !props.readonly)) {
@@ -129,9 +125,20 @@ const valueColor = computed(() => {
     if (tickColor) {
         return resolveColor(tickColor)
     }
-    return gradient.value ? colorAt(config.value, shown.value.value) : resolveColor(config.value.maxColor)
+    return colorAt(config.value, shown.value.value)
 })
 const position = computed(() => (shown.value?.factor ?? 0) * usefulLength.value)
+
+const theme = themeChanges()
+const textColor = computed(() => {
+    void theme.value
+    if (!shown.value || shown.value.factor <= 0.5 || props.ticksOnly) {
+        return 'var(--ui-text)'
+    }
+    const text = cssColorChannels(cssColor('var(--ui-text)'))
+    const fill = cssColorChannels(cssColor(valueColor.value))
+    return text && fill && contrastRatio(text, fill) < MIN_TEXT_CONTRAST ? 'var(--ui-bg)' : 'var(--ui-text)'
+})
 const text = computed(() => shown.value ? analogText(config.value, shown.value.value, shown.value.tick) : '')
 
 const trackStyle = computed(() => ({
@@ -147,28 +154,30 @@ const trackBackground = computed(() => {
     if (!shown.value || (w.disabled.value && !props.readonly)) {
         return DISABLED_COLOR
     }
-    const end = resolveColor(config.value.maxColor)
-    return gradient.value
-        ? `linear-gradient(to ${vertical.value ? 'top' : 'right'}, ${resolveColor(config.value.minColor)}, ${end})`
-        : end
+    const [start, end] = [resolveColor(config.value.minColor), resolveColor(config.value.maxColor)]
+    return `linear-gradient(to ${vertical.value ? 'top' : 'right'}, ${start}, ${end})`
 })
 
-/** Hides the track's color past the handle, leaving a thin outline. A slider's cover wraps the handle. */
+/** Hides the track's color one bezel in, leaving a thin outline. A slider's cover wraps the handle. */
 const coverStyle = computed(() => {
-    const start = position.value + (props.readonly ? 0 : bezel.value)
     const edge = `${bezel.value}px`
-    const full = props.readonly && (shown.value?.factor ?? 0) >= 1
-    const style = vertical.value
-        ? {left: edge, right: edge, top: edge, bottom: `${start}px`}
-        : {top: edge, bottom: edge, left: `${start}px`, right: edge}
-    return full ? {...style, display: 'none'} : style
+    // A progress bar's cover stays whole, so the outline stays round at both ends; its fill goes on top.
+    const start = props.readonly ? edge : `${position.value + bezel.value}px`
+    return vertical.value
+        ? {left: edge, right: edge, top: edge, bottom: start}
+        : {top: edge, bottom: edge, left: start, right: edge}
 })
 
-const coverRound = computed(() => {
-    if (!props.readonly) {
-        return 'rounded-full'
-    }
-    return vertical.value ? 'rounded-t-full' : 'rounded-r-full'
+/** A progress bar's fill, from the min color to the value's, as the old UI's cursor. The track clips its ends. */
+const fillStyle = computed(() => {
+    const direction = vertical.value ? 'top' : 'right'
+    const background = shown.value
+        ? `linear-gradient(to ${direction}, ${resolveColor(config.value.minColor)}, ${valueColor.value})`
+        : DISABLED_COLOR
+    const [edge, size] = [`${bezel.value}px`, `${position.value}px`]
+    return vertical.value
+        ? {background, left: 0, right: 0, bottom: edge, height: size}
+        : {background, top: 0, bottom: 0, left: edge, width: size}
 })
 
 const ticksStyle = computed(() => {
@@ -194,7 +203,7 @@ const handleStyle = computed(() => ({
     height: `${handleSize.value}px`,
     margin: `${bezel.value}px`,
     background: shown.value?.progress ? 'transparent' : valueColor.value,
-    border: `${ring.value}px solid ${shown.value?.progress ? valueColor.value : 'var(--round-track)'}`,
+    border: `${ring.value}px solid var(--round-track)`,
     ...(vertical.value ? {bottom: `${position.value}px`, left: 0} : {left: `${position.value}px`, top: 0})
 }))
 
@@ -203,14 +212,18 @@ const textStyle = computed(() => {
     const pos = position.value
     const before = (shown.value?.factor ?? 0) > 0.5
     const fontSize = `${TEXT_FACTOR * thickness.value}px`
+    // A progress bar's fill ends where its cover starts; a slider's free part starts past the handle and its margins.
+    const fill = pos + (props.readonly ? bezel.value : 0)
+    const start = `${pos + bezel.value + (props.readonly ? 0 : handleSize.value + bezel.value)}px`
+    const end = `${props.readonly ? bezel.value : 0}px`
     if (vertical.value) {
         return before
-            ? {fontSize, bottom: 0, height: `${pos}px`, left: 0, right: 0}
-            : {fontSize, top: 0, bottom: `${pos + handleSize.value}px`, left: 0, right: 0}
+            ? {fontSize, bottom: 0, height: `${fill}px`, left: 0, right: 0}
+            : {fontSize, top: end, bottom: start, left: 0, right: 0}
     }
     return before
-        ? {fontSize, left: 0, width: `${pos}px`, top: 0, bottom: 0}
-        : {fontSize, right: 0, left: `${pos + handleSize.value}px`, top: 0, bottom: 0}
+        ? {fontSize, left: 0, width: `${fill}px`, top: 0, bottom: 0}
+        : {fontSize, right: end, left: start, top: 0, bottom: 0}
 })
 
 function axis(event: PointerEvent): number {
@@ -309,23 +322,48 @@ async function onPointerUp(): Promise<void> {
                 >
                     <div
                         v-if="!ticksOnly"
-                        class="absolute bg-(--round-track)"
-                        :class="[drag ? '' : MOVE_TRANSITION, coverRound]"
+                        class="absolute rounded-full bg-(--round-track)"
+                        :class="drag ? '' : MOVE_TRANSITION"
                         :style="coverStyle"
                         data-testid="analog-cover"
                     />
                     <div
+                        v-if="readonly"
+                        class="absolute"
+                        :class="MOVE_TRANSITION"
+                        :style="fillStyle"
+                        data-testid="analog-fill"
+                    />
+                    <div
                         v-if="!readonly"
                         class="absolute flex items-center justify-center rounded-full"
-                        :class="[drag ? '' : MOVE_TRANSITION, shown?.progress ? 'animate-spin border-dashed' : '']"
+                        :class="drag ? '' : MOVE_TRANSITION"
                         :style="handleStyle"
                         data-testid="analog-handle"
-                    />
+                    >
+                        <!-- The old UI's progress disk: a faint ring and a spinning quarter arc. -->
+                        <svg
+                            v-if="shown?.progress"
+                            class="size-full animate-spin"
+                            viewBox="0 0 100 100"
+                            fill="none"
+                            stroke-width="12.5"
+                            :stroke="valueColor"
+                            data-testid="analog-progress"
+                        >
+                            <circle
+                                cx="50"
+                                cy="50"
+                                r="43.75"
+                                stroke-opacity="0.2"
+                            />
+                            <path d="M 50 6.25 A 43.75 43.75 0 0 1 93.75 50" />
+                        </svg>
+                    </div>
                     <div
                         v-if="config.displayValue && shown"
                         class="pointer-events-none absolute flex items-center justify-center font-medium leading-none"
-                        :class="shown.factor > 0.5 && !ticksOnly ? ON_FILL_TEXT : 'text-default'"
-                        :style="textStyle"
+                        :style="{...textStyle, color: textColor}"
                         data-testid="analog-text"
                     >
                         {{ text }}

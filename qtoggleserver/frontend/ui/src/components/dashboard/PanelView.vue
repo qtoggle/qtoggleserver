@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import {useElementSize} from '@vueuse/core'
-import {computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch} from 'vue'
+import {useElementSize, useWindowSize} from '@vueuse/core'
+import {computed, nextTick, onBeforeUnmount, provide, ref, useTemplateRef, watch} from 'vue'
 
 import type {DashboardNode, DashboardPanel, DashboardWidget} from '@/api/types'
-import {effectsDisabled, isSmallScreen, mobileScreenMode} from '@/client-settings'
+import {effectsDisabled} from '@/client-settings'
 import type {Rect} from '@/dashboard/edit'
 import {
     allPanels, changeNode, changeWidget, dragRect, findPlace, fits, newWidgetId, restoreWidget
 } from '@/dashboard/edit'
-import {CELL_SPACING, computeCellSize, DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH} from '@/dashboard/layout'
+import {
+    CELL_SPACING, computeCellSize, DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH, panelFit, REFLOW_MIN_CELL
+} from '@/dashboard/layout'
+import {reflow, reflowColumns} from '@/dashboard/reflow'
 import {useUndoToast} from '@/dashboard/use-undo'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
@@ -22,6 +25,7 @@ import {findWidget, widgetSize} from '@/dashboard/widgets/registry'
 import {useDialogHistory} from '@/utils/dialog-history'
 
 import WidgetConfig from './WidgetConfig.vue'
+import {CELL_SIZE_KEY} from './round'
 import WidgetHost from './WidgetHost.vue'
 
 const props = defineProps<{panel: DashboardPanel, path: string[], editing?: boolean}>()
@@ -39,14 +43,29 @@ function fixedSize(widget: DashboardWidget): {width: number, height: number} | u
     return findWidget(widget.type)?.size?.(widget)
 }
 
-const cellSize = computed(() => {
-    // Read so a changed setting recomputes the size.
-    void mobileScreenMode.value
-    return computeCellSize({
-        width: width.value, height: height.value, columns: columns.value, rows: rows.value,
-        smallScreen: isSmallScreen()
-    })
+// The window's shape picks the fit, since the room's own height grows with a panel that scrolls.
+const windowSize = useWindowSize()
+const fit = computed(() => {
+    const own = panelFit(props.panel, windowSize.width.value >= windowSize.height.value ? 'landscape' : 'portrait')
+    // Editing always shows the saved layout.
+    return props.editing && own === 'reflow' ? 'width' : own
 })
+
+const reflowed = computed(() => {
+    if (fit.value !== 'reflow' || !width.value) {
+        return null
+    }
+    const items = (props.panel.widgets ?? []).map(w => ({...cellRect(w), id: w.id, fixed: !!fixedSize(w)}))
+    const target = reflowColumns(width.value, columns.value, items, REFLOW_MIN_CELL)
+    return target < columns.value ? reflow(items, target) : null
+})
+const gridColumns = computed(() => reflowed.value?.columns ?? columns.value)
+const gridRows = computed(() => reflowed.value?.rows ?? rows.value)
+
+const cellSize = computed(() => computeCellSize({
+    width: width.value, height: height.value, columns: gridColumns.value, rows: gridRows.value, fit: fit.value
+}))
+provide(CELL_SIZE_KEY, cellSize)
 
 // A click moves the pointer less than this, in pixels; more makes it a drag.
 const CLICK_SLOP = 4
@@ -76,7 +95,10 @@ const drag = ref<Drag | null>(null)
 let settleTimer: ReturnType<typeof setTimeout> | undefined
 
 function rectOf(widget: DashboardWidget): Rect {
-    return drag.value?.id === widget.id ? drag.value.rect : cellRect(widget)
+    if (drag.value?.id === widget.id) {
+        return drag.value.rect
+    }
+    return reflowed.value?.rects.get(widget.id) ?? cellRect(widget)
 }
 
 /** The widget's box in em. While it follows the pointer, the pointer's pixel offset is added on top. */
@@ -316,7 +338,9 @@ async function place(panel: DashboardPanel, widget: DashboardWidget): Promise<vo
 function add(type: string): void {
     const definition = findWidget(type)
     const size = definition?.size ? {} : definition?.newSize ?? {width: 1, height: 1}
-    void place(props.panel, {type, id: newWidgetId(data.panels), label: '', left: 0, top: 0, ...size, config: {}})
+    void place(props.panel, {
+        type, id: newWidgetId(data.panels), label: '', left: 0, top: 0, ...size, config: {...definition?.newConfig}
+    })
 }
 
 function duplicate(): void {
@@ -348,7 +372,18 @@ defineExpose({add})
 </script>
 
 <template>
-    <div ref="room" class="flex h-full min-h-0 justify-center" data-testid="panel-room">
+    <!-- Fitting the height or both, the room keeps to the screen, as the grid is sized from it. Otherwise it grows
+         with the grid, so the page scrolls down. Fitting the height scrolls sideways inside the room. -->
+    <div
+        ref="room"
+        class="flex justify-center-safe"
+        :class="{
+            'min-h-0 items-center-safe': fit === 'both',
+            'min-h-0 overflow-x-auto overflow-y-hidden': fit === 'height'
+        }"
+        :data-fit="fit"
+        data-testid="panel-room"
+    >
         <!-- Everything inside is sized in em, one em being a cell, as in the old UI. The filter keeps Chrome from
              running color fades on the GPU, which can flash a fade's first frame again at its end (as in QUI). -->
         <div
@@ -356,7 +391,7 @@ defineExpose({add})
             class="relative shrink-0 [filter:blur(0)]"
             :class="[editing ? 'edit-grid rounded-sm ring-1 ring-default' : '',
                      drag?.moved && !drag.released ? (drag.mode === 'move' ? 'grabbing' : 'resizing') : '']"
-            :style="{fontSize: `${cellSize}px`, width: `${columns}em`, height: `${rows}em`}"
+            :style="{fontSize: `${cellSize}px`, width: `${gridColumns}em`, height: `${gridRows}em`}"
             data-testid="panel-grid"
             :data-cell-size="cellSize"
         >

@@ -26,7 +26,7 @@ describe('RadioButtons', () => {
 
     it('uses the shared active color unless colors are separate', () => {
         const button = {value: 1, label: '', color: '@red-color'}
-        expect(radioColors({}, button)).toEqual({normal: null, active: '@blue-color'})
+        expect(radioColors({}, button)).toEqual({normal: null, active: '@cyan-color'})
         expect(radioColors({normalColor: '@gray-color'}, button).normal).toBeNull()
         expect(radioColors({normalColor: '@white-color', activeColor: '@green-color'}, button))
             .toEqual({normal: '@white-color', active: '@green-color'})
@@ -37,5 +37,7 @@ describe('RadioButtons', () => {
         expect(radioSize({values: [1, 2, 3]})).toEqual({width: 3, height: 1})
         expect(radioSize({values: [1, 2, 3], vertical: true})).toEqual({width: 1, height: 3})
         expect(radioSize(undefined)).toEqual({width: 2, height: 1})
+        expect(radioSize({values: [1, 2, 3], buttonSize: 2})).toEqual({width: 6, height: 2})
+        expect(radioSize({values: [1, 2, 3], buttonSize: 2, vertical: true})).toEqual({width: 2, height: 6})
     })
 })

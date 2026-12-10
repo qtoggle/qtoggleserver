@@ -1,5 +1,6 @@
 // Value rules of the simple widgets, kept apart from their templates so they can be tested.
 import type {Port, PortValue} from '@/api/types'
+import {DEFAULT_COLOR} from '@/dashboard/colors'
 
 import {cfgBoolean, cfgNumber, cfgString} from './config'
 
@@ -74,7 +75,7 @@ export function textIndicatorDisplay(port: Port | null, config: Config): {text: 
     const value = port?.value
     if (port?.type === 'boolean') {
         if (value === true) {
-            return {text: cfgString(config, 'trueText', 'On'), color: config?.trueColor ?? '@blue-color'}
+            return {text: cfgString(config, 'trueText', 'On'), color: config?.trueColor ?? DEFAULT_COLOR}
         }
         if (value === false) {
             return {text: cfgString(config, 'falseText', 'Off'), color: config?.falseColor ?? '@disabled-color'}

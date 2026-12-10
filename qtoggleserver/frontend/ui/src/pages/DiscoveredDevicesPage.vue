@@ -12,13 +12,13 @@ import type {AdoptSettings, DiscoveredRow} from '@/devices/discover'
 import {useOpenNewDevice} from '@/devices/open-new'
 import {expectEvent} from '@/sync/expected'
 import {strings} from '@/strings'
+import {useListState} from '@/utils/list-state'
 import {searchRegExp} from '@/utils/search'
 import {useErrorToast} from '@/utils/use-error-toast'
 import {useDialogHistory} from '@/utils/dialog-history'
 
 const t = strings.devices.discover
 
-const toast = useToast()
 const showError = useErrorToast()
 const openNewDevice = useOpenNewDevice()
 
@@ -26,7 +26,7 @@ const devices = ref<DiscoveredDevice[]>([])
 const scanning = ref(false)
 const scanError = ref<string | null>(null)
 const progress = ref(0)
-const search = ref('')
+const search = useListState('discovered:search', '')
 const adoptTarget = ref<DiscoveredRow | null>(null)
 const adopting = ref(new Set<string>())
 
@@ -117,7 +117,6 @@ async function adopt(row: DiscoveredRow, settings: AdoptSettings): Promise<void>
         })
         const response = await postSlaveDevice(body)
         devices.value = devices.value.filter(d => d !== row.device)
-        toast.add({title: t.adopted, color: 'success'})
         openNewDevice((response as {name?: string} | null)?.name || row.name)
     }
     catch (e) {

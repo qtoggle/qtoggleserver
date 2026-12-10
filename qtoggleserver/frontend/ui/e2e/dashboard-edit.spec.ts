@@ -173,9 +173,9 @@ test('adds a widget from the picker and configures it', async ({page, request}) 
     await page.getByTestId('pick-OnOffButton').click()
     const config = page.getByTestId('widget-config')
     await expect(config).toBeVisible()
-    // The first free spot, between the two widgets.
+    // A new on/off button is 4×2: too wide for the gap between the widgets, so it goes below them.
     await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.[2])
-        .toMatchObject({type: 'OnOffButton', left: 1, top: 0, width: 1, height: 1})
+        .toMatchObject({type: 'OnOffButton', left: 0, top: 1, width: 4, height: 2})
 
     await config.getByTestId('port-field').click()
     await page.getByPlaceholder('Search…').fill('rel')
@@ -213,8 +213,16 @@ test('moves a radio widget that grows over the panel edge', async ({page, reques
     await page.getByTestId('add-widget').click()
     await page.getByTestId('pick-RadioButtons').click()
     const config = page.getByTestId('widget-config')
-    // Two buttons, 2×1: too wide for the gap between the widgets, so it goes on the next row.
-    await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.[2]).toMatchObject({left: 0, top: 1})
+    // New radio buttons take 2×2 cells each.
+    await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.[2]).toMatchObject({
+        left: 0, top: 1, config: {buttonSize: 2}
+    })
+    await config.getByLabel('Button size (cells)').fill('1')
+    await config.getByLabel('Button size (cells)').press('Tab')
+    // Two buttons, 2×1: too wide for the gap between the widgets, so it stays on the next row.
+    await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.[2]).toMatchObject({
+        left: 0, top: 1, config: {buttonSize: 1}
+    })
     await config.getByTestId('list-add').click()
     await config.getByLabel('Vertical').check()
     // Three buttons, 1×3, don't fit from row 1 of 3; the first free spot is the gap at the top.
@@ -243,7 +251,7 @@ test('adds, renames and removes a group with a panel in it', async ({page, reque
     // A new panel is empty, so it opens in edit mode.
     await expect(page.getByTestId('add-widget')).toBeVisible()
     await expect.poll(async () => (await roots(request)).find(n => n.name === 'Floor'))
-        .toMatchObject({type: 'group', children: [{type: 'panel', name: 'Room', widgets: []}]})
+        .toMatchObject({type: 'group', children: [{type: 'panel', name: 'Room', width: 15, height: 15, widgets: []}]})
 
     await page.goto('/ui/dashboard/floor')
     await page.getByTestId('rename-group').click()

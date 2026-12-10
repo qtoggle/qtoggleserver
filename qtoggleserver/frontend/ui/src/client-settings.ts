@@ -2,7 +2,7 @@
 // UIs share them while they run side by side.
 import {useColorMode, useLocalStorage} from '@vueuse/core'
 import type {Ref} from 'vue'
-import {watchEffect} from 'vue'
+import {effectScope, watchEffect} from 'vue'
 
 export type MobileScreenMode = 'auto' | 'always' | 'never'
 export type ThemeChoice = 'light' | 'dark' | 'auto'
@@ -24,9 +24,15 @@ export const effectsDisabled: Ref<boolean> = useLocalStorage<boolean>(
     'client-settings.effects-disabled', false, {serializer: json}
 )
 
-/** The same store as Nuxt UI's color mode button. */
+let themeStore: Ref<ThemeChoice> | null = null
+
+/**
+ * The same store as Nuxt UI's color mode button. One instance for the app: each new one sets the theme class again,
+ * which forces a style recalculation and wakes everything that follows the theme.
+ */
 export function useTheme(): Ref<ThemeChoice> {
-    return useColorMode().store as Ref<ThemeChoice>
+    themeStore ??= effectScope(true).run(() => useColorMode().store as Ref<ThemeChoice>)!
+    return themeStore
 }
 
 /** Below this width the layout switches to its small-screen form: Tailwind's `lg` breakpoint. */

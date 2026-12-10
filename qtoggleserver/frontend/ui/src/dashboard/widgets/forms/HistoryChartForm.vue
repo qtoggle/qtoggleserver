@@ -5,6 +5,7 @@ import {computed, onMounted, watch} from 'vue'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {deepEqual} from '@/utils/deep-equal'
+import {DEFAULT_COLOR} from '@/dashboard/colors'
 
 import {BOOLEAN_INFOS, NUMBER_INFOS} from '../bar-chart'
 import ColorField from './ColorField.vue'
@@ -22,7 +23,7 @@ const props = defineProps<{config: Record<string, unknown>, kind: 'bar' | 'line'
 const data = useDataStore()
 const config = (): Record<string, unknown> => props.config
 const portId = configRef(config, 'portId', '')
-const color = configRef(config, 'color', '@blue-color')
+const color = configRef(config, 'color', DEFAULT_COLOR)
 const timeInterval = configRef(config, 'timeInterval', DEFAULT_INTERVAL)
 const unit = configRef(config, 'unit', '')
 const multiplier = configRef(config, 'multiplier', 1)

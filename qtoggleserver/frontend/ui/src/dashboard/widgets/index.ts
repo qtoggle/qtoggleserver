@@ -23,7 +23,7 @@ import OnOffIndicator from './OnOffIndicator.vue'
 import PieChart from './PieChart.vue'
 import ProgressBar from './ProgressBar.vue'
 import PushButton from './PushButton.vue'
-import {radioSize} from './radio-buttons'
+import {NEW_RADIO_BUTTON_SIZE, radioSize} from './radio-buttons'
 import RadioButtons from './RadioButtons.vue'
 import type {WidgetDefinition} from './registry'
 import {registerWidget} from './registry'
@@ -35,7 +35,7 @@ function register(definition: Omit<WidgetDefinition, 'label'>): void {
     registerWidget({...definition, label: strings.widgets.names[definition.type] ?? definition.type})
 }
 
-const chart = {category: 'charts', newSize: {width: 3, height: 2}} as const
+const chart = {category: 'charts', newSize: {width: 6, height: 3}} as const
 // Only the line and bar charts read the history.
 const historyChart = {...chart, available: () => config.history_enabled} as const
 
@@ -46,29 +46,30 @@ register({type: 'LineChart', component: LineChart, icon: 'i-bi-graph-up', ...his
 register({type: 'PieChart', component: PieChart, icon: 'i-bi-pie-chart', ...chart, form: PieChartForm})
 
 register({type: 'OnOffIndicator', component: OnOffIndicator, category: 'displays', icon: 'i-bi-lightbulb',
-    form: OnOffForm})
+    newSize: {width: 2, height: 2}, form: OnOffForm})
 register({type: 'ProgressBar', component: ProgressBar, category: 'displays', icon: 'i-bi-speedometer2',
-    newSize: {width: 2, height: 1}, form: AnalogForm, formProps: {readonly: true}, fromPort: analogFromPort})
+    newSize: {width: 4, height: 1}, form: AnalogForm, formProps: {readonly: true}, fromPort: analogFromPort})
 register({type: 'TextIndicator', component: TextIndicator, category: 'displays', icon: 'i-bi-fonts',
-    form: TextIndicatorForm, fromPort: textIndicatorFromPort})
+    newSize: {width: 2, height: 3}, form: TextIndicatorForm, fromPort: textIndicatorFromPort})
 
 register({type: 'MJPEGVideo', component: MJPEGVideo, category: 'media', icon: 'i-bi-camera-video',
-    newSize: {width: 2, height: 2}, form: MJPEGVideoForm})
+    newSize: {width: 6, height: 3}, form: MJPEGVideoForm})
 
 register({type: 'IncDecButtons', component: IncDecButtons, category: 'pushButtons', icon: 'i-bi-plus-slash-minus',
-    requestTimeout: true, form: IncDecForm, fromPort: incDecFromPort})
+    newSize: {width: 4, height: 1}, requestTimeout: true, form: IncDecForm, fromPort: incDecFromPort})
 register({type: 'PushButton', component: PushButton, category: 'pushButtons', icon: 'i-bi-hand-index',
-    requestTimeout: true, form: PushButtonForm})
+    newSize: {width: 2, height: 2}, requestTimeout: true, form: PushButtonForm})
 register({type: 'RadioButtons', component: RadioButtons, category: 'pushButtons', icon: 'i-bi-record-circle',
-    requestTimeout: true, size: widget => radioSize(widget.config),
+    requestTimeout: true, size: widget => radioSize(widget.config), newConfig: {buttonSize: NEW_RADIO_BUTTON_SIZE},
     form: RadioButtonsForm})
 register({type: 'SequencePushButton', component: SequencePushButton, category: 'pushButtons',
-    icon: 'i-bi-list-ol', form: SequenceForm})
+    icon: 'i-bi-list-ol', newSize: {width: 2, height: 2}, form: SequenceForm})
 
 register({type: 'MultiValueSlider', component: MultiValueSlider, category: 'slidersKnobs',
-    icon: 'i-bi-sliders2-vertical', requestTimeout: true, form: AnalogForm, formProps: {ticksOnly: true},
-    fromPort: analogFromPort})
+    icon: 'i-bi-sliders2-vertical', newSize: {width: 4, height: 1}, requestTimeout: true, form: AnalogForm,
+    formProps: {ticksOnly: true}, fromPort: analogFromPort})
 register({type: 'OnOffButton', component: OnOffButton, category: 'slidersKnobs', icon: 'i-bi-toggle-on',
-    requestTimeout: true, form: OnOffForm, formProps: {portFilter: (port: Port) => port.writable}})
+    newSize: {width: 4, height: 2}, requestTimeout: true, form: OnOffForm,
+    formProps: {portFilter: (port: Port) => port.writable}})
 register({type: 'Slider', component: SliderWidget, category: 'slidersKnobs', icon: 'i-bi-sliders',
-    newSize: {width: 2, height: 1}, requestTimeout: true, form: AnalogForm, fromPort: analogFromPort})
+    newSize: {width: 4, height: 1}, requestTimeout: true, form: AnalogForm, fromPort: analogFromPort})

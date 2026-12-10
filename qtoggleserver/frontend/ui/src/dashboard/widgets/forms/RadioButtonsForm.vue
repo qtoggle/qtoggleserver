@@ -3,6 +3,7 @@ import {computed} from 'vue'
 
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {DEFAULT_COLOR} from '@/dashboard/colors'
 
 import type {RadioButton} from '../radio-buttons'
 import {radioButtons} from '../radio-buttons'
@@ -22,9 +23,10 @@ const data = useDataStore()
 const config = (): Record<string, unknown> => props.config
 const portId = configRef(config, 'portId', '')
 const normalColor = configRef(config, 'normalColor', '@gray-color')
-const activeColor = configRef(config, 'activeColor', '@blue-color')
+const activeColor = configRef(config, 'activeColor', DEFAULT_COLOR)
 const separateColors = configRef(config, 'separateColors', false)
 const vertical = configRef(config, 'vertical', false)
+const buttonSize = configRef(config, 'buttonSize', 1)
 const bounds = computed(() => valueBounds(data.ports[portId.value]))
 const buttons = computed(() => radioButtons(props.config))
 
@@ -47,6 +49,14 @@ function write(rows: RadioButton[]): void {
     </UFormField>
     <USwitch v-model="separateColors" :label="strings.widgets.radio.separateColors" />
     <USwitch v-model="vertical" :label="strings.widgets.radio.vertical" />
+    <UFormField :label="strings.widgets.radio.buttonSize">
+        <NumberField
+            v-model="buttonSize"
+            :min="1"
+            :max="10"
+            data-testid="radio-button-size"
+        />
+    </UFormField>
     <ListField
         :rows="buttons"
         :item-label="strings.widgets.radio.button"
@@ -72,7 +82,7 @@ function write(rows: RadioButton[]): void {
             </UFormField>
             <UFormField v-if="separateColors" :label="strings.widgets.color">
                 <ColorField
-                    :model-value="row.color || '@blue-color'"
+                    :model-value="row.color || DEFAULT_COLOR"
                     @update:model-value="write(replaceAt(buttons, index, {color: $event}))"
                 />
             </UFormField>

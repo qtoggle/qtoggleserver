@@ -1,7 +1,8 @@
 // Value and color rules of the `RadioButtons` widget, apart from its template so they can be tested.
 import type {PortValue} from '@/api/types'
+import {DEFAULT_COLOR} from '@/dashboard/colors'
 
-import {cfgBoolean, cfgString} from './config'
+import {cfgBoolean, cfgNumber, cfgString} from './config'
 
 type Config = Record<string, unknown> | undefined
 
@@ -41,14 +42,23 @@ export function radioColors(config: Config, button: RadioButton): {normal: strin
     const separate = cfgBoolean(config, 'separateColors')
     const stored = cfgString(config, 'normalColor')
     const normal = stored && stored !== '@gray-color' ? stored : null
-    const shared = cfgString(config, 'activeColor') || '@blue-color'
+    const shared = cfgString(config, 'activeColor') || DEFAULT_COLOR
 
     return {normal, active: separate ? button.color : shared}
+}
+
+/** Cells per button in new widgets, each way. */
+export const NEW_RADIO_BUTTON_SIZE = 2
+
+/** Cells per button, each way. Widgets saved without it keep the old one cell. */
+export function radioButtonSize(config: Config): number {
+    return Math.max(1, Math.round(cfgNumber(config, 'buttonSize', 1)))
 }
 
 /** The widget size in cells: a row of buttons, or a column when vertical. */
 export function radioSize(config: Config): {width: number, height: number} {
     const count = radioButtons(config).length
+    const size = radioButtonSize(config)
 
-    return cfgBoolean(config, 'vertical') ? {width: 1, height: count} : {width: count, height: 1}
+    return cfgBoolean(config, 'vertical') ? {width: size, height: count * size} : {width: count * size, height: size}
 }

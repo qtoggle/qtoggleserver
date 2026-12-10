@@ -14,9 +14,11 @@ import {canAddVirtualPort, devicePorts, localId, portEntry, sortEntries} from '@
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
+import {useListState} from '@/utils/list-state'
 import {searchRegExp} from '@/utils/search'
 import {useDialogHistory} from '@/utils/dialog-history'
 import {useOpenWhenLoaded} from '@/utils/open-when-loaded'
+import {useVirtualList} from '@/utils/virtual-list'
 
 import AddPortForm from './AddPortForm.vue'
 import PortChips from './PortChips.vue'
@@ -25,9 +27,10 @@ import StatusDot from './StatusDot.vue'
 const props = defineProps<{slave: SlaveDevice | null}>()
 
 const data = useDataStore()
-const toast = useToast()
 const router = useRouter()
-const search = ref('')
+// Per device, so each device's list keeps its own.
+const listKey = `ports:${props.slave?.name ?? ''}`
+const search = useListState(`${listKey}:search`, '')
 const addOpen = ref(false)
 useDialogHistory(() => addOpen.value, () => {
     addOpen.value = false
@@ -51,10 +54,15 @@ const items = computed(() => {
         descending.value)
 })
 
-// Per visit: the sort is not saved.
-const sortKey = ref<PortSortKey>('label')
-const descending = ref(false)
+// Kept for the session only, not saved.
+const sortKey = useListState<PortSortKey>(`${listKey}:sort`, 'label')
+const descending = useListState(`${listKey}:descending`, false)
 const isTable = useMediaQuery('(min-width: 768px)')
+
+// A device can have hundreds of ports, which take seconds to render on slow devices.
+const CARD_GAP = 8
+const listElement = ref<HTMLElement | null>(null)
+const virtual = useVirtualList(items, listElement, 65, computed(() => isTable.value ? 0 : CARD_GAP))
 
 const COLUMNS: {key: PortSortKey, label: string, class: string}[] = [
     {key: 'status', label: strings.ports.columns.status, class: 'w-12'},
@@ -93,7 +101,6 @@ const openNewPort = useOpenWhenLoaded(id => !!data.ports[id], portPath)
 
 function added(id: string): void {
     addOpen.value = false
-    toast.add({title: strings.ports.add.added, color: 'success'})
     openNewPort(id)
 }
 </script>
@@ -164,7 +171,12 @@ function added(id: string): void {
         <p v-else-if="!items.length" class="py-8 text-muted">
             {{ strings.ports.noMatches }}
         </p>
-        <table v-else-if="isTable" class="w-full table-fixed text-left" data-testid="port-list">
+        <table
+            v-else-if="isTable"
+            ref="listElement"
+            class="w-full table-fixed text-left"
+            data-testid="port-list"
+        >
             <thead class="border-b border-default text-xs font-medium text-muted">
                 <tr>
                     <th
@@ -201,9 +213,12 @@ function added(id: string): void {
                 </tr>
             </thead>
             <tbody class="divide-y divide-default">
+                <tr v-if="virtual.before.value" aria-hidden="true" :style="{height: `${virtual.before.value}px`}" />
                 <tr
-                    v-for="item in items"
+                    v-for="{item, index} in virtual.rows.value"
                     :key="item.id"
+                    :ref="virtual.measure"
+                    :data-index="index"
                     class="card-interactive cursor-pointer [--card-rest:transparent] has-[a:focus-visible]:bg-accented"
                     :data-port="item.id"
                     @click="open(item)"
@@ -241,12 +256,25 @@ function added(id: string): void {
                         </span>
                     </td>
                 </tr>
+                <tr v-if="virtual.after.value" aria-hidden="true" :style="{height: `${virtual.after.value}px`}" />
             </tbody>
         </table>
-        <nav v-else class="flex flex-col gap-2" data-testid="port-list">
+        <nav
+            v-else
+            ref="listElement"
+            class="flex flex-col gap-2"
+            data-testid="port-list"
+        >
+            <div
+                v-if="virtual.before.value > CARD_GAP"
+                aria-hidden="true"
+                :style="{height: `${virtual.before.value - CARD_GAP}px`}"
+            />
             <RouterLink
-                v-for="item in items"
+                v-for="{item, index} in virtual.rows.value"
                 :key="item.id"
+                :ref="virtual.measure"
+                :data-index="index"
                 :to="portPath(item.id)"
                 class="flex items-center gap-3 rounded-lg px-3 py-3 ring-1 ring-default card-interactive
                     outline-primary/25 focus-visible:outline-3 focus-visible:ring-primary"
@@ -264,6 +292,11 @@ function added(id: string): void {
                     <PortChips :type="item.type" :writable="item.writable" :virtual="item.virtual" />
                 </span>
             </RouterLink>
+            <div
+                v-if="virtual.after.value > CARD_GAP"
+                aria-hidden="true"
+                :style="{height: `${virtual.after.value - CARD_GAP}px`}"
+            />
         </nav>
     </PageContainer>
 </template>

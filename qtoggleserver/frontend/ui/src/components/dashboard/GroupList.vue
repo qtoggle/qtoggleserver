@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref} from 'vue'
+import {computed} from 'vue'
 
 import type {DashboardNode} from '@/api/types'
 import CardGrid from '@/components/CardGrid.vue'
@@ -11,12 +11,13 @@ import {nodeMeta} from '@/dashboard/meta'
 import {DEFAULT_PANEL_PREF, defaultPanelPath, nameToId, sortedChildren} from '@/dashboard/tree'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {useListState} from '@/utils/list-state'
 import {searchRegExp} from '@/utils/search'
 
 const props = defineProps<{nodes: DashboardNode[], path: string[]}>()
 
 const data = useDataStore()
-const search = ref('')
+const search = useListState(`dashboard:${props.path.join('/')}:search`, '')
 const defaultPath = computed(() => defaultPanelPath(data.panels, data.getPref(DEFAULT_PANEL_PREF))?.join('/'))
 const items = computed(() => {
     const re = searchRegExp(search.value)

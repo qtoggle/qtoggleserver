@@ -38,8 +38,8 @@ const fieldTheme = (slots: Record<string, string> = {}) => ({
     defaultVariants: {variant: 'soft'}
 })
 
-// List items: the one under the pointer or keyboard is gray, the selected one has a blue tint, as the old UI marked
-// selection in blue. Nuxt UI's faint elevated tints were hard to see.
+// List items: the one under the pointer or keyboard is gray, the selected one has an accent tint, as the old UI
+// marked selection in its accent. Nuxt UI's faint elevated tints were hard to see.
 const HIGHLIGHT = 'data-highlighted:not-data-disabled:before:bg-accented'
 const listItem = `${HIGHLIGHT} data-[state=checked]:before:bg-primary/10 data-[state=checked]:text-primary` +
     ' data-[state=checked]:data-highlighted:before:bg-primary/15 data-[state=checked]:data-highlighted:text-primary'
@@ -103,8 +103,8 @@ export default defineConfig(({command}) => ({
         ui({
             ui: {
                 colors: {
-                    primary: 'blue',
-                    secondary: 'blue',
+                    primary: 'cyan',
+                    secondary: 'cyan',
                     info: 'blue',
                     success: 'green',
                     warning: 'orange',
@@ -137,6 +137,18 @@ export default defineConfig(({command}) => ({
                 inputMenu: fieldTheme({content: 'dark:bg-elevated', item: listItem}),
                 button: buttonTheme,
                 badge: {compoundVariants: [solidWarning]},
+                // Off is a plain gray, so it doesn't look disabled; disabled fades toward the page.
+                switch: {
+                    slots: {base: 'data-[state=unchecked]:bg-(--qt-gray)'},
+                    variants: {
+                        disabled: {
+                            true: {
+                                base: 'data-[state=unchecked]:bg-(--qt-lightgray) ' +
+                                    'dark:data-[state=unchecked]:bg-(--qt-darkgray)'
+                            }
+                        }
+                    }
+                },
                 navigationMenu: {
                     compoundVariants: [
                         {variant: 'pill', active: true, highlight: false, class: {link: 'before:bg-primary/10'}},
@@ -221,7 +233,7 @@ export default defineConfig(({command}) => ({
             injectRegister: false,
             // A plain file in `public/`, so the server can put the configured names in, and kept out of the cache.
             manifest: false,
-            includeAssets: ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon.svg'],
+            includeAssets: ['icons/*.png', 'icons/favicon.svg'],
             workbox: {
                 // Only hashed assets, plus the icons above. `index.html` carries config the server writes
                 // per request, so a cached copy would go stale. API calls are never cached.

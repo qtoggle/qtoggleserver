@@ -76,6 +76,58 @@ test('narrows the list by search', async ({page}) => {
     await expect(page.getByText('Nothing matches.')).toBeVisible()
 })
 
+test('keeps the search after opening a port and going back', async ({page}) => {
+    await page.getByTestId('port-search').fill('temp')
+    await page.locator('[data-port="temp1"]').click()
+    await expect(page).toHaveURL(/\/temp1$/)
+    await page.goBack()
+    await expect(page.getByTestId('port-search')).toHaveValue('temp')
+    await expect(page.locator('[data-port="relay1"]')).toBeHidden()
+
+    // Going up through the breadcrumbs keeps it too.
+    await page.locator('[data-port="temp1"]').click()
+    await page.getByTestId('breadcrumbs').getByRole('link').last().click()
+    await expect(page.getByTestId('port-search')).toHaveValue('temp')
+})
+
+test('brings back the scroll position when going back, and opens new pages at the top', async ({page}) => {
+    await page.setViewportSize({width: 800, height: 220})
+    const scroller = page.locator('.app-scroll')
+    await expect.poll(() => scroller.evaluate(e => e.scrollHeight - e.clientHeight)).toBeGreaterThan(20)
+    // The page's entrance animation moves it, which briefly makes the scroll range larger.
+    await expect(page.locator('.page-enter-active')).toHaveCount(0)
+    await scroller.evaluate((e) => {
+        e.scrollTop = e.scrollHeight
+    })
+    const offset = await scroller.evaluate(e => e.scrollTop)
+
+    await page.locator('[data-port]').last().click()
+    await expect(page).not.toHaveURL(/\/ui\/ports\/[^/]+$/)
+    await expect.poll(() => scroller.evaluate(e => e.scrollTop)).toBe(0)
+
+    await page.goBack()
+    await expect.poll(() => scroller.evaluate(e => e.scrollTop)).toBe(offset)
+})
+
+test('renders only the rows in view of a long list, and the rest while scrolling', async ({page, request}) => {
+    const ids = Array.from({length: 120}, (_, i) => `many${String(i + 1).padStart(3, '0')}`)
+    await Promise.all(ids.map(id => api(request, 'POST', '/ports', {id, type: 'boolean'})))
+    try {
+        await page.getByTestId('port-search').fill('many')
+        await expect(page.locator('[data-port="many001"]')).toBeVisible()
+        expect(await page.locator('[data-port]').count()).toBeLessThan(60)
+
+        await page.locator('.app-scroll').evaluate((e) => {
+            e.scrollTop = e.scrollHeight
+        })
+        await expect(page.locator('[data-port="many120"]')).toBeVisible()
+        await expect(page.locator('[data-port="many001"]')).toHaveCount(0)
+    }
+    finally {
+        await Promise.all(ids.map(id => api(request, 'DELETE', `/ports/${id}`)))
+    }
+})
+
 test('filters by type, saves the filter and keeps it after a reload', async ({page, request}) => {
     await page.getByTestId('filters-button').click()
     await page.getByTestId('filter-type').getByRole('tab', {name: 'Number'}).click()
@@ -123,7 +175,7 @@ test.describe('adding a virtual port', () => {
         await page.getByTestId('add-port-id').fill('added1')
         await page.getByTestId('add-port-submit').click()
         await expect(page.getByTestId('add-port-form')).toBeHidden()
-        await expect(page.getByText('The port has been added.').first()).toBeVisible()
+        await expect(page.getByText('Port added1 has been added.').first()).toBeVisible()
         await expect(page).toHaveURL(/\/ui\/ports\/[^/]+\/added1$/)
         await expect(page.getByTestId('port-title')).toHaveText('added1')
         await expect(page.getByTestId('attr-virtual').locator('[data-static]')).toHaveText('Yes')

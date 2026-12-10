@@ -48,7 +48,7 @@ watch(() => data.fromServer && !!deviceName.value && !known.value, (missing) => 
 </script>
 
 <template>
-    <div class="flex h-full flex-col gap-4">
+    <div class="flex min-h-full shrink-0 flex-col gap-4">
         <UBreadcrumb v-if="config.slaves_enabled" :items="breadcrumbs" data-testid="breadcrumbs" />
         <template v-if="data.loaded">
             <PortList v-if="known" :key="deviceName!" :slave="slave" />

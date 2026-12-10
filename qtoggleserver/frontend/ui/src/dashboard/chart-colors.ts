@@ -18,10 +18,11 @@ export function cssColorAlpha(value: string, alpha: number): string {
     return cssColor(`color-mix(in srgb, ${value} ${Math.round(alpha * 100)}%, transparent)`)
 }
 
-/** The axis style both chart widgets share: theme colors and a font sized like the UI's text. */
-export function chartAxis(): {stroke: () => string, grid: object, ticks: object, font: string, fontSize: number} {
+/** The chart axis style: theme colors, and a font sized like the UI's small text unless given. */
+export function chartAxis(
+    fontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.75
+): {stroke: () => string, grid: object, ticks: object, font: string, fontSize: number} {
     const lines = {stroke: (): string => cssColor('var(--ui-border)'), width: 1}
-    const fontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.75
     return {
         stroke: () => cssColor('var(--ui-text-muted)'),
         grid: lines,

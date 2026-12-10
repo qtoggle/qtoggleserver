@@ -170,15 +170,15 @@
     --qt-green-strong: color-mix(in oklab, var(--qt-green) 70%, black);
     --qt-red-strong: color-mix(in oklab, var(--qt-red) 80%, black);
     --qt-yellow-strong: color-mix(in oklab, var(--qt-yellow) 60%, black);
-    --qt-cyan-strong: color-mix(in oklab, var(--qt-cyan) 75%, black);
+    --qt-cyan-strong: color-mix(in oklab, var(--qt-cyan) 67%, black);
     --qt-magenta-strong: color-mix(in oklab, var(--qt-magenta) 80%, black);
     --qt-gray-strong: var(--qt-gray);
     /* Warning text is the palette orange, a bit darker. Fills, rings and borders keep the exact orange. */
     --qt-warning-text: color-mix(in oklab, var(--qt-orange) 80%, black);
 
     /* Nuxt UI's semantic colors, taken from the palette. */
-    --ui-primary: var(--qt-blue-strong);
-    --ui-secondary: var(--qt-blue-strong);
+    --ui-primary: var(--qt-cyan-strong);
+    --ui-secondary: var(--qt-cyan-strong);
     --ui-info: var(--qt-blue-strong);
     --ui-success: var(--qt-green-strong);
     --ui-warning: var(--qt-orange);

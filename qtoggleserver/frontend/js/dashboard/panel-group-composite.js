@@ -33,6 +33,9 @@ const PanelGroupCompositeMixin = Mixin((superclass = Object) => {
 
             this._name = name
             this._parent = parent
+
+            /* Fields this frontend doesn't know, such as the new UI's; kept so saving doesn't drop them. */
+            this._otherJSON = {}
         }
 
         toString() {
@@ -105,6 +108,7 @@ const PanelGroupCompositeMixin = Mixin((superclass = Object) => {
          */
         toJSON() {
             return {
+                ...this._otherJSON,
                 name: this._name
             }
         }
@@ -114,6 +118,9 @@ const PanelGroupCompositeMixin = Mixin((superclass = Object) => {
          * @param {Object} json
          */
         fromJSON(json) {
+            let {children, widgets, ...other} = json
+            this._otherJSON = other
+
             if (json.name != null) {
                 this._name = json.name
             }

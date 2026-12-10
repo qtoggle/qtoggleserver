@@ -8,6 +8,15 @@ import {formatText} from '@/utils/format'
 export interface EventMessage {
     text: string
     type: 'info' | 'warning'
+    /** For "N ports ..." messages: the ports, and what later batches must match to join the same toast. */
+    group?: MessageGroup
+}
+
+export interface MessageGroup {
+    key: string
+    ids: string[]
+    /** The text for many ports, with a `count` placeholder. */
+    many: string
 }
 
 /** Changes to these alone are not worth telling the user about, as in the old UI. */
@@ -51,8 +60,8 @@ class PortGroups {
         ids.add(portId)
     }
 
-    count(kind: string, device: SlaveDevice | null): number {
-        return this.groups.get(kind)?.get(device)?.size ?? 0
+    ids(kind: string, device: SlaveDevice | null): string[] {
+        return [...this.groups.get(kind)?.get(device) ?? []]
     }
 
 }
@@ -92,14 +101,16 @@ export function describeEvents(
     }
 
     const messages = new Map<string, EventMessage>()
-    function add(text: string, type: EventMessage['type'], values: Record<string, unknown>): void {
+    function add(text: string, type: EventMessage['type'], values: Record<string, unknown>,
+        group?: MessageGroup): void {
         const formatted = formatText(text, values)
-        messages.set(formatted, {text: formatted, type})
+        messages.set(formatted, {text: formatted, type, ...group && {group}})
     }
     function addGrouped(kind: string, device: SlaveDevice | null, label: string, one: string, many: string,
         type: EventMessage['type']): void {
-        const count = groups.count(kind, device)
-        add(count > 1 ? many : one, type, {port: label, count})
+        const ids = groups.ids(kind, device)
+        add(ids.length > 1 ? many : one, type, {port: label, count: ids.length},
+            {key: `${kind}:${device?.name ?? ''}`, ids, many})
     }
 
     for (const event of relevant) {

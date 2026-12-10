@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import uPlot from 'uplot'
-import {computed, ref, shallowRef, watch, watchEffect} from 'vue'
+import {computed, ref, shallowRef, useTemplateRef, watch, watchEffect} from 'vue'
 
 import type {HistorySample} from '@/api/endpoints'
 import {getPortHistoryAt} from '@/api/endpoints'
 import type {DashboardWidget} from '@/api/types'
+import {useCellSize} from '@/components/dashboard/round'
 import UPlotChart from '@/components/dashboard/UPlotChart.vue'
 import WidgetFrame from '@/components/dashboard/WidgetFrame.vue'
 import {config as serverConfig} from '@/config'
-import {chartAxis, cssColor} from '@/dashboard/chart-colors'
+import {cssColor} from '@/dashboard/chart-colors'
 import {resolveColor} from '@/dashboard/colors'
+import {CELL_PADDING, LABEL_FONT_SIZE} from '@/dashboard/layout'
 import {fetchHistory} from '@/dashboard/history'
 import {useDataStore} from '@/stores/data'
 import {deepEqual} from '@/utils/deep-equal'
@@ -18,6 +20,7 @@ import type {BarChartConfig} from './bar-chart'
 import {barChartConfig, barValues, groupEdges, groupLabel, usesEdgeValues} from './bar-chart'
 import {cfgString} from './config'
 import {acceptLiveSample} from './line-chart'
+import {widgetChartLayout} from './chart-axes'
 import {portUsable, useWidget} from './use-widget'
 
 const props = defineProps<{widget: DashboardWidget}>()
@@ -106,15 +109,21 @@ function tooltip(index: number): string {
     return `${labels.value[index]}: ${plotData.value[1]![index]}${config.value.unit}`
 }
 
+const content = useTemplateRef<HTMLElement>('content')
+const {cell} = useCellSize(content)
+// Labels as large as the widget's own, as in the old UI.
+const fontSize = computed(() => Math.round(cell.value * LABEL_FONT_SIZE))
+
 const options = computed<Omit<uPlot.Options, 'width' | 'height'>>(() => {
     const c = config.value
     const color = resolveColor(c.color)
     const count = labels.value.length
-    const {fontSize, ...axis} = chartAxis()
+    const layout = widgetChartLayout(fontSize.value, false)
     const names = labels.value
 
     return {
         legend: {show: false},
+        padding: layout.padding,
         cursor: {drag: {x: false, y: false}},
         scales: {
             x: {time: false, range: [-0.5, count - 0.5]},
@@ -126,16 +135,16 @@ const options = computed<Omit<uPlot.Options, 'width' | 'height'>>(() => {
         },
         axes: [
             {
-                ...axis,
+                ...layout.x,
                 grid: {show: false},
                 // Leave out labels that would overlap, keeping every n-th one.
                 splits: (u) => {
-                    const every = Math.ceil(count * fontSize * 4 / Math.max(1, u.bbox.width / devicePixelRatio))
+                    const every = Math.ceil(count * fontSize.value * 4 / Math.max(1, u.bbox.width / devicePixelRatio))
                     return names.map((_, i) => i).filter(i => i % every === 0)
                 },
                 values: (_u, ticks) => ticks.map(i => names[i] ?? '')
             },
-            {...axis, size: fontSize * 5, values: (_u, ticks) => ticks.map(v => `${v}${c.unit}`)}
+            {...layout.y, values: (_u, ticks) => ticks.map(v => `${v}${c.unit}`)}
         ],
         series: [{}, {
             stroke: () => cssColor(color),
@@ -155,9 +164,14 @@ const options = computed<Omit<uPlot.Options, 'width' | 'height'>>(() => {
         :interactive="w.interactive.value"
         has-frame
     >
-        <div class="absolute inset-0 p-[3cqmin]" data-testid="bar-chart">
+        <div
+            ref="content"
+            class="absolute inset-0"
+            :style="{padding: `${CELL_PADDING}em`}"
+            data-testid="bar-chart"
+        >
             <UPlotChart
-                v-if="valid"
+                v-if="valid && fontSize > 0"
                 :options="options"
                 :data="plotData"
                 :tooltip="tooltip"

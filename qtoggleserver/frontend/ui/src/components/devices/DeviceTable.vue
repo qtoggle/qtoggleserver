@@ -13,6 +13,7 @@ import {deviceRows, rowSearchText, SHOW_DISABLED_PREF, SHOW_OFFLINE_PREF, showBy
 import {portCountText, portCounts} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {useListState} from '@/utils/list-state'
 import {searchRegExp} from '@/utils/search'
 import {useDialogHistory} from '@/utils/dialog-history'
 
@@ -22,8 +23,7 @@ const t = strings.devices
 
 const data = useDataStore()
 const router = useRouter()
-const toast = useToast()
-const search = ref('')
+const search = useListState('devices:search', '')
 const addOpen = ref(false)
 useDialogHistory(() => addOpen.value, () => {
     addOpen.value = false
@@ -52,7 +52,6 @@ const openNewDevice = useOpenNewDevice()
 // The device shows up in the store with the server's `slave-device-add` event, which may come after the answer.
 function added(name: string): void {
     addOpen.value = false
-    toast.add({title: t.addForm.added, color: 'success'})
     openNewDevice(name)
 }
 

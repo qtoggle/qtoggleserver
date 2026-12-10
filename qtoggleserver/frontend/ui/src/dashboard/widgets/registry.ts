@@ -18,6 +18,8 @@ export interface WidgetDefinition {
     size?(widget: DashboardWidget): {width: number, height: number}
     /** Size in cells of a new widget; one cell by default. */
     newSize?: {width: number, height: number}
+    /** Config of a new widget. */
+    newConfig?: Record<string, unknown>
     /** Set for widgets that write port values, so their form offers a request timeout. */
     requestTimeout?: boolean
     /** The config form. Widgets without one can't be added yet. */

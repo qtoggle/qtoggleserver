@@ -81,8 +81,7 @@ export const strings = {
             integer: 'Integer',
             step: 'Step',
             cancel: 'Cancel',
-            submit: 'Add',
-            added: 'The port has been added.'
+            submit: 'Add'
         },
         form: {
             device: 'Device',
@@ -471,7 +470,15 @@ export const strings = {
         setDefaultTip: 'Make this the panel that opens first',
         isDefaultTip: 'This panel opens first',
         defaultPanel: 'Default panel',
-        defaultPanelHelp: 'Opens when you go to the dashboard.'
+        defaultPanelHelp: 'Opens when you go to the dashboard.',
+        fitLandscape: 'On landscape screens',
+        fitPortrait: 'On portrait screens',
+        fits: {
+            width: 'Fit the width',
+            height: 'Fit the height',
+            both: 'Fit the whole panel',
+            reflow: 'Rearrange to fit the width'
+        } as Record<string, string>
     },
     widgets: {
         categories: {
@@ -562,6 +569,7 @@ export const strings = {
             activeColor: 'Active color',
             separateColors: 'Separate colors',
             vertical: 'Vertical',
+            buttonSize: 'Button size (cells)',
             button: 'Button'
         },
         sequence: {
@@ -666,8 +674,7 @@ export const strings = {
             password: 'Password',
             cancel: 'Cancel',
             submit: 'Add',
-            discover: 'Discover',
-            added: 'The device has been added.'
+            discover: 'Discover'
         },
         discover: {
             title: 'Discovered devices',
@@ -683,7 +690,6 @@ export const strings = {
             columns: {name: 'Display name', id: 'Name'},
             adopt: 'Adopt',
             adopting: 'Adopting...',
-            adopted: 'The device has been adopted.',
             adoptFailed: 'Adopting the device failed.',
             form: {
                 title: 'Adopt device',

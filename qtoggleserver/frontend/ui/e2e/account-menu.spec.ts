@@ -18,3 +18,20 @@ test('the menu switches the theme', async ({page}) => {
     await page.getByRole('menuitemcheckbox', {name: 'Light'}).click()
     await expect(page.locator('html')).not.toHaveClass(/dark/)
 })
+
+test('the sidebar folds to its icons and stays folded after a reload', async ({page}) => {
+    await page.goto('/ui/ports')
+    const menu = page.getByTestId('menu')
+    await expect(page.getByTestId('account-name')).toBeVisible()
+
+    await page.getByTestId('sidebar-collapse').click()
+    await expect(page.getByTestId('account-name')).toBeHidden()
+    await menu.getByRole('link').nth(1).hover()
+    await expect(page.getByRole('tooltip')).toHaveText('Ports')
+
+    await page.reload()
+    await expect(page.getByTestId('sidebar-collapse')).toBeVisible()
+    await expect(page.getByTestId('account-name')).toBeHidden()
+    await page.getByTestId('sidebar-collapse').click()
+    await expect(page.getByTestId('account-name')).toHaveText('admin')
+})

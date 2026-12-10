@@ -9,6 +9,6 @@ describe('resolveColor', () => {
         expect(resolveColor('#123abc')).toBe('#123abc')
         expect(resolveColor('@nope-color', 'black')).toBe('black')
         expect(resolveColor('url(x)', 'black')).toBe('black')
-        expect(resolveColor(undefined)).toBe('var(--qt-blue)')
+        expect(resolveColor(undefined)).toBe('var(--qt-cyan)')
     })
 })
