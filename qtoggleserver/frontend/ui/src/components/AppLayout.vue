@@ -6,7 +6,6 @@ import {RouterView, useRoute, useRouter} from 'vue-router'
 import {mobileScreenMode} from '@/client-settings'
 import AccountMenu from '@/components/AccountMenu.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
-import {config} from '@/config'
 import {requiredLevel} from '@/router/access'
 import {usePageKey} from '@/router/page-key'
 import {SCROLL_CLASS} from '@/router/scroll'
@@ -51,10 +50,12 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
 
 <template>
     <UDashboardGroup storage="local" storage-key="qtoggleserver-ui">
-        <UDashboardSidebar id="main" collapsible :ui="{footer: 'flex-col items-stretch', ...sidebarUi}">
-            <template #header="{collapsed}">
-                <span v-if="!collapsed" class="truncate font-semibold">{{ config.display_name }}</span>
-            </template>
+        <!-- Equal gaps on all sides. The top is 1px short: the menu draws its highlight 1px inside its links. -->
+        <UDashboardSidebar
+            id="main"
+            collapsible
+            :ui="{body: 'pt-[calc(--spacing(4)-1px)]', footer: 'flex-col items-stretch pb-4', ...sidebarUi}"
+        >
             <template #default="{collapsed}">
                 <UNavigationMenu
                     :items="items"
