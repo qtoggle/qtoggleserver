@@ -44,13 +44,14 @@ const sidebarUi = computed(() => {
     }
 })
 const toggleClass = computed(() => ({always: 'lg:inline-flex', never: 'hidden', auto: ''})[mobileScreenMode.value])
+const collapseClass = computed(() => ({always: 'lg:hidden', never: 'flex', auto: ''})[mobileScreenMode.value])
 
 const authorized = computed(() => session.accessLevel >= requiredLevel(route))
 </script>
 
 <template>
     <UDashboardGroup storage="local" storage-key="qtoggleserver-ui">
-        <UDashboardSidebar collapsible :ui="{footer: 'flex-col items-stretch', ...sidebarUi}">
+        <UDashboardSidebar id="main" collapsible :ui="{footer: 'flex-col items-stretch', ...sidebarUi}">
             <template #header="{collapsed}">
                 <span v-if="!collapsed" class="truncate font-semibold">{{ config.display_name }}</span>
             </template>
@@ -59,6 +60,7 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
                     :items="items"
                     orientation="vertical"
                     :collapsed="collapsed"
+                    tooltip
                     data-testid="menu"
                 />
             </template>
@@ -70,6 +72,10 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
         <UDashboardPanel :ui="{body: SCROLL_CLASS}">
             <template #header>
                 <UDashboardNavbar :title="route.meta.title" :toggle="{class: toggleClass}">
+                    <!-- Folds the sidebar to its icons; the browser keeps the choice. -->
+                    <template #leading>
+                        <UDashboardSidebarCollapse :class="collapseClass" data-testid="sidebar-collapse" />
+                    </template>
                     <template #right>
                         <StatusIndicator />
                     </template>
