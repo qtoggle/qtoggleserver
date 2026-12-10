@@ -233,7 +233,7 @@ export default defineConfig(({command}) => ({
             injectRegister: false,
             // A plain file in `public/`, so the server can put the configured names in, and kept out of the cache.
             manifest: false,
-            includeAssets: ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon.svg'],
+            includeAssets: ['icons/*.png', 'icons/favicon.svg'],
             workbox: {
                 // Only hashed assets, plus the icons above. `index.html` carries config the server writes
                 // per request, so a cached copy would go stale. API calls are never cached.
