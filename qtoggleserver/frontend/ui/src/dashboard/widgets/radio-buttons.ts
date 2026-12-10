@@ -47,14 +47,15 @@ export function radioColors(config: Config, button: RadioButton): {normal: strin
     return {normal, active: separate ? button.color : shared}
 }
 
-/** The widget size in cells: a row of buttons, or a column when vertical. */
-/** Cells per button, each way. Widgets saved without it keep the old one cell. */
+/** Cells per button in new widgets, each way. */
 export const NEW_RADIO_BUTTON_SIZE = 2
 
+/** Cells per button, each way. Widgets saved without it keep the old one cell. */
 export function radioButtonSize(config: Config): number {
     return Math.max(1, Math.round(cfgNumber(config, 'buttonSize', 1)))
 }
 
+/** The widget size in cells: a row of buttons, or a column when vertical. */
 export function radioSize(config: Config): {width: number, height: number} {
     const count = radioButtons(config).length
     const size = radioButtonSize(config)
