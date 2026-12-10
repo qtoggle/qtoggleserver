@@ -31,6 +31,7 @@ npm run dev            # dev server at http://localhost:5173/ui/, proxies /api t
 npm run build          # type check, then build into dist/ (served by qtoggleserver/frontend/web.py)
 npm run lint && npm run typecheck && npm test
 npm run e2e            # build, then run the Playwright tests in parallel; each worker starts its own servers (8900+)
+npm run icons          # rebuild public/icons/ from icons/launcher-icon.svg (needs inkscape, rsvg-convert, magick)
 ```
 
 ## Architecture
