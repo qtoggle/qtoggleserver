@@ -470,7 +470,15 @@ export const strings = {
         setDefaultTip: 'Make this the panel that opens first',
         isDefaultTip: 'This panel opens first',
         defaultPanel: 'Default panel',
-        defaultPanelHelp: 'Opens when you go to the dashboard.'
+        defaultPanelHelp: 'Opens when you go to the dashboard.',
+        fitLandscape: 'On landscape screens',
+        fitPortrait: 'On portrait screens',
+        fits: {
+            width: 'Fit the width',
+            height: 'Fit the height',
+            both: 'Fit the whole panel',
+            reflow: 'Rearrange to fit the width'
+        } as Record<string, string>
     },
     widgets: {
         categories: {

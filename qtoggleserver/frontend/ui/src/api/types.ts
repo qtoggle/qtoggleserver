@@ -106,6 +106,8 @@ export interface DashboardPanel {
     /** In cells. */
     width?: number
     height?: number
+    /** How the panel fits landscape and portrait screens; see `PanelFit`. */
+    fit?: {landscape?: string, portrait?: string}
     widgets?: DashboardWidget[]
     [field: string]: unknown
 }

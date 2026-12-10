@@ -2,20 +2,35 @@
 import {computed, ref} from 'vue'
 
 import type {DashboardPanel} from '@/api/types'
-import {DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH} from '@/dashboard/layout'
+import type {PanelFit, ScreenShape} from '@/dashboard/layout'
+import {
+    DEFAULT_FIT, DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH, PANEL_FITS, panelFit
+} from '@/dashboard/layout'
 import {widgetSize} from '@/dashboard/widgets/registry'
 import {strings} from '@/strings'
 
 const props = defineProps<{panel: DashboardPanel, nameTaken: (name: string) => boolean, isDefault: boolean}>()
 const emit = defineEmits<{
-    save: [changes: {name: string, width: number, height: number, makeDefault: boolean}]
+    save: [changes: PanelChanges]
     cancel: []
 }>()
+
+export interface PanelChanges {
+    name: string
+    width: number
+    height: number
+    /** Left out when both shapes use the default. */
+    fit: Record<ScreenShape, PanelFit> | undefined
+    makeDefault: boolean
+}
 
 const name = ref(props.panel.name)
 const width = ref(props.panel.width ?? DEFAULT_PANEL_WIDTH)
 const height = ref(props.panel.height ?? DEFAULT_PANEL_HEIGHT)
 const makeDefault = ref(props.isDefault)
+const fitLandscape = ref(panelFit(props.panel, 'landscape'))
+const fitPortrait = ref(panelFit(props.panel, 'portrait'))
+const fitItems = PANEL_FITS.map(value => ({value, label: strings.dashboard.fits[value]}))
 
 // The smallest size that still holds every widget, so shrinking can't cut one off.
 const needed = computed(() => (props.panel.widgets ?? []).reduce((size, w) => {
@@ -38,8 +53,11 @@ const error = computed(() => {
 
 function submit(): void {
     if (!error.value) {
+        const fit = {landscape: fitLandscape.value, portrait: fitPortrait.value}
+        const isDefaultFit = fit.landscape === DEFAULT_FIT.landscape && fit.portrait === DEFAULT_FIT.portrait
         emit('save', {
-            name: name.value.trim(), width: width.value, height: height.value, makeDefault: makeDefault.value
+            name: name.value.trim(), width: width.value, height: height.value,
+            fit: isDefaultFit ? undefined : fit, makeDefault: makeDefault.value
         })
     }
 }
@@ -75,6 +93,22 @@ function submit(): void {
                 />
             </UFormField>
         </div>
+        <UFormField :label="strings.dashboard.fitLandscape">
+            <USelect
+                v-model="fitLandscape"
+                :items="fitItems"
+                class="w-full"
+                data-testid="panel-fit-landscape"
+            />
+        </UFormField>
+        <UFormField :label="strings.dashboard.fitPortrait">
+            <USelect
+                v-model="fitPortrait"
+                :items="fitItems"
+                class="w-full"
+                data-testid="panel-fit-portrait"
+            />
+        </UFormField>
         <USwitch
             v-model="makeDefault"
             :label="strings.dashboard.defaultPanel"

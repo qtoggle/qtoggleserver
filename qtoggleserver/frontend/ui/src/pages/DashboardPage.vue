@@ -7,6 +7,7 @@ import type {DashboardNode, DashboardPanel} from '@/api/types'
 import StarIcon from '@/components/StarIcon.vue'
 import GroupList from '@/components/dashboard/GroupList.vue'
 import NodeForm from '@/components/dashboard/NodeForm.vue'
+import type {PanelChanges} from '@/components/dashboard/PanelSettings.vue'
 import PanelSettings from '@/components/dashboard/PanelSettings.vue'
 import PanelView from '@/components/dashboard/PanelView.vue'
 import WidgetPicker from '@/components/dashboard/WidgetPicker.vue'
@@ -135,12 +136,18 @@ function rename(name: string): string[] {
     return [...parentPath.value, nameToId(name)]
 }
 
-function saveSettings({makeDefault, ...changes}: {name: string, width: number, height: number, makeDefault: boolean}
-): void {
+function saveSettings({makeDefault, fit, ...changes}: PanelChanges): void {
     settingsOpen.value = false
     const path = panelPath.value
     const wasDefault = isDefault.value
-    void changeTree(changeNode(data.panels, path, node => ({...node, ...changes})), rename(changes.name), path)
+    const change = (node: DashboardNode): DashboardNode => {
+        const changed = {...node, ...changes, fit}
+        if (!fit) {
+            delete changed.fit
+        }
+        return changed
+    }
+    void changeTree(changeNode(data.panels, path, change), rename(changes.name), path)
     // After the rename has moved the pref along, so that the new path is what is left.
     if (makeDefault) {
         data.setPref(DEFAULT_PANEL_PREF, rename(changes.name))
@@ -231,7 +238,7 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
 </script>
 
 <template>
-    <div class="flex h-full flex-col gap-4">
+    <div class="flex min-h-full shrink-0 flex-col gap-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <UBreadcrumb :items="breadcrumbs" data-testid="breadcrumbs" />
             <div class="flex flex-wrap items-center gap-1">
@@ -364,7 +371,7 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                 :panel="resolved.node"
                 :path="panelPath"
                 :editing="editing"
-                class="flex-1"
+                class="grow basis-0"
             />
             <!-- Keyed by path, so the search starts empty in each group. -->
             <GroupList
