@@ -872,3 +872,22 @@ class TestHandleOnline:
         await slave._handle_online()
         slave.fetch_and_update_ports.assert_not_awaited()
         port.trigger_update.assert_awaited_once()
+
+
+class TestHandlePortRemove:
+    @pytest.mark.parametrize(
+        ("params", "persisted_data"),
+        [
+            ({"id": "port1"}, False),
+            ({"id": "port1", "permanent": True}, True),
+            ({"id": "port1", "permanent": False}, False),
+        ],
+    )
+    async def test_keeps_data_unless_permanent(self, slave, mocker, params, persisted_data) -> None:
+        port = SlavePort(slave, {"id": "port1", "type": "number"})
+        mocker.patch("qtoggleserver.core.ports.get", return_value=port)
+        spy_remove = mocker.patch.object(port, "remove")
+
+        await slave.handle_event({"type": "port-remove", "params": params}, 1000)
+
+        spy_remove.assert_called_once_with(persisted_data=persisted_data)
