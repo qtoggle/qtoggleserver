@@ -158,6 +158,7 @@ export default defineConfig(({command}) => ({
                         {variant: 'pill', active: false, disabled: false, class: {link: 'hover:before:bg-accented'}}
                     ]
                 },
+                slider: {slots: {root: 'cursor-pointer'}},
                 // The folded rail: 36px links, 8px gaps and the 1px border.
                 dashboardSidebar: {slots: {root: 'min-w-[53px] bg-(--app-chrome)'}},
                 dashboardNavbar: {slots: {root: 'pt-px bg-(--app-chrome)'}},
