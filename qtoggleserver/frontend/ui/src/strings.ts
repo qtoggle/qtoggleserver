@@ -10,8 +10,8 @@ export const strings = {
         settings: 'Settings'
     },
     settings: {
-        browser: 'This browser',
-        browserDescription: 'These settings are kept in this browser only.',
+        browser: 'This device',
+        browserDescription: 'These settings are kept on this device only.',
         theme: 'Theme',
         themes: {light: 'Light', dark: 'Dark', auto: 'System'},
         mobileScreenMode: 'Mobile screen mode',
