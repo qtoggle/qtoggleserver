@@ -18,7 +18,10 @@ export const LABEL_FONT_SIZE = 0.13
 export type PanelFit = 'width' | 'height' | 'both' | 'reflow'
 export type ScreenShape = 'landscape' | 'portrait'
 export const PANEL_FITS: PanelFit[] = ['width', 'height', 'both', 'reflow']
-export const DEFAULT_FIT: Record<ScreenShape, PanelFit> = {landscape: 'both', portrait: 'reflow'}
+export const DEFAULT_FIT: Record<ScreenShape, PanelFit> = {landscape: 'width', portrait: 'width'}
+
+/** The most padding a panel can ask for, in percent of the room on each side. */
+export const MAX_PANEL_PADDING = 33
 
 /** Reflow rearranges the widgets when cells would be smaller than this, in pixels. */
 export const REFLOW_MIN_CELL = 64
@@ -29,6 +32,24 @@ export function panelFit(panel: {fit?: {landscape?: string, portrait?: string}},
     return fit && PANEL_FITS.includes(fit) ? fit : DEFAULT_FIT[shape]
 }
 
+/** Paddings the slider pulls toward, in percent. */
+export const PANEL_PADDING_SNAPS = [10, 15, 20, 25]
+
+/** A padding moved next to a snap value lands on it. Moving off a snap value is free, so each step can still be
+    reached. */
+export function snapPadding(value: number, previous: number): number {
+    if (PANEL_PADDING_SNAPS.includes(previous)) {
+        return value
+    }
+    return PANEL_PADDING_SNAPS.find(snap => Math.abs(value - snap) <= 1) ?? value
+}
+
+/** The panel's padding in percent on each side, from its `padding` field, else none. */
+export function panelPadding(panel: {padding?: unknown}): number {
+    const padding = Number(panel.padding)
+    return Number.isFinite(padding) ? Math.min(Math.max(padding, 0), MAX_PANEL_PADDING) : 0
+}
+
 export interface CellSizeInput {
     /** Room for the panel, in pixels. */
     width: number
@@ -36,12 +57,17 @@ export interface CellSizeInput {
     columns: number
     rows: number
     fit: PanelFit
+    /** Percent of the room on each side, along the side the panel fits. */
+    padding?: number
 }
 
-/** The cell size in whole pixels. Reflow fits the width, as its columns already suit the room. */
-export function computeCellSize({width, height, columns, rows, fit}: CellSizeInput): number {
+/** The cell size in whole pixels. Reflow fits the width, as its columns already suit the room. Fitting both, the
+    padding goes on the side that limits the panel. */
+export function computeCellSize({width, height, columns, rows, fit, padding = 0}: CellSizeInput): number {
+    const keep = 1 - 2 * padding / 100
     const byWidth = width / columns
     const byHeight = height / rows
-    const cell = fit === 'height' ? byHeight : fit === 'both' ? Math.min(byWidth, byHeight) : byWidth
+    const byHeightFirst = fit === 'height' || (fit === 'both' && byHeight < byWidth)
+    const cell = (byHeightFirst ? byHeight : byWidth) * keep
     return Math.max(0, Math.floor(cell))
 }

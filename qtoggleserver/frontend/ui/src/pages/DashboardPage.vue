@@ -136,14 +136,17 @@ function rename(name: string): string[] {
     return [...parentPath.value, nameToId(name)]
 }
 
-function saveSettings({makeDefault, fit, ...changes}: PanelChanges): void {
+function saveSettings({makeDefault, fit, padding, ...changes}: PanelChanges): void {
     settingsOpen.value = false
     const path = panelPath.value
     const wasDefault = isDefault.value
     const change = (node: DashboardNode): DashboardNode => {
-        const changed = {...node, ...changes, fit}
+        const changed = {...node, ...changes, fit, padding}
         if (!fit) {
             delete changed.fit
+        }
+        if (!padding) {
+            delete changed.padding
         }
         return changed
     }
