@@ -7,6 +7,7 @@ const model = defineModel<number | null>({required: true})
 <template>
     <UInputNumber
         v-model="model"
+        invert-wheel-change
         :step="step"
         :step-snapping="false"
         :format-options="{useGrouping: false, maximumFractionDigits: 10}"

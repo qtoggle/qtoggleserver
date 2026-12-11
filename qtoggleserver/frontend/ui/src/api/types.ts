@@ -108,6 +108,8 @@ export interface DashboardPanel {
     height?: number
     /** How the panel fits landscape and portrait screens; see `PanelFit`. */
     fit?: {landscape?: string, portrait?: string}
+    /** Percent of the screen left empty on each side the panel fits. */
+    padding?: number
     widgets?: DashboardWidget[]
     [field: string]: unknown
 }

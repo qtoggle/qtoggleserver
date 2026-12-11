@@ -7,6 +7,7 @@ const model = defineModel<number>({required: true})
 <template>
     <UInputNumber
         v-model="model"
+        invert-wheel-change
         :min="min"
         :max="max"
         :step="step"

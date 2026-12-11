@@ -9,7 +9,7 @@ import {
     allPanels, changeNode, changeWidget, dragRect, findPlace, fits, newWidgetId, restoreWidget
 } from '@/dashboard/edit'
 import {
-    CELL_SPACING, computeCellSize, DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH, panelFit, REFLOW_MIN_CELL
+    CELL_SPACING, computeCellSize, DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH, panelFit, panelPadding, REFLOW_MIN_CELL
 } from '@/dashboard/layout'
 import {reflow, reflowColumns} from '@/dashboard/reflow'
 import {useUndoToast} from '@/dashboard/use-undo'
@@ -51,19 +51,22 @@ const fit = computed(() => {
     return props.editing && own === 'reflow' ? 'width' : own
 })
 
+const padding = computed(() => panelPadding(props.panel))
+
 const reflowed = computed(() => {
     if (fit.value !== 'reflow' || !width.value) {
         return null
     }
     const items = (props.panel.widgets ?? []).map(w => ({...cellRect(w), id: w.id, fixed: !!fixedSize(w)}))
-    const target = reflowColumns(width.value, columns.value, items, REFLOW_MIN_CELL)
+    const target = reflowColumns(width.value * (1 - 2 * padding.value / 100), columns.value, items, REFLOW_MIN_CELL)
     return target < columns.value ? reflow(items, target) : null
 })
 const gridColumns = computed(() => reflowed.value?.columns ?? columns.value)
 const gridRows = computed(() => reflowed.value?.rows ?? rows.value)
 
 const cellSize = computed(() => computeCellSize({
-    width: width.value, height: height.value, columns: gridColumns.value, rows: gridRows.value, fit: fit.value
+    width: width.value, height: height.value, columns: gridColumns.value, rows: gridRows.value, fit: fit.value,
+    padding: padding.value
 }))
 provide(CELL_SIZE_KEY, cellSize)
 
@@ -379,7 +382,7 @@ defineExpose({add})
         class="flex justify-center-safe"
         :class="{
             'min-h-0 items-center-safe': fit === 'both',
-            'min-h-0 overflow-x-auto overflow-y-hidden': fit === 'height'
+            'min-h-0 items-center-safe overflow-x-auto overflow-y-hidden': fit === 'height'
         }"
         :data-fit="fit"
         data-testid="panel-room"

@@ -20,16 +20,24 @@ async function box(page: Page, testId: string): Promise<{x: number, y: number, w
     return (await page.getByTestId(testId).boundingBox())!
 }
 
-async function open(page: Page, request: APIRequestContext, fit?: object): Promise<void> {
+async function open(page: Page, request: APIRequestContext, fit?: object, padding?: number): Promise<void> {
     await makeSampleDashboard(request)
-    await api(request, 'PUT', '/frontend/dashboard/panels', [...SAMPLE_PANELS, {...WIDE, fit}])
+    await api(request, 'PUT', '/frontend/dashboard/panels', [...SAMPLE_PANELS, {...WIDE, fit, padding}])
     await page.goto('/ui/dashboard/wide')
     await expect(page.getByTestId('panel-grid')).toBeVisible()
 }
 
-test('fits the whole panel on landscape screens by default', async ({page, request}) => {
+test('fits the width on both screen shapes by default', async ({page, request}) => {
     await page.setViewportSize({width: 1200, height: 700})
     await open(page, request)
+    await expect(page.getByTestId('panel-room')).toHaveAttribute('data-fit', 'width')
+    await page.setViewportSize({width: 390, height: 800})
+    await expect(page.getByTestId('panel-room')).toHaveAttribute('data-fit', 'width')
+})
+
+test('fits the whole panel', async ({page, request}) => {
+    await page.setViewportSize({width: 1200, height: 700})
+    await open(page, request, {landscape: 'both'})
     await expect(page.getByTestId('panel-room')).toHaveAttribute('data-fit', 'both')
     const room = await box(page, 'panel-room')
     const grid = await box(page, 'panel-grid')
@@ -48,7 +56,7 @@ test('fits the whole panel on landscape screens by default', async ({page, reque
 
 test('rearranges the panel on portrait screens, and shows the saved layout while editing', async ({page, request}) => {
     await page.setViewportSize({width: 390, height: 800})
-    await open(page, request)
+    await open(page, request, {portrait: 'reflow'})
     await expect(page.getByTestId('panel-room')).toHaveAttribute('data-fit', 'reflow')
     const room = await box(page, 'panel-room')
     const cell = Number(await page.getByTestId('panel-grid').getAttribute('data-cell-size'))
@@ -75,28 +83,63 @@ test('fits the height and scrolls sideways', async ({page, request}) => {
     expect((await box(page, 'panel-grid')).height).toBeGreaterThan((await box(page, 'panel-room')).height - 16)
 })
 
-test('saves the fit choices, and keeps them when a widget changes', async ({page, request}) => {
+test('pads the side the panel fits', async ({page, request}) => {
+    await page.setViewportSize({width: 1200, height: 700})
+    for (const fit of ['width', 'both']) {
+        await open(page, request, {landscape: fit}, 10)
+        await expect(page.getByTestId('panel-room')).toHaveAttribute('data-fit', fit)
+        // The panel is wider than the room's shape, so the padding goes left and right.
+        const room = await box(page, 'panel-room')
+        const grid = await box(page, 'panel-grid')
+        expect(Math.abs(grid.width - 0.8 * room.width)).toBeLessThan(16)
+        expect(Math.abs(grid.x - room.x - (room.x + room.width - grid.x - grid.width))).toBeLessThan(2)
+    }
+
+    // Fitting the height, the padding goes above and below.
+    await open(page, request, {landscape: 'height'}, 10)
+    const room = await box(page, 'panel-room')
+    const grid = await box(page, 'panel-grid')
+    expect(Math.abs(grid.height - 0.8 * room.height)).toBeLessThan(3)
+    expect(Math.abs(grid.y - room.y - (room.y + room.height - grid.y - grid.height))).toBeLessThan(2)
+})
+
+test('saves the fit choices and the padding, and keeps them when a widget changes', async ({page, request}) => {
     await page.setViewportSize({width: 1200, height: 700})
     await open(page, request)
     await page.getByTestId('edit-toggle').click()
     await page.getByTestId('panel-settings-open').click()
     await page.getByTestId('panel-fit-landscape').click()
-    await page.getByRole('option', {name: 'Fit the width', exact: true}).click()
+    await page.getByRole('option', {name: 'Fit the whole panel'}).click()
+    // Stepping toward 10 lands on it at 9; the next step moves off it.
+    const padding = page.getByTestId('panel-padding').getByRole('slider')
+    await padding.focus()
+    for (let i = 0; i < 9; i++) {
+        await padding.press('ArrowRight')
+    }
+    await expect(padding).toHaveAttribute('aria-valuenow', '10')
+    await padding.press('ArrowRight')
+    await expect(padding).toHaveAttribute('aria-valuenow', '11')
+    await padding.press('ArrowLeft')
+    await expect(padding).toHaveAttribute('aria-valuenow', '10')
     await page.getByTestId('panel-settings-save').click()
-    await expect.poll(async () => (await panel(request))?.fit).toEqual({landscape: 'width', portrait: 'reflow'})
-    await expect(page.getByTestId('panel-room')).toHaveAttribute('data-fit', 'width')
+    await expect.poll(async () => (await panel(request))?.fit).toEqual({landscape: 'both', portrait: 'width'})
+    expect((await panel(request))?.padding).toBe(10)
+    await expect(page.getByTestId('panel-room')).toHaveAttribute('data-fit', 'both')
 
     await page.locator('[data-widget="w0"] [data-testid="widget-edit"]').click()
     const config = page.getByTestId('widget-config')
     await config.getByTestId('widget-label').fill('Changed')
     await config.getByTestId('widget-config-done').click()
     await expect.poll(async () => (await panel(request))?.widgets?.[0]?.label).toBe('Changed')
-    expect((await panel(request))?.fit).toEqual({landscape: 'width', portrait: 'reflow'})
+    expect((await panel(request))?.fit).toEqual({landscape: 'both', portrait: 'width'})
+    expect((await panel(request))?.padding).toBe(10)
 
-    // Back to the defaults: the field goes away.
+    // Back to the defaults: the fields go away.
     await page.getByTestId('panel-settings-open').click()
     await page.getByTestId('panel-fit-landscape').click()
-    await page.getByRole('option', {name: 'Fit the whole panel'}).click()
+    await page.getByRole('option', {name: 'Fit the width', exact: true}).click()
+    await page.getByTestId('panel-padding').getByRole('slider').press('Home')
     await page.getByTestId('panel-settings-save').click()
     await expect.poll(async () => (await panel(request))?.fit).toBeUndefined()
+    expect((await panel(request))?.padding).toBeUndefined()
 })

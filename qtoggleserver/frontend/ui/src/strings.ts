@@ -10,8 +10,8 @@ export const strings = {
         settings: 'Settings'
     },
     settings: {
-        browser: 'This browser',
-        browserDescription: 'These settings are kept in this browser only.',
+        browser: 'This device',
+        browserDescription: 'These settings are kept on this device only.',
         theme: 'Theme',
         themes: {light: 'Light', dark: 'Dark', auto: 'System'},
         mobileScreenMode: 'Mobile screen mode',
@@ -473,6 +473,8 @@ export const strings = {
         defaultPanelHelp: 'Opens when you go to the dashboard.',
         fitLandscape: 'On landscape screens',
         fitPortrait: 'On portrait screens',
+        padding: 'Padding',
+        paddingHelp: 'Empty space on each side the panel fits. Fitting the whole panel, it goes on the tighter side.',
         fits: {
             width: 'Fit the width',
             height: 'Fit the height',

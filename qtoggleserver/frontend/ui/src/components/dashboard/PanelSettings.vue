@@ -4,7 +4,8 @@ import {computed, ref} from 'vue'
 import type {DashboardPanel} from '@/api/types'
 import type {PanelFit, ScreenShape} from '@/dashboard/layout'
 import {
-    DEFAULT_FIT, DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH, PANEL_FITS, panelFit
+    DEFAULT_FIT, DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH, MAX_PANEL_PADDING, PANEL_FITS, panelFit, panelPadding,
+    snapPadding
 } from '@/dashboard/layout'
 import {widgetSize} from '@/dashboard/widgets/registry'
 import {strings} from '@/strings'
@@ -21,6 +22,8 @@ export interface PanelChanges {
     height: number
     /** Left out when both shapes use the default. */
     fit: Record<ScreenShape, PanelFit> | undefined
+    /** Left out when 0. */
+    padding: number | undefined
     makeDefault: boolean
 }
 
@@ -30,6 +33,13 @@ const height = ref(props.panel.height ?? DEFAULT_PANEL_HEIGHT)
 const makeDefault = ref(props.isDefault)
 const fitLandscape = ref(panelFit(props.panel, 'landscape'))
 const fitPortrait = ref(panelFit(props.panel, 'portrait'))
+const padding = ref(panelPadding(props.panel))
+const paddingSlider = computed({
+    get: () => padding.value,
+    set: (value) => {
+        padding.value = snapPadding(value, padding.value)
+    }
+})
 const fitItems = PANEL_FITS.map(value => ({value, label: strings.dashboard.fits[value]}))
 
 // The smallest size that still holds every widget, so shrinking can't cut one off.
@@ -57,7 +67,7 @@ function submit(): void {
         const isDefaultFit = fit.landscape === DEFAULT_FIT.landscape && fit.portrait === DEFAULT_FIT.portrait
         emit('save', {
             name: name.value.trim(), width: width.value, height: height.value,
-            fit: isDefaultFit ? undefined : fit, makeDefault: makeDefault.value
+            fit: isDefaultFit ? undefined : fit, padding: padding.value || undefined, makeDefault: makeDefault.value
         })
     }
 }
@@ -77,6 +87,7 @@ function submit(): void {
             <UFormField :label="strings.dashboard.width" class="flex-1">
                 <UInputNumber
                     v-model="width"
+                    invert-wheel-change
                     :min="1"
                     :max="20"
                     class="w-full"
@@ -86,6 +97,7 @@ function submit(): void {
             <UFormField :label="strings.dashboard.height" class="flex-1">
                 <UInputNumber
                     v-model="height"
+                    invert-wheel-change
                     :min="1"
                     :max="100"
                     class="w-full"
@@ -107,6 +119,19 @@ function submit(): void {
                 :items="fitItems"
                 class="w-full"
                 data-testid="panel-fit-portrait"
+            />
+        </UFormField>
+        <UFormField
+            :label="strings.dashboard.padding"
+            :hint="`${padding}%`"
+            :description="strings.dashboard.paddingHelp"
+        >
+            <USlider
+                v-model="paddingSlider"
+                :min="0"
+                :max="MAX_PANEL_PADDING"
+                class="py-2"
+                data-testid="panel-padding"
             />
         </UFormField>
         <USwitch
