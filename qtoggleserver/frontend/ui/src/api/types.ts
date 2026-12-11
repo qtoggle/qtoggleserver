@@ -126,7 +126,7 @@ export type DashboardNode = DashboardPanel | DashboardGroup
 export type ServerEvent =
     | {type: 'value-change', params: {id: string, value: PortValue, old_value?: PortValue}}
     | {type: 'port-add' | 'port-update', params: Port}
-    | {type: 'port-remove', params: {id: string}}
+    | {type: 'port-remove', params: {id: string, permanent?: boolean}}
     | {type: 'device-update', params: DeviceAttrs}
     | {type: 'full-update', params: Record<string, never>}
     | {type: 'slave-device-add' | 'slave-device-update', params: SlaveDevice}

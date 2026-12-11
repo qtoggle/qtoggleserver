@@ -35,8 +35,17 @@ class PortRemove(PortEvent):
     REQUIRED_ACCESS = core_api.ACCESS_LEVEL_VIEWONLY
     TYPE = "port-remove"
 
+    def __init__(self, port: BasePort, permanent: bool = False, timestamp: float | None = None) -> None:
+        # A port that is not removed permanently may come back, so consumers should keep their data for it
+        self._permanent = permanent
+
+        super().__init__(port, timestamp)
+
+    def is_permanent(self) -> bool:
+        return self._permanent
+
     async def make_params(self) -> GenericJSONDict:
-        return {"id": self.get_port().get_id()}
+        return {"id": self.get_port().get_id(), "permanent": self._permanent}
 
 
 class PortUpdate(PortEvent):

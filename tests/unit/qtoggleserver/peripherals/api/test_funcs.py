@@ -2,6 +2,7 @@ import pytest
 
 from qtoggleserver import peripherals, persist
 from qtoggleserver.core import api as core_api
+from qtoggleserver.core import events as core_events
 from qtoggleserver.core.ports import BasePort
 from qtoggleserver.peripherals.api import funcs as peripherals_api_funcs
 from qtoggleserver.slaves import devices as slaves_devices
@@ -274,7 +275,7 @@ class TestPatchPeripheral:
 
         result = await peripherals_api_funcs.patch_peripheral(request, mock_peripheral1.get_id(), payload)
 
-        spy_cleanup_ports.assert_called_once_with(persisted_data=False)
+        spy_cleanup_ports.assert_called_once_with(persisted_data=False, trigger_event=False)
         spy_remove.assert_called_once_with(mock_peripheral1.get_id(), persisted_data=False)
         spy_add.assert_called_once_with(payload)
         spy_init_ports.assert_called_once_with()
@@ -298,7 +299,7 @@ class TestPatchPeripheral:
 
         await peripherals_api_funcs.patch_peripheral(request, mock_peripheral1.get_id(), payload)
 
-        spy_cleanup_ports.assert_called_once_with(persisted_data=False)
+        spy_cleanup_ports.assert_called_once_with(persisted_data=False, trigger_event=False)
         spy_remove.assert_called_once_with(mock_peripheral1.get_id(), persisted_data=False)
 
     async def test_display_name_change_no_removal(self, mock_api_request_maker, mock_peripheral1, mocker):
@@ -346,7 +347,7 @@ class TestPatchPeripheral:
         await peripherals_api_funcs.patch_peripheral(request, mock_peripheral1.get_id(), payload)
 
         # cleanup_ports and remove MUST be called because force_enabled is structural
-        spy_cleanup_ports.assert_called_once_with(persisted_data=False)
+        spy_cleanup_ports.assert_called_once_with(persisted_data=False, trigger_event=False)
         spy_remove.assert_called_once_with(mock_peripheral1.get_id(), persisted_data=False)
 
     async def test_driver_change_triggers_removal(self, mock_api_request_maker, mock_peripheral1, mocker):
@@ -366,7 +367,7 @@ class TestPatchPeripheral:
         await peripherals_api_funcs.patch_peripheral(request, mock_peripheral1.get_id(), payload)
 
         # cleanup_ports and remove MUST be called because driver is structural
-        spy_cleanup_ports.assert_called_once_with(persisted_data=False)
+        spy_cleanup_ports.assert_called_once_with(persisted_data=False, trigger_event=False)
         spy_remove.assert_called_once_with(mock_peripheral1.get_id(), persisted_data=False)
 
     async def test_no_such_peripheral(self, mock_api_request_maker, mock_peripheral1):
@@ -882,3 +883,75 @@ class TestPeripheralSlaveNameClash:
         assert peripherals.get(MOCK_PERIPHERAL2_DATA["id"]) is None
         assert peripherals.get(MOCK_PERIPHERAL3_DATA["id"]) is not None
         await peripherals.remove(MOCK_PERIPHERAL3_DATA["id"], persisted_data=True)
+
+
+class TestPatchPeripheralPortRemoveEvents:
+    """The old ports' port-remove events must say whether the ports come back, whatever the outcome."""
+
+    @pytest.fixture
+    async def peripheral(self, mock_persist_driver):
+        p = await peripherals.add({"driver": MOCK_PERIPHERAL1_DATA["driver"], "dummy_param": "v1", "name": "p1"})
+        await p.init_ports()
+        yield p
+        for p in list(peripherals.get_all()):
+            await p.cleanup_ports(persisted_data=True, trigger_event=False)
+            await peripherals.remove(p.get_id())
+
+    @pytest.fixture
+    def port_events(self, mocker):
+        events = []
+
+        async def trigger(event) -> None:
+            if isinstance(event, core_events.PortRemove):
+                events.append(("remove", event.get_port().get_id(), event.is_permanent()))
+            elif isinstance(event, core_events.PortAdd):
+                events.append(("add", event.get_port().get_id()))
+
+        mocker.patch("qtoggleserver.core.events.trigger", side_effect=trigger)
+        return events
+
+    async def patch(self, mock_api_request_maker, payload):
+        request = mock_api_request_maker("PATCH", "/api/peripherals/p1", access_level=core_api.ACCESS_LEVEL_ADMIN)
+        payload = {"driver": MOCK_PERIPHERAL1_DATA["driver"], **payload}
+        await peripherals_api_funcs.patch_peripheral(request, "p1", payload)
+
+    async def test_same_ids(self, peripheral, port_events, mock_api_request_maker):
+        await self.patch(mock_api_request_maker, {"params": {"dummy_param": "v2"}})
+
+        assert port_events == [
+            ("remove", "p1.id1", False),
+            ("remove", "p1.id2", False),
+            ("add", "p1.id1"),
+            ("add", "p1.id2"),
+        ]
+
+    async def test_rename(self, peripheral, port_events, mock_api_request_maker):
+        await self.patch(mock_api_request_maker, {"name": "p2"})
+
+        assert port_events == [
+            ("remove", "p1.id1", True),
+            ("remove", "p1.id2", True),
+            ("add", "p2.id1"),
+            ("add", "p2.id2"),
+        ]
+
+    async def test_rename_rolled_back(self, peripheral, port_events, mock_api_request_maker):
+        with pytest.raises(core_api.APIError, match="no-such-driver"):
+            await self.patch(mock_api_request_maker, {"name": "p2", "driver": "does.not.exist"})
+
+        assert port_events == [
+            ("remove", "p1.id1", False),
+            ("remove", "p1.id2", False),
+            ("add", "p1.id1"),
+            ("add", "p1.id2"),
+        ]
+        assert peripherals.get("p1")
+
+    async def test_rename_init_ports_failure(self, peripheral, port_events, mock_api_request_maker, mocker):
+        mocker.patch.object(MockPeripheral, "init_ports", side_effect=Exception("init failed"))
+
+        with pytest.raises(core_api.APIError, match="invalid-request"):
+            await self.patch(mock_api_request_maker, {"name": "p2"})
+
+        assert port_events == [("remove", "p1.id1", True), ("remove", "p1.id2", True)]
+        assert peripherals.get("p2")

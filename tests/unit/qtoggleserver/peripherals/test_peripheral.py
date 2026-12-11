@@ -539,8 +539,8 @@ class TestPortManagement:
 
         await p.cleanup_ports(persisted_data=True)
 
-        fake_port1.remove.assert_called_once_with(persisted_data=True)
-        fake_port2.remove.assert_called_once_with(persisted_data=True)
+        fake_port1.remove.assert_called_once_with(persisted_data=True, trigger_event=True)
+        fake_port2.remove.assert_called_once_with(persisted_data=True, trigger_event=True)
 
     async def test_cleanup_ports_with_empty_ports(self, mocker):
         """cleanup_ports should handle empty port list gracefully."""
