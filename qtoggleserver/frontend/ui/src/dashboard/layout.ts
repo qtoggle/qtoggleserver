@@ -35,13 +35,10 @@ export function panelFit(panel: {fit?: {landscape?: string, portrait?: string}},
 /** Paddings the slider pulls toward, in percent. */
 export const PANEL_PADDING_SNAPS = [10, 15, 20, 25]
 
-/** A padding moved next to a snap value lands on it. Moving off a snap value is free, so each step can still be
-    reached. */
+/** A padding moved next to a snap value lands on it. The snap value it moves off doesn't pull, so each step can
+    still be reached. */
 export function snapPadding(value: number, previous: number): number {
-    if (PANEL_PADDING_SNAPS.includes(previous)) {
-        return value
-    }
-    return PANEL_PADDING_SNAPS.find(snap => Math.abs(value - snap) <= 1) ?? value
+    return PANEL_PADDING_SNAPS.find(snap => snap !== previous && Math.abs(value - snap) <= 1) ?? value
 }
 
 /** The panel's padding in percent on each side, from its `padding` field, else none. */

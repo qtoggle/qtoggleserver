@@ -63,4 +63,9 @@ describe('snapPadding', () => {
         expect(snapPadding(11, 10)).toBe(11)
         expect(snapPadding(14, 15)).toBe(14)
     })
+
+    it('lands on the next snap value when moving from another one', () => {
+        expect(snapPadding(14, 10)).toBe(15)
+        expect(snapPadding(21, 15)).toBe(20)
+    })
 })
