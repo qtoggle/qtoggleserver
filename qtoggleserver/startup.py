@@ -379,6 +379,10 @@ async def init() -> None:
 async def cleanup() -> None:
     await cleanup_web()
     await cleanup_main()
+
+    # Ports and peripherals are removed on the way out; consumers must not take that as a real removal
+    events.disable()
+
     await cleanup_ports()
     await cleanup_slaves()
     await cleanup_reverse()

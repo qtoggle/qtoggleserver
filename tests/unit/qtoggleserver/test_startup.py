@@ -1,4 +1,7 @@
+import pytest
+
 from qtoggleserver import startup
+from qtoggleserver.core.events import handlers as event_handlers
 
 
 class TestInitPorts:
@@ -168,3 +171,31 @@ class TestInitPeripherals:
         spy_init.assert_called_once_with()
         peripheral1.trigger_add.assert_called_once_with()
         peripheral2.trigger_add.assert_called_once_with()
+
+
+class TestCleanup:
+    @pytest.fixture(autouse=True)
+    def restore_events(self):
+        yield
+        event_handlers.enable()
+
+    async def test_triggers_no_events(self, mocker, mock_num_port1):
+        handler = mocker.MagicMock()
+        handler.is_fire_and_forget.return_value = False
+        handler.handle_event = mocker.AsyncMock()
+        mocker.patch.object(event_handlers, "_registered_handlers", [handler])
+
+        for name in dir(startup):
+            if name.startswith("cleanup_"):
+                mocker.patch.object(startup, name, mocker.AsyncMock())
+
+        # Shutting down removes all ports, which would otherwise trigger port-remove events
+        async def remove_ports() -> None:
+            await mock_num_port1.trigger_remove()
+
+        startup.cleanup_ports.side_effect = remove_ports
+
+        await startup.cleanup()
+
+        startup.cleanup_ports.assert_called_once_with()
+        handler.handle_event.assert_not_called()
