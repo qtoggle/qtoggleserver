@@ -77,6 +77,7 @@ function submit(): void {
             <UFormField :label="strings.dashboard.width" class="flex-1">
                 <UInputNumber
                     v-model="width"
+                    invert-wheel-change
                     :min="1"
                     :max="20"
                     class="w-full"
@@ -86,6 +87,7 @@ function submit(): void {
             <UFormField :label="strings.dashboard.height" class="flex-1">
                 <UInputNumber
                     v-model="height"
+                    invert-wheel-change
                     :min="1"
                     :max="100"
                     class="w-full"
