@@ -149,13 +149,17 @@ export default defineConfig(({command}) => ({
                         }
                     }
                 },
+                // Taller menu links. Folded ones keep their padding, so the icons stay in place.
                 navigationMenu: {
                     compoundVariants: [
+                        {orientation: 'vertical', class: {link: 'min-h-9 gap-2 py-2'}},
+                        {orientation: 'vertical', collapsed: true, class: {link: 'px-2.5'}},
                         {variant: 'pill', active: true, highlight: false, class: {link: 'before:bg-primary/10'}},
                         {variant: 'pill', active: false, disabled: false, class: {link: 'hover:before:bg-accented'}}
                     ]
                 },
-                dashboardSidebar: {slots: {root: 'bg-(--app-chrome)'}},
+                // The folded rail: 36px links, 8px gaps and the 1px border.
+                dashboardSidebar: {slots: {root: 'min-w-[53px] bg-(--app-chrome)'}},
                 dashboardNavbar: {slots: {root: 'pt-px bg-(--app-chrome)'}},
                 // Nuxt UI draws the toast's close button as a link. The fill matches the other close buttons.
                 toast: {

@@ -73,17 +73,17 @@ const items = computed<DropdownMenuItem[][]>(() => [
         :content="{side: 'top', align: 'start'}"
         :ui="{content: 'min-w-56 w-(--reka-dropdown-menu-trigger-width)'}"
     >
-        <!-- Folded, it matches the menu's icon links above it. -->
+        <!-- Its icon stays in place when the sidebar folds, in line with the menu icons. -->
         <UButton
             color="neutral"
             :variant="collapsed ? 'ghost' : 'outline'"
             :block="!collapsed"
             :square="collapsed"
-            :class="collapsed ? 'self-start p-1.5' : 'justify-start gap-2 px-2'"
+            :class="collapsed ? 'self-start px-2.5 py-[15px]' : 'justify-start gap-2 px-2.5'"
             :title="session.username ?? undefined"
             data-testid="account-menu"
         >
-            <UIcon name="i-bi-person-circle" class="shrink-0" :class="[collapsed ? 'size-5' : 'size-6', levelColor]" />
+            <UIcon name="i-bi-person-circle" class="size-4 shrink-0" :class="levelColor" />
             <span v-if="!collapsed" class="flex min-w-0 flex-1 flex-col text-left leading-4.5">
                 <span class="truncate font-medium text-highlighted" data-testid="account-name">
                     {{ session.username ?? levelName }}

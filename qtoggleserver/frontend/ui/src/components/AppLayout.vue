@@ -50,11 +50,16 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
 
 <template>
     <UDashboardGroup storage="local" storage-key="qtoggleserver-ui">
-        <!-- Equal gaps on all sides. The top is 1px short: the menu draws its highlight 1px inside its links. -->
+        <!-- 8px gaps on all sides, folded or not, so the icons don't move. The top is 1px short: the menu draws its
+             highlight 1px inside its links. -->
         <UDashboardSidebar
             id="main"
             collapsible
-            :ui="{body: 'pt-[calc(--spacing(4)-1px)]', footer: 'flex-col items-stretch pb-4', ...sidebarUi}"
+            :ui="{
+                body: 'px-2 pt-[calc(--spacing(2)-1px)]',
+                footer: 'flex-col items-stretch px-2 pb-2',
+                ...sidebarUi
+            }"
         >
             <template #default="{collapsed}">
                 <UNavigationMenu

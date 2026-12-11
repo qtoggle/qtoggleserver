@@ -72,6 +72,11 @@
     }
 }
 
+/* A thinner top bar than Nuxt UI's 4rem. */
+:root {
+    --ui-header-height: 3.25rem;
+}
+
 /* Surfaces, borders and text are mixes of five palette anchors: root, darkgray, gray, lightgray and white. Light
    layers step from white toward lightgray; text steps from darkgray toward lightgray. */
 :root,
