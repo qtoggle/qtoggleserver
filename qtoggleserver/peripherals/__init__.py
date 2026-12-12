@@ -135,11 +135,7 @@ async def prepare_migration(
 
 
 async def cleanup_migration(p: Peripheral, new_name: str | None) -> None:
-    """Clean up old persisted data after successful migration (phase 2).
-
-    Deletes old port persist data and old peripheral persist entry.
-    Only call this after the new peripheral has been successfully created and initialized.
-    """
+    """Delete the old port data and the old peripheral entry, once the new peripheral has been added (phase 2)."""
 
     old_id = p.get_id()
 
@@ -156,17 +152,6 @@ async def cleanup_migration(p: Peripheral, new_name: str | None) -> None:
 
     logger.debug('removing orphaned peripheral persist entry "%s"', old_id)
     await persist.remove("peripherals", filt={"id": old_id})
-
-
-async def migrate_on_change(p: Peripheral, new_driver: str, new_name: str | None, new_params: dict[str, Any]) -> None:
-    """Migrate persisted data when a peripheral undergoes a structural change (backwards-compatible wrapper).
-
-    This is a convenience wrapper that calls prepare_migration() + cleanup_migration().
-    For better control over error handling, use the two-phase approach directly.
-    """
-    will_id_change, _new_id = await prepare_migration(p, new_driver, new_name, new_params)
-    if will_id_change:
-        await cleanup_migration(p, new_name)
 
 
 async def init() -> None:

@@ -168,17 +168,18 @@ async def patch_peripheral(
         new_port_id = f"{new_name}.{port.get_initial_id()}" if new_name else port.get_initial_id()
         await port.trigger_remove(permanent=port.get_id() != new_port_id)
 
+    # Phase 2: The new peripheral replaces the old one even if its ports fail, so the old data must go
+    if will_id_change:
+        await peripherals.cleanup_migration(p, new_name)
+
     try:
         await new_p.init_ports()
     except Exception as e:
         logger.exception("failed to initialize ports for %s", new_p)
         new_p.set_force_enabled(False)
         await new_p.disable()
+        await peripherals.update(new_p)
         raise core_api.APIError(400, "invalid-request", details=str(e))
-
-    # Phase 2: Clean up old persisted data only after successful migration
-    if will_id_change:
-        await peripherals.cleanup_migration(p, new_name)
 
     await new_p.trigger_update()
     return new_p.to_json()
