@@ -135,11 +135,7 @@ async def prepare_migration(
 
 
 async def cleanup_migration(p: Peripheral, new_name: str | None) -> None:
-    """Clean up old persisted data after successful migration (phase 2).
-
-    Deletes old port persist data and old peripheral persist entry.
-    Only call this after the new peripheral has been successfully created and initialized.
-    """
+    """Delete the old port data and the old peripheral entry, once the new peripheral has been added (phase 2)."""
 
     old_id = p.get_id()
 

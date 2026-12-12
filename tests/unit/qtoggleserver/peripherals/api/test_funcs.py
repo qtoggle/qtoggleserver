@@ -967,3 +967,58 @@ class TestPatchPeripheralPortRemoveEvents:
 
         assert port_events == [("remove", "p1.id1", True), ("remove", "p1.id2", True)]
         assert peripherals.get("p2")
+
+
+class TestPatchPeripheralInitPortsFailure:
+    """When the new peripheral's ports fail, it still replaces the old one, also after a restart."""
+
+    @pytest.fixture(autouse=True)
+    async def cleanup(self, mock_persist_driver):
+        yield
+        for p in list(peripherals.get_all()):
+            await p.cleanup_ports(persisted_data=True)
+            await peripherals.remove(p.get_id())
+
+    async def patch(self, mock_api_request_maker, mocker, p, payload):
+        mocker.patch.object(MockPeripheral, "init_ports", side_effect=Exception("init failed"))
+        request = mock_api_request_maker(
+            "PATCH", f"/api/peripherals/{p.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
+        )
+        payload = {"driver": MOCK_PERIPHERAL1_DATA["driver"], **payload}
+        with pytest.raises(core_api.APIError, match="invalid-request"):
+            await peripherals_api_funcs.patch_peripheral(request, p.get_id(), payload)
+
+    async def test_rename(self, mock_api_request_maker, mocker):
+        p = await peripherals.add({"driver": MOCK_PERIPHERAL1_DATA["driver"], "dummy_param": "v1", "name": "p1"})
+        await p.init_ports()
+        await persist.replace(BasePort.PERSIST_COLLECTION, "p1.id1", {"id": "p1.id1", "tag": "t1"})
+
+        await self.patch(mock_api_request_maker, mocker, p, {"name": "p2"})
+
+        persisted = await persist.query("peripherals")
+        assert [(d["id"], d["force_enabled"]) for d in persisted] == [("p2", False)]
+        assert await persist.get(BasePort.PERSIST_COLLECTION, "p1.id1") is None
+        assert await persist.get(BasePort.PERSIST_COLLECTION, "p2.id1") == {"id": "p2.id1", "tag": "t1"}
+
+    async def test_unnamed_params_change(self, mock_api_request_maker, mocker):
+        # An unnamed peripheral's id comes from its params, so changing them changes the id
+        p = await peripherals.add({"driver": MOCK_PERIPHERAL1_DATA["driver"], "dummy_param": "v1"})
+        await p.init_ports()
+        old_id = p.get_id()
+
+        await self.patch(mock_api_request_maker, mocker, p, {"params": {"dummy_param": "v2"}})
+
+        persisted = await persist.query("peripherals")
+        assert len(persisted) == 1
+        assert persisted[0]["id"] != old_id
+        assert persisted[0]["params"] == {"dummy_param": "v2"}
+        assert persisted[0]["force_enabled"] is False
+
+    async def test_same_id(self, mock_api_request_maker, mocker):
+        p = await peripherals.add({"driver": MOCK_PERIPHERAL1_DATA["driver"], "dummy_param": "v1", "name": "p1"})
+        await p.init_ports()
+
+        await self.patch(mock_api_request_maker, mocker, p, {"params": {"dummy_param": "v2"}})
+
+        persisted = await persist.query("peripherals")
+        assert [(d["id"], d["params"], d["force_enabled"]) for d in persisted] == [("p1", {"dummy_param": "v2"}, False)]
