@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type {Ref, WritableComputedRef} from 'vue'
 import {computed, ref} from 'vue'
 
 import type {DashboardPanel} from '@/api/types'
@@ -35,18 +36,17 @@ const fitLandscape = ref(panelFit(props.panel, 'landscape'))
 const fitPortrait = ref(panelFit(props.panel, 'portrait'))
 const paddingLandscape = ref(panelPadding(props.panel, 'landscape'))
 const paddingPortrait = ref(panelPadding(props.panel, 'portrait'))
-const paddingLandscapeSlider = computed({
-    get: () => paddingLandscape.value,
-    set: (value) => {
-        paddingLandscape.value = snapPadding(value, paddingLandscape.value)
-    }
-})
-const paddingPortraitSlider = computed({
-    get: () => paddingPortrait.value,
-    set: (value) => {
-        paddingPortrait.value = snapPadding(value, paddingPortrait.value)
-    }
-})
+const paddingLandscapeSlider = snappingSlider(paddingLandscape)
+const paddingPortraitSlider = snappingSlider(paddingPortrait)
+function snappingSlider(padding: Ref<number>): WritableComputedRef<number> {
+    return computed({
+        get: () => padding.value,
+        set: (value) => {
+            padding.value = snapPadding(value, padding.value)
+        }
+    })
+}
+
 const fitItems = PANEL_FITS.map(value => ({value, label: strings.dashboard.fits[value]}))
 
 // The smallest size that still holds every widget, so shrinking can't cut one off.
