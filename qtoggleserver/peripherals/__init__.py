@@ -154,17 +154,6 @@ async def cleanup_migration(p: Peripheral, new_name: str | None) -> None:
     await persist.remove("peripherals", filt={"id": old_id})
 
 
-async def migrate_on_change(p: Peripheral, new_driver: str, new_name: str | None, new_params: dict[str, Any]) -> None:
-    """Migrate persisted data when a peripheral undergoes a structural change (backwards-compatible wrapper).
-
-    This is a convenience wrapper that calls prepare_migration() + cleanup_migration().
-    For better control over error handling, use the two-phase approach directly.
-    """
-    will_id_change, _new_id = await prepare_migration(p, new_driver, new_name, new_params)
-    if will_id_change:
-        await cleanup_migration(p, new_name)
-
-
 async def init() -> None:
     logger.debug("loading static peripherals")
     for peripheral_args in settings.peripherals:

@@ -255,6 +255,12 @@ class TestDeletePeripheral:
         assert e.value.status == 401
 
 
+async def migrate(p: MockPeripheral, new_driver: str, new_name: str | None, new_params: dict) -> None:
+    will_id_change, _new_id = await peripherals.prepare_migration(p, new_driver, new_name, new_params)
+    if will_id_change:
+        await peripherals.cleanup_migration(p, new_name)
+
+
 class TestPatchPeripheral:
     async def test_ok(self, mock_api_request_maker, mock_peripheral1, mocker):
         mock_peripheral2 = MockPeripheral(
@@ -529,13 +535,12 @@ class TestPatchPeripheral:
         assert await persist.get(BasePort.PERSIST_COLLECTION, "peripheral1.id2") is None
 
     async def test_rename_removes_old_peripheral_entry(self, mock_peripheral1, mock_persist_driver, mocker):
-        from qtoggleserver import peripherals
 
         mocker.patch.object(mock_peripheral1, "get_ports", return_value=[])
         await persist.replace("peripherals", mock_peripheral1.get_id(), {"id": mock_peripheral1.get_id()})
         assert await persist.get("peripherals", mock_peripheral1.get_id()) is not None
 
-        await peripherals.migrate_on_change(
+        await migrate(
             mock_peripheral1,
             mock_peripheral1.get_driver(),
             "peripheral2",
@@ -545,7 +550,6 @@ class TestPatchPeripheral:
         assert await persist.get("peripherals", mock_peripheral1.get_id()) is None
 
     async def test_rename_same_name_noop(self, mock_peripheral1, mock_persist_driver, mocker):
-        from qtoggleserver import peripherals
 
         await persist.replace(BasePort.PERSIST_COLLECTION, "peripheral1.id1", {"id": "peripheral1.id1", "tag": "t1"})
         mock_port = mocker.MagicMock()
@@ -553,7 +557,7 @@ class TestPatchPeripheral:
         mock_port.get_initial_id.return_value = "id1"
         mocker.patch.object(mock_peripheral1, "get_ports", return_value=[mock_port])
 
-        await peripherals.migrate_on_change(
+        await migrate(
             mock_peripheral1,
             mock_peripheral1.get_driver(),
             "peripheral1",
@@ -586,9 +590,7 @@ class TestPatchPeripheral:
         mocker.patch.object(unnamed_peripheral, "get_ports", return_value=[mock_port])
 
         # Migrate when params change
-        await peripherals.migrate_on_change(
-            unnamed_peripheral, unnamed_peripheral.get_driver(), None, {"dummy_param": "value2"}
-        )
+        await migrate(unnamed_peripheral, unnamed_peripheral.get_driver(), None, {"dummy_param": "value2"})
 
         # Old peripheral entry should be removed
         assert await persist.get("peripherals", old_id) is None
@@ -615,7 +617,7 @@ class TestPatchPeripheral:
 
         # Migrate when driver changes (different driver class = different hash)
         new_driver = "some.other.Driver"
-        await peripherals.migrate_on_change(unnamed_peripheral, new_driver, None, {"dummy_param": "value1"})
+        await migrate(unnamed_peripheral, new_driver, None, {"dummy_param": "value1"})
 
         # Old peripheral entry should be removed
         assert await persist.get("peripherals", old_id) is None
@@ -642,9 +644,7 @@ class TestPatchPeripheral:
         mocker.patch.object(unnamed_peripheral, "get_ports", return_value=[mock_port])
 
         # Migrate when name is added (unnamed → named)
-        await peripherals.migrate_on_change(
-            unnamed_peripheral, unnamed_peripheral.get_driver(), "my_device", {"dummy_param": "value1"}
-        )
+        await migrate(unnamed_peripheral, unnamed_peripheral.get_driver(), "my_device", {"dummy_param": "value1"})
 
         # Old peripheral entry should be removed
         assert await persist.get("peripherals", old_id) is None
@@ -657,7 +657,6 @@ class TestPatchPeripheral:
 
     async def test_named_to_unnamed_migrates_data(self, mock_peripheral1, mock_persist_driver, mocker):
         """Test that removing a name from a named peripheral migrates persisted data."""
-        from qtoggleserver import peripherals
 
         # mock_peripheral1 has name="peripheral1"
         old_id = mock_peripheral1.get_id()
@@ -673,9 +672,7 @@ class TestPatchPeripheral:
         mocker.patch.object(mock_peripheral1, "get_ports", return_value=[mock_port])
 
         # Migrate when name is removed (named → unnamed)
-        await peripherals.migrate_on_change(
-            mock_peripheral1, mock_peripheral1.get_driver(), None, mock_peripheral1.get_params()
-        )
+        await migrate(mock_peripheral1, mock_peripheral1.get_driver(), None, mock_peripheral1.get_params())
 
         # Old peripheral entry should be removed
         assert await persist.get("peripherals", old_id) is None
