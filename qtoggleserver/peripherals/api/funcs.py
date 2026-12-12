@@ -165,7 +165,8 @@ async def patch_peripheral(
 
     # The old peripheral is gone for good, so ports whose id changes won't come back
     for port in p.get_ports():
-        await port.trigger_remove(permanent=will_id_change)
+        new_port_id = f"{new_name}.{port.get_initial_id()}" if new_name else port.get_initial_id()
+        await port.trigger_remove(permanent=port.get_id() != new_port_id)
 
     try:
         await new_p.init_ports()

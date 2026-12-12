@@ -910,10 +910,12 @@ class TestPatchPeripheralPortRemoveEvents:
         mocker.patch("qtoggleserver.core.events.trigger", side_effect=trigger)
         return events
 
-    async def patch(self, mock_api_request_maker, payload):
-        request = mock_api_request_maker("PATCH", "/api/peripherals/p1", access_level=core_api.ACCESS_LEVEL_ADMIN)
+    async def patch(self, mock_api_request_maker, payload, peripheral_id="p1"):
+        request = mock_api_request_maker(
+            "PATCH", f"/api/peripherals/{peripheral_id}", access_level=core_api.ACCESS_LEVEL_ADMIN
+        )
         payload = {"driver": MOCK_PERIPHERAL1_DATA["driver"], **payload}
-        await peripherals_api_funcs.patch_peripheral(request, "p1", payload)
+        await peripherals_api_funcs.patch_peripheral(request, peripheral_id, payload)
 
     async def test_same_ids(self, peripheral, port_events, mock_api_request_maker):
         await self.patch(mock_api_request_maker, {"params": {"dummy_param": "v2"}})
@@ -924,6 +926,16 @@ class TestPatchPeripheralPortRemoveEvents:
             ("add", "p1.id1"),
             ("add", "p1.id2"),
         ]
+
+    async def test_unnamed_params_change(self, peripheral, port_events, mock_api_request_maker):
+        # The peripheral id comes from its params and changes, but its ports have no prefix and keep their ids
+        unnamed = await peripherals.add({"driver": MOCK_PERIPHERAL1_DATA["driver"], "dummy_param": "v1"})
+        await unnamed.init_ports()
+        port_events.clear()
+
+        await self.patch(mock_api_request_maker, {"params": {"dummy_param": "v2"}}, unnamed.get_id())
+
+        assert port_events == [("remove", "id1", False), ("remove", "id2", False), ("add", "id1"), ("add", "id2")]
 
     async def test_rename(self, peripheral, port_events, mock_api_request_maker):
         await self.patch(mock_api_request_maker, {"name": "p2"})
