@@ -41,9 +41,9 @@ export function snapPadding(value: number, previous: number): number {
     return PANEL_PADDING_SNAPS.find(snap => snap !== previous && Math.abs(value - snap) <= 1) ?? value
 }
 
-/** The panel's padding in percent on each side, from its `padding` field, else none. */
-export function panelPadding(panel: {padding?: unknown}): number {
-    const padding = Number(panel.padding)
+/** The panel's padding in percent on each side on screens of `shape`, from its `padding` field, else none. */
+export function panelPadding(panel: {padding?: {landscape?: unknown, portrait?: unknown}}, shape: ScreenShape): number {
+    const padding = Number(panel.padding?.[shape])
     return Number.isFinite(padding) ? Math.min(Math.max(padding, 0), MAX_PANEL_PADDING) : 0
 }
 

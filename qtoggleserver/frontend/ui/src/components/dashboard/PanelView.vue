@@ -43,15 +43,16 @@ function fixedSize(widget: DashboardWidget): {width: number, height: number} | u
     return findWidget(widget.type)?.size?.(widget)
 }
 
-// The window's shape picks the fit, since the room's own height grows with a panel that scrolls.
+// The window's shape picks the fit and padding, since the room's own height grows with a panel that scrolls.
 const windowSize = useWindowSize()
+const shape = computed(() => windowSize.width.value >= windowSize.height.value ? 'landscape' : 'portrait')
 const fit = computed(() => {
-    const own = panelFit(props.panel, windowSize.width.value >= windowSize.height.value ? 'landscape' : 'portrait')
+    const own = panelFit(props.panel, shape.value)
     // Editing always shows the saved layout.
     return props.editing && own === 'reflow' ? 'width' : own
 })
 
-const padding = computed(() => panelPadding(props.panel))
+const padding = computed(() => panelPadding(props.panel, shape.value))
 
 const reflowed = computed(() => {
     if (fit.value !== 'reflow' || !width.value) {

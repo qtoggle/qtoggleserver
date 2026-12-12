@@ -22,8 +22,8 @@ export interface PanelChanges {
     height: number
     /** Left out when both shapes use the default. */
     fit: Record<ScreenShape, PanelFit> | undefined
-    /** Left out when 0. */
-    padding: number | undefined
+    /** Left out when both shapes have none. */
+    padding: Record<ScreenShape, number> | undefined
     makeDefault: boolean
 }
 
@@ -33,11 +33,18 @@ const height = ref(props.panel.height ?? DEFAULT_PANEL_HEIGHT)
 const makeDefault = ref(props.isDefault)
 const fitLandscape = ref(panelFit(props.panel, 'landscape'))
 const fitPortrait = ref(panelFit(props.panel, 'portrait'))
-const padding = ref(panelPadding(props.panel))
-const paddingSlider = computed({
-    get: () => padding.value,
+const paddingLandscape = ref(panelPadding(props.panel, 'landscape'))
+const paddingPortrait = ref(panelPadding(props.panel, 'portrait'))
+const paddingLandscapeSlider = computed({
+    get: () => paddingLandscape.value,
     set: (value) => {
-        padding.value = snapPadding(value, padding.value)
+        paddingLandscape.value = snapPadding(value, paddingLandscape.value)
+    }
+})
+const paddingPortraitSlider = computed({
+    get: () => paddingPortrait.value,
+    set: (value) => {
+        paddingPortrait.value = snapPadding(value, paddingPortrait.value)
     }
 })
 const fitItems = PANEL_FITS.map(value => ({value, label: strings.dashboard.fits[value]}))
@@ -65,9 +72,12 @@ function submit(): void {
     if (!error.value) {
         const fit = {landscape: fitLandscape.value, portrait: fitPortrait.value}
         const isDefaultFit = fit.landscape === DEFAULT_FIT.landscape && fit.portrait === DEFAULT_FIT.portrait
+        const padding = {landscape: paddingLandscape.value, portrait: paddingPortrait.value}
+        const hasPadding = padding.landscape > 0 || padding.portrait > 0
         emit('save', {
             name: name.value.trim(), width: width.value, height: height.value,
-            fit: isDefaultFit ? undefined : fit, padding: padding.value || undefined, makeDefault: makeDefault.value
+            fit: isDefaultFit ? undefined : fit, padding: hasPadding ? padding : undefined,
+            makeDefault: makeDefault.value
         })
     }
 }
@@ -122,16 +132,25 @@ function submit(): void {
             />
         </UFormField>
         <UFormField
-            :label="strings.dashboard.padding"
-            :hint="`${padding}%`"
+            :label="strings.dashboard.paddingLandscape"
+            :hint="`${paddingLandscape}%`"
             :description="strings.dashboard.paddingHelp"
         >
             <USlider
-                v-model="paddingSlider"
+                v-model="paddingLandscapeSlider"
                 :min="0"
                 :max="MAX_PANEL_PADDING"
                 class="py-2"
-                data-testid="panel-padding"
+                data-testid="panel-padding-landscape"
+            />
+        </UFormField>
+        <UFormField :label="strings.dashboard.paddingPortrait" :hint="`${paddingPortrait}%`">
+            <USlider
+                v-model="paddingPortraitSlider"
+                :min="0"
+                :max="MAX_PANEL_PADDING"
+                class="py-2"
+                data-testid="panel-padding-portrait"
             />
         </UFormField>
         <USwitch

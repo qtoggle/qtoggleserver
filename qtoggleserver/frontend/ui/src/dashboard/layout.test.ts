@@ -41,12 +41,14 @@ describe('panelFit', () => {
 })
 
 describe('panelPadding', () => {
-    it('reads the panel field, limited to 0-33, else none', () => {
-        expect(panelPadding({padding: 5})).toBe(5)
-        expect(panelPadding({padding: 40})).toBe(33)
-        expect(panelPadding({padding: -3})).toBe(0)
-        expect(panelPadding({padding: 'x'})).toBe(0)
-        expect(panelPadding({})).toBe(0)
+    it('reads the panel field for the screen shape, limited to 0-33, else none', () => {
+        expect(panelPadding({padding: {landscape: 5, portrait: 12}}, 'landscape')).toBe(5)
+        expect(panelPadding({padding: {landscape: 5, portrait: 12}}, 'portrait')).toBe(12)
+        expect(panelPadding({padding: {landscape: 40}}, 'landscape')).toBe(33)
+        expect(panelPadding({padding: {landscape: -3}}, 'landscape')).toBe(0)
+        expect(panelPadding({padding: {landscape: 'x'}}, 'landscape')).toBe(0)
+        expect(panelPadding({padding: {landscape: 5}}, 'portrait')).toBe(0)
+        expect(panelPadding({}, 'landscape')).toBe(0)
     })
 })
 
