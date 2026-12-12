@@ -2438,3 +2438,33 @@ class TestPortExpiresAttr:
 
         assert port.is_enabled()
         assert self.timer_delay(port) == pytest.approx(10, abs=0.01)
+
+
+class TestRemove:
+    @pytest.mark.parametrize(("kwargs", "permanent"), [({}, True), ({"persisted_data": False}, False)])
+    async def test_permanent_follows_persisted_data(
+        self, mock_num_port1, mock_persist_driver, mocker, kwargs, permanent
+    ) -> None:
+        spy_trigger_remove = mocker.patch.object(mock_num_port1, "trigger_remove")
+
+        await mock_num_port1.remove(**kwargs)
+
+        spy_trigger_remove.assert_called_once_with(permanent=permanent)
+
+    async def test_no_event(self, mock_num_port1, mock_persist_driver, mocker) -> None:
+        spy_trigger_remove = mocker.patch.object(mock_num_port1, "trigger_remove")
+
+        await mock_num_port1.remove(trigger_event=False)
+
+        spy_trigger_remove.assert_not_called()
+        assert mock_num_port1.is_removed()
+
+    @pytest.mark.parametrize("permanent", [True, False])
+    async def test_event_params(self, mock_num_port1, mocker, permanent) -> None:
+        spy_trigger = mocker.patch("qtoggleserver.core.events.trigger")
+
+        await mock_num_port1.trigger_remove(permanent=permanent)
+
+        event = spy_trigger.call_args.args[0]
+        await event.init_params()
+        assert event.get_params() == {"id": mock_num_port1.get_id(), "permanent": permanent}

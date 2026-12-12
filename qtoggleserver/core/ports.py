@@ -1327,7 +1327,9 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
     def is_removed(self) -> bool:
         return self._removed
 
-    async def remove(self, persisted_data: bool = True) -> None:
+    async def remove(self, persisted_data: bool = True, trigger_event: bool = True) -> None:
+        """Remove the port; consumers are told it is gone for good only when its persisted data goes too."""
+
         await self.cleanup()
 
         self.debug("removing port")
@@ -1341,13 +1343,14 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
             if core_history.is_enabled():
                 await core_history.remove_samples([self], background=True)
 
-        await self.trigger_remove()
+        if trigger_event:
+            await self.trigger_remove(permanent=persisted_data)
 
     async def trigger_add(self) -> None:
         await core_events.trigger(core_events.PortAdd(self))
 
-    async def trigger_remove(self) -> None:
-        await core_events.trigger(core_events.PortRemove(self))
+    async def trigger_remove(self, permanent: bool = False) -> None:
+        await core_events.trigger(core_events.PortRemove(self, permanent=permanent))
 
     async def trigger_update(self) -> None:
         await core_events.trigger(core_events.PortUpdate(self))

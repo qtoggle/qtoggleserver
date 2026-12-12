@@ -1224,13 +1224,15 @@ class Slave(logging_utils.LoggableMixin):
 
         await self._add_port(attrs)
 
-    async def _handle_port_remove(self, id: str) -> None:
+    async def _handle_port_remove(self, id: str, permanent: bool = False) -> None:
         local_id = f"{self._name}.{id}"
         port = core_ports.get(local_id)
         if not port or not isinstance(port, SlavePort):
             raise exceptions.PortNotFound(self, local_id)
 
-        await port.remove()
+        # Keep the master-side data of a port that may come back, e.g. one of a disabled peripheral, or one removed
+        # by a slave that doesn't tell
+        await port.remove(persisted_data=permanent)
 
     async def _handle_device_update(self, **attrs: Attribute) -> None:
         self._keep_provisioning_attrs(attrs)

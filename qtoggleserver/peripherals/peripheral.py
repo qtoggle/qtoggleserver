@@ -155,8 +155,11 @@ class Peripheral(DriverParamsMixin, logging_utils.LoggableMixin, metaclass=abc.A
 
         await self._apply_force_enabled()
 
-    async def cleanup_ports(self, persisted_data: bool) -> None:
-        tasks = [asyncio.create_task(port.remove(persisted_data=persisted_data)) for port in self._ports_by_id.values()]
+    async def cleanup_ports(self, persisted_data: bool, trigger_event: bool = True) -> None:
+        tasks = [
+            asyncio.create_task(port.remove(persisted_data=persisted_data, trigger_event=trigger_event))
+            for port in self._ports_by_id.values()
+        ]
         if tasks:
             await asyncio.wait(tasks)
 

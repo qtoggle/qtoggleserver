@@ -145,12 +145,15 @@ async def patch_peripheral(
     # Phase 1: Prepare migration by copying persisted data (keeps old data intact for rollback)
     will_id_change, _new_id = await peripherals.prepare_migration(p, new_driver, new_name, new_params)
 
-    await p.cleanup_ports(persisted_data=False)
+    # Consumers are told about the removed ports once we know whether they come back
+    await p.cleanup_ports(persisted_data=False, trigger_event=False)
     await peripherals.remove(peripheral_id, persisted_data=False)
 
     try:
         new_p = await peripherals.add(args)
     except Exception as e:
+        for port in p.get_ports():
+            await port.trigger_remove(permanent=False)
         await _restore_peripheral(old_args)
         if isinstance(e, peripherals.DriverLoadError):
             raise core_api.APIError(404, "no-such-driver")
@@ -159,6 +162,11 @@ async def patch_peripheral(
         if isinstance(e, TypeError) and "arguments" in str(e):
             raise core_api.APIError(400, "invalid-field", field="params")
         raise core_api.APIError(400, "invalid-request", details=str(e))
+
+    # The old peripheral is gone for good, so ports whose id changes won't come back
+    for port in p.get_ports():
+        new_port_id = f"{new_name}.{port.get_initial_id()}" if new_name else port.get_initial_id()
+        await port.trigger_remove(permanent=port.get_id() != new_port_id)
 
     try:
         await new_p.init_ports()
