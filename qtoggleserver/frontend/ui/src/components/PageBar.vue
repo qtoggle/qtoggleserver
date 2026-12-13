@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type {DropdownMenuItem} from '@nuxt/ui'
 import {computed} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 
@@ -25,10 +24,6 @@ const crumbs = computed<PageCrumb[]>(() => {
 })
 const current = computed(() => crumbs.value.at(-1))
 const parent = computed(() => parentCrumb(crumbs.value))
-
-// On a small screen, the parent's name opens the rest of the path.
-const pathItems = computed<DropdownMenuItem[]>(() => crumbs.value.slice(0, -1).filter(crumb => crumb.to)
-    .map(crumb => ({label: crumb.label, icon: crumb.icon, to: crumb.to})).reverse())
 </script>
 
 <template>
@@ -55,22 +50,9 @@ const pathItems = computed<DropdownMenuItem[]>(() => crumbs.value.slice(0, -1).f
             data-testid="up"
             @click="goUp(router, parent.to!)"
         />
-        <div class="flex min-w-0 flex-col">
-            <UDropdownMenu v-if="parent" :items="pathItems" :content="{align: 'start'}">
-                <button
-                    type="button"
-                    class="flex min-w-0 items-center gap-1 text-left text-xs font-normal text-muted"
-                    :aria-label="strings.pageBar.path"
-                    data-testid="path"
-                >
-                    <span class="truncate" :title="parent.label">{{ parent.label }}</span>
-                    <UIcon name="i-bi-chevron-down" class="size-3 shrink-0" />
-                </button>
-            </UDropdownMenu>
-            <h1 class="flex min-w-0 items-center gap-1.5 leading-tight" :data-testid="current.testid">
-                <StatusDot v-if="current.status" :status="current.status" />
-                <span class="truncate" :title="current.label">{{ current.label }}</span>
-            </h1>
-        </div>
+        <h1 class="flex min-w-0 items-center gap-1.5" :data-testid="current.testid">
+            <StatusDot v-if="current.status" :status="current.status" />
+            <span class="truncate" :title="current.label">{{ current.label }}</span>
+        </h1>
     </div>
 </template>

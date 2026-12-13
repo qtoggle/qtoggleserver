@@ -29,8 +29,7 @@ export const strings = {
         installDescription: 'Adds the app to this device, to run in its own window.'
     },
     pageBar: {
-        up: 'Up',
-        path: 'Path'
+        up: 'Up'
     },
     ports: {
         searchDevices: 'Search devices...',

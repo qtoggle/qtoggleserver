@@ -39,15 +39,14 @@ test.describe('small screen', () => {
         await page.setViewportSize({width: 390, height: 700})
     })
 
-    test('shows the menu, Up, the parent and the current page', async ({page}) => {
+    test('shows the menu, Up and the current page', async ({page}) => {
         await openRelay(page)
         const bar = page.getByTestId('top-bar')
         await expect(bar.getByRole('button', {name: 'Open sidebar'})).toBeVisible()
         await expect(bar.getByTestId('up')).toBeVisible()
         await expect(bar.getByTestId('port-title')).toHaveText('relay1')
         await expect(bar.getByTestId('port-title').locator('[data-status="online"]')).toBeVisible()
-        const device = new URL(page.url()).pathname.split('/').at(-2)!
-        await expect(bar.getByTestId('path')).toHaveText(device)
+        await expect(bar.getByTestId('breadcrumbs')).toHaveText('relay1')
     })
 
     test('goes back to the list it came from with Up', async ({page}) => {
@@ -73,12 +72,5 @@ test.describe('small screen', () => {
         await expect(page).toHaveURL(/\/ui\/ports\/[^/]+$/)
         await page.goBack()
         await expect(page).toHaveURL(url)
-    })
-
-    test('jumps further up through the path menu', async ({page}) => {
-        await openRelay(page)
-        await page.getByTestId('path').click()
-        await page.getByRole('menuitem', {name: 'Ports'}).click()
-        await expect(page).toHaveURL(/\/ui\/ports$/)
     })
 })
