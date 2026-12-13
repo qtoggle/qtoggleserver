@@ -60,7 +60,7 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
                 body: 'px-2 pt-[calc(--spacing(2)-1px)]',
                 footer: 'flex-col items-stretch px-2 pb-2',
                 ...sidebarUi,
-                root: ['overflow-hidden motion-safe:transition-[width] duration-200 ease-out', sidebarUi.root]
+                root: ['overflow-hidden motion-safe:transition-[width]', sidebarUi.root]
             }"
         >
             <template #default="{collapsed}">
