@@ -21,7 +21,6 @@ import {localId, portStatus} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
 import {formatText} from '@/utils/format'
 import {usePageCrumbs} from '@/utils/page-crumbs'
-import {usePageTitle} from '@/utils/page-title'
 import {strings} from '@/strings'
 
 const t = strings.ports.history
@@ -56,7 +55,6 @@ const deviceLabel = computed(() => isMain.value
 const title = computed(() => port.value ? port.value.display_name || localId(port.value.id, slave.value) : '')
 const listPath = computed(() => deviceName.value ? `/ports/${encodeURIComponent(deviceName.value)}` : '/ports')
 const portPath = computed(() => `${listPath.value}/${encodeURIComponent(param('port') ?? '')}`)
-usePageTitle(() => title.value && formatText(t.pageTitle, {port: title.value}))
 
 usePageCrumbs(() => [
     {label: strings.sections.ports, icon: 'i-bi-plug', to: '/ports'},
@@ -64,7 +62,7 @@ usePageCrumbs(() => [
     ...(port.value
         ? [{label: title.value, to: portPath.value, status: portStatus(port.value, slave.value), testid: 'port-title'}]
         : []),
-    {label: t.title}
+    {label: t.title, title: title.value ? formatText(t.pageTitle, {port: title.value}) : undefined}
 ])
 
 watch(() => data.fromServer && !port.value, (missing) => {

@@ -7,6 +7,8 @@ import type {PortStatus} from '@/ports/ports'
 /** One step of the path shown in the top bar. The last one is the current page. */
 export interface PageCrumb {
     label: string
+    /** The page's name on its own, in the window title and the small-screen bar. The label by default. */
+    title?: string
     to?: string
     icon?: string
     /** The status of the thing the crumb names, shown as a dot before it. */
@@ -19,6 +21,12 @@ const pageCrumbs = ref<{owner: symbol, crumbs: PageCrumb[]} | null>(null)
 /** The path a page set for itself, if any. Without one the bar shows the route's title. */
 export function currentPageCrumbs(): PageCrumb[] | null {
     return pageCrumbs.value?.crumbs ?? null
+}
+
+/** The current page's name, from its last crumb. */
+export function currentPageTitle(): string | null {
+    const last = pageCrumbs.value?.crumbs.at(-1)
+    return last ? last.title ?? last.label : null
 }
 
 /** Show the page's path in the top bar while the calling component lives. */
@@ -38,6 +46,11 @@ export function usePageCrumbs(crumbs: () => PageCrumb[] | null): void {
             pageCrumbs.value = null
         }
     })
+}
+
+/** The status shown with the page's name: that of the closest crumb that has one, such as the port of its history. */
+export function crumbStatus(crumbs: PageCrumb[]): PageCrumb['status'] {
+    return crumbs.slice().reverse().find(crumb => crumb.status)?.status
 }
 
 /** The crumb that Up goes to: the closest one before the current page that links somewhere. */

@@ -9,7 +9,6 @@ import {localId, portStatus} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {usePageCrumbs} from '@/utils/page-crumbs'
-import {usePageTitle} from '@/utils/page-title'
 
 const data = useDataStore()
 const route = useRoute()
@@ -37,7 +36,6 @@ const deviceLabel = computed(() => isMain.value
     ? data.mainDevice?.display_name || data.mainDevice?.name
     : slave.value?.attrs?.display_name || slave.value?.name)
 const title = computed(() => port.value ? port.value.display_name || localId(port.value.id, slave.value) : '')
-usePageTitle(() => title.value)
 const listPath = computed(() => deviceName.value ? `/ports/${encodeURIComponent(deviceName.value)}` : '/ports')
 
 usePageCrumbs(() => [

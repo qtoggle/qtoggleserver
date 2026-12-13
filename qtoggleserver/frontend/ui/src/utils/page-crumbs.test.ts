@@ -2,7 +2,9 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {createApp, nextTick, ref} from 'vue'
 import type {Router} from 'vue-router'
 
-import {currentPageCrumbs, goUp, parentCrumb, usePageCrumbs, type PageCrumb} from './page-crumbs'
+import {
+    crumbStatus, currentPageCrumbs, currentPageTitle, goUp, parentCrumb, usePageCrumbs, type PageCrumb
+} from './page-crumbs'
 
 function mount(crumbs: () => PageCrumb[] | null) {
     const app = createApp({setup() {
@@ -39,6 +41,26 @@ describe('usePageCrumbs', () => {
         const app = mount(() => null)
         expect(currentPageCrumbs()).toBeNull()
         app.unmount()
+    })
+})
+
+describe('currentPageTitle', () => {
+    it('is the last crumb\'s title, or its label', () => {
+        const app = mount(() => [{label: 'relay1', to: '/r1'}, {label: 'History', title: 'relay1 History'}])
+        expect(currentPageTitle()).toBe('relay1 History')
+        app.unmount()
+        const other = mount(() => [{label: 'Ports', to: '/ports'}, {label: 'relay1'}])
+        expect(currentPageTitle()).toBe('relay1')
+        other.unmount()
+        expect(currentPageTitle()).toBeNull()
+    })
+})
+
+describe('crumbStatus', () => {
+    it('is the status of the closest crumb that has one', () => {
+        expect(crumbStatus([{label: 'relay1', status: 'online'}, {label: 'History'}])).toBe('online')
+        expect(crumbStatus([{label: 'hub', status: 'offline'}, {label: 'relay1', status: 'online'}])).toBe('online')
+        expect(crumbStatus([{label: 'Ports'}])).toBeUndefined()
     })
 })
 

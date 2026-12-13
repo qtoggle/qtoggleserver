@@ -29,6 +29,15 @@ test('shows the path and the port\'s status in the top bar, also after scrolling
     await expect(bar.getByTestId('port-title')).toBeInViewport()
 })
 
+test('names the window after the page', async ({page}) => {
+    await openRelay(page)
+    await expect(page).toHaveTitle(/ - relay1$/)
+    await page.goto(page.url() + '/history')
+    await expect(page).toHaveTitle(/ - relay1 History$/)
+    await page.goto('/ui/settings')
+    await expect(page).toHaveTitle(/ - Settings$/)
+})
+
 test('shows the section title on pages without a path', async ({page}) => {
     await page.goto('/ui/settings')
     await expect(page.getByTestId('top-bar').getByTestId('breadcrumbs')).toHaveText('Settings')
@@ -47,6 +56,14 @@ test.describe('small screen', () => {
         await expect(bar.getByTestId('port-title')).toHaveText('relay1')
         await expect(bar.getByTestId('port-title').locator('[data-status="online"]')).toBeVisible()
         await expect(bar.getByTestId('breadcrumbs')).toHaveText('relay1')
+    })
+
+    test('names the history page after its port, with the port\'s status', async ({page}) => {
+        await openRelay(page)
+        await page.goto(page.url() + '/history')
+        const title = page.getByTestId('top-bar').getByRole('heading', {level: 1})
+        await expect(title).toHaveText('relay1 History')
+        await expect(title.locator('[data-status="online"]')).toBeVisible()
     })
 
     test('goes back to the list it came from with Up', async ({page}) => {

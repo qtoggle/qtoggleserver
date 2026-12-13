@@ -20,7 +20,6 @@ import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
 import {usePageCrumbs} from '@/utils/page-crumbs'
-import {usePageTitle} from '@/utils/page-title'
 import {confirm} from '@/utils/use-confirm'
 import {useErrorToast} from '@/utils/use-error-toast'
 import {useDialogHistory} from '@/utils/dialog-history'
@@ -39,7 +38,6 @@ const ids = computed(() => {
 })
 const resolved = computed(() => resolvePath(data.panels, ids.value))
 const panelPath = computed(() => pathOf(resolved.value?.trail ?? []))
-usePageTitle(() => resolved.value?.trail.at(-1)?.name)
 
 usePageCrumbs(() => [
     {label: strings.sections.dashboard, icon: 'i-bi-grid-1x2', to: '/dashboard'},

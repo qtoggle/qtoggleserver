@@ -6,7 +6,7 @@ import {useSmallScreen} from '@/client-settings'
 import StatusDot from '@/components/ports/StatusDot.vue'
 import {SECTIONS, sectionOfRoute} from '@/sections'
 import {strings} from '@/strings'
-import {currentPageCrumbs, goUp, parentCrumb, type PageCrumb} from '@/utils/page-crumbs'
+import {crumbStatus, currentPageCrumbs, goUp, parentCrumb, type PageCrumb} from '@/utils/page-crumbs'
 
 const route = useRoute()
 const router = useRouter()
@@ -23,13 +23,15 @@ const crumbs = computed<PageCrumb[]>(() => {
     return title ? [{label: title, icon: section?.icon}] : []
 })
 const current = computed(() => crumbs.value.at(-1))
+const currentTitle = computed(() => current.value && (current.value.title ?? current.value.label))
+const status = computed(() => crumbStatus(crumbs.value))
 const parent = computed(() => parentCrumb(crumbs.value))
 </script>
 
 <template>
     <template v-if="!small">
         <h1 class="sr-only">
-            {{ current?.label }}
+            {{ currentTitle }}
         </h1>
         <UBreadcrumb :items="crumbs" data-testid="breadcrumbs">
             <template #item-label="{item}">
@@ -51,8 +53,8 @@ const parent = computed(() => parentCrumb(crumbs.value))
             @click="goUp(router, parent.to!)"
         />
         <h1 class="flex min-w-0 items-center gap-1.5" :data-testid="current.testid">
-            <StatusDot v-if="current.status" :status="current.status" />
-            <span class="truncate" :title="current.label">{{ current.label }}</span>
+            <StatusDot v-if="status" :status="status" />
+            <span class="truncate" :title="currentTitle">{{ currentTitle }}</span>
         </h1>
     </div>
 </template>

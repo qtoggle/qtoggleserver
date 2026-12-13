@@ -8,7 +8,6 @@ import {config} from '@/config'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {usePageCrumbs} from '@/utils/page-crumbs'
-import {usePageTitle} from '@/utils/page-title'
 
 const data = useDataStore()
 const route = useRoute()
@@ -25,7 +24,6 @@ const known = computed(() => isMain.value || !!slave.value)
 const deviceLabel = computed(() => isMain.value
     ? data.mainDevice?.display_name || data.mainDevice?.name
     : slave.value?.attrs?.display_name || slave.value?.name)
-usePageTitle(() => known.value ? deviceLabel.value : null)
 
 usePageCrumbs(() => {
     // Without slaves the bar shows only the section.
