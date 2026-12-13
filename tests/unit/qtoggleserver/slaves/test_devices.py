@@ -587,29 +587,6 @@ class TestValueTimes:
 
         assert handled == [("e1", starts_ms[0]), ("e2", starts_ms[0]), ("e3", starts_ms[2])]
 
-    async def test_listen_ignores_port_events_while_offline(self, slave, mock_http_client, mocker) -> None:
-        # Ports may not be added yet when the first listen response arrives
-        handle_event = mocker.patch.object(slave, "handle_event")
-        handle_online = mocker.patch.object(slave, "_handle_online")
-        events = [
-            {"type": "value-change", "params": {"id": "port1", "value": 2}},
-            {"type": "port-update", "params": {"id": "port1"}},
-            {"type": "port-remove", "params": {"id": "port1"}},
-            {"type": "device-update", "params": {}},
-        ]
-        slave._online = False
-
-        await run_listen_loop(slave, mock_http_client, mocker, [events, events])
-
-        handle_online.assert_called_once()
-        assert [c.args[0]["type"] for c in handle_event.call_args_list] == [
-            "device-update",
-            "value-change",
-            "port-update",
-            "port-remove",
-            "device-update",
-        ]
-
     async def test_handle_event_passes_time_to_value_events(self, slave, mocker) -> None:
         handle_value_change = mocker.patch.object(slave, "_handle_value_change")
         handle_port_update = mocker.patch.object(slave, "_handle_port_update")
@@ -803,6 +780,29 @@ class TestDeviceOnline:
 
         assert slave.is_online() is not offline
         assert handle_offline.called is offline
+
+    async def test_listen_ignores_port_events_while_offline(self, slave, mock_http_client, mocker) -> None:
+        # Ports may not be added yet when the first listen response arrives
+        handle_event = mocker.patch.object(slave, "handle_event")
+        handle_online = mocker.patch.object(slave, "_handle_online")
+        events = [
+            {"type": "value-change", "params": {"id": "port1", "value": 2}},
+            {"type": "port-update", "params": {"id": "port1"}},
+            {"type": "port-remove", "params": {"id": "port1"}},
+            {"type": "device-update", "params": {}},
+        ]
+        slave._online = False
+
+        await run_listen_loop(slave, mock_http_client, mocker, [events, events])
+
+        handle_online.assert_called_once()
+        assert [c.args[0]["type"] for c in handle_event.call_args_list] == [
+            "device-update",
+            "value-change",
+            "port-update",
+            "port-remove",
+            "device-update",
+        ]
 
 
 class TestProvisioningKeptOnEvents:
