@@ -50,7 +50,8 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
 
 <template>
     <UDashboardGroup storage="local" storage-key="qtoggleserver-ui">
-        <!-- 8px gaps on all sides, folded or not, so the icons don't move. The top is 1px short: the menu draws its
+        <!-- Folding and unfolding slide the width; the labels are clipped meanwhile.
+             8px gaps on all sides, folded or not, so the icons don't move. The top is 1px short: the menu draws its
              highlight 1px inside its links. -->
         <UDashboardSidebar
             id="main"
@@ -58,7 +59,8 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
             :ui="{
                 body: 'px-2 pt-[calc(--spacing(2)-1px)]',
                 footer: 'flex-col items-stretch px-2 pb-2',
-                ...sidebarUi
+                ...sidebarUi,
+                root: ['overflow-hidden motion-safe:transition-[width]', sidebarUi.root]
             }"
         >
             <template #default="{collapsed}">
