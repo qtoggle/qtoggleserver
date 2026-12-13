@@ -13,6 +13,7 @@ import {useOpenNewDevice} from '@/devices/open-new'
 import {expectEvent} from '@/sync/expected'
 import {strings} from '@/strings'
 import {useListState} from '@/utils/list-state'
+import {usePageCrumbs} from '@/utils/page-crumbs'
 import {searchRegExp} from '@/utils/search'
 import {useErrorToast} from '@/utils/use-error-toast'
 import {useDialogHistory} from '@/utils/dialog-history'
@@ -138,18 +139,14 @@ onUnmounted(() => {
     deleteDiscovered().catch(() => undefined)
 })
 
-const breadcrumbs = [
+usePageCrumbs(() => [
     {label: strings.sections.devices, icon: 'i-bi-router', to: '/devices'},
-    {label: t.breadcrumb}
-]
+    {label: t.title}
+])
 </script>
 
 <template>
     <div class="mx-auto flex w-full max-w-4xl flex-col gap-3">
-        <UBreadcrumb :items="breadcrumbs" data-testid="breadcrumbs" />
-        <h1 class="text-xl font-semibold">
-            {{ t.title }}
-        </h1>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
             <UInput
                 v-model="search"

@@ -148,7 +148,7 @@ test('forgets the scan when leaving the page', async ({page, slave}) => {
     state.next = [ok(OTHER)]
     await page.goto('/ui/devices/add/discover')
     await expect(page.locator('[data-device]')).toHaveCount(1)
-    await page.getByTestId('breadcrumbs').getByText('Devices').click()
+    await page.getByTestId('breadcrumbs').getByRole('link', {name: 'Devices'}).click()
     await expect.poll(() => state.deletes).toBe(1)
 })
 

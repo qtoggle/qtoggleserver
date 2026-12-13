@@ -13,7 +13,8 @@ import {applyUpdate, install, installAvailable, updateAvailable} from '@/pwa'
 import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
-import {currentPageTitle, windowTitle} from '@/utils/page-title'
+import {currentPageTitle} from '@/utils/page-crumbs'
+import {windowTitle} from '@/utils/page-title'
 import {TOASTER_PROPS, useToastTimers} from '@/utils/toast-timers'
 
 const session = useSessionStore()

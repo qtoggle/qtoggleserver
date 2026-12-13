@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type {NavigationMenuItem} from '@nuxt/ui'
-import {computed} from 'vue'
+import {useEventListener} from '@vueuse/core'
+import {computed, ref} from 'vue'
 import {RouterView, useRoute, useRouter} from 'vue-router'
 
 import {mobileScreenMode} from '@/client-settings'
 import AccountMenu from '@/components/AccountMenu.vue'
+import PageBar from '@/components/PageBar.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import {requiredLevel} from '@/router/access'
 import {usePageKey} from '@/router/page-key'
@@ -14,6 +16,7 @@ import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
+import {currentPageCrumbs, parentCrumb} from '@/utils/page-crumbs'
 
 const session = useSessionStore()
 const connection = useConnectionStore()
@@ -42,10 +45,23 @@ const sidebarUi = computed(() => {
             return {}
     }
 })
-const toggleClass = computed(() => ({always: 'lg:inline-flex', never: 'hidden', auto: ''})[mobileScreenMode.value])
+// Deep pages show Up in its place, as on Android and in the old UI.
+const deepPage = computed(() => Boolean(parentCrumb(currentPageCrumbs() ?? [])))
+const toggleClass = computed(() => deepPage.value
+    ? 'hidden'
+    : ({always: 'lg:inline-flex', never: 'hidden', auto: ''})[mobileScreenMode.value])
 const collapseClass = computed(() => ({always: 'lg:hidden', never: 'flex', auto: ''})[mobileScreenMode.value])
 
 const authorized = computed(() => session.accessLevel >= requiredLevel(route))
+
+// A shadow under the bar while the page is scrolled, as in the old UI.
+const scrolled = ref(false)
+useEventListener(document, 'scroll', (event: Event) => {
+    const target = event.target as HTMLElement
+    if (target.classList?.contains(SCROLL_CLASS)) {
+        scrolled.value = target.scrollTop > 0
+    }
+}, {capture: true, passive: true})
 </script>
 
 <template>
@@ -56,9 +72,11 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
         <UDashboardSidebar
             id="main"
             collapsible
+            :toggle="{class: 'p-2.5', icon: 'i-bi-x-lg'}"
             :ui="{
-                body: 'px-2 pt-[calc(--spacing(2)-1px)]',
-                footer: 'flex-col items-stretch px-2 pb-2',
+                header: 'px-2 pt-px sm:px-2',
+                body: 'px-2 sm:px-2 pt-[calc(--spacing(2)-1px)]',
+                footer: 'flex-col items-stretch px-2 sm:px-2 pb-2',
                 ...sidebarUi,
                 root: ['overflow-hidden motion-safe:transition-[width]', sidebarUi.root]
             }"
@@ -79,10 +97,21 @@ const authorized = computed(() => session.accessLevel >= requiredLevel(route))
 
         <UDashboardPanel :ui="{body: SCROLL_CLASS}">
             <template #header>
-                <UDashboardNavbar :title="route.meta.title" :toggle="{class: toggleClass}">
+                <!-- The page's path is the title. PageBar holds the heading, so the title element is a plain one.
+                     Its 36px buttons and the phone menu's get 8px on all sides, like the sidebar's links. -->
+                <UDashboardNavbar
+                    :as="{title: 'div'}"
+                    :toggle="{class: ['p-2.5', toggleClass]}"
+                    class="px-2 transition-shadow sm:px-2"
+                    :class="scrolled && 'relative z-10 shadow-[0_5px_8px_-5px_rgb(0_0_0/0.2)]'"
+                    data-testid="top-bar"
+                >
                     <!-- Folds the sidebar to its icons; the browser keeps the choice. -->
                     <template #leading>
-                        <UDashboardSidebarCollapse :class="collapseClass" data-testid="sidebar-collapse" />
+                        <UDashboardSidebarCollapse :class="['p-2.5', collapseClass]" data-testid="sidebar-collapse" />
+                    </template>
+                    <template #title>
+                        <PageBar />
                     </template>
                     <template #right>
                         <StatusIndicator />

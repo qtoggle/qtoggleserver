@@ -28,6 +28,9 @@ export const strings = {
         installApp: 'Install app',
         installDescription: 'Adds the app to this device, to run in its own window.'
     },
+    pageBar: {
+        up: 'Up'
+    },
     ports: {
         searchDevices: 'Search devices...',
         searchPorts: 'Search ports...',
@@ -681,7 +684,6 @@ export const strings = {
         },
         discover: {
             title: 'Discovered devices',
-            breadcrumb: 'Discover',
             search: 'Search discovered devices...',
             scanning: 'Discovering devices...',
             refresh: 'Refresh',

@@ -19,7 +19,7 @@ import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
-import {usePageTitle} from '@/utils/page-title'
+import {usePageCrumbs} from '@/utils/page-crumbs'
 import {confirm} from '@/utils/use-confirm'
 import {useErrorToast} from '@/utils/use-error-toast'
 import {useDialogHistory} from '@/utils/dialog-history'
@@ -38,9 +38,8 @@ const ids = computed(() => {
 })
 const resolved = computed(() => resolvePath(data.panels, ids.value))
 const panelPath = computed(() => pathOf(resolved.value?.trail ?? []))
-usePageTitle(() => resolved.value?.trail.at(-1)?.name)
 
-const breadcrumbs = computed(() => [
+usePageCrumbs(() => [
     {label: strings.sections.dashboard, icon: 'i-bi-grid-1x2', to: '/dashboard'},
     ...(resolved.value?.trail ?? []).map((node, i) => ({
         label: node.name,
@@ -242,39 +241,86 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
 
 <template>
     <div class="flex min-h-full shrink-0 flex-col gap-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <UBreadcrumb :items="breadcrumbs" data-testid="breadcrumbs" />
-            <div class="flex flex-wrap items-center gap-1">
-                <template v-if="editing">
-                    <UModal v-model:open="pickerOpen" :title="strings.dashboard.pickWidget" @after:leave="addPicked">
+        <!-- Page actions; viewers may have none. -->
+        <div class="flex flex-wrap items-center justify-end gap-1 empty:hidden" data-testid="page-actions">
+            <template v-if="editing">
+                <UModal v-model:open="pickerOpen" :title="strings.dashboard.pickWidget" @after:leave="addPicked">
+                    <UButton
+                        icon="i-bi-plus"
+                        :label="strings.dashboard.addWidget"
+                        color="neutral"
+                        variant="outline"
+                        size="sm"
+                        data-testid="add-widget"
+                    />
+                    <template #body>
+                        <WidgetPicker @pick="pickWidget" />
+                    </template>
+                </UModal>
+                <UModal v-model:open="settingsOpen" :title="strings.dashboard.panelSettings">
+                    <UButton
+                        icon="i-bi-gear-wide-connected"
+                        :label="strings.dashboard.panelSettings"
+                        color="neutral"
+                        variant="outline"
+                        size="sm"
+                        data-testid="panel-settings-open"
+                    />
+                    <template #body>
+                        <PanelSettings
+                            :panel="resolved!.node as DashboardPanel"
+                            :is-default="isDefault"
+                            :name-taken="name => nameTaken(data.panels, parentPath, name, panelPath.at(-1))"
+                            @save="saveSettings"
+                            @cancel="settingsOpen = false"
+                        />
+                    </template>
+                </UModal>
+                <UButton
+                    icon="i-bi-trash"
+                    :label="strings.dashboard.remove"
+                    color="error"
+                    variant="soft"
+                    size="sm"
+                    data-testid="remove-node"
+                    @click="removeNode"
+                />
+            </template>
+            <template v-if="isAdmin && resolved && !isPanel(resolved.node)">
+                <UModal v-model:open="addOpen" :title="strings.dashboard.addPanelOrGroup">
+                    <UButton
+                        icon="i-bi-plus"
+                        :label="strings.dashboard.add"
+                        color="neutral"
+                        variant="outline"
+                        size="sm"
+                        data-testid="add-node"
+                    />
+                    <template #body>
+                        <NodeForm
+                            choose-type
+                            :name-taken="name => nameTaken(data.panels, panelPath, name)"
+                            @save="addChild"
+                            @cancel="addOpen = false"
+                        />
+                    </template>
+                </UModal>
+                <template v-if="panelPath.length">
+                    <UModal v-model:open="renameOpen" :title="strings.dashboard.renameGroup">
                         <UButton
-                            icon="i-bi-plus"
-                            :label="strings.dashboard.addWidget"
+                            icon="i-bi-pencil"
+                            :label="strings.dashboard.rename"
                             color="neutral"
                             variant="outline"
                             size="sm"
-                            data-testid="add-widget"
+                            data-testid="rename-group"
                         />
                         <template #body>
-                            <WidgetPicker @pick="pickWidget" />
-                        </template>
-                    </UModal>
-                    <UModal v-model:open="settingsOpen" :title="strings.dashboard.panelSettings">
-                        <UButton
-                            icon="i-bi-gear-wide-connected"
-                            :label="strings.dashboard.panelSettings"
-                            color="neutral"
-                            variant="outline"
-                            size="sm"
-                            data-testid="panel-settings-open"
-                        />
-                        <template #body>
-                            <PanelSettings
-                                :panel="resolved!.node as DashboardPanel"
-                                :is-default="isDefault"
+                            <NodeForm
+                                :name="resolved.node?.name"
                                 :name-taken="name => nameTaken(data.panels, parentPath, name, panelPath.at(-1))"
-                                @save="saveSettings"
-                                @cancel="settingsOpen = false"
+                                @save="renameGroup"
+                                @cancel="renameOpen = false"
                             />
                         </template>
                     </UModal>
@@ -288,83 +334,34 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                         @click="removeNode"
                     />
                 </template>
-                <template v-if="isAdmin && resolved && !isPanel(resolved.node)">
-                    <UModal v-model:open="addOpen" :title="strings.dashboard.addPanelOrGroup">
-                        <UButton
-                            icon="i-bi-plus"
-                            :label="strings.dashboard.add"
-                            color="neutral"
-                            variant="outline"
-                            size="sm"
-                            data-testid="add-node"
-                        />
-                        <template #body>
-                            <NodeForm
-                                choose-type
-                                :name-taken="name => nameTaken(data.panels, panelPath, name)"
-                                @save="addChild"
-                                @cancel="addOpen = false"
-                            />
-                        </template>
-                    </UModal>
-                    <template v-if="panelPath.length">
-                        <UModal v-model:open="renameOpen" :title="strings.dashboard.renameGroup">
-                            <UButton
-                                icon="i-bi-pencil"
-                                :label="strings.dashboard.rename"
-                                color="neutral"
-                                variant="outline"
-                                size="sm"
-                                data-testid="rename-group"
-                            />
-                            <template #body>
-                                <NodeForm
-                                    :name="resolved.node?.name"
-                                    :name-taken="name => nameTaken(data.panels, parentPath, name, panelPath.at(-1))"
-                                    @save="renameGroup"
-                                    @cancel="renameOpen = false"
-                                />
-                            </template>
-                        </UModal>
-                        <UButton
-                            icon="i-bi-trash"
-                            :label="strings.dashboard.remove"
-                            color="error"
-                            variant="soft"
-                            size="sm"
-                            data-testid="remove-node"
-                            @click="removeNode"
-                        />
-                    </template>
-                </template>
+            </template>
+            <UButton
+                v-if="canEdit"
+                :icon="editing ? 'i-bi-check' : 'i-bi-pencil'"
+                :label="editing ? strings.dashboard.done : strings.dashboard.edit"
+                :color="editing ? 'primary' : 'neutral'"
+                :variant="editing ? 'solid' : 'outline'"
+                size="sm"
+                data-testid="edit-toggle"
+                @click="editing = !editing"
+            />
+            <UTooltip
+                v-if="isPanel(resolved?.node ?? null)"
+                :text="isDefault ? strings.dashboard.isDefaultTip : strings.dashboard.setDefaultTip"
+            >
                 <UButton
-                    v-if="canEdit"
-                    :icon="editing ? 'i-bi-check' : 'i-bi-pencil'"
-                    :label="editing ? strings.dashboard.done : strings.dashboard.edit"
-                    :color="editing ? 'primary' : 'neutral'"
-                    :variant="editing ? 'solid' : 'outline'"
+                    :color="isDefault ? 'primary' : 'neutral'"
+                    :aria-label="isDefault ? strings.dashboard.isDefault : strings.dashboard.setDefault"
+                    :aria-pressed="isDefault"
+                    variant="soft"
                     size="sm"
-                    data-testid="edit-toggle"
-                    @click="editing = !editing"
-                />
-                <UTooltip
-                    v-if="isPanel(resolved?.node ?? null)"
-                    :text="isDefault ? strings.dashboard.isDefaultTip : strings.dashboard.setDefaultTip"
+                    data-testid="set-default"
+                    :data-default="isDefault"
+                    @click="setDefault"
                 >
-                    <UButton
-                        :color="isDefault ? 'primary' : 'neutral'"
-                        :aria-label="isDefault ? strings.dashboard.isDefault : strings.dashboard.setDefault"
-                        :aria-pressed="isDefault"
-                        variant="soft"
-                        size="sm"
-                        data-testid="set-default"
-                        :data-default="isDefault"
-                        @click="setDefault"
-                    >
-                        <StarIcon :filled="isDefault" class="size-4" />
-                    </UButton>
-                </UTooltip>
-            </div>
+                    <StarIcon :filled="isDefault" class="size-4" />
+                </UButton>
+            </UTooltip>
         </div>
         <template v-if="data.loaded && resolved">
             <PanelView

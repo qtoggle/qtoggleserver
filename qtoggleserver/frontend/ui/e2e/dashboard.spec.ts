@@ -54,6 +54,9 @@ test.describe('logging in', () => {
             await expect(widget.getByTestId('onoff-track')).toBeVisible()
             // A glass pane covers widgets the user can't use.
             await expect(widget.getByTestId('widget-glass')).toBeAttached()
+            // A group has no actions for them, so its empty action row takes no room.
+            await page.goto('/ui/dashboard/home')
+            await expect(page.getByTestId('page-actions')).toHaveCSS('display', 'none')
         }
         finally {
             await api(request, 'PATCH', '/device', {viewonly_password: ''})

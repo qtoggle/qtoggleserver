@@ -1,8 +1,8 @@
 // Per-browser settings. Apart from the theme, they use the old UI's local storage keys and JSON format, so both
 // UIs share them while they run side by side.
-import {useColorMode, useLocalStorage} from '@vueuse/core'
-import type {Ref} from 'vue'
-import {effectScope, watchEffect} from 'vue'
+import {useColorMode, useLocalStorage, useMediaQuery} from '@vueuse/core'
+import type {ComputedRef, Ref} from 'vue'
+import {computed, effectScope, watchEffect} from 'vue'
 
 export type MobileScreenMode = 'auto' | 'always' | 'never'
 export type ThemeChoice = 'light' | 'dark' | 'auto'
@@ -42,6 +42,12 @@ const SMALL_SCREEN_QUERY = '(max-width: 1023.98px)'
 export function isSmallScreen(): boolean {
     return mobileScreenMode.value === 'always' ||
         (mobileScreenMode.value === 'auto' && matchMedia(SMALL_SCREEN_QUERY).matches)
+}
+
+/** `isSmallScreen()` as a ref that follows window resizes. */
+export function useSmallScreen(): ComputedRef<boolean> {
+    const small = useMediaQuery(SMALL_SCREEN_QUERY)
+    return computed(() => mobileScreenMode.value === 'always' || (mobileScreenMode.value === 'auto' && small.value))
 }
 
 /**

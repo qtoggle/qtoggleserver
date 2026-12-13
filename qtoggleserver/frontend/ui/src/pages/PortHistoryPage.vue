@@ -8,7 +8,6 @@ import {roundPortValue} from '@/api/values'
 import ResponsivePopover from '@/components/ResponsivePopover.vue'
 import SegmentedControl from '@/components/SegmentedControl.vue'
 import UPlotChart from '@/components/dashboard/UPlotChart.vue'
-import StatusDot from '@/components/ports/StatusDot.vue'
 import {config} from '@/config'
 import {chartAxis, cssColor, cssColorAlpha} from '@/dashboard/chart-colors'
 import {fetchHistory, TooMuchHistoryError} from '@/dashboard/history'
@@ -21,7 +20,7 @@ import {
 import {localId, portStatus} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
 import {formatText} from '@/utils/format'
-import {usePageTitle} from '@/utils/page-title'
+import {usePageCrumbs} from '@/utils/page-crumbs'
 import {strings} from '@/strings'
 
 const t = strings.ports.history
@@ -56,13 +55,14 @@ const deviceLabel = computed(() => isMain.value
 const title = computed(() => port.value ? port.value.display_name || localId(port.value.id, slave.value) : '')
 const listPath = computed(() => deviceName.value ? `/ports/${encodeURIComponent(deviceName.value)}` : '/ports')
 const portPath = computed(() => `${listPath.value}/${encodeURIComponent(param('port') ?? '')}`)
-usePageTitle(() => title.value && formatText(t.pageTitle, {port: title.value}))
 
-const breadcrumbs = computed(() => [
+usePageCrumbs(() => [
     {label: strings.sections.ports, icon: 'i-bi-plug', to: '/ports'},
     ...(config.slaves_enabled && deviceLabel.value ? [{label: deviceLabel.value, to: listPath.value}] : []),
-    ...(title.value ? [{label: title.value, to: portPath.value}] : []),
-    {label: t.title}
+    ...(port.value
+        ? [{label: title.value, to: portPath.value, status: portStatus(port.value, slave.value), testid: 'port-title'}]
+        : []),
+    {label: t.title, title: title.value ? formatText(t.pageTitle, {port: title.value}) : undefined}
 ])
 
 watch(() => data.fromServer && !port.value, (missing) => {
@@ -327,12 +327,7 @@ function onPointerUp(event: PointerEvent): void {
 
 <template>
     <div class="flex h-full flex-col gap-4">
-        <UBreadcrumb :items="breadcrumbs" data-testid="breadcrumbs" />
         <template v-if="port">
-            <h1 class="flex items-center gap-2 text-xl font-semibold" data-testid="port-title">
-                <StatusDot :status="portStatus(port, slave)" />
-                <span class="min-w-0 truncate">{{ title }}</span>
-            </h1>
             <p v-if="!config.history_enabled" class="py-16 text-center text-muted" data-testid="no-history">
                 {{ t.noHistory }}
             </p>
