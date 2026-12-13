@@ -40,7 +40,7 @@ const pathItems = computed<DropdownMenuItem[]>(() => crumbs.value.slice(0, -1).f
             <template #item-label="{item}">
                 <span :data-testid="item.testid" class="flex min-w-0 items-center gap-1.5">
                     <StatusDot v-if="item.status" :status="item.status" />
-                    <span class="truncate">{{ item.label }}</span>
+                    <span class="truncate" :title="item.label">{{ item.label }}</span>
                 </span>
             </template>
         </UBreadcrumb>
@@ -63,13 +63,13 @@ const pathItems = computed<DropdownMenuItem[]>(() => crumbs.value.slice(0, -1).f
                     :aria-label="strings.pageBar.path"
                     data-testid="path"
                 >
-                    <span class="truncate">{{ parent.label }}</span>
+                    <span class="truncate" :title="parent.label">{{ parent.label }}</span>
                     <UIcon name="i-bi-chevron-down" class="size-3 shrink-0" />
                 </button>
             </UDropdownMenu>
             <h1 class="flex min-w-0 items-center gap-1.5 leading-tight" :data-testid="current.testid">
                 <StatusDot v-if="current.status" :status="current.status" />
-                <span class="truncate">{{ current.label }}</span>
+                <span class="truncate" :title="current.label">{{ current.label }}</span>
             </h1>
         </div>
     </div>
