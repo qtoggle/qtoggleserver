@@ -36,6 +36,7 @@ function explain(): void {
         :icon="look.icon"
         :color="look.color"
         variant="soft"
+        class="p-2.5"
         :title="strings.status[connection.indicator]"
         :ui="{leadingIcon: look.spin ? 'animate-spin' : ''}"
         data-testid="status"

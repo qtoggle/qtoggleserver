@@ -46,6 +46,7 @@ const parent = computed(() => parentCrumb(crumbs.value))
         <UButton
             v-if="parent"
             icon="i-bi-arrow-left"
+            class="p-2.5"
             color="neutral"
             variant="ghost"
             :aria-label="strings.pageBar.up"

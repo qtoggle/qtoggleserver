@@ -72,9 +72,11 @@ useEventListener(document, 'scroll', (event: Event) => {
         <UDashboardSidebar
             id="main"
             collapsible
+            :toggle="{class: 'p-2.5', icon: 'i-bi-x-lg'}"
             :ui="{
-                body: 'px-2 pt-[calc(--spacing(2)-1px)]',
-                footer: 'flex-col items-stretch px-2 pb-2',
+                header: 'px-2 pt-px sm:px-2',
+                body: 'px-2 sm:px-2 pt-[calc(--spacing(2)-1px)]',
+                footer: 'flex-col items-stretch px-2 sm:px-2 pb-2',
                 ...sidebarUi,
                 root: ['overflow-hidden motion-safe:transition-[width]', sidebarUi.root]
             }"
@@ -95,17 +97,18 @@ useEventListener(document, 'scroll', (event: Event) => {
 
         <UDashboardPanel :ui="{body: SCROLL_CLASS}">
             <template #header>
-                <!-- The page's path is the title. PageBar holds the heading, so the title element is a plain one. -->
+                <!-- The page's path is the title. PageBar holds the heading, so the title element is a plain one.
+                     Its 36px buttons and the phone menu's get 8px on all sides, like the sidebar's links. -->
                 <UDashboardNavbar
                     :as="{title: 'div'}"
-                    :toggle="{class: toggleClass}"
-                    class="transition-shadow"
+                    :toggle="{class: ['p-2.5', toggleClass]}"
+                    class="px-2 transition-shadow sm:px-2"
                     :class="scrolled && 'relative z-10 shadow-[0_5px_8px_-5px_rgb(0_0_0/0.2)]'"
                     data-testid="top-bar"
                 >
                     <!-- Folds the sidebar to its icons; the browser keeps the choice. -->
                     <template #leading>
-                        <UDashboardSidebarCollapse :class="collapseClass" data-testid="sidebar-collapse" />
+                        <UDashboardSidebarCollapse :class="['p-2.5', collapseClass]" data-testid="sidebar-collapse" />
                     </template>
                     <template #title>
                         <PageBar />
