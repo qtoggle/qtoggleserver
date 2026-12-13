@@ -805,6 +805,18 @@ class TestDeviceOnline:
         ]
 
 
+class TestHandleEvent:
+    @pytest.mark.parametrize("type_, warned", [("slave-device-update", False), ("unknown-event", True)])
+    async def test_unhandled_types(self, slave, mocker, type_, warned) -> None:
+        """Events the master has no use for are ignored quietly, while unknown ones still warn."""
+
+        warning = mocker.patch.object(slave, "warning")
+
+        await slave.handle_event({"type": type_, "params": {}}, 1000)
+
+        assert warning.called is warned
+
+
 class TestProvisioningKeptOnEvents:
     """Test that update events from a slave don't overwrite what waits to be provisioned to it."""
 
