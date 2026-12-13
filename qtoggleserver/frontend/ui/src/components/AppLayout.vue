@@ -16,6 +16,7 @@ import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
+import {currentPageCrumbs, parentCrumb} from '@/utils/page-crumbs'
 
 const session = useSessionStore()
 const connection = useConnectionStore()
@@ -44,7 +45,11 @@ const sidebarUi = computed(() => {
             return {}
     }
 })
-const toggleClass = computed(() => ({always: 'lg:inline-flex', never: 'hidden', auto: ''})[mobileScreenMode.value])
+// Deep pages show Up in its place, as on Android and in the old UI.
+const deepPage = computed(() => Boolean(parentCrumb(currentPageCrumbs() ?? [])))
+const toggleClass = computed(() => deepPage.value
+    ? 'hidden'
+    : ({always: 'lg:inline-flex', never: 'hidden', auto: ''})[mobileScreenMode.value])
 const collapseClass = computed(() => ({always: 'lg:hidden', never: 'flex', auto: ''})[mobileScreenMode.value])
 
 const authorized = computed(() => session.accessLevel >= requiredLevel(route))

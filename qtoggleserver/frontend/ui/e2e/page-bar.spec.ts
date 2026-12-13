@@ -48,10 +48,14 @@ test.describe('small screen', () => {
         await page.setViewportSize({width: 390, height: 700})
     })
 
-    test('shows the menu, Up and the current page', async ({page}) => {
-        await openRelay(page)
+    test('shows the menu on section pages and Up on deeper ones', async ({page}) => {
+        await page.goto('/ui/ports')
         const bar = page.getByTestId('top-bar')
         await expect(bar.getByRole('button', {name: 'Open sidebar'})).toBeVisible()
+        await expect(bar.getByTestId('up')).toHaveCount(0)
+
+        await openRelay(page)
+        await expect(bar.getByRole('button', {name: 'Open sidebar'})).toBeHidden()
         await expect(bar.getByTestId('up')).toBeVisible()
         await expect(bar.getByTestId('port-title')).toHaveText('relay1')
         await expect(bar.getByTestId('port-title').locator('[data-status="online"]')).toBeVisible()
