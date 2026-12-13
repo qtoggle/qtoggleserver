@@ -31,6 +31,7 @@ export function trackScroll(router: Router): void {
     }, {capture: true, passive: true})
     router.beforeEach(() => {
         navigating = true
+        restoring = null
     })
     router.afterEach((_to, _from, failure) => {
         if (failure) {

@@ -115,4 +115,18 @@ describe('trackScroll', () => {
         runFrame()
         expect(scrollTop).toBe(200)
     })
+
+    it('ignores a key press while a page is swapped during an earlier restore', () => {
+        scrollTo(1, 200)
+        maxOffset = 100
+        restoreScroll(back, port, {})
+        runFrame()
+        startNavigation()
+        document.dispatchEvent(new Event('keydown'))
+        scrollTo(1, 0)
+        runFrame()
+        restoreScroll(back, port, {})
+        runFrame()
+        expect(scrollTop).toBe(100)
+    })
 })
