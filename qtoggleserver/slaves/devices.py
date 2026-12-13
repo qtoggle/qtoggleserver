@@ -39,6 +39,7 @@ _FWUPDATE_POLL_TIMEOUT = 600
 _NO_EVENT_DEVICE_ATTRS = ["uptime", "date"]
 # Events that may carry a port value, whose handlers need to know how old it is
 _VALUE_EVENT_TYPES = ("value-change", "port-update")
+_PORT_EVENT_TYPES = ("value-change", "port-update", "port-remove")
 _DEFAULT_POLL_INTERVAL = 10
 _TEMP_RENAME_DNS_TIMEOUT = 120
 
@@ -873,6 +874,11 @@ class Slave(logging_utils.LoggableMixin):
                     needs_save_ports = False
 
                     for event in received_events:
+                        # The ports may not be added yet. Going online fetches them all anyway, so these are stale.
+                        if not self._online and event["type"] in _PORT_EVENT_TYPES:
+                            self.debug("ignoring event of type %s while offline", event["type"])
+                            continue
+
                         try:
                             await self.handle_event(event, events_since_ms)
                             if event["type"] in ("port-add", "port-remove", "port-update"):
