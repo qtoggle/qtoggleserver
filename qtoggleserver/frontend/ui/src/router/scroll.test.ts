@@ -12,6 +12,7 @@ let element: HTMLElement
 // The largest offset the browser allows, which grows as the page fills in.
 let maxOffset = 0
 let scrollTop = 0
+let startNavigation: () => void
 
 function runFrame(): void {
     const pending = frames
@@ -27,7 +28,12 @@ function scrollTo(position: number, offset: number): void {
 }
 
 beforeAll(() => {
-    trackScroll({beforeEach: vi.fn(), afterEach: vi.fn()} as unknown as Router)
+    trackScroll({
+        beforeEach: (hook: () => void) => {
+            startNavigation = hook
+        },
+        afterEach: vi.fn()
+    } as unknown as Router)
 })
 
 beforeEach(() => {
@@ -95,5 +101,18 @@ describe('restoreScroll', () => {
         scrollTop = 50
         runFrame()
         expect(scrollTop).toBe(50)
+    })
+})
+
+describe('trackScroll', () => {
+    it('ignores a key press while a page is swapped but not yet restoring', () => {
+        scrollTo(1, 200)
+        startNavigation()
+        document.dispatchEvent(new Event('keydown'))
+        // The swap scrolls the page on its own.
+        scrollTo(1, 0)
+        restoreScroll(back, port, {})
+        runFrame()
+        expect(scrollTop).toBe(200)
     })
 })

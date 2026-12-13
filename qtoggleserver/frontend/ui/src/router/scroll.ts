@@ -8,8 +8,8 @@ export const SCROLL_CLASS = 'app-scroll'
 const offsets = new Map<number, number>()
 // While a page is swapped, its scroll changes on its own and must not be saved.
 let navigating = false
-// Bumped to stop a restore that is still running: by a newer one, or by the user's own scrolling.
-let restoreId = 0
+// The restore still running, if any. A newer one or the user's own scrolling replaces or clears it.
+let restoring: object | null = null
 /** How long Back and Forward keep trying to reach the saved offset, while the page is still too short for it. */
 export const RESTORE_TIMEOUT = 1000
 
@@ -40,8 +40,10 @@ export function trackScroll(router: Router): void {
     // The user's own scrolling wins over a restore that is still running.
     for (const type of ['wheel', 'touchstart', 'keydown']) {
         document.addEventListener(type, () => {
-            restoreId++
-            navigating = false
+            if (restoring) {
+                restoring = null
+                navigating = false
+            }
         }, {capture: true, passive: true})
     }
 }
@@ -53,10 +55,11 @@ export function trackScroll(router: Router): void {
 export function restoreScroll(
     to: RouteLocationNormalized, from: RouteLocationNormalized, saved: unknown
 ): false {
-    const id = ++restoreId
+    const token = {}
+    restoring = token
     const start = performance.now()
     function step(): void {
-        if (id !== restoreId) {
+        if (restoring !== token) {
             return
         }
         const element = scroller()
@@ -70,6 +73,7 @@ export function restoreScroll(
                 return
             }
         }
+        restoring = null
         navigating = false
     }
     // After the new page has rendered.
