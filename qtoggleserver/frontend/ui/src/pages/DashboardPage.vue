@@ -19,6 +19,7 @@ import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
+import {usePageCrumbs} from '@/utils/page-crumbs'
 import {usePageTitle} from '@/utils/page-title'
 import {confirm} from '@/utils/use-confirm'
 import {useErrorToast} from '@/utils/use-error-toast'
@@ -40,7 +41,7 @@ const resolved = computed(() => resolvePath(data.panels, ids.value))
 const panelPath = computed(() => pathOf(resolved.value?.trail ?? []))
 usePageTitle(() => resolved.value?.trail.at(-1)?.name)
 
-const breadcrumbs = computed(() => [
+usePageCrumbs(() => [
     {label: strings.sections.dashboard, icon: 'i-bi-grid-1x2', to: '/dashboard'},
     ...(resolved.value?.trail ?? []).map((node, i) => ({
         label: node.name,
@@ -242,9 +243,9 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
 
 <template>
     <div class="flex min-h-full shrink-0 flex-col gap-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <UBreadcrumb :items="breadcrumbs" data-testid="breadcrumbs" />
-            <div class="flex flex-wrap items-center gap-1">
+        <!-- Page actions; viewers may have none. -->
+        <div class="flex flex-wrap items-center justify-end gap-2 empty:hidden">
+            <div class="flex flex-wrap items-center gap-1 empty:hidden">
                 <template v-if="editing">
                     <UModal v-model:open="pickerOpen" :title="strings.dashboard.pickWidget" @after:leave="addPicked">
                         <UButton

@@ -7,6 +7,7 @@ import PortList from '@/components/ports/PortList.vue'
 import {config} from '@/config'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {usePageCrumbs} from '@/utils/page-crumbs'
 import {usePageTitle} from '@/utils/page-title'
 
 const data = useDataStore()
@@ -26,10 +27,16 @@ const deviceLabel = computed(() => isMain.value
     : slave.value?.attrs?.display_name || slave.value?.name)
 usePageTitle(() => known.value ? deviceLabel.value : null)
 
-const breadcrumbs = computed(() => [
-    {label: strings.sections.ports, icon: 'i-bi-plug', to: '/ports'},
-    ...(known.value ? [{label: deviceLabel.value, to: `/ports/${encodeURIComponent(deviceName.value!)}`}] : [])
-])
+usePageCrumbs(() => {
+    // Without slaves the bar shows only the section.
+    if (!config.slaves_enabled) {
+        return null
+    }
+    return [
+        {label: strings.sections.ports, icon: 'i-bi-plug', to: '/ports'},
+        ...(known.value ? [{label: deviceLabel.value!, to: `/ports/${encodeURIComponent(deviceName.value!)}`}] : [])
+    ]
+})
 
 // Without slaves there is only the main device, so there is nothing to choose.
 watch(() => [data.loaded, route.name, data.mainDevice?.name] as const, ([loaded, name, main]) => {
@@ -49,7 +56,6 @@ watch(() => data.fromServer && !!deviceName.value && !known.value, (missing) => 
 
 <template>
     <div class="flex min-h-full shrink-0 flex-col gap-4">
-        <UBreadcrumb v-if="config.slaves_enabled" :items="breadcrumbs" data-testid="breadcrumbs" />
         <template v-if="data.loaded">
             <PortList v-if="known" :key="deviceName!" :slave="slave" />
             <DeviceList v-else-if="!deviceName && config.slaves_enabled" />

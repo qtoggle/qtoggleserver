@@ -1,0 +1,84 @@
+import type {Page} from '@playwright/test'
+
+import {expect, test} from './fixtures'
+import {makeSampleDashboard} from './setup'
+
+async function openRelay(page: Page): Promise<void> {
+    await page.goto('/ui/ports')
+    await page.locator('[data-device]').first().click()
+    await page.locator('[data-port="relay1"]').click()
+    await expect(page).toHaveURL(/\/relay1$/)
+}
+
+test.beforeEach(async ({request}) => {
+    await makeSampleDashboard(request)
+})
+
+test('shows the path and the port\'s status in the top bar, also after scrolling', async ({page}) => {
+    await page.setViewportSize({width: 1100, height: 400})
+    await openRelay(page)
+    const bar = page.getByTestId('top-bar')
+    await expect(bar.getByTestId('breadcrumbs').getByRole('link')).toHaveCount(2)
+    await expect(bar.getByTestId('port-title')).toHaveText('relay1')
+    await expect(bar.getByTestId('port-title').locator('[data-status="online"]')).toBeVisible()
+    await expect(page.getByRole('heading', {level: 1})).toHaveText('relay1')
+
+    await page.locator('.app-scroll').evaluate((e) => {
+        e.scrollTop = e.scrollHeight
+    })
+    await expect(bar.getByTestId('port-title')).toBeInViewport()
+})
+
+test('shows the section title on pages without a path', async ({page}) => {
+    await page.goto('/ui/settings')
+    await expect(page.getByTestId('top-bar').getByTestId('breadcrumbs')).toHaveText('Settings')
+})
+
+test.describe('small screen', () => {
+    test.beforeEach(async ({page}) => {
+        await page.setViewportSize({width: 390, height: 700})
+    })
+
+    test('shows the menu, Up, the parent and the current page', async ({page}) => {
+        await openRelay(page)
+        const bar = page.getByTestId('top-bar')
+        await expect(bar.getByRole('button', {name: 'Open sidebar'})).toBeVisible()
+        await expect(bar.getByTestId('up')).toBeVisible()
+        await expect(bar.getByTestId('port-title')).toHaveText('relay1')
+        await expect(bar.getByTestId('port-title').locator('[data-status="online"]')).toBeVisible()
+        const device = new URL(page.url()).pathname.split('/').at(-2)!
+        await expect(bar.getByTestId('path')).toHaveText(device)
+    })
+
+    test('goes back to the list it came from with Up', async ({page}) => {
+        await openRelay(page)
+        const length = await page.evaluate<number>('history.length')
+        await page.getByTestId('up').click()
+        await expect(page.locator('[data-port="relay1"]')).toBeVisible()
+        await expect(page).toHaveURL(/\/ui\/ports\/[^/]+$/)
+        // It went back, so it added no history entry.
+        expect(await page.evaluate<number>('history.length')).toBe(length)
+        await expect(page.getByTestId('up')).toBeVisible()
+        await page.getByTestId('up').click()
+        await expect(page).toHaveURL(/\/ui\/ports$/)
+        await expect(page.getByTestId('up')).toBeHidden()
+    })
+
+    test('opens the parent with Up when the page was opened directly', async ({page}) => {
+        await openRelay(page)
+        const url = page.url()
+        await page.goto('/ui/settings')
+        await page.goto(url)
+        await page.getByTestId('up').click()
+        await expect(page).toHaveURL(/\/ui\/ports\/[^/]+$/)
+        await page.goBack()
+        await expect(page).toHaveURL(url)
+    })
+
+    test('jumps further up through the path menu', async ({page}) => {
+        await openRelay(page)
+        await page.getByTestId('path').click()
+        await page.getByRole('menuitem', {name: 'Ports'}).click()
+        await expect(page).toHaveURL(/\/ui\/ports$/)
+    })
+})

@@ -5,10 +5,10 @@ import {useRoute, useRouter} from 'vue-router'
 import type {Peripheral} from '@/api/types'
 import PeripheralForm from '@/components/peripherals/PeripheralForm.vue'
 import PageContainer from '@/components/PageContainer.vue'
-import StatusDot from '@/components/ports/StatusDot.vue'
 import {peripheralLabel, peripheralStatus} from '@/peripherals/peripherals'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {usePageCrumbs} from '@/utils/page-crumbs'
 import {usePageTitle} from '@/utils/page-title'
 
 const data = useDataStore()
@@ -41,9 +41,11 @@ const peripheral = computed(() => {
 const title = computed(() => peripheral.value ? peripheralLabel(peripheral.value) : '')
 usePageTitle(() => title.value)
 
-const breadcrumbs = computed(() => [
+usePageCrumbs(() => [
     {label: strings.sections.peripherals, icon: 'i-bi-cpu', to: '/peripherals'},
-    ...(title.value ? [{label: title.value}] : [])
+    ...(peripheral.value
+        ? [{label: title.value, status: peripheralStatus(peripheral.value), testid: 'peripheral-title'}]
+        : [])
 ])
 
 // A snapshot may predate a newer peripheral, so wait for the server.
@@ -60,12 +62,7 @@ watch(() => data.fromServer && !peripheral.value, (missing) => {
 
 <template>
     <PageContainer>
-        <UBreadcrumb :items="breadcrumbs" data-testid="breadcrumbs" />
         <template v-if="peripheral">
-            <h1 class="flex items-center gap-2 text-xl font-semibold" data-testid="peripheral-title">
-                <StatusDot :status="peripheralStatus(peripheral)" />
-                <span class="min-w-0 truncate">{{ title }}</span>
-            </h1>
             <PeripheralForm :key="peripheralId!" :peripheral="peripheral" @leaving="leaving = $event" />
         </template>
     </PageContainer>

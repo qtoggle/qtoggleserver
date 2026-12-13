@@ -4,11 +4,11 @@ import {useRoute, useRouter} from 'vue-router'
 
 import PortForm from '@/components/ports/PortForm.vue'
 import PageContainer from '@/components/PageContainer.vue'
-import StatusDot from '@/components/ports/StatusDot.vue'
 import {config} from '@/config'
 import {localId, portStatus} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {usePageCrumbs} from '@/utils/page-crumbs'
 import {usePageTitle} from '@/utils/page-title'
 
 const data = useDataStore()
@@ -40,10 +40,10 @@ const title = computed(() => port.value ? port.value.display_name || localId(por
 usePageTitle(() => title.value)
 const listPath = computed(() => deviceName.value ? `/ports/${encodeURIComponent(deviceName.value)}` : '/ports')
 
-const breadcrumbs = computed(() => [
+usePageCrumbs(() => [
     {label: strings.sections.ports, icon: 'i-bi-plug', to: '/ports'},
     ...(config.slaves_enabled && deviceLabel.value ? [{label: deviceLabel.value, to: listPath.value}] : []),
-    ...(title.value ? [{label: title.value}] : [])
+    ...(port.value ? [{label: title.value, status: portStatus(port.value, slave.value), testid: 'port-title'}] : [])
 ])
 
 // A removal that this page asked for is not an error.
@@ -63,12 +63,7 @@ watch(() => data.fromServer && !port.value, (missing) => {
 
 <template>
     <PageContainer>
-        <UBreadcrumb :items="breadcrumbs" data-testid="breadcrumbs" />
         <template v-if="port">
-            <h1 class="flex items-center gap-2 text-xl font-semibold" data-testid="port-title">
-                <StatusDot :status="portStatus(port, slave)" />
-                <span class="min-w-0 truncate">{{ title }}</span>
-            </h1>
             <PortForm
                 :key="port.id"
                 :port="port"

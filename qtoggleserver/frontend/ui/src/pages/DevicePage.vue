@@ -5,10 +5,10 @@ import {useRoute, useRouter} from 'vue-router'
 import type {SlaveDevice} from '@/api/types'
 import DeviceForm from '@/components/devices/DeviceForm.vue'
 import PageContainer from '@/components/PageContainer.vue'
-import StatusDot from '@/components/ports/StatusDot.vue'
 import {slaveStatus} from '@/ports/devices'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {usePageCrumbs} from '@/utils/page-crumbs'
 import {usePageTitle} from '@/utils/page-title'
 
 const data = useDataStore()
@@ -44,9 +44,9 @@ const title = computed(() => slave.value ? slave.value.attrs?.display_name || sl
 
 usePageTitle(() => title.value)
 
-const breadcrumbs = computed(() => [
+usePageCrumbs(() => [
     {label: strings.sections.devices, icon: 'i-bi-router', to: '/devices'},
-    ...(title.value ? [{label: title.value}] : [])
+    ...(slave.value ? [{label: title.value, status: slaveStatus(slave.value), testid: 'device-title'}] : [])
 ])
 
 // A snapshot may predate a newer slave, so wait for the server.
@@ -63,12 +63,7 @@ watch(() => data.fromServer && !slave.value, (missing) => {
 
 <template>
     <PageContainer>
-        <UBreadcrumb :items="breadcrumbs" data-testid="breadcrumbs" />
         <template v-if="slave">
-            <h1 class="flex items-center gap-2 text-xl font-semibold" data-testid="device-title">
-                <StatusDot :status="slaveStatus(slave)" />
-                <span class="min-w-0 truncate">{{ title }}</span>
-            </h1>
             <DeviceForm
                 :key="deviceName!"
                 :slave="slave"
