@@ -218,7 +218,7 @@ test('shows the action bar only while there are unapplied changes', async ({page
 
     await name.fill('Draft name')
     await expect(bar).toBeVisible()
-    await expect(bar).toContainText('Unapplied changes')
+    await expect(bar).toContainText('Unapplied Changes')
 
     await page.getByTestId('port-apply').click()
     await expect(page.getByText('Port has been updated.').first()).toBeVisible()

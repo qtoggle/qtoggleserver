@@ -126,12 +126,12 @@ test('saves the fit choices and the padding, and keeps them when a widget change
     await page.getByTestId('edit-toggle').click()
     await page.getByTestId('panel-settings-open').click()
     // Each screen shape has its own group of fields.
-    const landscape = page.getByRole('group', {name: 'Landscape screens'})
+    const landscape = page.getByRole('group', {name: 'Landscape Screens'})
     await expect(landscape.getByText('Fit', {exact: true})).toBeVisible()
-    const portrait = page.getByRole('group', {name: 'Portrait screens'})
+    const portrait = page.getByRole('group', {name: 'Portrait Screens'})
     await expect(portrait.getByTestId('panel-padding-portrait')).toBeVisible()
     await landscape.getByTestId('panel-fit-landscape').click()
-    await page.getByRole('option', {name: 'Fit the whole panel'}).click()
+    await page.getByRole('option', {name: 'Fit the Whole Panel'}).click()
     // Stepping toward 10 lands on it at 9; the next step moves off it.
     const padding = page.getByTestId('panel-padding-landscape').getByRole('slider')
     await padding.focus()
@@ -165,7 +165,7 @@ test('saves the fit choices and the padding, and keeps them when a widget change
     // Back to the defaults: the fields go away.
     await page.getByTestId('panel-settings-open').click()
     await page.getByTestId('panel-fit-landscape').click()
-    await page.getByRole('option', {name: 'Fit the width', exact: true}).click()
+    await page.getByRole('option', {name: 'Fit the Width', exact: true}).click()
     await page.getByTestId('panel-padding-landscape').getByRole('slider').press('Home')
     await page.getByTestId('panel-padding-portrait').getByRole('slider').press('Home')
     await page.getByTestId('panel-settings-save').click()

@@ -26,7 +26,7 @@ test('shows what is removed, and Cancel has the focus so Enter does not remove',
     await expect(page.getByTestId('confirm-title')).toHaveText('Remove port Garden temperature?')
     await expect(page.getByTestId('confirm-title').locator('em')).toHaveText('Garden temperature')
     await expect(page.getByTestId('confirm-text')).toHaveText('This virtual port and its value will be deleted.')
-    await expect(page.getByTestId('confirm-yes')).toHaveText('Remove port')
+    await expect(page.getByTestId('confirm-yes')).toHaveText('Remove Port')
     await expect(page.getByTestId('confirm-typed')).toHaveCount(0)
     await expect(page.getByTestId('confirm-cancel')).toBeFocused()
     await page.keyboard.press('Enter')
@@ -64,7 +64,7 @@ test('asks for the exact name before a factory reset, then sends it', async ({pa
     await page.goto('/ui/settings')
     await chooseMenuAction(page, 'tool-factory-reset')
     const name = await page.getByTestId('confirm-title').locator('em').innerText()
-    await expect(page.getByTestId('confirm-yes')).toHaveText('Reset device')
+    await expect(page.getByTestId('confirm-yes')).toHaveText('Reset Device')
     await expect(page.getByTestId('confirm-yes')).toBeDisabled()
     // Case matters.
     await page.getByTestId('confirm-typed').fill(name.toUpperCase() === name ? name.toLowerCase() : name.toUpperCase())

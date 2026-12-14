@@ -95,7 +95,7 @@ test('asks before removing a widget, and keeps it when cancelled', async ({page,
     await page.locator('[data-widget="s2"] [data-testid="widget-edit"]').click()
     await page.getByTestId('widget-config-remove').click()
     await expect(page.getByTestId('confirm-title')).toHaveText('Remove widget Two?')
-    await expect(page.getByTestId('confirm-yes')).toHaveText('Remove widget')
+    await expect(page.getByTestId('confirm-yes')).toHaveText('Remove Widget')
     await page.getByTestId('confirm-cancel').click()
     await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
     await expect(page.locator('[data-widget="s2"]')).toBeVisible()
@@ -217,8 +217,8 @@ test('moves a radio widget that grows over the panel edge', async ({page, reques
     await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.[2]).toMatchObject({
         left: 0, top: 1, config: {buttonSize: 2}
     })
-    await config.getByLabel('Button size (cells)').fill('1')
-    await config.getByLabel('Button size (cells)').press('Tab')
+    await config.getByLabel('Button Size (Cells)').fill('1')
+    await config.getByLabel('Button Size (Cells)').press('Tab')
     // Two buttons, 2×1: too wide for the gap between the widgets, so it stays on the next row.
     await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.[2]).toMatchObject({
         left: 0, top: 1, config: {buttonSize: 1}
@@ -344,8 +344,8 @@ test('puts a removed panel back into a dashboard that changed meanwhile', async 
 
 test('sets the default panel from the panel settings', async ({page}) => {
     await page.getByTestId('panel-settings-open').click()
-    await expect(page.getByRole('switch', {name: 'Default panel'})).not.toBeChecked()
-    await page.getByRole('switch', {name: 'Default panel'}).click()
+    await expect(page.getByRole('switch', {name: 'Default Panel'})).not.toBeChecked()
+    await page.getByRole('switch', {name: 'Default Panel'}).click()
     await page.getByLabel('Name').fill('Scratch 2')
     await page.getByTestId('panel-settings-save').click()
     await expect(page).toHaveURL(/\/ui\/dashboard\/scratch-2$/)
@@ -353,7 +353,7 @@ test('sets the default panel from the panel settings', async ({page}) => {
     await page.reload()
     await page.getByTestId('edit-toggle').click()
     await page.getByTestId('panel-settings-open').click()
-    await expect(page.getByRole('switch', {name: 'Default panel'})).toBeChecked()
+    await expect(page.getByRole('switch', {name: 'Default Panel'})).toBeChecked()
 })
 
 test('turns the default panel off from the panel settings', async ({page, request}) => {
@@ -361,8 +361,8 @@ test('turns the default panel off from the panel settings', async ({page, reques
     await page.reload()
     await page.getByTestId('edit-toggle').click()
     await page.getByTestId('panel-settings-open').click()
-    await expect(page.getByRole('switch', {name: 'Default panel'})).toBeChecked()
-    await page.getByRole('switch', {name: 'Default panel'}).click()
+    await expect(page.getByRole('switch', {name: 'Default Panel'})).toBeChecked()
+    await page.getByRole('switch', {name: 'Default Panel'}).click()
     await page.getByTestId('panel-settings-save').click()
     await expectDefaultPanel(page, false)
     await expect.poll(async () => (await (await request.get('/api/frontend/prefs')).json()).dashboard?.default_panel)
@@ -380,7 +380,7 @@ async function openMoveDialog(page: Page): Promise<void> {
 
 test('moves a widget to another panel and keeps its id', async ({page, request}) => {
     await openMoveDialog(page)
-    await expect(page.getByTestId('move-title')).toHaveText('Move widget Two')
+    await expect(page.getByTestId('move-title')).toHaveText('Move Widget Two')
     await expect(page.getByTestId('move-cancel')).toBeFocused()
     await expect(page.getByTestId('move-confirm')).toBeDisabled()
     await page.getByTestId('move-target').click()
