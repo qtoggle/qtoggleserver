@@ -43,7 +43,7 @@ export const strings = {
         statuses: {
             'main': 'Main Device',
             'online': 'Online',
-            'permanently-offline': 'Offline, and never checked',
+            'permanently-offline': 'Offline, and Never Checked',
             'offline': 'Offline',
             'disabled': 'Disabled'
         },
@@ -665,7 +665,7 @@ export const strings = {
         add: 'Add Device',
         statuses: {
             'online': 'Online',
-            'permanently-offline': 'Offline, and never checked',
+            'permanently-offline': 'Offline, and Never Checked',
             'offline': 'Offline',
             'disabled': 'Disabled'
         },
