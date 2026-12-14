@@ -1,9 +1,25 @@
-import {addIcon} from '@iconify/vue'
+import {addIcon, getIcon} from '@iconify/vue'
 
-// The Bootstrap plus and dash have 1px strokes centered on a pixel edge, so they blur. These sit on whole pixels.
+// These Bootstrap icons have 1px strokes centered on a pixel edge, so they blur. These sit on whole pixels.
 const SHARP_ICONS: Record<string, string> = {
     plus: '<path fill="currentColor" d="M7 3h1v4h4v1H8v4H7V8H3V7h4z"/>',
-    dash: '<path fill="currentColor" d="M3 7h9v1H3z"/>'
+    dash: '<path fill="currentColor" d="M3 7h9v1H3z"/>',
+    sliders2: '<path fill="currentColor" d="M1 3h9v1H1zM10 1h1v5h-1zM12 3h3v1h-3zM1 7h3v1H1zM5 5h1v5H5zM6 7h9v1H6z' +
+        'M1 11h9v1H1zM10 9h1v5h-1zM12 11h3v1h-3z"/>'
+}
+
+// Other Bootstrap icons whose 1px lines straddle two pixels. Half a pixel right or down makes them sharp.
+const SHIFTED_ICONS: Record<string, [x: number, y: number]> = {
+    'arrow-left': [0, 0.5],
+    'arrow-right': [0, 0.5],
+    'arrow-up': [0.5, 0],
+    'arrow-down': [0.5, 0],
+    'arrow-bar-left': [0, 0.5],
+    'arrow-bar-right': [0, 0.5],
+    'arrows-move': [0, 0.5],
+    'grip-vertical': [0, 0.5],
+    'list': [0, 0.5],
+    'plus-slash-minus': [0.5, 0.5]
 }
 
 // Port chip glyphs, drawn on a 12px grid with whole-pixel strokes. Bootstrap's 16px ones blur when shrunk.
@@ -20,6 +36,12 @@ const CHIP_ICONS: Record<string, string> = {
 export function registerSharpIcons(): void {
     for (const [name, body] of Object.entries(SHARP_ICONS)) {
         addIcon(`bi:${name}`, {body, width: 16, height: 16})
+    }
+    for (const [name, [x, y]] of Object.entries(SHIFTED_ICONS)) {
+        const icon = getIcon(`bi:${name}`)
+        if (icon) {
+            addIcon(`bi:${name}`, {...icon, left: icon.left - x, top: icon.top - y})
+        }
     }
     for (const [name, body] of Object.entries(CHIP_ICONS)) {
         addIcon(`qt:${name}`, {body, width: 12, height: 12})
