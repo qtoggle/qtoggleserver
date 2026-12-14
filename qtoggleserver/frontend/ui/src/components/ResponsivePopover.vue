@@ -34,7 +34,13 @@ useDialogHistory(() => small.value && open.value, () => setOpen(false))
             <slot name="content" />
         </template>
     </UModal>
-    <UPopover v-else :open="open" @update:open="setOpen">
+    <!-- Aligned to the button's right edge, which stays put at the end of its row while the button's width changes. -->
+    <UPopover
+        v-else
+        :open="open"
+        :content="{align: 'end'}"
+        @update:open="setOpen"
+    >
         <slot />
         <template #content>
             <div class="p-4">

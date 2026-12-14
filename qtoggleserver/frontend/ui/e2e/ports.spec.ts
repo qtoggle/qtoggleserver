@@ -292,3 +292,21 @@ test('centers the page on wide screens', async ({page}) => {
     expect(list.x - body.left).toBeGreaterThan(200)
     expect(Math.abs((list.x - body.left) - (body.right - list.x - list.width))).toBeLessThan(2)
 })
+
+test('keeps the filters popover in place when the count shows and hides', async ({page}) => {
+    // Wide enough that the popover doesn't touch the window's edge, which would hold it in place anyway.
+    await page.setViewportSize({width: 1920, height: 800})
+    await page.getByTestId('filters-button').click()
+    const popover = page.getByTestId('filters')
+    const left = async () => (await popover.boundingBox())!.x
+    // Let the opening animation finish, so the box isn't measured while it scales in.
+    await popover.evaluate(e => Promise.all(e.ownerDocument.getAnimations()
+        .map((a: {finished: Promise<unknown>}) => a.finished)))
+    const before = await left()
+    await page.getByTestId('filter-type').getByRole('tab', {name: 'Number'}).click()
+    await expect(page.getByTestId('filters-count')).toHaveText('1')
+    await expect.poll(left).toBe(before)
+    await page.getByTestId('filters-reset').click()
+    await expect(page.getByTestId('filters-count')).toBeHidden()
+    await expect.poll(left).toBe(before)
+})
