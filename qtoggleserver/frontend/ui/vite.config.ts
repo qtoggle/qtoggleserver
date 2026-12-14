@@ -71,9 +71,9 @@ const disabledButton = [
     }
 ]
 
-// Button scheme: solid for the main action, neutral outline for the others, soft red for destructive ones. Ghost
-// buttons (Nuxt UI's own close buttons) get a soft neutral fill. Icons snap to the 16px grid of Bootstrap Icons, and
-// the press darkening (`filter`) and the focus halo fade like the colors do.
+// Button scheme: solid for the main action, neutral outline for the others, soft red with a red ring for destructive
+// ones. Ghost buttons (Nuxt UI's own close buttons) get a soft neutral fill. Icons snap to the 16px grid of Bootstrap
+// Icons, and the press darkening (`filter`) and the focus halo fade like the colors do.
 const buttonTheme = {
     slots: {
         base: 'outline-solid outline-0' +
@@ -91,6 +91,7 @@ const buttonTheme = {
         // In dark mode, outline buttons share the fields' shade, so a search box and the button next to it match.
         {color: 'neutral', variant: 'outline', class: 'dark:bg-(--app-input) dark:hover:bg-(--app-chrome)' +
             ' dark:active:bg-(--app-chrome)'},
+        {color: 'error', variant: 'soft', class: 'ring ring-inset ring-error/50'},
         ...disabledButton
     ]
 }
