@@ -88,6 +88,9 @@ const buttonTheme = {
     compoundVariants: [
         solidWarning,
         {color: 'neutral', variant: 'ghost', class: 'bg-elevated hover:bg-accented/75 active:bg-accented/75'},
+        // In dark mode, outline buttons share the fields' shade, so a search box and the button next to it match.
+        {color: 'neutral', variant: 'outline', class: 'dark:bg-(--app-input) dark:hover:bg-(--app-chrome)' +
+            ' dark:active:bg-(--app-chrome)'},
         ...disabledButton
     ]
 }
