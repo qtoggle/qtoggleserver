@@ -95,9 +95,11 @@
 .light {
     --ui-bg: var(--qt-white);
     /* The sidebar and top bar sit a shade below the page, as in the dark theme. */
-    --app-chrome: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 15%);
-    --ui-bg-muted: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 25%);
-    --ui-bg-elevated: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 25%);
+    --app-chrome: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 25%);
+    /* Fields and outline buttons: a step from the page, lighter than the cards. */
+    --app-input: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 20%);
+    --ui-bg-muted: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 40%);
+    --ui-bg-elevated: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 40%);
     --ui-bg-accented: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 75%);
     --ui-bg-inverted: var(--qt-darkgray);
     --ui-border: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 75%);

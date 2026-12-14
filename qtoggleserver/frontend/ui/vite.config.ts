@@ -24,13 +24,13 @@ const softFocusRing = [
 const FOCUS_FADE = 'outline-solid outline-0' +
     ' transition-[color,background-color,border-color,box-shadow,outline-color,outline-width]'
 
-// Fields default to soft, with a ring so they stand out from the page. In dark mode, soft fields use the darker input
-// shade instead of the card shade.
+// Fields default to soft, with a ring so they stand out from the page. They use the input shade, between the page and
+// the cards, and darken (light) or lighten (dark) on hover and focus.
 const fieldTheme = (slots: Record<string, string> = {}) => ({
     slots: {base: FOCUS_FADE, ...slots},
     variants: {
         variant: {
-            soft: 'ring ring-inset ring-accented dark:bg-(--app-input) dark:ring-default' +
+            soft: 'ring ring-inset ring-accented bg-(--app-input) dark:ring-default' +
                 ' dark:hover:bg-(--app-chrome) dark:focus:bg-(--app-chrome)'
         }
     },
@@ -88,9 +88,9 @@ const buttonTheme = {
     compoundVariants: [
         solidWarning,
         {color: 'neutral', variant: 'ghost', class: 'bg-elevated hover:bg-accented/75 active:bg-accented/75'},
-        // In dark mode, outline buttons share the fields' shade, so a search box and the button next to it match.
-        {color: 'neutral', variant: 'outline', class: 'dark:bg-(--app-input) dark:hover:bg-(--app-chrome)' +
-            ' dark:active:bg-(--app-chrome)'},
+        // Outline buttons share the fields' shade, so a search box and the button next to it match.
+        {color: 'neutral', variant: 'outline', class: 'bg-(--app-input) hover:bg-elevated active:bg-elevated' +
+            ' dark:hover:bg-(--app-chrome) dark:active:bg-(--app-chrome)'},
         {color: 'error', variant: 'soft', class: 'ring ring-inset ring-error/50'},
         ...disabledButton
     ]
