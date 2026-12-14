@@ -80,6 +80,13 @@
     }
 }
 
+/* A page column centered in the panel body, which is a `@container`. The margin is rounded to whole pixels, so an odd
+   width doesn't put lines and icons between pixels. Sticky rows' backdrops reach past it through `--page-inset`. */
+@utility page-column {
+    --page-inset: max(0px, round(down, (100cqw - var(--container-5xl)) / 2, 1px));
+    margin-left: var(--page-inset);
+}
+
 /* The backdrop of a sticky row under the top bar. It spans the panel's body edge to edge, past the page's padding and
    width limit, so the body is a `@container`. A centered page sets `--page-inset` to its margin. */
 @utility panel-wide {

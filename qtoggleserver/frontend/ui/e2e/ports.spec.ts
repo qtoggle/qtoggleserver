@@ -281,3 +281,14 @@ test('keeps the cells under their headers when a row is hovered', async ({page})
         .evaluate(e => e.ownerDocument.defaultView!.getComputedStyle(e, '::before').top)
     expect(highlight).toBe('4px')
 })
+
+test('centers the page on wide screens', async ({page}) => {
+    await page.setViewportSize({width: 1920, height: 800})
+    const list = (await page.getByTestId('port-list').boundingBox())!
+    const body = await page.locator('.app-scroll').evaluate((e) => {
+        const r = e.getBoundingClientRect()
+        return {left: r.left, right: r.left + e.clientWidth}
+    })
+    expect(list.x - body.left).toBeGreaterThan(200)
+    expect(Math.abs((list.x - body.left) - (body.right - list.x - list.width))).toBeLessThan(2)
+})

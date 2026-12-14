@@ -6,6 +6,7 @@ import type {DiscoveredDevice} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
 import AdoptForm from '@/components/devices/AdoptForm.vue'
 import ListToolbar from '@/components/ListToolbar.vue'
+import PageContainer from '@/components/PageContainer.vue'
 import {
     adoptAttrs, adoptedDeviceBody, discoveredRows, rowSearchText, SCAN_TIMEOUT, scanProgress
 } from '@/devices/discover'
@@ -152,7 +153,7 @@ usePageActions(() => [{
 </script>
 
 <template>
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-3 [--page-inset:max(0px,(100cqw-56rem)/2)]">
+    <PageContainer>
         <ListToolbar>
             <template #search>
                 <UInput
@@ -233,5 +234,5 @@ usePageActions(() => [{
                 />
             </template>
         </UModal>
-    </div>
+    </PageContainer>
 </template>
