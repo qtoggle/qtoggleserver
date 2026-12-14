@@ -51,6 +51,9 @@ test('shows requests in flight as a line under the top bar, not as an icon', asy
     await page.goto('/ui/settings')
     await expect(page.getByTestId('sync-line')).toBeVisible()
     await expect(page.getByTestId('status')).toHaveCount(0)
+    // It creeps forward like a progress bar, rather than sliding back and forth.
+    await expect.poll(async () => Number(await page.getByTestId('sync-line').getAttribute('aria-valuenow')))
+        .toBeGreaterThan(20)
     await expect(page.getByTestId('sync-line')).toBeHidden()
 })
 
