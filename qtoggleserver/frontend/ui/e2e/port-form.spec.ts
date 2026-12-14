@@ -1,7 +1,7 @@
 import type {APIRequestContext, Locator, Page} from '@playwright/test'
 
 import {expect, test} from './fixtures'
-import {api, portValue} from './setup'
+import {api, chooseMenuAction, portValue} from './setup'
 
 const NUM = 'form_num'
 const BOOL = 'form_bool'
@@ -108,7 +108,7 @@ test('shows only the id and enabled for a disabled port', async ({page, request}
 
 test('removes a virtual port and goes back to the list', async ({page, request}) => {
     await openPort(page, request, NUM)
-    await page.getByTestId('port-remove').click()
+    await chooseMenuAction(page, 'port-remove')
     await page.getByTestId('confirm-yes').click()
     await expect(page).toHaveURL(new RegExp(`/ui/ports/${await deviceName(request)}$`))
     await expect(page.locator('[data-port]').first()).toBeVisible()
@@ -236,9 +236,10 @@ test('groups the fields in titled sections', async ({page, request}) => {
     await openPort(page, request, NUM)
     const titles = page.getByTestId('form-section-title')
     await expect(titles).toHaveText([
-        'Device', 'Value', 'General', 'Details', 'Limits', 'Expressions', 'Danger zone'
+        'Device', 'Value', 'General', 'Details', 'Limits', 'Expressions'
     ])
     await expect(page.locator('[data-section="expressions"]')).toContainText('Expression')
     await expect(page.locator('[data-section="expressions"] [data-testid="attr-expression"]')).toBeVisible()
+    await page.getByTestId('page-menu').click()
     await expect(page.getByTestId('port-remove')).toBeVisible()
 })

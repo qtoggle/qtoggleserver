@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type {NavigationMenuItem} from '@nuxt/ui'
 import {useEventListener} from '@vueuse/core'
-import {computed, ref} from 'vue'
+import {computed} from 'vue'
 import {RouterView, useRoute, useRouter} from 'vue-router'
 
 import {mobileScreenMode} from '@/client-settings'
 import AccountMenu from '@/components/AccountMenu.vue'
+import PageActions from '@/components/PageActions.vue'
 import PageBar from '@/components/PageBar.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import {requiredLevel} from '@/router/access'
@@ -17,6 +18,7 @@ import {useDataStore} from '@/stores/data'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
 import {currentPageCrumbs, parentCrumb} from '@/utils/page-crumbs'
+import {pageScrolled, topBarExtended} from '@/utils/top-bar'
 
 const session = useSessionStore()
 const connection = useConnectionStore()
@@ -54,12 +56,11 @@ const collapseClass = computed(() => ({always: 'lg:hidden', never: 'flex', auto:
 
 const authorized = computed(() => session.accessLevel >= requiredLevel(route))
 
-// A shadow under the bar while the page is scrolled, as in the old UI.
-const scrolled = ref(false)
+// A shadow under the bar while the page is scrolled, as in the old UI. Sticky rows under the bar draw it instead.
 useEventListener(document, 'scroll', (event: Event) => {
     const target = event.target as HTMLElement
     if (target.classList?.contains(SCROLL_CLASS)) {
-        scrolled.value = target.scrollTop > 0
+        pageScrolled.value = target.scrollTop > 0
     }
 }, {capture: true, passive: true})
 </script>
@@ -95,7 +96,7 @@ useEventListener(document, 'scroll', (event: Event) => {
             </template>
         </UDashboardSidebar>
 
-        <UDashboardPanel :ui="{body: SCROLL_CLASS}">
+        <UDashboardPanel :ui="{body: `${SCROLL_CLASS} @container`}">
             <template #header>
                 <!-- The page's path is the title. PageBar holds the heading, so the title element is a plain one.
                      Its 36px buttons and the phone menu's get 8px on all sides, like the sidebar's links. -->
@@ -103,7 +104,7 @@ useEventListener(document, 'scroll', (event: Event) => {
                     :as="{title: 'div'}"
                     :toggle="{class: ['p-2.5', toggleClass]}"
                     class="px-2 transition-shadow sm:px-2"
-                    :class="scrolled && 'relative z-10 shadow-[0_5px_8px_-5px_rgb(0_0_0/0.2)]'"
+                    :class="pageScrolled && !topBarExtended() && 'relative z-10 shadow-[0_5px_8px_-5px_rgb(0_0_0/0.2)]'"
                     data-testid="top-bar"
                 >
                     <!-- Folds the sidebar to its icons; the browser keeps the choice. -->
@@ -115,8 +116,20 @@ useEventListener(document, 'scroll', (event: Event) => {
                     </template>
                     <template #right>
                         <StatusIndicator />
+                        <PageActions />
                     </template>
                 </UDashboardNavbar>
+                <!-- Requests in flight, along the bar's bottom border. -->
+                <div class="relative">
+                    <UProgress
+                        v-if="connection.indicator === 'syncing'"
+                        size="xs"
+                        :aria-label="strings.status.syncing"
+                        class="absolute inset-x-0 -top-px z-20"
+                        :ui="{base: 'rounded-none bg-transparent', indicator: 'rounded-none'}"
+                        data-testid="sync-line"
+                    />
+                </div>
                 <!-- Only after the fast retries fail, so short blips don't flash it, as in the old UI. -->
                 <UAlert
                     v-if="connection.status === 'disconnected' && connection.retrySeconds > 1"

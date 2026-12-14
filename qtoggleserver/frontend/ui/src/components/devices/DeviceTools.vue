@@ -3,7 +3,6 @@ import {ref} from 'vue'
 
 import {postReset} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
-import FormSection from '@/components/FormSection.vue'
 import DeviceProgress from '@/components/devices/DeviceProgress.vue'
 import BackupModal from '@/components/devices/tools/BackupModal.vue'
 import FirmwareModal from '@/components/devices/tools/FirmwareModal.vue'
@@ -17,12 +16,15 @@ import {trackOccurrence} from '@/devices/wait'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {type PageAction, usePageActions} from '@/utils/page-actions'
 import {confirm} from '@/utils/use-confirm'
 
 const props = defineProps<{
     target: ToolsTarget
     /** Where the device's ports are, when there is a link to them. */
     portsPath?: string
+    /** Removes the device; the menu offers it last. */
+    remove?: () => void
 }>()
 const emit = defineEmits<{
     /** The device was reset to factory defaults and is gone for now. */
@@ -116,6 +118,50 @@ async function confirmFactoryReset(): Promise<void> {
     }
 }
 
+usePageActions(() => {
+    const blocked = busy.value || unavailable()
+    const actions: PageAction[] = []
+    if (props.portsPath) {
+        actions.push({
+            label: t.ports, icon: 'i-bi-plug', button: 'neutral', to: props.portsPath, testid: 'device-ports'
+        })
+    }
+    actions.push({
+        label: t.reboot, icon: 'i-bi-arrow-clockwise', disabled: blocked, testid: 'tool-reboot', onSelect: confirmReboot
+    })
+    if (supportsFirmware(props.target.flags)) {
+        actions.push({
+            label: t.firmware, icon: 'i-bi-cpu', disabled: busy.value || !connection.canWrite, testid: 'tool-firmware',
+            onSelect: () => {
+                firmwareOpen.value = true
+            }
+        })
+    }
+    actions.push(
+        {
+            label: t.backup, icon: 'i-bi-download', disabled: blocked, testid: 'tool-backup', onSelect: () => {
+                backupOpen.value = true
+            }
+        },
+        {
+            label: t.restore, icon: 'i-bi-upload', disabled: blocked, testid: 'tool-restore', onSelect: () => {
+                restoreOpen.value = true
+            }
+        },
+        {
+            label: t.factoryReset, icon: 'i-bi-exclamation-triangle', danger: true, disabled: blocked,
+            testid: 'tool-factory-reset', onSelect: confirmFactoryReset
+        }
+    )
+    if (props.remove) {
+        actions.push({
+            label: strings.devices.form.remove, icon: 'i-bi-trash', danger: true, testid: 'device-remove',
+            onSelect: props.remove
+        })
+    }
+    return actions
+})
+
 async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
     if (name !== props.target.name) {
         emit('renamed', name)
@@ -127,81 +173,23 @@ async function onRestored(name: string, rebootAfter: boolean): Promise<void> {
 </script>
 
 <template>
-    <FormSection :title="t.title" :description="t.description" data-testid="device-tools">
-        <DeviceProgress v-if="progress" :text="progress" @stop="stopWaiting" />
-        <UAlert
-            v-if="errorMessage"
-            :description="errorMessage"
-            color="error"
-            variant="subtle"
-            icon="i-bi-exclamation-triangle"
-            data-testid="tools-error"
-        />
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="tools-buttons">
-            <UButton
-                v-if="portsPath"
-                :to="portsPath"
-                :label="t.ports"
-                icon="i-bi-plug"
-                color="neutral"
-                variant="outline"
-                block
-                data-testid="device-ports"
-            />
-            <UButton
-                :label="t.reboot"
-                icon="i-bi-arrow-clockwise"
-                color="neutral"
-                variant="outline"
-                block
-                :disabled="busy || unavailable()"
-                data-testid="tool-reboot"
-                @click="confirmReboot"
-            />
-            <UButton
-                v-if="supportsFirmware(target.flags)"
-                :label="t.firmware"
-                icon="i-bi-cpu"
-                color="neutral"
-                variant="outline"
-                block
-                :disabled="busy || !connection.canWrite"
-                data-testid="tool-firmware"
-                @click="firmwareOpen = true"
-            />
-            <UButton
-                :label="t.backup"
-                icon="i-bi-download"
-                color="neutral"
-                variant="outline"
-                block
-                :disabled="busy || unavailable()"
-                data-testid="tool-backup"
-                @click="backupOpen = true"
-            />
-            <UButton
-                :label="t.restore"
-                icon="i-bi-upload"
-                color="neutral"
-                variant="outline"
-                block
-                :disabled="busy || unavailable()"
-                data-testid="tool-restore"
-                @click="restoreOpen = true"
-            />
-            <UButton
-                :label="t.factoryReset"
-                icon="i-bi-exclamation-triangle"
-                color="error"
-                variant="soft"
-                block
-                :disabled="busy || unavailable()"
-                data-testid="tool-factory-reset"
-                @click="confirmFactoryReset"
-            />
-        </div>
-        <FirmwareModal v-model:open="firmwareOpen" :target="target" />
-        <BackupModal v-model:open="backupOpen" :target="target" />
-        <RestoreModal v-model:open="restoreOpen" :target="target" @restored="onRestored" />
-    </FormSection>
+    <!-- The tools are in the top bar's menu; their progress and errors show here. -->
+    <DeviceProgress
+        v-if="progress"
+        :text="progress"
+        class="mb-6"
+        @stop="stopWaiting"
+    />
+    <UAlert
+        v-if="errorMessage"
+        :description="errorMessage"
+        color="error"
+        variant="subtle"
+        icon="i-bi-exclamation-triangle"
+        class="mb-6"
+        data-testid="tools-error"
+    />
+    <FirmwareModal v-model:open="firmwareOpen" :target="target" />
+    <BackupModal v-model:open="backupOpen" :target="target" />
+    <RestoreModal v-model:open="restoreOpen" :target="target" @restored="onRestored" />
 </template>

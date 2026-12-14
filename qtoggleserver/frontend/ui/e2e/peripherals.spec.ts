@@ -1,6 +1,7 @@
 import type {APIRequestContext, Page} from '@playwright/test'
 
 import {expect, test} from './fixtures'
+import {chooseMenuAction} from './setup'
 
 const DRIVER = 'e2e_peripherals.E2EPeripheral'
 const STATIC = 'e2e_static'
@@ -215,7 +216,7 @@ test('forces a peripheral to be disabled or enabled', async ({page, request}) =>
 test('removes a peripheral after asking', async ({page, request}) => {
     await addPeripheral(request, 'e2e_lamp', {display_name: 'Lamp'})
     await page.goto('/ui/peripherals/e2e_lamp')
-    await field(page, 'remove').click()
+    await chooseMenuAction(page, 'peripheral-remove')
     await page.getByTestId('confirm-yes').click()
 
     await expect(page).toHaveURL(/\/ui\/peripherals$/)
@@ -232,7 +233,8 @@ test('shows a peripheral from the configuration as read-only', async ({page}) =>
     }
     await expect(field(page, 'force-enabled').getByRole('tab', {name: 'Enabled'})).toBeDisabled()
     await expect(field(page, 'apply')).toBeHidden()
-    await expect(field(page, 'remove')).toBeHidden()
+    // It cannot be removed, so it has no actions.
+    await expect(page.getByTestId('page-menu')).toHaveCount(0)
 })
 
 test('goes back to the list for a peripheral that does not exist', async ({page}) => {

@@ -4,7 +4,7 @@ import type {APIRequestContext, Page, Route} from '@playwright/test'
 
 import type {Slave} from './fixtures'
 import {expect, test} from './fixtures'
-import {addSlave, confirmTyped, prepareSlave, removeSlaves, SLAVE_NAME, slaveDevices} from './setup'
+import {addSlave, chooseMenuAction, confirmTyped, prepareSlave, removeSlaves, SLAVE_NAME, slaveDevices} from './setup'
 
 // Routes cannot see requests that a service worker handles.
 test.use({serviceWorkers: 'block'})
@@ -22,19 +22,19 @@ async function slaveAttrs(request: APIRequestContext, slave: Slave): Promise<Rec
 
 async function openSlave(page: Page): Promise<void> {
     await page.goto(`/ui/devices/${SLAVE_NAME}`)
-    await expect(page.getByTestId('device-tools')).toBeVisible()
+    await expect(page.getByTestId('device-form')).toBeVisible()
 }
 
 async function openSettings(page: Page): Promise<void> {
     await page.goto('/ui/settings')
-    await expect(page.getByTestId('device-tools')).toBeVisible()
+    await expect(page.getByTestId('main-device-form')).toBeVisible()
 }
 
 /** Download a backup of the open device with the given endpoints turned off, and return the file. */
 async function downloadBackup(
     page: Page, skip: string[] = []
 ): Promise<{name: string, content: Record<string, unknown>}> {
-    await tool(page, 'backup').click()
+    await chooseMenuAction(page, 'tool-backup')
     await expect(page.getByTestId('endpoint-device')).toBeVisible()
     for (const endpoint of skip) {
         await page.getByTestId(`endpoint-${endpoint}`).getByRole('switch').uncheck()
@@ -66,17 +66,20 @@ test.afterEach(async ({page, request, slave}) => {
 
 test('shows the tools of both forms, without firmware when unsupported', async ({page, request, slave}) => {
     await openSettings(page)
+    await page.getByTestId('page-menu').click()
     for (const name of ['reboot', 'backup', 'restore', 'factory-reset']) {
         await expect(tool(page, name)).toBeEnabled()
     }
     await expect(tool(page, 'firmware')).toHaveCount(0)
+    await page.keyboard.press('Escape')
     await page.getByTestId('device-ports').click()
     await expect(page).toHaveURL(new RegExp(`/ui/ports/${await mainName(request)}$`))
 
     await addSlave(request, slave)
     await openSlave(page)
-    await expect(page.getByTestId('device-tools').getByRole('heading', {name: 'Device management'})).toBeVisible()
+    await page.getByTestId('page-menu').click()
     await expect(tool(page, 'reboot')).toBeEnabled()
+    await expect(page.getByTestId('device-remove')).toBeEnabled()
     await expect(tool(page, 'firmware')).toHaveCount(0)
     await expect(page.getByTestId('device-ports')).toBeVisible()
 })
@@ -110,7 +113,7 @@ test('restores a backup on a slave device and shows each part done', async ({pag
     await page.getByTestId('backup-close').click()
 
     await request.fetch(`${slave.api}/device`, {method: 'PATCH', data: {display_name: 'Changed'}})
-    await tool(page, 'restore').click()
+    await chooseMenuAction(page, 'tool-restore')
     await chooseFile(page, content)
     await expect(page.getByTestId('endpoint-device')).toBeVisible()
     await expect(page.getByTestId('endpoint-ports')).toHaveCount(0)
@@ -126,7 +129,7 @@ test('restores a backup on a slave device and shows each part done', async ({pag
 
 test('refuses a file that is not a backup', async ({page}) => {
     await openSettings(page)
-    await tool(page, 'restore').click()
+    await chooseMenuAction(page, 'tool-restore')
     await chooseFile(page, {nothing: 'useful'})
     await expect(page.getByText('Please supply a valid backup file!')).toBeVisible()
     await expect(page.getByTestId('restore-start')).toBeDisabled()
@@ -139,7 +142,7 @@ test('refuses a file that is not a backup', async ({page}) => {
 test('marks what failed and skips the rest when a restore is refused', async ({page, request, slave}) => {
     await addSlave(request, slave)
     await openSlave(page)
-    await tool(page, 'restore').click()
+    await chooseMenuAction(page, 'tool-restore')
     await chooseFile(page, {device: {name: 'bad name!'}, ports: []})
     await page.getByTestId('restore-reboot').click()
     await page.getByTestId('restore-start').click()
@@ -174,7 +177,7 @@ test('reboots the main device after asking, and waits for it to drop and return'
     const bodies: unknown[] = []
     await fakeRestart(page, request, '**/api/reset', bodies)
     await openSettings(page)
-    await tool(page, 'reboot').click()
+    await chooseMenuAction(page, 'tool-reboot')
     await expect(page.getByTestId('confirm-title')).toHaveText(/^Reboot device .+\?$/)
     await page.getByTestId('confirm-yes').click()
 
@@ -193,7 +196,7 @@ test('does not reboot when the question is declined', async ({page}) => {
         return route.fulfill({status: 204})
     })
     await openSettings(page)
-    await tool(page, 'reboot').click()
+    await chooseMenuAction(page, 'tool-reboot')
     await page.getByTestId('confirm-cancel').click()
     await expect(page.getByTestId('confirm-yes')).toBeHidden()
     await expect(page.getByTestId('device-progress')).toHaveCount(0)
@@ -205,7 +208,7 @@ test('resets the main device to factory defaults after a warning, until it disco
     const bodies: unknown[] = []
     await fakeRestart(page, request, '**/api/reset', bodies)
     await openSettings(page)
-    await tool(page, 'factory-reset').click()
+    await chooseMenuAction(page, 'tool-factory-reset')
     await expect(page.getByTestId('confirm-title')).toHaveText(/^Reset device .+\?$/)
     await confirmTyped(page)
 
@@ -219,7 +222,7 @@ test('reports a device that never disconnects after a factory reset', async ({pa
     await page.clock.install()
     await page.route(`**/api/devices/${SLAVE_NAME}/forward/reset`, route => route.fulfill({status: 204}))
     await openSlave(page)
-    await tool(page, 'factory-reset').click()
+    await chooseMenuAction(page, 'tool-factory-reset')
     await confirmTyped(page)
     await expect(page.getByTestId('device-progress')).toHaveText(/Waiting for the device to disconnect/)
     await page.clock.fastForward(21000)
@@ -244,7 +247,7 @@ test('reboots a slave device through the master and waits until it is back', asy
         return route.fulfill({status: 204})
     })
     await openSlave(page)
-    await tool(page, 'reboot').click()
+    await chooseMenuAction(page, 'tool-reboot')
     await page.getByTestId('confirm-yes').click()
     await expect(page.getByTestId('device-progress')).toHaveText(/Waiting for the device to reconnect/)
     await expect(page.getByText('Device has been rebooted.').first()).toBeVisible({timeout: 30000})
@@ -285,7 +288,7 @@ test('updates the firmware of the main device, polling until done and reloading 
         {...info, status: 'idle', version: '2.0'}
     ], patches)
     await openSettings(page)
-    await tool(page, 'firmware').click()
+    await chooseMenuAction(page, 'tool-firmware')
 
     await expect(page.getByTestId('firmware-current')).toHaveText('1.0')
     await expect(page.getByTestId('firmware-latest')).toHaveText('2.0')
@@ -301,7 +304,7 @@ test('updates the firmware of the main device, polling until done and reloading 
     const reloaded = page.waitForEvent('load')
     await page.getByTestId('firmware-close').click()
     await reloaded
-    await expect(page.getByTestId('device-tools')).toBeVisible()
+    await expect(page.getByTestId('main-device-form')).toBeVisible()
 })
 
 test('updates to a chosen version or URL in advanced mode, but not both', async ({page}) => {
@@ -309,7 +312,7 @@ test('updates to a chosen version or URL in advanced mode, but not both', async 
     const info = {version: '2.0', latest_version: '2.0', latest_url: 'http://x/fw', status: 'idle'}
     await fakeFirmware(page, [info], patches)
     await openSettings(page)
-    await tool(page, 'firmware').click()
+    await chooseMenuAction(page, 'tool-firmware')
     await expect(page.getByTestId('firmware-status')).toHaveAttribute('data-status', 'uptodate')
     await expect(page.getByTestId('firmware-update')).toBeDisabled()
 
@@ -329,7 +332,7 @@ test('shows what went wrong with a firmware update and lets it be tried again', 
     const info = {version: '1.0', latest_version: '2.0'}
     await fakeFirmware(page, [{...info, status: 'error'}], [])
     await openSettings(page)
-    await tool(page, 'firmware').click()
+    await chooseMenuAction(page, 'tool-firmware')
     await expect(page.getByTestId('firmware-status')).toHaveAttribute('data-status', 'error')
     await expect(page.getByTestId('firmware-update')).toBeEnabled()
 })

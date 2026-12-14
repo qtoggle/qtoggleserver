@@ -2,7 +2,7 @@ import type {APIRequestContext, Page} from '@playwright/test'
 
 import {expect, test} from './fixtures'
 import {
-    addSlave, prepareSlave, removeSlaves, SLAVE_NAME, SLAVE_PORT, slaveDevices
+    addSlave, chooseMenuAction, prepareSlave, removeSlaves, SLAVE_NAME, SLAVE_PORT, slaveDevices
 } from './setup'
 
 const field = (page: Page, name: string) => page.getByTestId(`attr-${name}`)
@@ -94,7 +94,8 @@ test('hides offline and disabled devices, and saves the choice in the old UI pre
     await expect(row).toBeVisible()
     await page.getByTestId('show-offline').click()
     await expect(row).toBeHidden()
-    await expect(page.getByTestId('show-disabled')).toBeHidden()
+    await expect(page.getByTestId('show-disabled')).toBeDisabled()
+    await expect(page.getByTestId('show-disabled')).not.toBeChecked()
     await expect.poll(async () => (await prefs(request)).devices?.show_offline_devices).toBe(false)
 
     await page.reload()
@@ -217,7 +218,7 @@ test('links to the ports of the device, and a port links back to the device', as
 test('removes the device after asking and goes back to the table', async ({page, request, slave}) => {
     await addSlave(request, slave)
     await openForm(page)
-    await page.getByTestId('device-remove').click()
+    await chooseMenuAction(page, 'device-remove')
     await page.getByTestId('confirm-yes').click()
     await expect(page).toHaveURL(/\/ui\/devices$/)
     await expect(page.getByTestId('no-devices')).toBeVisible()

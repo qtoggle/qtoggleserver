@@ -7,14 +7,13 @@ import {strings} from '@/strings'
 const connection = useConnectionStore()
 const toast = useToast()
 
+// Requests in flight show as a line under the top bar instead, which moves nothing.
 const look = computed(() => {
     switch (connection.indicator) {
         case 'disconnected':
             return {icon: 'i-bi-arrow-clockwise', color: 'warning' as const, spin: true}
         case 'error':
             return {icon: 'i-bi-exclamation-circle', color: 'error' as const, spin: false}
-        case 'syncing':
-            return {icon: 'i-bi-arrow-clockwise', color: 'neutral' as const, spin: true}
         default:
             return null
     }

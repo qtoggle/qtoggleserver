@@ -47,6 +47,18 @@
     }
 }
 
+/* The backdrop of a sticky row under the top bar. It spans the panel's body edge to edge, past the page's padding and
+   width limit, so the body is a `@container`. */
+@utility panel-wide {
+    --page-pad: --spacing(4);
+    left: calc(-1 * var(--page-pad));
+    width: calc(100cqw + 2 * var(--page-pad));
+
+    @variant sm {
+        --page-pad: --spacing(6);
+    }
+}
+
 /* Bootstrap Icons sit on a 16px grid. Sizes that are not a multiple of it blur the strokes, so they snap to 16px.
    The extra class gives this rule priority over the plain size utility. */
 @layer utilities {

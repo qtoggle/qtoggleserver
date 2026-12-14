@@ -5,6 +5,7 @@ import {deleteDiscovered, getDiscovered, patchDiscoveredDevice, postSlaveDevice}
 import type {DiscoveredDevice} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
 import AdoptForm from '@/components/devices/AdoptForm.vue'
+import ListToolbar from '@/components/ListToolbar.vue'
 import {
     adoptAttrs, adoptedDeviceBody, discoveredRows, rowSearchText, SCAN_TIMEOUT, scanProgress
 } from '@/devices/discover'
@@ -13,6 +14,7 @@ import {useOpenNewDevice} from '@/devices/open-new'
 import {expectEvent} from '@/sync/expected'
 import {strings} from '@/strings'
 import {useListState} from '@/utils/list-state'
+import {usePageActions} from '@/utils/page-actions'
 import {usePageCrumbs} from '@/utils/page-crumbs'
 import {searchRegExp} from '@/utils/search'
 import {useErrorToast} from '@/utils/use-error-toast'
@@ -143,28 +145,25 @@ usePageCrumbs(() => [
     {label: strings.sections.devices, icon: 'i-bi-router', to: '/devices'},
     {label: t.title}
 ])
+usePageActions(() => [{
+    label: t.refresh, icon: 'i-bi-arrow-clockwise', button: 'neutral', disabled: scanning.value,
+    testid: 'discover-refresh', onSelect: refresh
+}])
 </script>
 
 <template>
     <div class="mx-auto flex w-full max-w-4xl flex-col gap-3">
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <UInput
-                v-model="search"
-                icon="i-bi-search"
-                :placeholder="t.search"
-                class="min-w-48 flex-1"
-                data-testid="discover-search"
-            />
-            <UButton
-                icon="i-bi-arrow-clockwise"
-                :label="t.refresh"
-                color="neutral"
-                variant="outline"
-                :disabled="scanning"
-                data-testid="discover-refresh"
-                @click="refresh"
-            />
-        </div>
+        <ListToolbar>
+            <template #search>
+                <UInput
+                    v-model="search"
+                    icon="i-bi-search"
+                    :placeholder="t.search"
+                    class="w-full"
+                    data-testid="discover-search"
+                />
+            </template>
+        </ListToolbar>
         <div v-if="scanning" class="flex flex-col gap-2 py-8" data-testid="discover-progress">
             <p class="text-center text-muted">
                 {{ t.scanning }}

@@ -14,6 +14,7 @@ import {portCountText, portCounts} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {useListState} from '@/utils/list-state'
+import {usePageActions} from '@/utils/page-actions'
 import {searchRegExp} from '@/utils/search'
 import {useDialogHistory} from '@/utils/dialog-history'
 
@@ -28,13 +29,17 @@ const addOpen = ref(false)
 useDialogHistory(() => addOpen.value, () => {
     addOpen.value = false
 })
+function openAdd(): void {
+    addOpen.value = true
+}
+usePageActions(() => [{label: t.add, icon: 'i-bi-plus', button: 'primary', testid: 'add-device', onSelect: openAdd}])
 
 const showOffline = computed({
     get: () => showByPref(data.getPref(SHOW_OFFLINE_PREF)),
     set: value => data.setPref(SHOW_OFFLINE_PREF, value)
 })
 const showDisabled = computed({
-    get: () => showByPref(data.getPref(SHOW_DISABLED_PREF)),
+    get: () => showOffline.value && showByPref(data.getPref(SHOW_DISABLED_PREF)),
     set: value => data.setPref(SHOW_DISABLED_PREF, value)
 })
 
@@ -74,19 +79,19 @@ function discover(): void {
                 />
             </template>
             <USwitch v-model="showOffline" :label="t.offlineDevices" data-testid="show-offline" />
+            <!-- Disabled devices are offline, so hiding offline ones hides them too. It stays, so nothing moves. -->
             <USwitch
-                v-if="showOffline"
                 v-model="showDisabled"
+                :disabled="!showOffline"
                 :label="t.disabledDevices"
                 data-testid="show-disabled"
             />
-            <UModal v-model:open="addOpen" :title="t.addForm.title">
-                <UButton icon="i-bi-plus" :label="t.add" data-testid="add-device" />
-                <template #body>
-                    <AddDeviceForm @added="added" @cancel="addOpen = false" @discover="discover" />
-                </template>
-            </UModal>
         </ListToolbar>
+        <UModal v-model:open="addOpen" :title="t.addForm.title">
+            <template #body>
+                <AddDeviceForm @added="added" @cancel="addOpen = false" @discover="discover" />
+            </template>
+        </UModal>
         <p v-if="!Object.keys(data.slaves).length" class="py-8 text-muted" data-testid="no-devices">
             {{ t.none }}
         </p>
