@@ -212,7 +212,9 @@
     --round-shadow: 0 0 0.35rem 0 rgb(0 0 0 / 0.2);
     --round-pressed-shadow: inset 0 0 0.05em 0 rgb(0 0 0 / 0.8);
     --round-track: var(--ui-bg-elevated);
-    --qt-darkgray: #14171d;
+    /* Lighter than the light theme's root, which stays dark for the modal glass. */
+    --qt-root: #101318;
+    --qt-darkgray: #1b1f26;
     --qt-gray: #82858b;
     --qt-lightgray: #c2c6cd;
     --qt-magenta: #c78bff;
