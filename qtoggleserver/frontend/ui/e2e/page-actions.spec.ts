@@ -7,6 +7,8 @@ test('shows the main action as a labeled button in the top bar', async ({page}) 
     await expect(add).toHaveText('Add Peripheral')
     await add.click()
     await expect(page.getByRole('dialog')).toBeVisible()
+    // Centered without a translate, which would put odd sizes on half pixels and blur them.
+    await expect(page.getByRole('dialog')).toHaveCSS('translate', '0px')
 })
 
 test('puts the other actions in the menu, with the risky ones last', async ({page}) => {

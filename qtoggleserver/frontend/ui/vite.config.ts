@@ -120,7 +120,12 @@ export default defineConfig(({command}) => ({
                 // color, blurred.
                 modal: {
                     slots: {content: 'shadow-float! ring ring-default dark:ring-accented dark:bg-(--app-chrome)'},
-                    variants: {overlay: {true: {overlay}}}
+                    variants: {overlay: {true: {overlay}}},
+                    // Centered by margins, not by a -50% translate, which puts odd sizes on half pixels and blurs them.
+                    compoundVariants: [{
+                        scrollable: false, fullscreen: false,
+                        class: {content: 'inset-0 m-auto h-fit translate-x-0 translate-y-0'}
+                    }]
                 },
                 slideover: {
                     slots: {
