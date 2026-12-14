@@ -245,3 +245,10 @@ The UI lives in `qtoggleserver/frontend/ui/`. It is a Vue 3 + TypeScript single-
 - 4-space indent, single quotes, no semicolons, 120-char line limit (ESLint, `eslint.config.ts`).
 - Unit tests sit next to the code as `*.test.ts` (Vitest). End-to-end tests are in `e2e/` and run against real servers; import `test` from `e2e/fixtures.ts`, which gives each worker its own server and slave, already logged in.
 - Keep the dashboard and prefs JSON formats compatible. `e2e/round-trip.spec.ts` guards this.
+
+**UI rules:**
+- Labels use title case: buttons, menu items, page and dialog titles, field labels, headings, tabs, options ("Add Widget", "Fit the Whole Panel"). Small words (a, an, the, and, or, of, to, in, on, at, by, for, as, via) stay lowercase unless first or last. Full sentences keep sentence case: descriptions, help, errors, toasts, questions, tooltips. Values and fragments set into other text stay lowercase ("5 minutes", "good", "up to date").
+- Page actions go in the top bar through `usePageActions()`: the main one as a button, the rest in the ⋮ menu, destructive ones last. Phones keep only the first button, so put the most used action first. Form Apply/Discard stay in the sticky bottom bar.
+- List search rows use `ListToolbar`, which sticks under the top bar.
+- Page forms group fields with `FormSection`. Dialogs and side panels use `FormGroup`.
+- Dialog titles have no icon. Only `ConfirmDialog` shows one, for severity.
