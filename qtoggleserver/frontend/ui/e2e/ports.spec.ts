@@ -269,3 +269,15 @@ test('says that hyphens are allowed in a port id', async ({page}) => {
     await page.getByTestId('add-port-id').fill('with-hyphen')
     await expect(page.getByTestId('add-port-id-error')).toBeHidden()
 })
+
+test('keeps the cells under their headers when a row is hovered', async ({page}) => {
+    const row = page.locator('[data-port="temp1"]')
+    await row.hover()
+    const cell = (await row.locator('[data-cell="value"]').boundingBox())!
+    const header = (await page.getByTestId('sort-value').locator('xpath=..').boundingBox())!
+    expect(cell.x).toBe(header.x)
+    // The highlight is inset from the row's top and bottom.
+    const highlight = await row.locator('td').first()
+        .evaluate(e => e.ownerDocument.defaultView!.getComputedStyle(e, '::before').top)
+    expect(highlight).toBe('4px')
+})

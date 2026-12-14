@@ -23,10 +23,9 @@
     --shadow-float-left: var(--app-shadow-float-left);
 }
 
-/* Cards and rows that can be clicked. Their colors and focus halo fade, and a row can set `--card-rest` to start
-   transparent. */
+/* Cards that can be clicked. Their colors and focus halo fade. */
 @utility card-interactive {
-    background-color: var(--card-rest, var(--ui-bg-elevated));
+    background-color: var(--ui-bg-elevated);
     outline-style: solid;
     outline-width: 0;
     transition-property: background-color, box-shadow, outline-color, outline-width;
@@ -44,6 +43,40 @@
 
     @media (prefers-reduced-motion: reduce) {
         transition: none;
+    }
+}
+
+/* Table rows that can be clicked. The highlight is a rounded shape a little inside the row, behind its cells, so it
+   reads as deliberate wherever the table ends. The first cell draws it: a row's own ::before would become a cell. */
+@utility row-interactive {
+    position: relative;
+    isolation: isolate;
+
+    & > td:first-child::before {
+        content: '';
+        position: absolute;
+        inset: --spacing(1) 0;
+        z-index: -1;
+        border-radius: var(--radius-lg);
+        transition: background-color 150ms ease;
+    }
+
+    &:hover > td:first-child::before {
+        background-color: var(--ui-bg-elevated);
+    }
+
+    &:active:not(:has(button:active)) > td:first-child::before {
+        background-color: color-mix(in oklab, var(--ui-bg-elevated), var(--app-card-shade) 5%);
+    }
+
+    &:has(a:focus-visible) > td:first-child::before {
+        background-color: var(--ui-bg-accented);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        & > td:first-child::before {
+            transition: none;
+        }
     }
 }
 

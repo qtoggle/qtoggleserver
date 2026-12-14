@@ -233,7 +233,7 @@ function added(id: string): void {
                     :key="item.id"
                     :ref="virtual.measure"
                     :data-index="index"
-                    class="card-interactive cursor-pointer [--card-rest:transparent] has-[a:focus-visible]:bg-accented"
+                    class="row-interactive cursor-pointer"
                     :data-port="item.id"
                     @click="open(item)"
                 >
