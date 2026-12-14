@@ -299,9 +299,9 @@ test('keeps the filters popover in place when the count shows and hides', async 
     await page.getByTestId('filters-button').click()
     const popover = page.getByTestId('filters')
     const left = async () => (await popover.boundingBox())!.x
-    // Let the opening animation finish, so the box isn't measured while it scales in.
+    // Let the opening animation finish, so the box isn't measured while it scales in. Canceled ones don't matter.
     await popover.evaluate(e => Promise.all(e.ownerDocument.getAnimations()
-        .map((a: {finished: Promise<unknown>}) => a.finished)))
+        .map((a: {finished: Promise<unknown>}) => a.finished.catch(() => null))))
     const before = await left()
     await page.getByTestId('filter-type').getByRole('tab', {name: 'Number'}).click()
     await expect(page.getByTestId('filters-count')).toHaveText('1')
