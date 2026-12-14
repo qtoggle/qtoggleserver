@@ -8,6 +8,7 @@ defineProps<{
 </script>
 
 <template>
+    <!-- A section of a page form. Dialogs and side panels group their fields with FormGroup instead. -->
     <div v-if="flat" class="contents">
         <slot />
     </div>

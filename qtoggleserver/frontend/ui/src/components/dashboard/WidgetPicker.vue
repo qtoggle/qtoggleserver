@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormGroup from '@/components/FormGroup.vue'
 import {addableWidgets} from '@/dashboard/widgets/registry'
 import {strings} from '@/strings'
 
@@ -10,10 +11,7 @@ const categories = addableWidgets()
 
 <template>
     <div class="flex flex-col gap-5" data-testid="widget-picker">
-        <section v-for="c in categories" :key="c.category">
-            <h3 class="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">
-                {{ strings.widgets.categories[c.category] }}
-            </h3>
+        <FormGroup v-for="c in categories" :key="c.category" :title="strings.widgets.categories[c.category]">
             <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <UButton
                     v-for="w in c.widgets"
@@ -28,6 +26,6 @@ const categories = addableWidgets()
                     @click="emit('pick', w.type)"
                 />
             </div>
-        </section>
+        </FormGroup>
     </div>
 </template>

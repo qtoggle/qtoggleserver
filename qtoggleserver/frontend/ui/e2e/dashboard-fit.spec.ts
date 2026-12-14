@@ -125,7 +125,12 @@ test('saves the fit choices and the padding, and keeps them when a widget change
     await open(page, request)
     await page.getByTestId('edit-toggle').click()
     await page.getByTestId('panel-settings-open').click()
-    await page.getByTestId('panel-fit-landscape').click()
+    // Each screen shape has its own group of fields.
+    const landscape = page.getByRole('group', {name: 'Landscape screens'})
+    await expect(landscape.getByText('Fit', {exact: true})).toBeVisible()
+    const portrait = page.getByRole('group', {name: 'Portrait screens'})
+    await expect(portrait.getByTestId('panel-padding-portrait')).toBeVisible()
+    await landscape.getByTestId('panel-fit-landscape').click()
     await page.getByRole('option', {name: 'Fit the whole panel'}).click()
     // Stepping toward 10 lands on it at 9; the next step moves off it.
     const padding = page.getByTestId('panel-padding-landscape').getByRole('slider')

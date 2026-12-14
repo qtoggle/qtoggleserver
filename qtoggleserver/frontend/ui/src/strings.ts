@@ -472,10 +472,9 @@ export const strings = {
         isDefaultTip: 'This panel opens first',
         defaultPanel: 'Default panel',
         defaultPanelHelp: 'Opens when you go to the dashboard.',
-        fitLandscape: 'On landscape screens',
-        fitPortrait: 'On portrait screens',
-        paddingLandscape: 'Padding on landscape screens',
-        paddingPortrait: 'Padding on portrait screens',
+        screens: {landscape: 'Landscape screens', portrait: 'Portrait screens'},
+        fit: 'Fit',
+        padding: 'Padding',
         paddingHelp: 'Empty space on each side the panel fits. Fitting the whole panel, it goes on the tighter side.',
         fits: {
             width: 'Fit the width',
