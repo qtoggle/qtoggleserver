@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type {Ref, WritableComputedRef} from 'vue'
 import {computed, ref} from 'vue'
 
 import type {DashboardPanel} from '@/api/types'
+import FormGroup from '@/components/FormGroup.vue'
 import type {PanelFit, ScreenShape} from '@/dashboard/layout'
 import {
     DEFAULT_FIT, DEFAULT_PANEL_HEIGHT, DEFAULT_PANEL_WIDTH, MAX_PANEL_PADDING, PANEL_FITS, panelFit, panelPadding,
@@ -32,19 +32,14 @@ const name = ref(props.panel.name)
 const width = ref(props.panel.width ?? DEFAULT_PANEL_WIDTH)
 const height = ref(props.panel.height ?? DEFAULT_PANEL_HEIGHT)
 const makeDefault = ref(props.isDefault)
-const fitLandscape = ref(panelFit(props.panel, 'landscape'))
-const fitPortrait = ref(panelFit(props.panel, 'portrait'))
-const paddingLandscape = ref(panelPadding(props.panel, 'landscape'))
-const paddingPortrait = ref(panelPadding(props.panel, 'portrait'))
-const paddingLandscapeSlider = snappingSlider(paddingLandscape)
-const paddingPortraitSlider = snappingSlider(paddingPortrait)
-function snappingSlider(padding: Ref<number>): WritableComputedRef<number> {
-    return computed({
-        get: () => padding.value,
-        set: (value) => {
-            padding.value = snapPadding(value, padding.value)
-        }
-    })
+const SHAPES: ScreenShape[] = ['landscape', 'portrait']
+const perShape = <T>(get: (shape: ScreenShape) => T): Record<ScreenShape, T> =>
+    ({landscape: get('landscape'), portrait: get('portrait')})
+const fit = ref(perShape(shape => panelFit(props.panel, shape)))
+const padding = ref(perShape(shape => panelPadding(props.panel, shape)))
+
+function setPadding(shape: ScreenShape, value: number | undefined): void {
+    padding.value[shape] = snapPadding(value ?? 0, padding.value[shape])
 }
 
 const fitItems = PANEL_FITS.map(value => ({value, label: strings.dashboard.fits[value]}))
@@ -70,13 +65,13 @@ const error = computed(() => {
 
 function submit(): void {
     if (!error.value) {
-        const fit = {landscape: fitLandscape.value, portrait: fitPortrait.value}
-        const isDefaultFit = fit.landscape === DEFAULT_FIT.landscape && fit.portrait === DEFAULT_FIT.portrait
-        const padding = {landscape: paddingLandscape.value, portrait: paddingPortrait.value}
-        const hasPadding = padding.landscape > 0 || padding.portrait > 0
+        const fits = {...fit.value}
+        const isDefaultFit = fits.landscape === DEFAULT_FIT.landscape && fits.portrait === DEFAULT_FIT.portrait
+        const paddings = {...padding.value}
+        const hasPadding = paddings.landscape > 0 || paddings.portrait > 0
         emit('save', {
             name: name.value.trim(), width: width.value, height: height.value,
-            fit: isDefaultFit ? undefined : fit, padding: hasPadding ? padding : undefined,
+            fit: isDefaultFit ? undefined : fits, padding: hasPadding ? paddings : undefined,
             makeDefault: makeDefault.value
         })
     }
@@ -115,50 +110,43 @@ function submit(): void {
                 />
             </UFormField>
         </div>
-        <UFormField :label="strings.dashboard.fitLandscape">
-            <USelect
-                v-model="fitLandscape"
-                :items="fitItems"
-                class="w-full"
-                data-testid="panel-fit-landscape"
-            />
-        </UFormField>
-        <UFormField :label="strings.dashboard.fitPortrait">
-            <USelect
-                v-model="fitPortrait"
-                :items="fitItems"
-                class="w-full"
-                data-testid="panel-fit-portrait"
-            />
-        </UFormField>
-        <UFormField
-            :label="strings.dashboard.paddingLandscape"
-            :hint="`${paddingLandscape}%`"
-            :description="strings.dashboard.paddingHelp"
-        >
-            <USlider
-                v-model="paddingLandscapeSlider"
-                :min="0"
-                :max="MAX_PANEL_PADDING"
-                class="py-2"
-                data-testid="panel-padding-landscape"
-            />
-        </UFormField>
-        <UFormField :label="strings.dashboard.paddingPortrait" :hint="`${paddingPortrait}%`">
-            <USlider
-                v-model="paddingPortraitSlider"
-                :min="0"
-                :max="MAX_PANEL_PADDING"
-                class="py-2"
-                data-testid="panel-padding-portrait"
-            />
-        </UFormField>
         <USwitch
             v-model="makeDefault"
             :label="strings.dashboard.defaultPanel"
             :description="strings.dashboard.defaultPanelHelp"
             data-testid="panel-default"
         />
+        <!-- The help text shows in the first group only. -->
+        <FormGroup
+            v-for="(shape, i) in SHAPES"
+            :key="shape"
+            :title="strings.dashboard.screens[shape]"
+            class="border-t border-default pt-4"
+            :data-testid="`panel-${shape}`"
+        >
+            <UFormField :label="strings.dashboard.fit">
+                <USelect
+                    v-model="fit[shape]"
+                    :items="fitItems"
+                    class="w-full"
+                    :data-testid="`panel-fit-${shape}`"
+                />
+            </UFormField>
+            <UFormField
+                :label="strings.dashboard.padding"
+                :hint="`${padding[shape]}%`"
+                :description="i === 0 ? strings.dashboard.paddingHelp : undefined"
+            >
+                <USlider
+                    :model-value="padding[shape]"
+                    :min="0"
+                    :max="MAX_PANEL_PADDING"
+                    class="py-2"
+                    :data-testid="`panel-padding-${shape}`"
+                    @update:model-value="setPadding(shape, $event)"
+                />
+            </UFormField>
+        </FormGroup>
         <p v-if="error" class="text-sm text-error" data-testid="panel-settings-error">
             {{ error }}
         </p>

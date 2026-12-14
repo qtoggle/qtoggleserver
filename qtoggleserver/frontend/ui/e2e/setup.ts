@@ -17,6 +17,16 @@ export async function chooseMenuAction(page: Page, testid: string): Promise<void
     await page.getByTestId(testid).click()
 }
 
+/** Check that the ⋮ menu marks the open panel as the default one, or offers to, then close the menu. */
+export async function expectDefaultPanel(page: Page, on: boolean): Promise<void> {
+    await page.getByTestId('page-menu').click()
+    const item = page.getByTestId('set-default')
+    await expect(item).toHaveText(on ? 'Default Panel' : 'Set as Default')
+    await (on ? expect(item) : expect(item).not).toHaveAttribute('data-disabled')
+    await page.keyboard.press('Escape')
+    await expect(item).toHaveCount(0)
+}
+
 /** Type the name the confirmation dialog asks for, then confirm. */
 export async function confirmTyped(page: Page): Promise<void> {
     const name = await page.getByTestId('confirm-title').locator('em').innerText()
@@ -52,7 +62,7 @@ export async function login(page: Page, username = 'admin', password = ''): Prom
     await page.getByLabel('Username').fill(username)
     await page.getByLabel('Password').fill(password)
     // Remembered credentials survive the page loads that tests make with `goto`.
-    await page.getByLabel('Remember me').check()
+    await page.getByLabel('Remember Me').check()
     await page.getByRole('button', {name: 'Login'}).click()
     await expect(page.getByRole('heading', {name: 'Login'})).toBeHidden()
 }

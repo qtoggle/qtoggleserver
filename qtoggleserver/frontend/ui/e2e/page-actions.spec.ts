@@ -4,7 +4,7 @@ import {api} from './setup'
 test('shows the main action as a labeled button in the top bar', async ({page}) => {
     await page.goto('/ui/peripherals')
     const add = page.getByTestId('top-bar').getByTestId('add-peripheral')
-    await expect(add).toHaveText('Add peripheral')
+    await expect(add).toHaveText('Add Peripheral')
     await add.click()
     await expect(page.getByRole('dialog')).toBeVisible()
 })
@@ -13,7 +13,13 @@ test('puts the other actions in the menu, with the risky ones last', async ({pag
     await page.goto('/ui/settings')
     await expect(page.getByTestId('top-bar').getByTestId('device-ports')).toHaveText('Ports')
     await page.getByTestId('page-menu').click()
-    await expect(page.getByRole('menuitem')).toHaveText(['Reboot', 'Backup', 'Restore', 'Factory reset'])
+    await expect(page.getByRole('menuitem')).toHaveText(['Reboot', 'Backup', 'Restore', 'Factory Reset'])
+    // Each icon is centered on its label's line.
+    const centered = await page.getByRole('menuitem').evaluateAll(items => items.map((item) => {
+        const middle = (e: typeof item): number => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2
+        return Math.abs(middle(item.querySelector('svg')!) - middle(item.querySelector('.truncate')!)) < 0.5
+    }))
+    expect(centered).toEqual([true, true, true, true])
 })
 
 test('keeps the search row and the column headers in view while the list scrolls', async ({page, request}) => {

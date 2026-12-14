@@ -129,7 +129,9 @@ export default defineConfig(({command}) => ({
                 dropdownMenu: {
                     slots: {
                         content: 'shadow-float! ring ring-default dark:ring-accented dark:bg-elevated',
-                        item: HIGHLIGHT
+                        item: HIGHLIGHT,
+                        // Items align to the top, made for 20px icons. Ours snap to 16px, so they get 2px above.
+                        itemLeadingIcon: 'mt-0.5'
                     }
                 },
                 select: fieldTheme({content: 'dark:bg-elevated', item: listItem}),

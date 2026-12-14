@@ -32,6 +32,7 @@ declare module 'vue' {
     EndpointList: typeof import('./src/components/devices/tools/EndpointList.vue')['default']
     FirmwareModal: typeof import('./src/components/devices/tools/FirmwareModal.vue')['default']
     FormActionBar: typeof import('./src/components/FormActionBar.vue')['default']
+    FormGroup: typeof import('./src/components/FormGroup.vue')['default']
     FormSection: typeof import('./src/components/FormSection.vue')['default']
     GroupList: typeof import('./src/components/dashboard/GroupList.vue')['default']
     IconChip: typeof import('./src/components/IconChip.vue')['default']

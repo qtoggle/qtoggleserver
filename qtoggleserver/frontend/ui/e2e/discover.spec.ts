@@ -139,7 +139,7 @@ test('shows a failed scan and tries again', async ({page, slave}) => {
     await expect(page.getByTestId('discover-error')).toContainText('Discovering devices failed.')
     await expect(page.getByTestId('discover-error')).toContainText('No Wi-Fi interface')
 
-    await page.getByTestId('discover-error').getByRole('button', {name: 'Try again'}).click()
+    await page.getByTestId('discover-error').getByRole('button', {name: 'Try Again'}).click()
     await expect(page.locator('[data-device]')).toHaveCount(1)
 })
 

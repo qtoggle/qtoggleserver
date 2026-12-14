@@ -248,7 +248,7 @@ test('asks before leaving with changes that were not applied', async ({page, req
     await page.goto('/ui/peripherals/e2e_lamp')
     await field(page, 'display-name').fill('Changed')
     await page.getByTestId('breadcrumbs').getByRole('link', {name: 'Peripherals'}).click()
-    await expect(page.getByRole('dialog').getByText('Unapplied changes')).toBeVisible()
+    await expect(page.getByRole('dialog').getByText('Unapplied Changes')).toBeVisible()
     await page.getByRole('button', {name: 'Stay'}).click()
     await expect(page).toHaveURL(/\/ui\/peripherals\/e2e_lamp$/)
     await expect(field(page, 'display-name')).toHaveValue('Changed')
