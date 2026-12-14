@@ -228,3 +228,18 @@ test('sets a custom password on the other levels and can use IP addresses', asyn
     await expect(page.locator('[data-device]')).toHaveCount(1)
     await expect(page.getByTestId('discover-adopt')).toBeEnabled()
 })
+
+test('spans the search row backdrop across the panel when the page is centered', async ({page, slave}) => {
+    const state = await fake(page, slave)
+    state.next.push(ok(OTHER))
+    await page.setViewportSize({width: 1700, height: 400})
+    await page.goto('/ui/devices/add/discover')
+    await expect(page.getByTestId('discover-table')).toBeVisible()
+    const edges = await page.getByTestId('list-toolbar').evaluate((bar) => {
+        const body = bar.closest('.app-scroll')!.getBoundingClientRect()
+        const backdrop = bar.ownerDocument.defaultView!.getComputedStyle(bar, '::before')
+        const left = bar.getBoundingClientRect().left + parseFloat(backdrop.left)
+        return [left - body.left, left + parseFloat(backdrop.width) - body.right]
+    })
+    expect(edges.map(Math.round)).toEqual([0, 0])
+})

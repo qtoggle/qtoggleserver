@@ -152,7 +152,7 @@ usePageActions(() => [{
 </script>
 
 <template>
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-3">
+    <div class="mx-auto flex w-full max-w-4xl flex-col gap-3 [--page-inset:max(0px,(100cqw-56rem)/2)]">
         <ListToolbar>
             <template #search>
                 <UInput
