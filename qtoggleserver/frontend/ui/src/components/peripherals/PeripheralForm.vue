@@ -6,12 +6,12 @@ import {deletePeripheral, getPeripherals, patchPeripheral} from '@/api/endpoints
 import {APIError} from '@/api/errors'
 import type {Peripheral} from '@/api/types'
 import FormActionBar from '@/components/FormActionBar.vue'
-import FormSection from '@/components/FormSection.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
 import {formErrors, formValuesEqual, formValuesFrom, patchBody} from '@/peripherals/peripherals'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {usePageActions} from '@/utils/page-actions'
 import {confirm} from '@/utils/use-confirm'
 import {useErrorToast} from '@/utils/use-error-toast'
 import {useLeaveGuard} from '@/utils/use-leave-guard'
@@ -22,7 +22,6 @@ const props = defineProps<{peripheral: Peripheral}>()
 const emit = defineEmits<{leaving: [leaving: boolean]}>()
 
 const t = strings.peripherals.form
-const fs = strings.form
 
 const data = useDataStore()
 const connection = useConnectionStore()
@@ -38,6 +37,10 @@ const apiError = ref<string | null>(null)
 const readonly = computed(() => props.peripheral.static)
 const errors = computed(() => formErrors(values.value, data.slaves))
 const dirty = computed(() => !readonly.value && !formValuesEqual(values.value, base.value))
+
+usePageActions(() => readonly.value
+    ? null
+    : [{label: t.remove, icon: 'i-bi-trash', danger: true, testid: 'peripheral-remove', onSelect: confirmRemove}])
 
 // Changes from the server show up, unless the user is in the middle of editing.
 watch(() => formValuesFrom(props.peripheral), (next) => {
@@ -150,23 +153,6 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
             class="mb-6"
             data-testid="peripheral-error"
         />
-        <FormSection
-            v-if="!readonly"
-            :title="fs.dangerTitle"
-            :description="t.dangerDescription"
-            danger
-        >
-            <div>
-                <UButton
-                    :label="t.remove"
-                    icon="i-bi-trash"
-                    color="error"
-                    variant="soft"
-                    data-testid="peripheral-remove"
-                    @click="confirmRemove"
-                />
-            </div>
-        </FormSection>
         <FormActionBar
             :visible="dirty"
             :can-apply="errors.valid && connection.canWrite"

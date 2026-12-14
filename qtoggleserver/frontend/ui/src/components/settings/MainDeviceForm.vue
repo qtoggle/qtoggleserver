@@ -91,6 +91,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty)
 <template>
     <!-- No box of its own, so the action bar can stick across the whole page. -->
     <div class="contents" data-testid="main-device-form">
+        <DeviceTools :target="target" :ports-path="portsPath" />
         <DeviceProgress
             v-if="progress"
             :text="progress"
@@ -115,7 +116,6 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty)
                 @submit="canApply && apply()"
             />
         </div>
-        <DeviceTools :target="target" :ports-path="portsPath" />
         <slot />
         <FormActionBar
             :visible="!!form?.dirty"

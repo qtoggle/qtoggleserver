@@ -12,7 +12,6 @@ import {invalidFieldError} from '@/attrdefs/expressions'
 import {loadConfigsFor} from '@/attrdefs/provisioning'
 import AttrdefForm from '@/components/attrdefs/AttrdefForm.vue'
 import FormActionBar from '@/components/FormActionBar.vue'
-import FormSection from '@/components/FormSection.vue'
 import DeviceProgress from '@/components/devices/DeviceProgress.vue'
 import DeviceTools from '@/components/devices/DeviceTools.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
@@ -230,6 +229,13 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
 
 <template>
     <div class="flex flex-col" data-testid="device-form">
+        <DeviceTools
+            :target="target"
+            :ports-path="portsPath"
+            :remove="confirmRemove"
+            @reset="router.replace('/devices')"
+            @renamed="followRename"
+        />
         <DeviceProgress
             v-if="progress"
             :text="progress"
@@ -256,24 +262,6 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
                 @submit="canApply && apply()"
             />
         </div>
-        <DeviceTools
-            :target="target"
-            :ports-path="portsPath"
-            @reset="router.replace('/devices')"
-            @renamed="followRename"
-        />
-        <FormSection :title="strings.form.dangerTitle" :description="f.dangerDescription" danger>
-            <div>
-                <UButton
-                    :label="f.remove"
-                    icon="i-bi-trash"
-                    color="error"
-                    variant="soft"
-                    data-testid="device-remove"
-                    @click="confirmRemove"
-                />
-            </div>
-        </FormSection>
         <FormActionBar
             :visible="!!form?.dirty"
             :can-apply="canApply"

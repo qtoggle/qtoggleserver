@@ -1,7 +1,7 @@
 import type {APIRequestContext, Page} from '@playwright/test'
 
 import {expect, test} from './fixtures'
-import {api} from './setup'
+import {api, chooseMenuAction} from './setup'
 
 const PORT = 'confirm_port'
 
@@ -17,7 +17,7 @@ test.afterEach(async ({request}) => {
 async function openRemoveDialog(page: Page, request: APIRequestContext): Promise<void> {
     const device = (await (await request.get('/api/device')).json()).name
     await page.goto(`/ui/ports/${device}/${PORT}`)
-    await page.getByTestId('port-remove').click()
+    await chooseMenuAction(page, 'port-remove')
     await expect(page.getByTestId('confirm-dialog')).toBeVisible()
 }
 
@@ -40,7 +40,7 @@ test('closes with Escape and with the Back button, and removes nothing', async (
     await expect(page.getByTestId('confirm-dialog')).toBeHidden()
     const url = page.url()
 
-    await page.getByTestId('port-remove').click()
+    await chooseMenuAction(page, 'port-remove')
     await expect(page.getByTestId('confirm-dialog')).toBeVisible()
     await page.goBack()
     await expect(page.getByTestId('confirm-dialog')).toBeHidden()
@@ -62,7 +62,7 @@ test('asks for the exact name before a factory reset, then sends it', async ({pa
         return route.fulfill({status: 204})
     })
     await page.goto('/ui/settings')
-    await page.getByTestId('tool-factory-reset').click()
+    await chooseMenuAction(page, 'tool-factory-reset')
     const name = await page.getByTestId('confirm-title').locator('em').innerText()
     await expect(page.getByTestId('confirm-yes')).toHaveText('Reset device')
     await expect(page.getByTestId('confirm-yes')).toBeDisabled()

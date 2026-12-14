@@ -43,6 +43,17 @@ test('shows the section title on pages without a path', async ({page}) => {
     await expect(page.getByTestId('top-bar').getByTestId('breadcrumbs')).toHaveText('Settings')
 })
 
+test('shows requests in flight as a line under the top bar, not as an icon', async ({page}) => {
+    await page.route('**/api/ports', async (route) => {
+        await new Promise(resolve => setTimeout(resolve, 1500))
+        await route.continue()
+    })
+    await page.goto('/ui/settings')
+    await expect(page.getByTestId('sync-line')).toBeVisible()
+    await expect(page.getByTestId('status')).toHaveCount(0)
+    await expect(page.getByTestId('sync-line')).toBeHidden()
+})
+
 test.describe('small screen', () => {
     test.beforeEach(async ({page}) => {
         await page.setViewportSize({width: 390, height: 700})

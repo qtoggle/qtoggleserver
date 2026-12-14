@@ -137,17 +137,11 @@ export default defineConfig(({command}) => ({
                 inputMenu: fieldTheme({content: 'dark:bg-elevated', item: listItem}),
                 button: buttonTheme,
                 badge: {compoundVariants: [solidWarning]},
-                // Off is a plain gray, so it doesn't look disabled; disabled fades toward the page.
+                // Off is a plain gray, so it doesn't look disabled. Disabled is that gray, see-through, so it never
+                // takes the color of what is behind it.
                 switch: {
                     slots: {base: 'data-[state=unchecked]:bg-(--qt-gray)'},
-                    variants: {
-                        disabled: {
-                            true: {
-                                base: 'data-[state=unchecked]:bg-(--qt-lightgray) ' +
-                                    'dark:data-[state=unchecked]:bg-(--qt-darkgray)'
-                            }
-                        }
-                    }
+                    variants: {disabled: {true: {base: 'data-[state=unchecked]:bg-(--qt-gray)/40'}}}
                 },
                 // Taller menu links. Folded ones keep their padding, so the icons stay in place.
                 navigationMenu: {

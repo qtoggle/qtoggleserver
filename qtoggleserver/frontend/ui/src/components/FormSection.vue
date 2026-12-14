@@ -2,8 +2,6 @@
 defineProps<{
     title: string
     description?: string
-    /** Shows the title in red, for risky actions. */
-    danger?: boolean
     /** Lays the fields out as a plain list, without the title column. */
     flat?: boolean
 }>()
@@ -19,11 +17,7 @@ defineProps<{
         data-testid="form-section"
     >
         <div class="min-w-0">
-            <h2
-                class="font-semibold"
-                :class="danger ? 'text-error' : 'text-highlighted'"
-                data-testid="form-section-title"
-            >
+            <h2 class="font-semibold text-highlighted" data-testid="form-section-title">
                 {{ title }}
             </h2>
             <p v-if="description" class="mt-1 text-sm text-muted">

@@ -29,7 +29,8 @@ export const strings = {
         installDescription: 'Adds the app to this device, to run in its own window.'
     },
     pageBar: {
-        up: 'Up'
+        up: 'Up',
+        more: 'More actions'
     },
     ports: {
         searchDevices: 'Search devices...',
@@ -90,9 +91,6 @@ export const strings = {
             device: 'Device',
             deviceDescription: 'Device to which the port belongs.',
             history: 'History',
-            historyLabel: 'Historical values',
-            historyDescription: 'Display a chart with historical port values.',
-            dangerDescription: 'Remove this port and its value for good.',
             remove: 'Remove port',
             removeTitle: 'Remove port %(name)s?',
             removeText: 'This virtual port and its value will be deleted.',
@@ -728,7 +726,6 @@ export const strings = {
                 'The device itself is not changed.',
             removeAction: 'Remove device',
             updated: 'Device has been updated.',
-            dangerDescription: 'Stop polling this device and drop its ports from here.',
             confirmConfig: 'Are you sure you want to change the device configuration?',
             confirmRename: 'Are you sure you want to rename the device?',
             confirmReconnect: 'Device will reconnect. Are you sure?',
@@ -741,8 +738,6 @@ export const strings = {
             stopWaiting: 'Stop waiting'
         },
         tools: {
-            title: 'Device management',
-            description: 'Reboot, update, reset, back up or restore this device.',
             ports: 'Ports',
             reboot: 'Reboot',
             firmware: 'Firmware',
@@ -863,7 +858,6 @@ export const strings = {
             forceEnabledDescription: 'Override the automatic enabled state. Auto follows the ports.',
             forceEnabledChoices: {disabled: 'Disabled', auto: 'Auto', enabled: 'Enabled'},
             static: 'This peripheral is defined in the server configuration, so it cannot be changed or removed.',
-            dangerDescription: 'Stop this peripheral and drop its ports for good.',
             remove: 'Remove peripheral',
             removeTitle: 'Remove peripheral %(name)s?',
             removeText: 'The peripheral stops working, and its ports disappear.',
@@ -875,8 +869,7 @@ export const strings = {
     form: {
         apply: 'Apply',
         discard: 'Discard',
-        unapplied: 'Unapplied changes',
-        dangerTitle: 'Danger zone'
+        unapplied: 'Unapplied changes'
     },
     confirm: {
         cancel: 'Cancel',

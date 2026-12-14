@@ -1,8 +1,8 @@
-import {onBeforeUnmount, ref, watchEffect} from 'vue'
 import type {Router} from 'vue-router'
 
 import type {DeviceStatus} from '@/ports/devices'
 import type {PortStatus} from '@/ports/ports'
+import {pageSlot} from '@/utils/page-slot'
 
 /** One step of the path shown in the top bar. The last one is the current page. */
 export interface PageCrumb {
@@ -16,35 +16,22 @@ export interface PageCrumb {
     testid?: string
 }
 
-const pageCrumbs = ref<{owner: symbol, crumbs: PageCrumb[]} | null>(null)
+const crumbsSlot = pageSlot<PageCrumb[]>()
 
 /** The path a page set for itself, if any. Without one the bar shows the route's title. */
-export function currentPageCrumbs(): PageCrumb[] | null {
-    return pageCrumbs.value?.crumbs ?? null
-}
+export const currentPageCrumbs = crumbsSlot.current
 
 /** The current page's name, from its last crumb. */
 export function currentPageTitle(): string | null {
-    const last = pageCrumbs.value?.crumbs.at(-1)
+    const last = currentPageCrumbs()?.at(-1)
     return last ? last.title ?? last.label : null
 }
 
 /** Show the page's path in the top bar while the calling component lives. */
 export function usePageCrumbs(crumbs: () => PageCrumb[] | null): void {
-    const owner = Symbol('page-crumbs')
-    watchEffect(() => {
+    crumbsSlot.use(() => {
         const items = crumbs()
-        if (items?.length) {
-            pageCrumbs.value = {owner, crumbs: items}
-        }
-        else if (pageCrumbs.value?.owner === owner) {
-            pageCrumbs.value = null
-        }
-    })
-    onBeforeUnmount(() => {
-        if (pageCrumbs.value?.owner === owner) {
-            pageCrumbs.value = null
-        }
+        return items?.length ? items : null
     })
 }
 

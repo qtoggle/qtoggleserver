@@ -17,6 +17,7 @@ import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {expectEvent} from '@/sync/expected'
+import {type PageAction, usePageActions} from '@/utils/page-actions'
 import {confirm} from '@/utils/use-confirm'
 import {useErrorToast} from '@/utils/use-error-toast'
 import {useLeaveGuard} from '@/utils/use-leave-guard'
@@ -62,7 +63,24 @@ const defs = computed(() => {
     return props.port.enabled ? [{name: 'value', def: valueAttrdef(props.port)}, ...entries] : entries
 })
 const provisioning = computed(() => provisioningNames(props.port))
-const lastHistoryName = computed(() => defs.value.filter(entry => entry.name.includes('history_')).at(-1)?.name)
+const hasHistory = computed(() => config.history_enabled && defs.value.some(entry => entry.name.includes('history_')))
+
+usePageActions(() => {
+    const actions: PageAction[] = []
+    if (hasHistory.value) {
+        actions.push({
+            label: strings.ports.form.history, icon: 'i-bi-graph-up', button: 'neutral',
+            to: `${portPath.value}/history`, testid: 'port-history'
+        })
+    }
+    if (canRemove.value) {
+        actions.push({
+            label: strings.ports.form.remove, icon: 'i-bi-trash', danger: true, testid: 'port-remove',
+            onSelect: confirmRemove
+        })
+    }
+    return actions
+})
 
 useIntervalFn(() => {
     clock.value++
@@ -179,40 +197,7 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
                     </div>
                 </FormSection>
             </template>
-            <template #after="{attr}">
-                <UFormField
-                    v-if="attr === lastHistoryName && config.history_enabled"
-                    :label="strings.ports.form.historyLabel"
-                    :description="strings.ports.form.historyDescription"
-                >
-                    <UButton
-                        :to="`${portPath}/history`"
-                        :label="strings.ports.form.history"
-                        icon="i-bi-graph-up"
-                        color="neutral"
-                        variant="outline"
-                        data-testid="port-history"
-                    />
-                </UFormField>
-            </template>
         </AttrdefForm>
-        <FormSection
-            v-if="canRemove"
-            :title="strings.form.dangerTitle"
-            :description="strings.ports.form.dangerDescription"
-            danger
-        >
-            <div>
-                <UButton
-                    :label="strings.ports.form.remove"
-                    icon="i-bi-trash"
-                    color="error"
-                    variant="soft"
-                    data-testid="port-remove"
-                    @click="confirmRemove"
-                />
-            </div>
-        </FormSection>
         <FormActionBar
             :visible="!!form?.dirty"
             :can-apply="canApply"

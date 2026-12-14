@@ -11,6 +11,7 @@ import {peripheralRows, rowSearchText} from '@/peripherals/peripherals'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {useListState} from '@/utils/list-state'
+import {usePageActions} from '@/utils/page-actions'
 import {searchRegExp} from '@/utils/search'
 import {useDialogHistory} from '@/utils/dialog-history'
 
@@ -25,6 +26,12 @@ const addOpen = ref(false)
 useDialogHistory(() => addOpen.value, () => {
     addOpen.value = false
 })
+function openAdd(): void {
+    addOpen.value = true
+}
+usePageActions(() => [
+    {label: t.add, icon: 'i-bi-plus', button: 'primary', testid: 'add-peripheral', onSelect: openAdd}
+])
 
 const rows = computed(() => {
     const re = searchRegExp(search.value)
@@ -50,13 +57,12 @@ function added(id: string): void {
                     data-testid="peripheral-search"
                 />
             </template>
-            <UModal v-model:open="addOpen" :title="t.add">
-                <UButton icon="i-bi-plus" :label="t.add" data-testid="add-peripheral" />
-                <template #body>
-                    <AddPeripheralForm @added="added" @cancel="addOpen = false" />
-                </template>
-            </UModal>
         </ListToolbar>
+        <UModal v-model:open="addOpen" :title="t.add">
+            <template #body>
+                <AddPeripheralForm @added="added" @cancel="addOpen = false" />
+            </template>
+        </UModal>
         <p v-if="!Object.keys(data.peripherals).length" class="py-8 text-muted" data-testid="no-peripherals">
             {{ t.none }}
         </p>

@@ -188,17 +188,16 @@ defineExpose({dirty, changes, validate, setError, markApplied, reset})
             :description="strings.attrdefs.sections[section.id]?.description"
             :data-section="section.id"
         >
-            <template v-for="entry in section.entries" :key="entry.name">
-                <AttrdefField
-                    :name="entry.name"
-                    :def="entry.def"
-                    :model-value="values[entry.name]"
-                    :error="serverErrors[entry.name] ?? validationErrors[entry.name]"
-                    :warning="warningFor(entry)"
-                    @update:model-value="onUpdate(entry.name, $event)"
-                />
-                <slot name="after" :attr="entry.name" />
-            </template>
+            <AttrdefField
+                v-for="entry in section.entries"
+                :key="entry.name"
+                :name="entry.name"
+                :def="entry.def"
+                :model-value="values[entry.name]"
+                :error="serverErrors[entry.name] ?? validationErrors[entry.name]"
+                :warning="warningFor(entry)"
+                @update:model-value="onUpdate(entry.name, $event)"
+            />
         </FormSection>
     </div>
 </template>

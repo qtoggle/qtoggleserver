@@ -37,7 +37,7 @@ function setDefault(ids: string[]): void {
 
 <template>
     <PageContainer>
-        <ListToolbar v-if="nodes.length">
+        <ListToolbar v-if="nodes.length" scrolls>
             <template #search>
                 <UInput
                     v-model="search"

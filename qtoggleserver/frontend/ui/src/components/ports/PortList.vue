@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import {useMediaQuery} from '@vueuse/core'
-import {computed, ref} from 'vue'
+import {useElementSize, useMediaQuery} from '@vueuse/core'
+import {computed, ref, useTemplateRef} from 'vue'
 import {useRouter} from 'vue-router'
 
 import type {SlaveDevice} from '@/api/types'
@@ -15,7 +15,9 @@ import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
 import {useListState} from '@/utils/list-state'
+import {usePageActions} from '@/utils/page-actions'
 import {searchRegExp} from '@/utils/search'
+import {pageScrolled} from '@/utils/top-bar'
 import {useDialogHistory} from '@/utils/dialog-history'
 import {useOpenWhenLoaded} from '@/utils/open-when-loaded'
 import {useVirtualList} from '@/utils/virtual-list'
@@ -43,6 +45,12 @@ const activeFilters = computed(() => activeFilterCount(filterValues.value))
 
 const ownPorts = computed(() => devicePorts(Object.values(data.ports), data.slaves, props.slave))
 const canAdd = computed(() => !!data.mainDevice && canAddVirtualPort(data.mainDevice, props.slave, ownPorts.value))
+function openAdd(): void {
+    addOpen.value = true
+}
+usePageActions(() => canAdd.value
+    ? [{label: strings.ports.add.button, icon: 'i-bi-plus', button: 'primary', testid: 'add-port', onSelect: openAdd}]
+    : null)
 
 const deviceBase = computed(() => `/ports/${encodeURIComponent(props.slave?.name ?? data.mainDevice?.name ?? '')}`)
 
@@ -58,6 +66,11 @@ const items = computed(() => {
 const sortKey = useListState<PortSortKey>(`${listKey}:sort`, 'label')
 const descending = useListState(`${listKey}:descending`, false)
 const isTable = useMediaQuery('(min-width: 768px)')
+const hasTable = computed(() => isTable.value && items.value.length > 0)
+
+// The column headers stick right under the toolbar.
+const toolbar = useTemplateRef('toolbar')
+const {height: toolbarHeight} = useElementSize(toolbar, undefined, {box: 'border-box'})
 
 // A device can have hundreds of ports, which take seconds to render on slow devices.
 const CARD_GAP = 8
@@ -107,7 +120,7 @@ function added(id: string): void {
 
 <template>
     <PageContainer>
-        <ListToolbar>
+        <ListToolbar ref="toolbar" :header-below="hasTable">
             <template #search>
                 <UInput
                     v-model="search"
@@ -154,17 +167,12 @@ function added(id: string): void {
                     </div>
                 </template>
             </ResponsivePopover>
-            <UModal v-if="canAdd" v-model:open="addOpen" :title="strings.ports.add.title">
-                <UButton
-                    icon="i-bi-plus"
-                    :label="strings.ports.add.button"
-                    data-testid="add-port"
-                />
-                <template #body>
-                    <AddPortForm :slave="slave" @added="added" @cancel="addOpen = false" />
-                </template>
-            </UModal>
         </ListToolbar>
+        <UModal v-if="canAdd" v-model:open="addOpen" :title="strings.ports.add.title">
+            <template #body>
+                <AddPortForm :slave="slave" @added="added" @cancel="addOpen = false" />
+            </template>
+        </UModal>
         <p v-if="!ownPorts.length" class="py-8 text-muted">
             {{ strings.ports.noPorts }}
         </p>
@@ -177,7 +185,13 @@ function added(id: string): void {
             class="w-full table-fixed text-left"
             data-testid="port-list"
         >
-            <thead class="border-b border-default text-xs font-medium text-muted">
+            <thead
+                class="sticky z-4 text-xs font-medium text-muted after:absolute after:inset-y-0 after:-z-1
+                    after:panel-wide after:border-b after:border-default after:bg-(--app-chrome)
+                    after:transition-shadow"
+                :class="pageScrolled && 'after:shadow-[0_5px_8px_-5px_rgb(0_0_0/0.2)]'"
+                :style="{top: `${toolbarHeight}px`}"
+            >
                 <tr>
                     <th
                         v-for="column in COLUMNS"

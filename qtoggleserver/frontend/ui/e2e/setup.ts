@@ -11,6 +11,12 @@ export async function api(request: APIRequestContext, method: string, path: stri
     expect(response.ok(), `${method} ${path}: ${response.status()}`).toBe(true)
 }
 
+/** Choose an action from the top bar's ⋮ menu. */
+export async function chooseMenuAction(page: Page, testid: string): Promise<void> {
+    await page.getByTestId('page-menu').click()
+    await page.getByTestId(testid).click()
+}
+
 /** Type the name the confirmation dialog asks for, then confirm. */
 export async function confirmTyped(page: Page): Promise<void> {
     const name = await page.getByTestId('confirm-title').locator('em').innerText()
