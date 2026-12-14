@@ -17,6 +17,16 @@ export async function chooseMenuAction(page: Page, testid: string): Promise<void
     await page.getByTestId(testid).click()
 }
 
+/** Check that the ⋮ menu marks the open panel as the default one, or offers to, then close the menu. */
+export async function expectDefaultPanel(page: Page, on: boolean): Promise<void> {
+    await page.getByTestId('page-menu').click()
+    const item = page.getByTestId('set-default')
+    await expect(item).toHaveText(on ? 'Default panel' : 'Set as default')
+    await (on ? expect(item) : expect(item).not).toHaveAttribute('data-disabled')
+    await page.keyboard.press('Escape')
+    await expect(item).toHaveCount(0)
+}
+
 /** Type the name the confirmation dialog asks for, then confirm. */
 export async function confirmTyped(page: Page): Promise<void> {
     const name = await page.getByTestId('confirm-title').locator('em').innerText()

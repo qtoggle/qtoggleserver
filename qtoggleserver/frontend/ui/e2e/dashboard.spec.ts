@@ -1,7 +1,7 @@
 import type {APIRequestContext} from '@playwright/test'
 
 import {expect, LOGGED_OUT, test} from './fixtures'
-import {api, login, makeSampleDashboard, portValue, SAMPLE_PANELS} from './setup'
+import {api, chooseMenuAction, expectDefaultPanel, login, makeSampleDashboard, portValue, SAMPLE_PANELS} from './setup'
 
 test.beforeEach(async ({request}) => {
     await makeSampleDashboard(request)
@@ -54,9 +54,12 @@ test.describe('logging in', () => {
             await expect(widget.getByTestId('onoff-track')).toBeVisible()
             // A glass pane covers widgets the user can't use.
             await expect(widget.getByTestId('widget-glass')).toBeAttached()
-            // A group has no actions for them, so its empty action row takes no room.
+            // They can only pick their default panel; a group has no actions for them.
+            await expectDefaultPanel(page, false)
+            await expect(page.getByTestId('edit-toggle')).toHaveCount(0)
             await page.goto('/ui/dashboard/home')
-            await expect(page.getByTestId('page-actions')).toHaveCSS('display', 'none')
+            await expect(page.getByTestId('page-menu')).toHaveCount(0)
+            await expect(page.getByTestId('add-node')).toHaveCount(0)
         }
         finally {
             await api(request, 'PATCH', '/device', {viewonly_password: ''})
@@ -110,14 +113,13 @@ test.describe('default panel', () => {
         await expect.poll(async () => (await prefs(request)).dashboard).toEqual({default_panel: ['home', 'other']})
     })
 
-    test('has no star on groups, and the top bar star sets the default too', async ({page, request}) => {
+    test('has no star on groups, and the top bar menu sets the default too', async ({page, request}) => {
         await page.goto('/ui/dashboard')
         await expect(page.locator('[data-node="Home"]').getByTestId('default-star')).toHaveCount(0)
         await page.goto('/ui/dashboard/home/other')
-        const star = page.getByTestId('set-default')
-        await expect(star).toHaveAttribute('data-default', 'false')
-        await star.click()
-        await expect(star).toHaveAttribute('data-default', 'true')
+        await expectDefaultPanel(page, false)
+        await chooseMenuAction(page, 'set-default')
+        await expectDefaultPanel(page, true)
         await expect.poll(async () => (await prefs(request)).dashboard).toEqual({default_panel: ['home', 'other']})
     })
 })
@@ -208,4 +210,20 @@ test('fades in a spinner while a change is sent, with no tooltip', async ({page,
     release()
     await expect(widget.getByTestId('widget-status')).toHaveAttribute('data-status', 'normal')
     await expect(spinner).toHaveCount(0)
+})
+
+test('keeps the search row above the cards as they scroll under it', async ({page, request}) => {
+    const panels = Array.from({length: 20}, (_, i) => ({type: 'panel', name: `Panel ${i}`, widgets: []}))
+    await api(request, 'PUT', '/frontend/dashboard/panels', panels)
+    await page.setViewportSize({width: 800, height: 400})
+    await page.goto('/ui/dashboard')
+    const toolbar = page.getByTestId('list-toolbar')
+    const star = page.locator('[data-node="Panel 0"]').getByTestId('default-star')
+    // Scroll the first card's star to the middle of the search row.
+    const offset = (await star.boundingBox())!.y - (await toolbar.boundingBox())!.y - 20
+    await page.locator('.app-scroll').evaluate((e, by) => e.scrollBy(0, by), offset)
+    await expect(toolbar).toBeInViewport({ratio: 1})
+    const box = (await star.boundingBox())!
+    expect(await toolbar.evaluate((e, {x, y}) => e.contains(e.ownerDocument.elementFromPoint(x, y)),
+        {x: box.x + box.width / 2, y: box.y + box.height / 2})).toBe(true)
 })

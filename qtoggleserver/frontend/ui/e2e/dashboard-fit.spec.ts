@@ -47,7 +47,7 @@ test('fits the whole panel', async ({page, request}) => {
     expect(grid.width).toBeGreaterThan(room.width - 16)
 
     // A shorter window shrinks the panel, instead of the page scrolling.
-    await page.setViewportSize({width: 1200, height: 220})
+    await page.setViewportSize({width: 1200, height: 180})
     await expect.poll(async () => (await box(page, 'panel-grid')).height).toBeLessThan(grid.height)
     const scroll = page.locator('.app-scroll')
     expect(await scroll.evaluate(e => e.scrollHeight <= e.clientHeight)).toBe(true)

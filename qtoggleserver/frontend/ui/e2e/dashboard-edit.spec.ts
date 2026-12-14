@@ -3,7 +3,7 @@ import type {APIRequestContext, Page} from '@playwright/test'
 import type {DashboardNode, DashboardPanel} from '../src/api/types'
 
 import {expect, test} from './fixtures'
-import {api, makeSampleDashboard, SAMPLE_PANELS} from './setup'
+import {api, chooseMenuAction, expectDefaultPanel, makeSampleDashboard, SAMPLE_PANELS} from './setup'
 
 const SCRATCH = {type: 'panel', name: 'Scratch', width: 4, height: 3, keep: 'me', widgets: [
     {type: 'TextIndicator', id: 's1', label: 'One', left: 0, top: 0, config: {portId: 'temp1'}},
@@ -254,14 +254,14 @@ test('adds, renames and removes a group with a panel in it', async ({page, reque
         .toMatchObject({type: 'group', children: [{type: 'panel', name: 'Room', width: 15, height: 15, widgets: []}]})
 
     await page.goto('/ui/dashboard/floor')
-    await page.getByTestId('rename-group').click()
+    await chooseMenuAction(page, 'rename-group')
     await page.getByTestId('node-name').fill('Upstairs')
     await page.getByTestId('node-save').click()
     await expect(page).toHaveURL(/\/ui\/dashboard\/upstairs$/)
     await expect(page.getByText('Page not found.')).toHaveCount(0)
 
     // A group with a panel asks first, and the name must be typed.
-    await page.getByTestId('remove-node').click()
+    await chooseMenuAction(page, 'remove-node')
     await expect(page.getByTestId('confirm-text')).toHaveText('Its panel is removed too.')
     await expect(page.getByTestId('confirm-yes')).toBeDisabled()
     await page.getByTestId('confirm-typed').fill('upstairs')
@@ -278,7 +278,7 @@ test('asks before removing a group without panels, and Undo brings it back and o
     await addNode(page, 'Group', 'Bare')
     await expect(page).toHaveURL(/\/ui\/dashboard\/bare$/)
     await expect.poll(async () => (await roots(request)).map(n => n.name)).toContain('Bare')
-    await page.getByTestId('remove-node').click()
+    await chooseMenuAction(page, 'remove-node')
     await expect(page.getByTestId('confirm-title')).toHaveText('Remove group Bare?')
     await expect(page.getByTestId('confirm-typed')).toHaveCount(0)
     await page.getByTestId('confirm-yes').click()
@@ -300,7 +300,7 @@ test('refuses a name that is taken', async ({page}) => {
 
 test('asks before removing a panel, then Undo puts it back in its place and opens it', async ({page, request}) => {
     const before = await roots(request)
-    await page.getByTestId('remove-node').click()
+    await chooseMenuAction(page, 'remove-node')
     await expect(page.getByTestId('confirm-title')).toHaveText('Remove panel Scratch?')
     await page.getByTestId('confirm-yes').click()
     await expect(page.getByText('Panel removed').first()).toBeVisible()
@@ -313,7 +313,7 @@ test('asks before removing a panel, then Undo puts it back in its place and open
 
 test('keeps the panel when the removal is cancelled', async ({page, request}) => {
     const before = await roots(request)
-    await page.getByTestId('remove-node').click()
+    await chooseMenuAction(page, 'remove-node')
     await page.getByTestId('confirm-cancel').click()
     await expect(page.getByTestId('confirm-dialog')).toHaveCount(0)
     await expect(page.getByText('Panel removed')).toHaveCount(0)
@@ -322,7 +322,7 @@ test('keeps the panel when the removal is cancelled', async ({page, request}) =>
 })
 
 test('does not open a panel again with Undo when the user went elsewhere', async ({page, request}) => {
-    await page.getByTestId('remove-node').click()
+    await chooseMenuAction(page, 'remove-node')
     await page.getByTestId('confirm-yes').click()
     await expect(page).toHaveURL(/\/ui\/dashboard$/)
     await page.getByText('Empty').click()
@@ -333,7 +333,7 @@ test('does not open a panel again with Undo when the user went elsewhere', async
 })
 
 test('puts a removed panel back into a dashboard that changed meanwhile', async ({page, request}) => {
-    await page.getByTestId('remove-node').click()
+    await chooseMenuAction(page, 'remove-node')
     await page.getByTestId('confirm-yes').click()
     await expect.poll(async () => (await roots(request)).map(n => n.name)).toEqual(['Home', 'Empty'])
     await api(request, 'PUT', '/frontend/dashboard/panels', [...await roots(request), {type: 'panel', name: 'Other'}])
@@ -349,7 +349,7 @@ test('sets the default panel from the panel settings', async ({page}) => {
     await page.getByLabel('Name').fill('Scratch 2')
     await page.getByTestId('panel-settings-save').click()
     await expect(page).toHaveURL(/\/ui\/dashboard\/scratch-2$/)
-    await expect(page.getByTestId('set-default')).toHaveAttribute('data-default', 'true')
+    await expectDefaultPanel(page, true)
     await page.reload()
     await page.getByTestId('edit-toggle').click()
     await page.getByTestId('panel-settings-open').click()
@@ -364,7 +364,7 @@ test('turns the default panel off from the panel settings', async ({page, reques
     await expect(page.getByRole('switch', {name: 'Default panel'})).toBeChecked()
     await page.getByRole('switch', {name: 'Default panel'}).click()
     await page.getByTestId('panel-settings-save').click()
-    await expect(page.getByTestId('set-default')).toHaveAttribute('data-default', 'false')
+    await expectDefaultPanel(page, false)
     await expect.poll(async () => (await (await request.get('/api/frontend/prefs')).json()).dashboard?.default_panel)
         .toBeUndefined()
     await page.goto('/ui/dashboard')
@@ -519,4 +519,11 @@ test('links the picked port in the widget config to its page', async ({page}) =>
 
 test('has the panel in the window title', async ({page}) => {
     await expect(page).toHaveTitle(/^.+ - Scratch$/)
+})
+
+test('keeps Done in the top bar on phones, and the other editing actions in the menu', async ({page}) => {
+    await page.setViewportSize({width: 390, height: 800})
+    await expect(page.getByTestId('edit-toggle')).toBeVisible()
+    await chooseMenuAction(page, 'add-widget')
+    await expect(page.getByTestId('pick-OnOffButton')).toBeVisible()
 })
