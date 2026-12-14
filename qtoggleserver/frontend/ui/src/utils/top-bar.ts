@@ -1,6 +1,6 @@
 import {ref} from 'vue'
 
-import {pageSlot} from './page-slot'
+import {pageSlot} from '@/utils/page-slot'
 
 /** Whether the page is scrolled down from its top. AppLayout keeps it up to date. */
 export const pageScrolled = ref(false)
