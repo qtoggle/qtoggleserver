@@ -188,7 +188,14 @@ export const strings = {
         ticksOff: 'off',
         never: 'never',
         ago: '%(age)s ago',
-        age: {seconds: '%(count)s s', minutes: '%(count)s min', hours: '%(count)s h', days: '%(count)s days'},
+        // One and many, for spans such as uptime and ages.
+        spans: {
+            day: {one: '%(count)s day', many: '%(count)s days'},
+            hour: {one: '%(count)s h', many: '%(count)s h'},
+            minute: {one: '%(count)s min', many: '%(count)s min'},
+            second: {one: '%(count)s s', many: '%(count)s s'}
+        },
+        spanJoin: ' ',
         durations: {
             milliseconds: '%(count)s milliseconds',
             second: '1 second',
@@ -334,8 +341,7 @@ export const strings = {
             timezone: {name: 'Timezone'},
             uptime: {
                 name: 'Uptime',
-                description: 'The number of seconds passed since the device has been turned on.',
-                unit: 's'
+                description: 'How long the device has been running since it was turned on.'
             },
             wifiSsid: {
                 name: 'Wi-Fi Network',

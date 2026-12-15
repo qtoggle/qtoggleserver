@@ -21,6 +21,12 @@ describe('STD_DEVICE_ATTRDEFS', () => {
         expect(STD_DEVICE_ATTRDEFS.admin_password!.checkWarning!('*****')).toBeNull()
     })
 
+    it('shows the uptime as a span, with no unit', () => {
+        const def = STD_DEVICE_ATTRDEFS.uptime!
+        expect(valueToUI(def, 2 * 86400 + 3 * 3600)).toBe('2 days 3 h')
+        expect(def.unit).toBeUndefined()
+    })
+
     it('has a timezone choice with all the old timezones', () => {
         const def = STD_DEVICE_ATTRDEFS.timezone!
         expect(fieldKind(def)).toBe('select')

@@ -252,3 +252,4 @@ The UI lives in `qtoggleserver/frontend/ui/`. It is a Vue 3 + TypeScript single-
 - List search rows use `ListToolbar`, which sticks under the top bar.
 - Page forms group fields with `FormSection`. Dialogs and side panels use `FormGroup`.
 - Dialog titles have no icon. Only `ConfirmDialog` shows one, for severity.
+- Show durations with `formatSpan()` (`src/utils/format.ts`): "3 days 4 h", "4 h 12 min", "12 min", "5 s". Don't write new duration text by hand. Fixed choice labels, such as "1 week", stay as they are.

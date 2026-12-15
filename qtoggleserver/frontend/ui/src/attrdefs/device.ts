@@ -1,4 +1,5 @@
 import {strings} from '@/strings'
+import {formatSpan} from '@/utils/format'
 import {netmaskFromLen, netmaskToLen} from '@/utils/network'
 
 import {combineAttrdefs} from './build'
@@ -137,12 +138,12 @@ const STD_DEFS: Attrdefs = {
         display_name: d.uptime.name,
         description: d.uptime.description,
         type: 'number',
-        unit: d.uptime.unit,
         integer: true,
         modifiable: false,
         optional: true,
         standard: true,
-        order: 162
+        order: 162,
+        valueToUI: value => typeof value === 'number' ? formatSpan(value) : null
     },
     wifi_ssid: {
         section: 'wifi',
