@@ -47,12 +47,49 @@ test('keeps the search row and the column headers in view while the list scrolls
     await expect(page.getByTestId('top-bar')).toHaveCSS('box-shadow', 'none')
 })
 
-test('shows only an icon for the main action on a small screen', async ({page}) => {
+test('shows only an icon for the main action on a small screen, when the icon is clear', async ({page}) => {
+    await page.setViewportSize({width: 390, height: 700})
+    await page.goto('/ui/peripherals')
+    const add = page.getByTestId('top-bar').getByTestId('add-peripheral')
+    await expect(add).toHaveAccessibleName('Add Peripheral')
+    await expect(add).toHaveText('')
+})
+
+test('moves an action whose icon needs its label into the menu on a small screen', async ({page}) => {
     await page.setViewportSize({width: 390, height: 700})
     await page.goto('/ui/settings')
-    const ports = page.getByTestId('top-bar').getByTestId('device-ports')
-    await expect(ports).toHaveAccessibleName('Ports')
-    await expect(ports).toHaveText('')
+    await expect(page.getByTestId('page-menu')).toBeVisible()
+    await expect(page.getByTestId('top-bar').getByTestId('device-ports')).toHaveCount(0)
     await page.getByTestId('page-menu').click()
-    await expect(page.getByRole('menuitem').first()).toHaveText('Reboot')
+    await expect(page.getByRole('menuitem').first()).toHaveText('Ports')
+    await expect(page.getByRole('menuitem').nth(1)).toHaveText('Reboot')
+})
+
+test.describe('on a touch screen', () => {
+    test.use({hasTouch: true, viewport: {width: 390, height: 700}})
+
+    test('shows an icon button\'s tip on touch and hold, without pressing it', async ({page}) => {
+        await page.goto('/ui/peripherals')
+        const add = page.getByTestId('top-bar').getByTestId('add-peripheral')
+        const box = (await add.boundingBox())!
+        const at = {pointerType: 'touch', isPrimary: true, clientX: box.x + 5, clientY: box.y + 5}
+        await add.dispatchEvent('pointerdown', at)
+        await page.waitForTimeout(700)
+        await expect(page.getByRole('tooltip')).toHaveText('Add Peripheral')
+        await add.dispatchEvent('pointerup', at)
+        await add.dispatchEvent('click')
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+        // It goes away by itself.
+        await expect(page.getByRole('tooltip')).toHaveCount(0, {timeout: 3000})
+
+        // A plain tap still presses it.
+        await add.tap()
+        await expect(page.getByRole('dialog')).toBeVisible()
+    })
+})
+
+test('shows the tip of the sidebar button on hover', async ({page}) => {
+    await page.goto('/ui/ports')
+    await page.getByTestId('sidebar-collapse').hover()
+    await expect(page.getByRole('tooltip')).toHaveText('Collapse Sidebar')
 })

@@ -32,7 +32,9 @@ useDialogHistory(() => addOpen.value, () => {
 function openAdd(): void {
     addOpen.value = true
 }
-usePageActions(() => [{label: t.add, icon: 'i-bi-plus', button: 'primary', testid: 'add-device', onSelect: openAdd}])
+usePageActions(() => [
+    {label: t.add, icon: 'i-bi-plus', button: 'primary', clearIcon: true, testid: 'add-device', onSelect: openAdd}
+])
 
 const showOffline = computed({
     get: () => showByPref(data.getPref(SHOW_OFFLINE_PREF)),

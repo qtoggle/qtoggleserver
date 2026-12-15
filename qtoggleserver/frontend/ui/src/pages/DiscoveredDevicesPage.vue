@@ -149,7 +149,7 @@ usePageCrumbs(() => [
     {label: t.title}
 ])
 usePageActions(() => [{
-    label: t.refresh, icon: 'i-bi-arrow-clockwise', button: 'neutral', disabled: scanning.value,
+    label: t.refresh, icon: 'i-bi-arrow-clockwise', button: 'neutral', clearIcon: true, disabled: scanning.value,
     testid: 'discover-refresh', onSelect: refresh
 }])
 </script>

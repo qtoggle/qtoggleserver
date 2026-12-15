@@ -8,6 +8,7 @@ import {mobileScreenMode} from '@/client-settings'
 import AccountMenu from '@/components/AccountMenu.vue'
 import PageActions from '@/components/PageActions.vue'
 import PageBar from '@/components/PageBar.vue'
+import SidebarCollapse from '@/components/SidebarCollapse.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import {requiredLevel} from '@/router/access'
 import {usePageKey} from '@/router/page-key'
@@ -111,7 +112,7 @@ useEventListener(document, 'scroll', (event: Event) => {
                 >
                     <!-- Folds the sidebar to its icons; the browser keeps the choice. -->
                     <template #leading>
-                        <UDashboardSidebarCollapse :class="['p-2.5', collapseClass]" data-testid="sidebar-collapse" />
+                        <SidebarCollapse :class="['p-2.5', collapseClass]" data-testid="sidebar-collapse" />
                     </template>
                     <template #title>
                         <PageBar />

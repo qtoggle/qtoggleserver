@@ -49,7 +49,10 @@ function openAdd(): void {
     addOpen.value = true
 }
 usePageActions(() => canAdd.value
-    ? [{label: strings.ports.add.button, icon: 'i-bi-plus', button: 'primary', testid: 'add-port', onSelect: openAdd}]
+    ? [{
+            label: strings.ports.add.button, icon: 'i-bi-plus', button: 'primary', clearIcon: true, testid: 'add-port',
+            onSelect: openAdd
+        }]
     : null)
 
 const deviceBase = computed(() => `/ports/${encodeURIComponent(props.slave?.name ?? data.mainDevice?.name ?? '')}`)

@@ -30,6 +30,9 @@ export const strings = {
     },
     pageBar: {
         up: 'Up',
+        back: 'Back to %(name)s',
+        collapseSidebar: 'Collapse Sidebar',
+        expandSidebar: 'Expand Sidebar',
         more: 'More Actions'
     },
     ports: {

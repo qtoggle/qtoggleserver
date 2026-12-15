@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 
+import TipButton from '@/components/TipButton.vue'
 import {useConnectionStore} from '@/stores/connection'
 import {strings} from '@/strings'
 
@@ -30,13 +31,13 @@ function explain(): void {
 </script>
 
 <template>
-    <UButton
+    <TipButton
         v-if="look"
+        :tip="strings.status[connection.indicator]"
         :icon="look.icon"
         :color="look.color"
         variant="soft"
         class="p-2.5"
-        :title="strings.status[connection.indicator]"
         :ui="{leadingIcon: look.spin ? 'animate-spin' : ''}"
         data-testid="status"
         :data-state="connection.indicator"
