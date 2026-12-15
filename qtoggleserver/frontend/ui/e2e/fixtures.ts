@@ -66,10 +66,15 @@ interface Started {
 /** Write a config made from `template` with the port and the data file replaced. */
 function makeConfig(template: string, dir: string, name: string, port: number): string {
     const text = readFileSync(template, 'utf8')
+    // A change that needs a reboot would reboot the machine that runs the tests.
+    if (!/reboot_cmd = "true"/.test(text)) {
+        throw new Error(`${template} must set system.reboot_cmd to "true"`)
+    }
+    const config = text
         .replace(/port = \d+/, `port = ${port}`)
         .replace(/file_path = "[^"]*"/, `file_path = "${join(dir, `${name}-data.json`)}"`)
     const path = join(dir, `${name}.conf`)
-    writeFileSync(path, text)
+    writeFileSync(path, config)
 
     return path
 }
@@ -79,7 +84,9 @@ function start(dir: string, name: string, template: string, port: number): Start
     const logPath = join(dir, `${name}.log`)
     const log = openSync(logPath, 'w')
     const pythonPath = [resolve('e2e/fixtures'), process.env.PYTHONPATH].filter(Boolean).join(':')
-    const env = {...process.env, PYTHONPATH: pythonPath}
+    // A fake `reboot` comes first, in case something still calls the real one.
+    const path = `${resolve('e2e/fixtures/fake-bin')}:${process.env.PATH}`
+    const env = {...process.env, PYTHONPATH: pythonPath, PATH: path}
     const child = spawn(command, ['-c', makeConfig(template, dir, name, port)], {env, stdio: ['ignore', log, log]})
     closeSync(log)
 

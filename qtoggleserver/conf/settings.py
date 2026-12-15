@@ -68,6 +68,7 @@ class persist:
 
 class system:
     setup_mode_cmd: str | None = None
+    reboot_cmd: str = "reboot"
 
     class date:
         set_cmd: str | None = None
