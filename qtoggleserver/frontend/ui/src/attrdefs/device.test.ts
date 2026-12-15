@@ -111,6 +111,17 @@ describe('deviceAttrdefs in order', () => {
         expect(defs.uptime).toMatchObject({unit: 'min', known: true, display_name: 'Uptime'})
     })
 
+    it('shows the network settings as one field', () => {
+        const network = {ip_address: '', ip_netmask: 0, ip_gateway: '', ip_dns: '', ip_address_current: '10.0.0.37'}
+        const defs = deviceAttrdefs({...attrs, ...network})
+        expect(Object.keys(defs).filter(name => name.startsWith('ip_'))).toEqual(['ip_config'])
+        expect(defs.ip_config).toMatchObject({widget: 'network', reconnect: true, context: {address: '10.0.0.37'}})
+        expect(preprocessDeviceAttrs(network).ip_config).toMatchObject({ipAuto: true})
+        expect(valueFromUI(defs.ip_config!, preprocessDeviceAttrs(network).ip_config)).toEqual(
+            {ip_address: '', ip_netmask: 0, ip_gateway: '', ip_dns: ''}
+        )
+    })
+
     it('groups the definitions in sections', () => {
         const entries = orderedAttrdefs(deviceAttrdefs({...attrs, wifi_ssid: 'x', ip_address: ''}))
         const starts = entries.filter((e, i) => e.def.section !== entries[i - 1]?.def.section).map(e => e.name)

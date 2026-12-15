@@ -41,6 +41,7 @@ declare module 'vue' {
     ListToolbar: typeof import('./src/components/ListToolbar.vue')['default']
     MainDeviceForm: typeof import('./src/components/settings/MainDeviceForm.vue')['default']
     MoveDialog: typeof import('./src/components/dashboard/MoveDialog.vue')['default']
+    NetworkField: typeof import('./src/components/attrdefs/NetworkField.vue')['default']
     NodeForm: typeof import('./src/components/dashboard/NodeForm.vue')['default']
     PageActions: typeof import('./src/components/PageActions.vue')['default']
     PageBar: typeof import('./src/components/PageBar.vue')['default']

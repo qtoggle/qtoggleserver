@@ -1,3 +1,7 @@
+import type {NetworkValue} from '@/devices/network'
+import {
+    CURRENT_NETWORK_ATTRS, NETWORK_ATTRS, currentNetwork, networkErrors, networkFromAttrs, networkToAttrs
+} from '@/devices/network'
 import {strings} from '@/strings'
 import {formatSpan} from '@/utils/format'
 import {netmaskFromLen, netmaskToLen} from '@/utils/network'
@@ -406,6 +410,35 @@ export function preprocessDeviceAttrs(attrs: Record<string, unknown>): Record<st
     for (const [name, value] of Object.entries(attrs)) {
         result[name] = name.endsWith('_password') && value ? PASSWORD_MASK : value
     }
+    if (NETWORK_ATTRS.every(name => name in attrs)) {
+        result.ip_config = networkFromAttrs(attrs)
+    }
+
+    return result
+}
+
+/** The static network settings and the ones in use become one field with Automatic or Manual switches. */
+function withNetworkField(defs: Attrdefs, attrs: Record<string, unknown>): Attrdefs {
+    if (!NETWORK_ATTRS.every(name => defs[name]?.modifiable && name in attrs)) {
+        return defs
+    }
+
+    const covered = [...NETWORK_ATTRS, ...CURRENT_NETWORK_ATTRS]
+    const result = Object.fromEntries(Object.entries(defs).filter(([name]) => !covered.includes(name)))
+    result.ip_config = {
+        section: 'network',
+        display_name: strings.attrdefs.network.ipMode.name,
+        modifiable: true,
+        reconnect: true,
+        known: true,
+        standard: true,
+        order: 180,
+        widget: 'network',
+        covers: NETWORK_ATTRS,
+        context: {...currentNetwork(attrs)},
+        validate: value => Object.values(networkErrors(value as NetworkValue))[0] ?? null,
+        valueFromUI: value => networkToAttrs(value as NetworkValue)
+    }
 
     return result
 }
@@ -421,9 +454,11 @@ export function deviceAttrdefs(attrs: Record<string, unknown>): Attrdefs {
         defs.config_name = {...defs.config_name, choices: configs}
     }
 
-    return Object.fromEntries(Object.entries(defs).filter(([name, def]) => {
+    const shown = Object.fromEntries(Object.entries(defs).filter(([name, def]) => {
         const showAnyway = typeof def.showAnyway === 'function' ? def.showAnyway(attrs, defs) : def.showAnyway
 
         return def.common || showAnyway || name in attrs
     }))
+
+    return withNetworkField(shown, attrs)
 }

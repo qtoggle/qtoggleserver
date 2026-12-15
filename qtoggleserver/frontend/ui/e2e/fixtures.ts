@@ -63,7 +63,7 @@ interface Started {
     logPath: string
 }
 
-/** Write a config made from `template` with the port and the data file replaced. */
+/** Write a config made from `template` with the port, the data file and `@DIR@` replaced. */
 function makeConfig(template: string, dir: string, name: string, port: number): string {
     const text = readFileSync(template, 'utf8')
     // A change that needs a reboot would reboot the machine that runs the tests.
@@ -72,6 +72,7 @@ function makeConfig(template: string, dir: string, name: string, port: number): 
     }
     const config = text
         .replace(/port = \d+/, `port = ${port}`)
+        .replace(/@DIR@/g, dir)
         .replace(/file_path = "[^"]*"/, `file_path = "${join(dir, `${name}-data.json`)}"`)
     const path = join(dir, `${name}.conf`)
     writeFileSync(path, config)

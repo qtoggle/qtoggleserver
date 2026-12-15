@@ -176,6 +176,19 @@ export const strings = {
             pattern: 'Value has an invalid format.',
             required: 'This field is required.'
         },
+        network: {
+            ipMode: {name: 'Configure IP', description: "Automatic takes the address from the network's DHCP server."},
+            dnsMode: {
+                name: 'Configure DNS',
+                description: "Automatic takes the DNS server from the network's DHCP server.",
+                manualOnly: 'A manual IP address needs a manual DNS server.'
+            },
+            automatic: 'Automatic',
+            manual: 'Manual',
+            gatewayHint: 'Leave empty for a device that only talks to its local network.',
+            invalidIp: 'Enter an IP address such as 192.168.1.10.',
+            gatewayOutside: 'The gateway must be on the same network as the IP address.'
+        },
         yes: 'Yes',
         no: 'No',
         on: 'On',

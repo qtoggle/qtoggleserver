@@ -302,3 +302,75 @@ test('waits for the connection to drop and come back after a Wi-Fi change', asyn
     await expect(page.getByTestId('device-error')).toHaveCount(0)
     expect(patches).toEqual([{wifi_ssid: 'office'}])
 })
+
+test.describe('network settings', () => {
+    const AUTOMATIC = {ip_address: '', ip_netmask: 0, ip_gateway: '', ip_dns: ''}
+    const mode = (page: Page, which: 'ip' | 'dns') => page.getByTestId(`network-${which}-mode`)
+    const shown = (page: Page, name: string) => field(page, name).locator('[data-static]')
+
+    test.afterEach(async ({request}) => {
+        await request.patch('/api/device', {data: AUTOMATIC})
+    })
+
+    test('shows the settings in use while they are automatic', async ({page}) => {
+        await openSettings(page)
+        await expect(mode(page, 'ip').getByRole('tab', {name: 'Automatic'})).toHaveAttribute('aria-selected', 'true')
+        await expect(shown(page, 'ip_address')).toHaveText('10.0.0.37')
+        await expect(shown(page, 'ip_netmask')).toHaveText('255.255.255.0 (/24)')
+        await expect(shown(page, 'ip_gateway')).toHaveText('10.0.0.1')
+        await expect(shown(page, 'ip_dns')).toHaveText('10.0.0.2')
+        await expect(page.getByTestId('device-apply')).toBeHidden()
+    })
+
+    test('starts manual settings from the ones in use, and sends them all', async ({page, request}) => {
+        const patches: Record<string, unknown>[] = []
+        await page.route('**/api/device', async (route: Route) => {
+            if (route.request().method() !== 'PATCH') {
+                return route.fallback()
+            }
+            patches.push(route.request().postDataJSON())
+            await route.fulfill({status: 204})
+        })
+        await openSettings(page)
+
+        await mode(page, 'ip').getByRole('tab', {name: 'Manual'}).click()
+        await expect(input(page, 'ip_address')).toHaveValue('10.0.0.37')
+        await expect(field(page, 'ip_netmask')).toContainText('255.255.255.0 (/24)')
+        await expect(input(page, 'ip_dns')).toHaveValue('10.0.0.2')
+        // Without DHCP, nothing else gives a DNS server.
+        await expect(mode(page, 'dns').getByRole('tab', {name: 'Manual'})).toHaveAttribute('aria-selected', 'true')
+        await expect(mode(page, 'dns').getByRole('tab', {name: 'Automatic'})).toBeDisabled()
+
+        await input(page, 'ip_address').fill('10.0.0.50')
+        await page.getByTestId('device-apply').click()
+        await expect(page.getByTestId('confirm-text')).toContainText('reconnect')
+        await page.getByTestId('confirm-yes').click()
+        await expect.poll(() => patches).toEqual([
+            {ip_address: '10.0.0.50', ip_netmask: 24, ip_gateway: '10.0.0.1', ip_dns: '10.0.0.2'}
+        ])
+
+        // The server takes them as they are, and the form reads them back as manual.
+        await page.unrouteAll({behavior: 'ignoreErrors'})
+        expect((await request.patch('/api/device', {data: patches[0]})).ok()).toBe(true)
+        await openSettings(page)
+        await expect(mode(page, 'ip').getByRole('tab', {name: 'Manual'})).toHaveAttribute('aria-selected', 'true')
+        await expect(input(page, 'ip_address')).toHaveValue('10.0.0.50')
+    })
+
+    test('goes back to automatic settings without a change', async ({page}) => {
+        await openSettings(page)
+        await mode(page, 'ip').getByRole('tab', {name: 'Manual'}).click()
+        await expect(page.getByTestId('device-apply')).toBeVisible()
+        await mode(page, 'ip').getByRole('tab', {name: 'Automatic'}).click()
+        await expect(page.getByTestId('device-apply')).toBeHidden()
+    })
+
+    test('checks manual settings before sending them', async ({page}) => {
+        await openSettings(page)
+        await mode(page, 'ip').getByRole('tab', {name: 'Manual'}).click()
+        await input(page, 'ip_gateway').fill('192.168.5.1')
+        await page.getByTestId('device-apply').click()
+        await expect(field(page, 'ip_gateway')).toContainText('same network')
+        await expect(page.getByTestId('confirm-yes')).toHaveCount(0)
+    })
+})

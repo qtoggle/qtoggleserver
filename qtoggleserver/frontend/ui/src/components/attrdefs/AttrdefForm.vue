@@ -3,11 +3,13 @@ import {computed, reactive, ref, watch} from 'vue'
 
 import {OTHER_SECTION, validateAttr, valueFromUI, valueToUI} from '@/attrdefs/build'
 import type {OrderedAttrdef} from '@/attrdefs/types'
+import type {NetworkValue} from '@/devices/network'
 import FormSection from '@/components/FormSection.vue'
 import {strings} from '@/strings'
 import {deepEqual} from '@/utils/deep-equal'
 
 import AttrdefField from './AttrdefField.vue'
+import NetworkField from './NetworkField.vue'
 
 const props = defineProps<{
     /** Already filtered and in display order. */
@@ -93,8 +95,13 @@ function onUpdate(name: string, value: unknown): void {
     delete serverErrors.value[name]
 }
 
+/** The field that shows attribute `name`: its own, or one that covers it. */
+function fieldOf(name: string): string | undefined {
+    return name in values ? name : props.defs.find(({def}) => def.covers?.includes(name))?.name
+}
+
 function warningFor({name, def}: OrderedAttrdef): string | null {
-    if (props.provisioning?.includes(name)) {
+    if (props.provisioning?.some(other => other === name || def.covers?.includes(other))) {
         return strings.attrdefs.provisioned
     }
 
@@ -106,7 +113,10 @@ function changes(): Record<string, unknown> {
     const result: Record<string, unknown> = {}
     for (const {name, def} of editedEntries.value) {
         const value = valueFromUI(def, values[name])
-        if (value != null) {
+        if (def.covers) {
+            Object.assign(result, value)
+        }
+        else if (value != null) {
             result[name] = value
         }
     }
@@ -120,18 +130,19 @@ function validate(): boolean {
 }
 
 function setError(name: string, message: string): boolean {
-    if (!(name in values)) {
+    const field = fieldOf(name)
+    if (!field) {
         return false
     }
-    serverErrors.value[name] = message
+    serverErrors.value[field] = message
 
     return true
 }
 
 /** Take the edited values as the new starting point, once the server has them. */
 function markApplied(names: string[]): void {
-    for (const name of names) {
-        if (name in values) {
+    for (const name of new Set(names.map(fieldOf))) {
+        if (name) {
             origs[name] = copy(values[name])
             delete updatedWarnings.value[name]
         }
@@ -188,16 +199,25 @@ defineExpose({dirty, changes, validate, setError, markApplied, reset})
             :description="strings.attrdefs.sections[section.id]?.description"
             :data-section="section.id"
         >
-            <AttrdefField
-                v-for="entry in section.entries"
-                :key="entry.name"
-                :name="entry.name"
-                :def="entry.def"
-                :model-value="values[entry.name]"
-                :error="serverErrors[entry.name] ?? validationErrors[entry.name]"
-                :warning="warningFor(entry)"
-                @update:model-value="onUpdate(entry.name, $event)"
-            />
+            <template v-for="entry in section.entries" :key="entry.name">
+                <NetworkField
+                    v-if="entry.def.widget === 'network'"
+                    :def="entry.def"
+                    :model-value="values[entry.name] as NetworkValue"
+                    :error="serverErrors[entry.name] ?? validationErrors[entry.name]"
+                    :warning="warningFor(entry)"
+                    @update:model-value="onUpdate(entry.name, $event)"
+                />
+                <AttrdefField
+                    v-else
+                    :name="entry.name"
+                    :def="entry.def"
+                    :model-value="values[entry.name]"
+                    :error="serverErrors[entry.name] ?? validationErrors[entry.name]"
+                    :warning="warningFor(entry)"
+                    @update:model-value="onUpdate(entry.name, $event)"
+                />
+            </template>
         </FormSection>
     </div>
 </template>

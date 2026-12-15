@@ -95,6 +95,13 @@ describe('willReconnect', () => {
         expect(willReconnect({display_name: 'x'}, defs)).toBe(false)
         expect(willReconnect({unknown: 1}, defs)).toBe(false)
     })
+
+    it('is true for attributes that a reconnecting field covers', () => {
+        const network = {ip_address: '', ip_netmask: 0, ip_gateway: '', ip_dns: ''}
+        const defs = deviceFormAttrdefs(slave({attrs: attrsOf({...wifiAttrs, ...network})}))
+        expect(defs.ip_dns).toBeUndefined()
+        expect(willReconnect({ip_dns: '1.1.1.1'}, defs)).toBe(true)
+    })
 })
 
 describe('isJustEnabled', () => {
