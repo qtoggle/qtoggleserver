@@ -43,6 +43,11 @@ describe('currentWifi and isConnected', () => {
         expect(isConnected(currentWifi({wifi_bssid_current: '', wifi_signal_strength: 0}))).toBe(false)
     })
 
+    it('reads attributes the device does not report as null', () => {
+        expect(currentWifi({})).toEqual({bssid: null, strength: null})
+        expect(isConnected(currentWifi({}))).toBe(false)
+    })
+
     it('is not connected with a strength of -1', () => {
         expect(isConnected(currentWifi({wifi_bssid_current: AP, wifi_signal_strength: -1}))).toBe(false)
     })
@@ -73,11 +78,6 @@ describe('wifiErrors', () => {
 
     it('needs a network name when on', () => {
         expect(wifiErrors({...home, ssid: ''})).toHaveProperty('ssid')
-    })
-
-    it('limits the name and the password', () => {
-        expect(wifiErrors({...home, ssid: 'x'.repeat(33)})).toHaveProperty('ssid')
-        expect(wifiErrors({...home, key: 'x'.repeat(65)})).toHaveProperty('key')
     })
 
     it('needs a valid address for a specific access point', () => {

@@ -3,7 +3,9 @@ import {
     CURRENT_NETWORK_ATTRS, NETWORK_ATTRS, currentNetwork, networkErrors, networkFromAttrs, networkToAttrs
 } from '@/devices/network'
 import type {WifiValue} from '@/devices/wifi'
-import {CURRENT_WIFI_ATTRS, WIFI_ATTRS, currentWifi, wifiErrors, wifiFromAttrs, wifiToAttrs} from '@/devices/wifi'
+import {
+    BSSID_PATTERN, CURRENT_WIFI_ATTRS, WIFI_ATTRS, currentWifi, wifiErrors, wifiFromAttrs, wifiToAttrs
+} from '@/devices/wifi'
 import {strings} from '@/strings'
 import {formatSpan} from '@/utils/format'
 import {netmaskFromLen, netmaskToLen} from '@/utils/network'
@@ -16,7 +18,6 @@ import type {Attrdef, Attrdefs} from './types'
 const d = strings.attrdefs.device
 
 const IP_ADDRESS_PATTERN = /^([0-9]{1,3}\.){3}[0-9]{1,3}$/
-const BSSID_PATTERN = /^[a-fA-F0-9]{2}(:[a-fA-F0-9]{2}){5}$/
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/
 
 /** Attributes that change often and don't normally come with events; a change to them is not news. */

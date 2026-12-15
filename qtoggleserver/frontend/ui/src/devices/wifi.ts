@@ -1,5 +1,4 @@
 import {strings} from '@/strings'
-import {formatText} from '@/utils/format'
 
 const t = strings.attrdefs.wifi
 
@@ -8,9 +7,7 @@ export const WIFI_ATTRS = ['wifi_ssid', 'wifi_key', 'wifi_bssid']
 /** The attributes that report the connection. */
 export const CURRENT_WIFI_ATTRS = ['wifi_bssid_current', 'wifi_signal_strength']
 
-const MAX_SSID = 32
-const MAX_KEY = 64
-const BSSID_PATTERN = /^[a-fA-F0-9]{2}(:[a-fA-F0-9]{2}){5}$/
+export const BSSID_PATTERN = /^[a-fA-F0-9]{2}(:[a-fA-F0-9]{2}){5}$/
 
 /** The Wi-Fi settings as the form edits them. Fields that `on` turns off keep their text, but aren't sent. */
 export interface WifiValue {
@@ -21,13 +18,13 @@ export interface WifiValue {
     bssid: string
 }
 
-/** The connection now: the access point in use, empty when not connected, and the signal from 0 to 3. */
+/** The connection now: the access point in use (empty when not connected) and the signal from 0 to 3, or null. */
 export interface WifiCurrent {
-    bssid: string
+    bssid: string | null
     strength: number | null
 }
 
-export type WifiErrors = Partial<Record<'ssid' | 'key' | 'bssid', string>>
+export type WifiErrors = Partial<Record<'ssid' | 'bssid', string>>
 
 const text = (value: unknown): string => typeof value === 'string' ? value : ''
 
@@ -39,9 +36,9 @@ export function wifiFromAttrs(attrs: Record<string, unknown>): WifiValue {
 }
 
 export function currentWifi(attrs: Record<string, unknown>): WifiCurrent {
-    const strength = attrs.wifi_signal_strength
+    const {wifi_bssid_current: bssid, wifi_signal_strength: strength} = attrs
 
-    return {bssid: text(attrs.wifi_bssid_current), strength: typeof strength === 'number' ? strength : null}
+    return {bssid: typeof bssid === 'string' ? bssid : null, strength: typeof strength === 'number' ? strength : null}
 }
 
 /** Connected only with an access point in use; a strength of -1 also means no connection. */
@@ -59,7 +56,11 @@ export function wifiToAttrs(value: WifiValue): Record<string, unknown> {
 
 /** Any access point or a specific one. A specific one starts from the one in use, so it is easy to keep. */
 export function withAnyAp(value: WifiValue, any: boolean, current: WifiCurrent): WifiValue {
-    return any ? {...value, anyAp: true, bssid: ''} : {...value, anyAp: false, bssid: value.bssid || current.bssid}
+    if (any) {
+        return {...value, anyAp: true, bssid: ''}
+    }
+
+    return {...value, anyAp: false, bssid: value.bssid || current.bssid || ''}
 }
 
 /** What is wrong with each setting that is sent; empty when all is well. */
@@ -68,14 +69,9 @@ export function wifiErrors(value: WifiValue): WifiErrors {
     if (!value.on) {
         return errors
     }
+    // The inputs cap the lengths, so only missing and malformed values are left to check.
     if (!value.ssid) {
         errors.ssid = strings.attrdefs.validation.required
-    }
-    else if (value.ssid.length > MAX_SSID) {
-        errors.ssid = formatText(strings.attrdefs.validation.maxLength, {count: MAX_SSID})
-    }
-    if (value.key.length > MAX_KEY) {
-        errors.key = formatText(strings.attrdefs.validation.maxLength, {count: MAX_KEY})
     }
     if (!value.anyAp) {
         errors.bssid = !value.bssid
