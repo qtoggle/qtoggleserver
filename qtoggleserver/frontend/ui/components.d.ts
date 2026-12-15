@@ -102,5 +102,6 @@ declare module 'vue' {
     WidgetHost: typeof import('./src/components/dashboard/WidgetHost.vue')['default']
     WidgetPicker: typeof import('./src/components/dashboard/WidgetPicker.vue')['default']
     WidgetPlaceholder: typeof import('./src/components/dashboard/WidgetPlaceholder.vue')['default']
+    WifiField: typeof import('./src/components/attrdefs/WifiField.vue')['default']
   }
 }

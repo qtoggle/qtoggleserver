@@ -192,6 +192,21 @@ export const strings = {
             invalidIp: 'Enter an IP address such as 192.168.1.10.',
             gatewayOutside: 'The gateway must be on the same network as the IP address.'
         },
+        wifi: {
+            mode: {name: 'Wi-Fi', description: 'Off keeps the device off wireless networks.'},
+            ssid: 'Network Name',
+            key: {name: 'Password', description: 'Leave empty for an open network.'},
+            apMode: {name: 'Access Point', description: "Any lets the device pick one of the network's access points."},
+            any: 'Any',
+            specific: 'Specific',
+            apAddress: 'Access Point Address',
+            status: 'Status',
+            connected: 'Connected',
+            signal: 'Signal',
+            notConnected: 'Not connected',
+            apInUse: 'Access Point in Use',
+            invalidBssid: 'Enter an address such as AA:BB:CC:DD:EE:FF.'
+        },
         yes: 'Yes',
         no: 'No',
         on: 'On',

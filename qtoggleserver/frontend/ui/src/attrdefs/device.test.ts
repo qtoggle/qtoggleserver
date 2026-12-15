@@ -122,6 +122,27 @@ describe('deviceAttrdefs in order', () => {
         )
     })
 
+    it('shows the Wi-Fi settings as one field, with the connection beside them', () => {
+        const wifi = {
+            wifi_ssid: 'home', wifi_key: 'k', wifi_bssid: '', wifi_bssid_current: 'AA:BB:CC:DD:EE:FF',
+            wifi_signal_strength: 2
+        }
+        const defs = deviceAttrdefs({...attrs, ...wifi})
+        expect(Object.keys(defs).filter(name => name.startsWith('wifi_'))).toEqual(['wifi_config'])
+        expect(defs.wifi_config).toMatchObject({
+            widget: 'wifi', reconnect: true, context: {bssid: 'AA:BB:CC:DD:EE:FF', strength: 2}
+        })
+        expect(valueFromUI(defs.wifi_config!, preprocessDeviceAttrs(wifi).wifi_config)).toEqual(
+            {wifi_ssid: 'home', wifi_key: 'k', wifi_bssid: ''}
+        )
+    })
+
+    it('keeps the plain Wi-Fi fields when a setting is missing', () => {
+        const defs = deviceAttrdefs({...attrs, wifi_ssid: 'home'})
+        expect(defs.wifi_ssid).toBeDefined()
+        expect(defs.wifi_config).toBeUndefined()
+    })
+
     it('groups the definitions in sections', () => {
         const entries = orderedAttrdefs(deviceAttrdefs({...attrs, wifi_ssid: 'x', ip_address: ''}))
         const starts = entries.filter((e, i) => e.def.section !== entries[i - 1]?.def.section).map(e => e.name)
