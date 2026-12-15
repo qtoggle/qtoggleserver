@@ -215,6 +215,26 @@ test('links to the ports of the device, and a port links back to the device', as
     await expect(page.getByTestId('device-form')).toBeVisible()
 })
 
+test('keeps write retries on the master for a slave port that has none of its own', async ({page, request, slave}) => {
+    await addSlave(request, slave)
+    await page.goto(`/ui/ports/${SLAVE_NAME}`)
+    await page.locator(`[data-port="${SLAVE_NAME}.${SLAVE_PORT}"]`).click()
+    await expect(page.getByTestId('port-form')).toBeVisible()
+
+    // The slave's port is virtual, so it has no retry settings and the master keeps its own.
+    const retries = field(page, 'write_retry_count').getByRole('slider')
+    await retries.focus()
+    await retries.press('ArrowRight')
+    await retries.press('ArrowRight')
+    await expect(retries).toHaveAttribute('aria-valuenow', '2')
+    await page.getByTestId('port-apply').click()
+    await expect(page.getByText('Port has been updated.').first()).toBeVisible()
+    const onMaster = await (await request.get(`/api/ports/${SLAVE_NAME}.${SLAVE_PORT}`)).json()
+    expect(onMaster.write_retry_count).toBe(2)
+    const onSlave = await (await request.get(`${slave.api}/ports/${SLAVE_PORT}`)).json()
+    expect(onSlave).not.toHaveProperty('write_retry_count')
+})
+
 test('removes the device after asking and goes back to the table', async ({page, request, slave}) => {
     await addSlave(request, slave)
     await openForm(page)
