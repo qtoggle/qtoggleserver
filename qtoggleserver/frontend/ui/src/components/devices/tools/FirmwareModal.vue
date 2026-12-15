@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, onUnmounted, ref, watch} from 'vue'
 
+import {inBackground} from '@/api/client'
 import {getFirmware, patchFirmware} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
 import {checkUpdate, firmwareState, isInProgress, POLL_INTERVAL} from '@/devices/tools/firmware'
@@ -94,7 +95,7 @@ async function fetchInfo(initial = false): Promise<boolean> {
 async function poll(mine: number): Promise<void> {
     let running: boolean
     try {
-        running = await fetchInfo()
+        running = await inBackground(fetchInfo)
     }
     catch {
         status.value = 'restarting'

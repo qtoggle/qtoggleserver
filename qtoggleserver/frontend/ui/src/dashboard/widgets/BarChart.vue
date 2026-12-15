@@ -3,6 +3,7 @@ import uPlot from 'uplot'
 import {computed, ref, shallowRef, useTemplateRef, watch, watchEffect} from 'vue'
 
 import type {HistorySample} from '@/api/endpoints'
+import {inBackground} from '@/api/client'
 import {getPortHistoryAt} from '@/api/endpoints'
 import type {DashboardWidget} from '@/api/types'
 import {useCellSize} from '@/components/dashboard/round'
@@ -62,7 +63,7 @@ async function load(): Promise<void> {
     loading.value = true
     const {portId: id, info} = config.value
     const result = await w.track(usesEdgeValues(info)
-        ? getPortHistoryAt(id, edges.value)
+        ? inBackground(() => getPortHistoryAt(id, edges.value))
         : fetchHistory(id, edges.value[0]!, Date.now()))
     if (current === generation) {
         loading.value = false

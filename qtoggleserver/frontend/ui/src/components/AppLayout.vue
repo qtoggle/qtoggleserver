@@ -23,7 +23,7 @@ import {useTrickle} from '@/utils/trickle'
 
 const session = useSessionStore()
 const connection = useConnectionStore()
-const syncProgress = useTrickle(() => connection.indicator === 'syncing')
+const syncProgress = useTrickle(() => connection.busy)
 const data = useDataStore()
 const route = useRoute()
 const pageKey = usePageKey(useRouter())

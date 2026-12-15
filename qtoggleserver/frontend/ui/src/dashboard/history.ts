@@ -1,3 +1,4 @@
+import {inBackground} from '@/api/client'
 import type {HistorySample} from '@/api/endpoints'
 import {getPortHistory} from '@/api/endpoints'
 import {strings} from '@/strings'
@@ -17,12 +18,15 @@ export class TooMuchHistoryError extends Error {
 
 }
 
-/** All samples between `from` and `to`, fetched in pages. Throws `TooMuchHistoryError` past the request limit. */
+/**
+ * All samples between `from` and `to`, fetched in pages. Throws `TooMuchHistoryError` past the request limit.
+ * Its callers show their own loading state, so the requests are background ones.
+ */
 export async function fetchHistory(portId: string, from: number, to: number): Promise<HistorySample[]> {
     const samples: HistorySample[] = []
     let start = from
     for (let request = 0; request < MAX_HISTORY_REQUESTS; request++) {
-        const page = await getPortHistory(portId, start, to, HISTORY_PAGE_SIZE)
+        const page = await inBackground(() => getPortHistory(portId, start, to, HISTORY_PAGE_SIZE))
         samples.push(...page)
         if (page.length < HISTORY_PAGE_SIZE) {
             return samples

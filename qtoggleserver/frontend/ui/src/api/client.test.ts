@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import {apiCall, sessionId, setRequestObserver} from './client'
+import {apiCall, inBackground, sessionId, setRequestObserver} from './client'
 import {clearCredentials, setCredentials} from './credentials'
 import {APIError} from './errors'
 
@@ -130,8 +130,21 @@ describe('apiCall', () => {
         setRequestObserver(null)
 
         expect(observer.begin).toHaveBeenCalledTimes(2)
-        expect(observer.end.mock.calls[0]).toEqual([null])
+        expect(observer.end.mock.calls[0]).toEqual([null, false])
         expect(observer.end.mock.calls[1]![0]).toBeInstanceOf(APIError)
+    })
+
+    it('marks requests begun in inBackground, and only those', async () => {
+        const observer = {begin: vi.fn(), end: vi.fn()}
+        setRequestObserver(observer)
+        const background = inBackground(() => apiCall({path: '/device'}))
+        await apiCall({path: '/ports'})
+        await background
+        setRequestObserver(null)
+
+        expect(observer.begin.mock.calls).toEqual([[true], [false]])
+        expect(observer.end.mock.calls).toContainEqual([null, true])
+        expect(observer.end.mock.calls).toContainEqual([null, false])
     })
 
     it('reports a lost connection', async () => {

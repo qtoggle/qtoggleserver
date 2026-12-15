@@ -1,4 +1,5 @@
 import {AccessLevel} from '@/api/access'
+import {inBackground} from '@/api/client'
 import {getCredentials} from '@/api/credentials'
 import {getDashboardPanels, getDevice, getPeripherals, getPorts, getPrefs, getSlaveDevices} from '@/api/endpoints'
 import type {APIError} from '@/api/errors'
@@ -206,7 +207,7 @@ function applyEvent(event: ServerEvent): void {
 async function refreshPeripherals(): Promise<void> {
     const startGeneration = generation
     try {
-        const peripherals = await getPeripherals()
+        const peripherals = await inBackground(getPeripherals)
         if (startGeneration === generation) {
             useDataStore().setPeripherals(peripherals)
         }
@@ -227,15 +228,17 @@ async function load(): Promise<void> {
         retryTimer = null
     }
 
+    // Only the first load keeps the user waiting; reloads happen behind data already shown.
+    const start = useDataStore().loaded ? inBackground : <T>(f: () => T): T => f()
     try {
-        const [mainDevice, ports, slaves, peripherals, prefs, panels] = await Promise.all([
+        const [mainDevice, ports, slaves, peripherals, prefs, panels] = await start(() => Promise.all([
             isAdmin ? getDevice() : null,
             canView ? getPorts() : [],
             isAdmin && config.slaves_enabled ? getSlaveDevices() : [],
             isAdmin ? getPeripherals() : [],
             canView ? getPrefs() : {},
             canView ? getDashboardPanels() : []
-        ])
+        ]))
         if (loadGeneration !== generation) {
             return
         }

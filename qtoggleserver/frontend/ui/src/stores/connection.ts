@@ -16,6 +16,8 @@ export const useConnectionStore = defineStore('connection', () => {
     const retrySeconds = ref(0)
     /** Requests in flight, not counting listen requests. */
     const pendingRequests = ref(0)
+    /** The ones the user waits for; background ones don't show as syncing. */
+    const foregroundRequests = ref(0)
     /** The last failed request's error; cleared when a request starts with none pending. */
     const requestError = ref<APIError | null>(null)
 
@@ -31,8 +33,10 @@ export const useConnectionStore = defineStore('connection', () => {
             return 'error'
         }
 
-        return pendingRequests.value > 0 ? 'syncing' : 'ok'
+        return foregroundRequests.value > 0 ? 'syncing' : 'ok'
     })
+    /** Syncing right now, without the indicator's lock; the request line has its own delay. */
+    const busy = computed(() => liveIndicator.value === 'syncing')
 
     const indicator = ref<Indicator>('ok')
     let lockedUntil = 0
@@ -62,16 +66,22 @@ export const useConnectionStore = defineStore('connection', () => {
         updateIndicator()
     }
 
-    function requestBegin(): void {
+    function requestBegin(background = false): void {
         if (pendingRequests.value === 0) {
             requestError.value = null
         }
         pendingRequests.value++
+        if (!background) {
+            foregroundRequests.value++
+        }
         updateIndicator()
     }
 
-    function requestEnd(failure: APIError | null): void {
+    function requestEnd(failure: APIError | null, background = false): void {
         pendingRequests.value = Math.max(0, pendingRequests.value - 1)
+        if (!background) {
+            foregroundRequests.value = Math.max(0, foregroundRequests.value - 1)
+        }
         if (failure) {
             requestError.value = failure
         }
@@ -91,7 +101,7 @@ export const useConnectionStore = defineStore('connection', () => {
     })
 
     return {
-        status, error, retrySeconds, pendingRequests, requestError, canWrite, indicator, message,
+        status, error, retrySeconds, pendingRequests, requestError, canWrite, indicator, busy, message,
         setStatus, requestBegin, requestEnd
     }
 })
