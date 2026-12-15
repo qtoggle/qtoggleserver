@@ -32,11 +32,12 @@ function onPointerOver(event: PointerEvent): void {
 
 function onPointerDown(event: PointerEvent): void {
     touching = event.pointerType === 'touch'
+    // A hold that ended without a click must not swallow the next one.
+    held = false
     if (!touching || !props.tip) {
         return
     }
     clearTimers()
-    held = false
     start = {x: event.clientX, y: event.clientY}
     holdTimer = setTimeout(() => {
         held = true
