@@ -475,7 +475,7 @@ ATTRDEFS = {
         "standard": True,
         "enabled": system.net.has_ip_support,
         "reconnect": True,
-        "getter": {"call": system.net.get_ip_config, "key": "netmask", "transform": lambda v: v or 0},
+        "getter": {"call": system.net.get_ip_config, "key": "netmask", "transform": lambda v: int(v or 0)},
         "setter": {"call": system.net.set_ip_config, "key": "netmask", "transform": lambda v: str(v)},
     },
     "ip_gateway": {
@@ -525,7 +525,7 @@ ATTRDEFS = {
         "modifiable": False,
         "standard": True,
         "enabled": system.net.has_ip_support,
-        "getter": {"call": system.net.get_ip_config, "key": "netmask_current", "transform": lambda v: v or 0},
+        "getter": {"call": system.net.get_ip_config, "key": "netmask_current", "transform": lambda v: int(v or 0)},
     },
     "ip_gateway_current": {
         "type": "string",
