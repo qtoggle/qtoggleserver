@@ -26,6 +26,7 @@ import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {expectEvent} from '@/sync/expected'
+import {useBackgroundPoll} from '@/utils/background-poll'
 import {confirm} from '@/utils/use-confirm'
 import {useErrorToast} from '@/utils/use-error-toast'
 import {useLeaveGuard} from '@/utils/use-leave-guard'
@@ -71,26 +72,13 @@ useIntervalFn(() => {
     clock.value++
 }, TICK)
 
-let refreshing = false
-useIntervalFn(async () => {
-    // A slow master must not pile up requests, and a removed device has nothing left to read.
-    if (refreshing || leaving.value) {
-        return
+// A removed device has nothing left to read.
+useBackgroundPoll(async () => {
+    const slave = (await getSlaveDevices()).find(s => s.name === name.value)
+    if (slave) {
+        lastSeen.value = slave.last_seen
     }
-    refreshing = true
-    try {
-        const slave = (await getSlaveDevices()).find(s => s.name === name.value)
-        if (slave) {
-            lastSeen.value = slave.last_seen
-        }
-    }
-    catch {
-        // Keep showing the last known time; the next refresh tries again.
-    }
-    finally {
-        refreshing = false
-    }
-}, LAST_SEEN_REFRESH)
+}, LAST_SEEN_REFRESH, () => leaving.value)
 
 const isOnline = (deviceName: string): boolean => data.slaves[deviceName]?.online === true
 

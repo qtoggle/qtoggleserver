@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, onMounted, onUnmounted, ref} from 'vue'
 
+import {inBackground} from '@/api/client'
 import {deleteDiscovered, getDiscovered, patchDiscoveredDevice, postSlaveDevice} from '@/api/endpoints'
 import type {DiscoveredDevice} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
@@ -76,7 +77,8 @@ async function scan(): Promise<void> {
         progress.value = scanProgress(Date.now() - started)
     }, 100)
     try {
-        const found = await getDiscovered(SCAN_TIMEOUT)
+        // The page shows the scan's own progress, so the request line stays out of it.
+        const found = await inBackground(() => getDiscovered(SCAN_TIMEOUT))
         if (id === scanId) {
             devices.value = found
         }
