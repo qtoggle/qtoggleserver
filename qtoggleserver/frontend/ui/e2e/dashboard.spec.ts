@@ -227,3 +227,33 @@ test('keeps the search row above the cards as they scroll under it', async ({pag
     expect(await toolbar.evaluate((e, {x, y}) => e.contains(e.ownerDocument.elementFromPoint(x, y)),
         {x: box.x + box.width / 2, y: box.y + box.height / 2})).toBe(true)
 })
+
+test('vibrates when a slider snaps to a new tick, not on every move', async ({page, request}) => {
+    await api(request, 'PUT', '/frontend/dashboard/panels', [{type: 'group', name: 'Home', children: [{
+        type: 'panel', name: 'Main', width: 4, height: 4, widgets: [{
+            type: 'Slider', id: 's1', label: 'Temp', left: 0, top: 0, width: 4, height: 1,
+            config: {portId: 'temp1', min: -20, max: 50, snap: 'strict', ticksCount: 8}
+        }]
+    }]}])
+    await page.addInitScript(() => {
+        const counter = globalThis as unknown as {vibrations: number, navigator: {vibrate: () => boolean}}
+        counter.vibrations = 0
+        counter.navigator.vibrate = () => {
+            counter.vibrations++
+            return true
+        }
+    })
+    await page.goto('/ui/dashboard/home/main')
+    const track = page.locator('[data-widget="s1"]').getByTestId('analog-track')
+    const box = (await track.boundingBox())!
+    const y = box.y + box.height / 2
+    await page.mouse.move(box.x + box.width * 0.6, y)
+    await page.mouse.down()
+    // About two ticks to the left, in many small moves.
+    await page.mouse.move(box.x + box.width * 0.3, y, {steps: 40})
+    await page.mouse.up()
+
+    const vibrations = await page.evaluate(() => (globalThis as unknown as {vibrations: number}).vibrations)
+    expect(vibrations).toBeGreaterThan(0)
+    expect(vibrations).toBeLessThan(5)
+})
