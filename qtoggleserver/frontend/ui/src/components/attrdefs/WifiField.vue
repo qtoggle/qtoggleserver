@@ -3,6 +3,7 @@ import {computed} from 'vue'
 
 import type {Attrdef} from '@/attrdefs/types'
 import SegmentedControl from '@/components/SegmentedControl.vue'
+import {MAX_KEY_LENGTH, MAX_SSID_LENGTH} from '@/devices/discover'
 import type {WifiCurrent, WifiValue} from '@/devices/wifi'
 import {isConnected, wifiErrors, withAnyAp} from '@/devices/wifi'
 import {strings} from '@/strings'
@@ -28,10 +29,10 @@ const errors = computed(() => props.error ? wifiErrors(model.value) : {})
 const otherError = computed(() => props.error && !Object.keys(errors.value).length ? props.error : null)
 
 const shown = (name: string): Attrdef => ({display_name: name, type: 'string', modifiable: false})
-const SSID_DEF: Attrdef = {display_name: w.ssid, type: 'string', modifiable: true, maxLength: 32}
+const SSID_DEF: Attrdef = {display_name: w.ssid, type: 'string', modifiable: true, maxLength: MAX_SSID_LENGTH}
 const KEY_DEF: Attrdef = {
     display_name: w.key.name, description: w.key.description, type: 'string', modifiable: true, widget: 'password',
-    maxLength: 64
+    maxLength: MAX_KEY_LENGTH
 }
 const BSSID_DEF: Attrdef = {
     display_name: w.apAddress, type: 'string', modifiable: true, placeholder: 'AA:BB:CC:DD:EE:FF'
@@ -74,7 +75,6 @@ function setAnyAp(any: unknown): void {
                 name="wifi_key"
                 :def="KEY_DEF"
                 :model-value="model.key"
-                :error="errors.key"
                 @update:model-value="set({key: String($event)})"
             />
             <UFormField
@@ -99,14 +99,22 @@ function setAnyAp(any: unknown): void {
                 @update:model-value="set({bssid: String($event)})"
             />
 
-            <AttrdefField
-                name="wifi_status"
-                :def="shown(w.status)"
-                :model-value="connected ? w.connected : w.notConnected"
-            />
-            <template v-if="connected">
-                <AttrdefField name="wifi_signal_strength" :def="SIGNAL_DEF" :model-value="current.strength" />
-                <AttrdefField name="wifi_bssid_current" :def="shown(w.apInUse)" :model-value="current.bssid" />
+            <!-- Only for devices that report the access point in use: without it, the state is unknown. -->
+            <template v-if="current.bssid !== null">
+                <AttrdefField
+                    name="wifi_status"
+                    :def="shown(w.status)"
+                    :model-value="connected ? w.connected : w.notConnected"
+                />
+                <template v-if="connected">
+                    <AttrdefField
+                        v-if="current.strength !== null"
+                        name="wifi_signal_strength"
+                        :def="SIGNAL_DEF"
+                        :model-value="current.strength"
+                    />
+                    <AttrdefField name="wifi_bssid_current" :def="shown(w.apInUse)" :model-value="current.bssid" />
+                </template>
             </template>
         </template>
 

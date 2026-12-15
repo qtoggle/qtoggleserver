@@ -344,6 +344,12 @@ test.describe('Wi-Fi settings', () => {
         await expect(field(page, 'wifi_bssid_current')).toHaveCount(0)
     })
 
+    test('shows no status for a device that does not report the connection', async ({page}) => {
+        await openWith(page, {wifi_ssid: 'home', wifi_key: 'secret', wifi_bssid: ''})
+        await expect(input(page, 'wifi_ssid')).toHaveValue('home')
+        await expect(field(page, 'wifi_status')).toHaveCount(0)
+    })
+
     test('starts a specific access point from the one in use', async ({page}) => {
         await openWith(page, CONNECTED)
         await expect(field(page, 'wifi_bssid')).toHaveCount(0)
