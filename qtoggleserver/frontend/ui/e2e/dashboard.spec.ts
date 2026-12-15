@@ -257,3 +257,26 @@ test('vibrates when a slider snaps to a new tick, not on every move', async ({pa
     expect(vibrations).toBeGreaterThan(0)
     expect(vibrations).toBeLessThan(5)
 })
+
+test('gives a text indicator room for letters below the line, like g, inside the widget', async ({page, request}) => {
+    // A big size in a short widget, so the height limits the font.
+    await api(request, 'PUT', '/frontend/dashboard/panels', [{type: 'group', name: 'Home', children: [{
+        type: 'panel', name: 'Main', width: 4, height: 4, widgets: [{
+            type: 'TextIndicator', id: 't1', label: 'Temp', left: 0, top: 0, width: 2, height: 1,
+            config: {portId: 'temp1', size: 10}
+        }]
+    }]}])
+    await page.goto('/ui/dashboard/home/main')
+    const text = page.locator('[data-widget="t1"]').getByTestId('text')
+    const box = await text.evaluate((e) => {
+        const style = e.ownerDocument.defaultView!.getComputedStyle(e)
+        return {
+            ratio: parseFloat(style.lineHeight) / parseFloat(style.fontSize),
+            height: e.getBoundingClientRect().height,
+            room: e.parentElement!.getBoundingClientRect().height
+        }
+    })
+    // Roboto reaches 1.17em from its ascenders to its descenders; a shorter line clips them under `truncate`.
+    expect(box.ratio).toBeGreaterThanOrEqual(1.17)
+    expect(box.height).toBeLessThanOrEqual(box.room + 0.5)
+})

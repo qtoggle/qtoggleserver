@@ -22,8 +22,16 @@ const shown = computed(() => {
     // A port without a value (such as a disabled one) still shows a placeholder, washed out with the widget.
     return display.text ? display : {...display, text: '–'}
 })
-/** Fit one line of text: the configured size, but no wider than the widget. About 0.55em is a character's width. */
-const fontSize = computed(() => `min(${cfgNumber(config.value, 'size', 5) * 10}%, ${150 / shown.value.text.length}cqw)`)
+// Taller than the font, so `truncate`'s overflow doesn't cut off letters that reach below the line, such as g and y.
+const LINE_HEIGHT = 1.2
+/**
+ * Fit one line of text: the configured size, but no wider or taller than the widget. About 0.55em is a character's
+ * width.
+ */
+const fontSize = computed(() => {
+    const size = cfgNumber(config.value, 'size', 5) * 10
+    return `min(${size}%, ${150 / shown.value.text.length}cqw, ${100 / LINE_HEIGHT}cqh)`
+})
 </script>
 
 <template>
@@ -36,8 +44,8 @@ const fontSize = computed(() => `min(${cfgNumber(config.value, 'size', 5) * 10}%
         <div class="flex size-full items-center justify-center overflow-hidden">
             <!-- `size` is in tenths of a cell, as in the old UI. Plain text, not HTML. -->
             <span
-                class="truncate leading-none transition-colors"
-                :style="{fontSize, color: resolveColor(shown.color)}"
+                class="truncate transition-colors"
+                :style="{fontSize, lineHeight: LINE_HEIGHT, color: resolveColor(shown.color)}"
                 data-testid="text"
             >{{ shown.text }}</span>
         </div>
