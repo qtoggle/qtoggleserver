@@ -5,7 +5,7 @@ import type {Attrdef, Attrdefs, OrderedAttrdef, TickMark} from './types'
 
 export type FieldKind =
     'select' | 'combo' | 'checkbox' | 'buttons' | 'slider' | 'meter' | 'number' | 'text' | 'textarea' | 'password'
-    | 'flags' | 'network'
+    | 'flags' | 'network' | 'wifi'
 
 /** Sliders only make sense for a few steps. */
 const MAX_SLIDER_STEPS = 101
@@ -80,6 +80,7 @@ export function fieldKind(def: Attrdef): FieldKind {
         case 'slider':
         case 'buttons':
         case 'network':
+        case 'wifi':
             return def.widget
     }
     if (def.choices) {

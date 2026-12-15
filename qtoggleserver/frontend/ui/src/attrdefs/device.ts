@@ -2,6 +2,10 @@ import type {NetworkValue} from '@/devices/network'
 import {
     CURRENT_NETWORK_ATTRS, NETWORK_ATTRS, currentNetwork, networkErrors, networkFromAttrs, networkToAttrs
 } from '@/devices/network'
+import type {WifiValue} from '@/devices/wifi'
+import {
+    BSSID_PATTERN, CURRENT_WIFI_ATTRS, WIFI_ATTRS, currentWifi, wifiErrors, wifiFromAttrs, wifiToAttrs
+} from '@/devices/wifi'
 import {strings} from '@/strings'
 import {formatSpan} from '@/utils/format'
 import {netmaskFromLen, netmaskToLen} from '@/utils/network'
@@ -14,7 +18,6 @@ import type {Attrdef, Attrdefs} from './types'
 const d = strings.attrdefs.device
 
 const IP_ADDRESS_PATTERN = /^([0-9]{1,3}\.){3}[0-9]{1,3}$/
-const BSSID_PATTERN = /^[a-fA-F0-9]{2}(:[a-fA-F0-9]{2}){5}$/
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/
 
 /** Attributes that change often and don't normally come with events; a change to them is not news. */
@@ -413,34 +416,52 @@ export function preprocessDeviceAttrs(attrs: Record<string, unknown>): Record<st
     if (NETWORK_ATTRS.every(name => name in attrs)) {
         result.ip_config = networkFromAttrs(attrs)
     }
+    if (WIFI_ATTRS.every(name => name in attrs)) {
+        result.wifi_config = wifiFromAttrs(attrs)
+    }
 
     return result
 }
 
-/** The static network settings and the ones in use become one field with Automatic or Manual switches. */
-function withNetworkField(defs: Attrdefs, attrs: Record<string, unknown>): Attrdefs {
-    if (!NETWORK_ATTRS.every(name => defs[name]?.modifiable && name in attrs)) {
+/**
+ * Replace the fields of `edits` and `shows` with one field that edits `edits` together and shows `shows` beside them.
+ * Only when every attribute of `edits` can be changed.
+ */
+function withCompound(
+    defs: Attrdefs, attrs: Record<string, unknown>, name: string, edits: string[], shows: string[], def: Attrdef
+): Attrdefs {
+    if (!edits.every(other => defs[other]?.modifiable && other in attrs)) {
         return defs
     }
 
-    const covered = [...NETWORK_ATTRS, ...CURRENT_NETWORK_ATTRS]
-    const result = Object.fromEntries(Object.entries(defs).filter(([name]) => !covered.includes(name)))
-    result.ip_config = {
+    const covered = [...edits, ...shows]
+    const result = Object.fromEntries(Object.entries(defs).filter(([other]) => !covered.includes(other)))
+    result[name] = {modifiable: true, reconnect: true, known: true, standard: true, covers: edits, ...def}
+
+    return result
+}
+
+/** The network and Wi-Fi settings, with the ones in use, become one field each, with switches. */
+function withCompounds(defs: Attrdefs, attrs: Record<string, unknown>): Attrdefs {
+    const network = withCompound(defs, attrs, 'ip_config', NETWORK_ATTRS, CURRENT_NETWORK_ATTRS, {
         section: 'network',
         display_name: strings.attrdefs.network.ipMode.name,
-        modifiable: true,
-        reconnect: true,
-        known: true,
-        standard: true,
         order: 180,
         widget: 'network',
-        covers: NETWORK_ATTRS,
         context: {...currentNetwork(attrs)},
         validate: value => Object.values(networkErrors(value as NetworkValue))[0] ?? null,
         valueFromUI: value => networkToAttrs(value as NetworkValue)
-    }
+    })
 
-    return result
+    return withCompound(network, attrs, 'wifi_config', WIFI_ATTRS, CURRENT_WIFI_ATTRS, {
+        section: 'wifi',
+        display_name: strings.attrdefs.wifi.mode.name,
+        order: 170,
+        widget: 'wifi',
+        context: {...currentWifi(attrs)},
+        validate: value => Object.values(wifiErrors(value as WifiValue))[0] ?? null,
+        valueFromUI: value => wifiToAttrs(value as WifiValue)
+    })
 }
 
 /** The definitions that apply to a device: standard and own combined, without those it does not have. */
@@ -460,5 +481,5 @@ export function deviceAttrdefs(attrs: Record<string, unknown>): Attrdefs {
         return def.common || showAnyway || name in attrs
     }))
 
-    return withNetworkField(shown, attrs)
+    return withCompounds(shown, attrs)
 }

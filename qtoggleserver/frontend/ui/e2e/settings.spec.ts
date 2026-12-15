@@ -265,7 +265,7 @@ test('falls back to a text field when the service cannot be reached', async ({pa
 test('waits for the connection to drop and come back after a Wi-Fi change', async ({page, request}) => {
     let blocked = false
     const patches: unknown[] = []
-    const fake = (attrs: Record<string, unknown>) => ({...attrs, wifi_ssid: 'home'})
+    const fake = (attrs: Record<string, unknown>) => ({...attrs, wifi_ssid: 'home', wifi_key: '', wifi_bssid: ''})
     await page.route('**/api/device', async (route: Route) => {
         if (route.request().method() === 'PATCH') {
             patches.push(route.request().postDataJSON())
@@ -300,7 +300,70 @@ test('waits for the connection to drop and come back after a Wi-Fi change', asyn
     await expect(page.getByText('Device has been updated.').first()).toBeVisible({timeout: 15000})
     await expect(page.getByTestId('device-progress')).toHaveCount(0)
     await expect(page.getByTestId('device-error')).toHaveCount(0)
-    expect(patches).toEqual([{wifi_ssid: 'office'}])
+    // The Wi-Fi settings go together.
+    expect(patches).toEqual([{wifi_ssid: 'office', wifi_key: '', wifi_bssid: ''}])
+})
+
+test.describe('Wi-Fi settings', () => {
+    const AP = 'AA:BB:CC:DD:EE:FF'
+    const CONNECTED = {
+        wifi_ssid: 'home', wifi_key: 'secret', wifi_bssid: '', wifi_bssid_current: AP, wifi_signal_strength: 2
+    }
+    const switches = (page: Page, which: 'mode' | 'ap-mode') => page.getByTestId(`wifi-${which}`)
+    const shown = (page: Page, name: string) => field(page, name).locator('[data-static]')
+
+    // Only reads and events are faked: these tests never apply, so no Wi-Fi change reaches the server.
+    async function openWith(page: Page, wifi: Record<string, unknown>): Promise<void> {
+        await page.route('**/api/device', async (route: Route) => {
+            const response = await route.fetch()
+            await route.fulfill({response, json: {...await response.json(), ...wifi}})
+        })
+        await page.route(/\/api\/listen/, async (route: Route) => {
+            const response = await route.fetch()
+            const events: {type: string, params: Record<string, unknown>}[] = await response.json()
+            await route.fulfill({
+                response, json: events.map(e => e.type === 'device-update' ? {...e, params: {...e.params, ...wifi}} : e)
+            })
+        })
+        await openSettings(page)
+    }
+
+    test('shows the connection while connected', async ({page}) => {
+        await openWith(page, CONNECTED)
+        await expect(switches(page, 'mode').getByRole('tab', {name: 'On'})).toHaveAttribute('aria-selected', 'true')
+        await expect(input(page, 'wifi_ssid')).toHaveValue('home')
+        await expect(shown(page, 'wifi_status')).toHaveText('Connected')
+        await expect(field(page, 'wifi_signal_strength').getByTestId('meter-text')).toHaveText('good')
+        await expect(shown(page, 'wifi_bssid_current')).toHaveText(AP)
+    })
+
+    test('hides the signal and the access point when not connected', async ({page}) => {
+        await openWith(page, {...CONNECTED, wifi_bssid_current: '', wifi_signal_strength: -1})
+        await expect(shown(page, 'wifi_status')).toHaveText('Not connected')
+        await expect(field(page, 'wifi_signal_strength')).toHaveCount(0)
+        await expect(field(page, 'wifi_bssid_current')).toHaveCount(0)
+    })
+
+    test('shows no status for a device that does not report the connection', async ({page}) => {
+        await openWith(page, {wifi_ssid: 'home', wifi_key: 'secret', wifi_bssid: ''})
+        await expect(input(page, 'wifi_ssid')).toHaveValue('home')
+        await expect(field(page, 'wifi_status')).toHaveCount(0)
+    })
+
+    test('starts a specific access point from the one in use', async ({page}) => {
+        await openWith(page, CONNECTED)
+        await expect(field(page, 'wifi_bssid')).toHaveCount(0)
+        await switches(page, 'ap-mode').getByRole('tab', {name: 'Specific'}).click()
+        await expect(input(page, 'wifi_bssid')).toHaveValue(AP)
+    })
+
+    test('hides the settings when turned off', async ({page}) => {
+        await openWith(page, CONNECTED)
+        await switches(page, 'mode').getByRole('tab', {name: 'Off'}).click()
+        await expect(field(page, 'wifi_ssid')).toHaveCount(0)
+        await expect(field(page, 'wifi_status')).toHaveCount(0)
+        await expect(page.getByTestId('device-apply')).toBeVisible()
+    })
 })
 
 test.describe('network settings', () => {

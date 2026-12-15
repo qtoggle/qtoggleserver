@@ -4,12 +4,14 @@ import {computed, reactive, ref, watch} from 'vue'
 import {OTHER_SECTION, validateAttr, valueFromUI, valueToUI} from '@/attrdefs/build'
 import type {OrderedAttrdef} from '@/attrdefs/types'
 import type {NetworkValue} from '@/devices/network'
+import type {WifiValue} from '@/devices/wifi'
 import FormSection from '@/components/FormSection.vue'
 import {strings} from '@/strings'
 import {deepEqual} from '@/utils/deep-equal'
 
 import AttrdefField from './AttrdefField.vue'
 import NetworkField from './NetworkField.vue'
+import WifiField from './WifiField.vue'
 
 const props = defineProps<{
     /** Already filtered and in display order. */
@@ -204,6 +206,14 @@ defineExpose({dirty, changes, validate, setError, markApplied, reset})
                     v-if="entry.def.widget === 'network'"
                     :def="entry.def"
                     :model-value="values[entry.name] as NetworkValue"
+                    :error="serverErrors[entry.name] ?? validationErrors[entry.name]"
+                    :warning="warningFor(entry)"
+                    @update:model-value="onUpdate(entry.name, $event)"
+                />
+                <WifiField
+                    v-else-if="entry.def.widget === 'wifi'"
+                    :def="entry.def"
+                    :model-value="values[entry.name] as WifiValue"
                     :error="serverErrors[entry.name] ?? validationErrors[entry.name]"
                     :warning="warningFor(entry)"
                     @update:model-value="onUpdate(entry.name, $event)"

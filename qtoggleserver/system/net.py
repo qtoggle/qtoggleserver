@@ -83,7 +83,8 @@ def get_wifi_config() -> dict[str, str]:
 
         result["signal_strength_current"] = str(strength)
     else:
-        result["signal_strength_current"] = "0"
+        # No link: the API's value for no Wi-Fi connection, so it doesn't read as a weak signal.
+        result["signal_strength_current"] = "-1"
 
     return result
 
