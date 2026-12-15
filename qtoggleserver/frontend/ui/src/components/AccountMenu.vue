@@ -79,7 +79,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
             :variant="collapsed ? 'ghost' : 'outline'"
             :block="!collapsed"
             :square="collapsed"
-            :class="collapsed ? 'self-start px-2.5 py-[15px]' : 'justify-start gap-2 px-2.5'"
+            :class="collapsed ? 'self-start px-2.5 py-3.75' : 'justify-start gap-2 px-2.5'"
             :title="session.username ?? undefined"
             data-testid="account-menu"
         >
