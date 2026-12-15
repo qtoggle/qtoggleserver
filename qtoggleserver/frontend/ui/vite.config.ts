@@ -164,8 +164,8 @@ export default defineConfig(({command}) => ({
                     ]
                 },
                 slider: {slots: {root: 'cursor-pointer'}},
-                // The folded rail: 36px links, 8px gaps and the 1px border.
-                dashboardSidebar: {slots: {root: 'min-w-[53px] bg-(--app-chrome)'}},
+                // The folded rail: 36px links, 8px gaps and the 1px border. The rem part follows the font size.
+                dashboardSidebar: {slots: {root: 'min-w-[calc(--spacing(13)+1px)] bg-(--app-chrome)'}},
                 dashboardNavbar: {slots: {root: 'pt-px bg-(--app-chrome)'}},
                 // Nuxt UI draws the toast's close button as a link. The fill matches the other close buttons.
                 toast: {
