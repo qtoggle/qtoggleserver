@@ -263,7 +263,7 @@ const chartOptions = computed<Omit<uPlot.Options, 'width' | 'height'>>(() => {
         ],
         series: [{}, {
             stroke: () => cssColor(color),
-            width: 2,
+            width: 1.5,
             fill: o.fillArea ? () => cssColorAlpha(color, 0.2) : undefined,
             paths: boolean.value
                 ? uPlot.paths.stepped!({align: 1})
