@@ -1,5 +1,6 @@
 import asyncio
 import copy
+import math
 import re
 import time
 
@@ -44,12 +45,17 @@ REMOTE_ONLY_ATTRS = {
 }
 
 
+# Attributes that the slave applies when it reports them, and the master applies otherwise. Each one maps to the
+# attribute whose presence on the slave decides it.
+SLAVE_OR_MASTER_ATTRS = {
+    "write_retry_count": "write_retry_count",
+    "write_retry_interval": "write_retry_count",
+    "enforce_value": "enforce_value",
+}
+
+
 class SlavePort(core_ports.BasePort):
     PERSIST_COLLECTION = "slave_ports"
-
-    # The slave retries its own writes and enforces its own values, so the master must not do either
-    WRITE_RETRY = False
-    ENFORCE_VALUE = False
 
     # The slave reports when its values were read and when they expire
     READ_EXPIRE = True
@@ -104,6 +110,9 @@ class SlavePort(core_ports.BasePort):
         # provisioned later
         self._provisioning: set[str] = set()
 
+        # Sends the master's own settings to a slave that has started to apply them itself
+        self._hand_over_task: asyncio.Task | None = None
+
         port_id = f"{slave.get_name()}.{self._remote_id}"
 
         super().__init__(port_id)
@@ -114,6 +123,20 @@ class SlavePort(core_ports.BasePort):
 
         # The port is new, so no write to it can be older than now
         self.update_cached_attrs(attrs, int(time.time() * 1000))
+
+    @property
+    def WRITE_RETRY(self) -> bool:
+        # Only one of master and slave may retry, or a write would be retried by both
+        return not self.attr_on_slave("write_retry_count")
+
+    @property
+    def ENFORCE_VALUE(self) -> bool:
+        return not self.attr_on_slave("enforce_value")
+
+    def attr_on_slave(self, name: str) -> bool:
+        """Tell whether the slave applies attribute `name` of `SLAVE_OR_MASTER_ATTRS`, rather than the master."""
+
+        return SLAVE_OR_MASTER_ATTRS[name] in self._cached_attrs
 
     async def get_standard_attrdefs(self) -> AttributeDefinitions:
         attrdefs = copy.copy(core_ports.STANDARD_ATTRDEFS)
@@ -150,6 +173,14 @@ class SlavePort(core_ports.BasePort):
             if name not in self._cached_attrs:
                 attrdefs.pop(name, None)
 
+        # The slave's own settings show whenever it reports them; the master's follow the usual rules
+        for name in SLAVE_OR_MASTER_ATTRS:
+            if self.attr_on_slave(name):
+                if name in self._cached_attrs:
+                    attrdefs[name] = attrdefs[name] | {"enabled": True}
+                else:
+                    attrdefs.pop(name)
+
         attrdefs["provisioning"] = self._PROVISIONING_ATTRDEF.copy()
 
         return attrdefs
@@ -174,7 +205,7 @@ class SlavePort(core_ports.BasePort):
         # device_history_interval  - mapped to history_interval on slave
         # device_history_retention - mapped to history_retention on slave
 
-        if name in MASTER_ATTRS:
+        if name in MASTER_ATTRS or (name in SLAVE_OR_MASTER_ATTRS and not self.attr_on_slave(name)):
             return await super().get_attr(name)
         elif _DEVICE_EXPRESSION_RE.match(name) or _DEVICE_HISTORY_RE.match(name):  # strip leading "device_"
             return self.get_cached_attr(name[7:])
@@ -186,7 +217,7 @@ class SlavePort(core_ports.BasePort):
         return await super().get_attr(name)
 
     async def set_attr(self, name: str, value: Attribute) -> None:
-        if name in MASTER_ATTRS:
+        if name in MASTER_ATTRS or (name in SLAVE_OR_MASTER_ATTRS and not self.attr_on_slave(name)):
             # Attributes that always stay locally, on master
             await super().set_attr(name, value)
         else:
@@ -232,6 +263,37 @@ class SlavePort(core_ports.BasePort):
 
         self.invalidate_attrdefs()
         self.update_expires()
+        self._hand_over_to_slave()
+
+    def _hand_over_to_slave(self) -> None:
+        """Send the master's own settings to the slave, for attributes the slave has started to apply itself (e.g.
+        after an update). Only settings that differ from the defaults are sent; the master's go back to the defaults."""
+
+        attrs: Attributes = {}
+        if self.attr_on_slave("write_retry_count") and self._write_retry_count:
+            attrs["write_retry_count"] = self._write_retry_count
+            attrs["write_retry_interval"] = self._write_retry_interval
+            self._write_retry_count = 0
+            self._write_retry_interval = core_ports.DEFAULT_WRITE_RETRY_INTERVAL
+        if self.attr_on_slave("enforce_value") and self._enforce_value:
+            attrs["enforce_value"] = True
+            self._enforce_value = False
+
+        if attrs:
+            self.debug("handing over %s to slave", ", ".join(attrs))
+            self._hand_over_task = asyncio.create_task(self._set_attrs_on_slave(attrs))
+
+    async def _set_attrs_on_slave(self, attrs: Attributes) -> None:
+        try:
+            for name, value in attrs.items():
+                await self.set_attr(name, value)
+        except Exception as e:
+            # Provision them instead, so that the master's settings aren't lost
+            self.error("failed to hand over attributes to slave: %s", e)
+            self._cached_attrs.update(attrs)
+            self._provisioning.update(attrs)
+
+        self.save_asap()
 
     def update_expires(self) -> None:
         """Apply the slave's `expires` on the master, but only for a permanently offline slave, which can't apply it."""
@@ -331,11 +393,23 @@ class SlavePort(core_ports.BasePort):
         # Values wait in the queue, and may predate a write that has completed since they were received
         return self._cached_value_time_ms
 
+    def get_write_timeout(self) -> int:
+        """How long to wait for the slave to write a value, in seconds. A slave that retries its writes answers only
+        after its last retry."""
+
+        timeout = settings.slaves.long_timeout
+        if self.attr_on_slave("write_retry_count"):
+            retry_count = self._cached_attrs.get("write_retry_count") or 0
+            retry_interval = self._cached_attrs.get("write_retry_interval") or 0
+            timeout += math.ceil(retry_count * retry_interval / 1000)
+
+        return timeout
+
     async def write_value(self, value: PortValue) -> None:
         if self._slave.is_online():
             try:
                 await self._slave.api_call(
-                    "PATCH", f"/ports/{self._remote_id}/value", value, timeout=settings.slaves.long_timeout
+                    "PATCH", f"/ports/{self._remote_id}/value", value, timeout=self.get_write_timeout()
                 )
             except core_responses.HTTPError as e:
                 # Slaves may still be running an older qToggle API version that used distinct 502/504 status codes
@@ -400,6 +474,13 @@ class SlavePort(core_ports.BasePort):
         self._history_last_timestamp = data.get("history_last_timestamp", 0)
         self._provisioning = set(data.get("provisioning", []))
 
+        # The master's own write retry and enforce settings, for slaves that don't apply them
+        self._write_retry_count = data.get("write_retry_count", 0)
+        self._write_retry_interval = data.get("write_retry_interval", core_ports.DEFAULT_WRITE_RETRY_INTERVAL)
+        self._enforce_value = data.get("enforce_value", False)
+        self._enforce_value_paused = data.get("enforce_value_paused", False)
+        self._hand_over_to_slave()
+
         # Enable if enabled remotely
         await self.update_enabled()
 
@@ -412,6 +493,10 @@ class SlavePort(core_ports.BasePort):
             "history_retention": self._history_retention,
             "history_last_timestamp": self._history_last_timestamp,
             "provisioning": list(self._provisioning),
+            "write_retry_count": self._write_retry_count,
+            "write_retry_interval": self._write_retry_interval,
+            "enforce_value": self._enforce_value,
+            "enforce_value_paused": self._enforce_value_paused,
             "attrs": self._cached_attrs,
             "value": self._cached_value,
             "value_timestamp": self._cached_value_time_ms,

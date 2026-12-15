@@ -3,6 +3,7 @@ import time
 
 import pytest
 
+from qtoggleserver.conf import settings
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import main as core_main
 from qtoggleserver.core import ports as core_ports
@@ -500,9 +501,9 @@ class TestDeviceExpression:
         api_call.assert_called_once_with("PATCH", "/ports/port1", {"expression": expression}, timeout=mocker.ANY)
 
 
-class TestWriteRetries:
-    """Test that the master neither shows nor uses the slave's write retry and enforce settings, since the slave
-    retries its own writes and enforces its own values."""
+class TestSlaveWriteRetries:
+    """Test that the master passes the slave's write retry and enforce settings through, and applies none itself, for
+    slaves that report them."""
 
     @pytest.fixture
     async def slave_port(self, slave) -> SlavePort:
@@ -513,17 +514,33 @@ class TestWriteRetries:
                 "type": "number",
                 "writable": True,
                 "write_retry_count": 3,
-                "write_retry_interval": 0,
+                "write_retry_interval": 2000,
                 "enforce_value": True,
             },
         )
 
-    async def test_attrs_hidden(self, slave_port) -> None:
+    async def test_attrs_from_slave(self, slave_port) -> None:
         attrs = await slave_port.get_attrs()
 
-        assert "write_retry_count" not in attrs
-        assert "write_retry_interval" not in attrs
-        assert "enforce_value" not in attrs
+        assert attrs["write_retry_count"] == 3
+        assert attrs["write_retry_interval"] == 2000
+        assert attrs["enforce_value"] is True
+
+    async def test_set_forwarded_to_slave(self, slave, slave_port, mocker) -> None:
+        api_call = mocker.patch.object(slave, "api_call")
+
+        await core_api_ports.set_port_attrs(slave_port, {"write_retry_count": 5}, ignore_extra_attrs=False)
+
+        api_call.assert_called_once_with("PATCH", "/ports/port1", {"write_retry_count": 5}, timeout=mocker.ANY)
+        assert slave_port._write_retry_count == 0
+
+    async def test_interval_hidden_when_not_reported(self, slave) -> None:
+        port = SlavePort(slave, {"id": "port1", "type": "number", "writable": True, "write_retry_count": 3})
+
+        attrdefs = await port.get_attrdefs()
+
+        assert "write_retry_count" in attrdefs
+        assert "write_retry_interval" not in attrdefs
 
     async def test_no_enforce(self, slave_port, mocker) -> None:
         slave_port._enforce_value = True
@@ -536,9 +553,159 @@ class TestWriteRetries:
 
     async def test_no_retry(self, slave, slave_port, mocker) -> None:
         await slave_port.enable()
+        slave_port._write_retry_count = 3
         api_call = mocker.patch.object(slave, "api_call", side_effect=core_responses.HTTPError(500, "port-error"))
 
         with pytest.raises(core_ports.PortError):
             await slave_port.transform_and_write_value(5)
 
         api_call.assert_called_once()
+
+    async def test_write_waits_for_retries(self, slave, slave_port, mocker) -> None:
+        api_call = mocker.patch.object(slave, "api_call")
+
+        await slave_port.write_value(5)
+
+        api_call.assert_called_once_with("PATCH", "/ports/port1/value", 5, timeout=settings.slaves.long_timeout + 6)
+
+
+class TestMasterWriteRetries:
+    """Test that the master keeps and applies its own write retry and enforce settings for slaves that don't report
+    them."""
+
+    @pytest.fixture
+    async def slave_port(self, slave) -> SlavePort:
+        return SlavePort(slave, {"id": "port1", "type": "number", "writable": True})
+
+    async def test_attrs_on_master(self, slave_port) -> None:
+        attrs = await slave_port.get_attrs()
+
+        assert attrs["write_retry_count"] == 0
+        assert attrs["write_retry_interval"] == 1000
+        assert attrs["enforce_value"] is False
+
+    async def test_hidden_when_not_writable(self, slave) -> None:
+        port = SlavePort(slave, {"id": "port1", "type": "number", "writable": False})
+
+        attrs = await port.get_attrs()
+
+        assert "write_retry_count" not in attrs
+        assert "enforce_value" not in attrs
+
+    async def test_set_kept_on_master(self, slave, slave_port, mocker) -> None:
+        api_call = mocker.patch.object(slave, "api_call")
+
+        await core_api_ports.set_port_attrs(
+            slave_port, {"write_retry_count": 2, "enforce_value": True}, ignore_extra_attrs=False
+        )
+
+        api_call.assert_not_called()
+        assert slave_port._write_retry_count == 2
+        assert slave_port._enforce_value is True
+
+    async def test_retry(self, slave, slave_port, mocker) -> None:
+        await slave_port.enable()
+        slave_port._write_retry_count = 2
+        slave_port._write_retry_interval = 0
+        api_call = mocker.patch.object(slave, "api_call", side_effect=core_responses.HTTPError(500, "port-error"))
+
+        with pytest.raises(core_ports.PortError):
+            await slave_port.transform_and_write_value(5)
+
+        assert api_call.call_count == 3
+
+    async def test_enforce(self, slave_port, mocker) -> None:
+        slave_port._enforce_value = True
+        slave_port._last_written_value = 5, 1000
+        push_write = mocker.patch.object(slave_port, "push_write")
+
+        slave_port.maybe_enforce_value(3)
+
+        push_write.assert_called_once_with(5)
+
+    async def test_write_timeout(self, slave, slave_port, mocker) -> None:
+        api_call = mocker.patch.object(slave, "api_call")
+
+        await slave_port.write_value(5)
+
+        api_call.assert_called_once_with("PATCH", "/ports/port1/value", 5, timeout=settings.slaves.long_timeout)
+
+    async def test_persisted(self, slave, slave_port) -> None:
+        slave_port._write_retry_count = 2
+        slave_port._write_retry_interval = 500
+        slave_port._enforce_value = True
+        data = await slave_port.to_persisted()
+
+        port = SlavePort(slave, {"id": "port1", "type": "number", "writable": True})
+        await port.from_persisted(data)
+
+        assert port._write_retry_count == 2
+        assert port._write_retry_interval == 500
+        assert port._enforce_value is True
+
+
+class TestHandOverToSlave:
+    """Test that the master sends its own settings to a slave that starts applying them itself."""
+
+    @pytest.fixture
+    async def slave_port(self, slave) -> SlavePort:
+        port = SlavePort(slave, {"id": "port1", "type": "number", "writable": True})
+        port._write_retry_count = 2
+        port._write_retry_interval = 500
+        port._enforce_value = True
+
+        return port
+
+    async def test_sent_to_slave(self, slave, slave_port, mocker) -> None:
+        api_call = mocker.patch.object(slave, "api_call")
+        mocker.patch.object(slave_port, "save_asap")
+
+        slave_port.update_cached_attrs(
+            {
+                "id": "port1",
+                "writable": True,
+                "write_retry_count": 0,
+                "write_retry_interval": 1000,
+                "enforce_value": False,
+            },
+            0,
+        )
+        await slave_port._hand_over_task
+
+        sent = {}
+        for call in api_call.call_args_list:
+            sent |= call.args[2]
+        assert sent == {"write_retry_count": 2, "write_retry_interval": 500, "enforce_value": True}
+        assert slave_port._write_retry_count == 0
+        assert slave_port._enforce_value is False
+
+    async def test_provisioned_when_offline(self, slave, slave_port, mocker) -> None:
+        mocker.patch.object(slave, "is_online", return_value=False)
+        mocker.patch.object(slave_port, "trigger_update")
+        mocker.patch.object(slave_port, "save_asap")
+
+        slave_port.update_cached_attrs({"id": "port1", "writable": True, "enforce_value": False}, 0)
+        await slave_port._hand_over_task
+
+        assert slave_port.get_provisioning_attrs() == {"enforce_value": True}
+        # Retries stay on the master, since the slave doesn't report them
+        assert slave_port._write_retry_count == 2
+
+    async def test_provisioned_when_sending_fails(self, slave, slave_port, mocker) -> None:
+        mocker.patch.object(slave, "api_call", side_effect=core_responses.HTTPError(500, "error"))
+        mocker.patch.object(slave_port, "save_asap")
+
+        slave_port.update_cached_attrs({"id": "port1", "writable": True, "enforce_value": False}, 0)
+        await slave_port._hand_over_task
+
+        assert slave_port.get_provisioning_attrs() == {"enforce_value": True}
+        assert await slave_port.get_attr("enforce_value") is True
+
+    async def test_defaults_not_sent(self, slave, mocker) -> None:
+        port = SlavePort(slave, {"id": "port1", "type": "number", "writable": True})
+        api_call = mocker.patch.object(slave, "api_call")
+
+        port.update_cached_attrs({"id": "port1", "writable": True, "write_retry_count": 0, "enforce_value": False}, 0)
+
+        assert port._hand_over_task is None
+        api_call.assert_not_called()

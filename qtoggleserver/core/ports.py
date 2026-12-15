@@ -47,6 +47,9 @@ def _attrdef_unit_enabled(port: BasePort) -> bool:
     return port.get_type() == TYPE_NUMBER
 
 
+DEFAULT_WRITE_RETRY_INTERVAL = 1000  # milliseconds
+
+
 async def _attrdef_write_retry_enabled(port: BasePort) -> bool:
     return port.WRITE_RETRY and await port.is_writable()
 
@@ -281,7 +284,7 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
         self._expire_timer: asyncio.TimerHandle | None = None
 
         self._write_retry_count: int = 0
-        self._write_retry_interval: int = 1000
+        self._write_retry_interval: int = DEFAULT_WRITE_RETRY_INTERVAL
         self._enforce_value: bool = False
         # Set after a write fails for good, so that enforcing doesn't write a value older than the newest request
         self._enforce_value_paused: bool = False
