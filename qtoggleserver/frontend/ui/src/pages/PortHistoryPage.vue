@@ -7,6 +7,7 @@ import type {HistorySample} from '@/api/endpoints'
 import {roundPortValue} from '@/api/values'
 import ResponsivePopover from '@/components/ResponsivePopover.vue'
 import SegmentedControl from '@/components/SegmentedControl.vue'
+import TipButton from '@/components/TipButton.vue'
 import UPlotChart from '@/components/dashboard/UPlotChart.vue'
 import {config} from '@/config'
 import {chartAxis, cssColor, cssColorAlpha} from '@/dashboard/chart-colors'
@@ -263,7 +264,7 @@ const chartOptions = computed<Omit<uPlot.Options, 'width' | 'height'>>(() => {
         ],
         series: [{}, {
             stroke: () => cssColor(color),
-            width: 2,
+            width: 1.5,
             fill: o.fillArea ? () => cssColorAlpha(color, 0.2) : undefined,
             paths: boolean.value
                 ? uPlot.paths.stepped!({align: 1})
@@ -334,7 +335,8 @@ function onPointerUp(event: PointerEvent): void {
             <template v-else>
                 <div class="flex flex-wrap items-center gap-2" data-testid="history-toolbar">
                     <UFieldGroup>
-                        <UButton
+                        <TipButton
+                            :tip="t.previous"
                             icon="i-bi-chevron-left"
                             color="neutral"
                             variant="outline"
@@ -342,7 +344,8 @@ function onPointerUp(event: PointerEvent): void {
                             data-testid="history-previous"
                             @click="goPrevious"
                         />
-                        <UButton
+                        <TipButton
+                            :tip="t.next"
                             icon="i-bi-chevron-right"
                             color="neutral"
                             variant="outline"

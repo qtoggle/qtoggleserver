@@ -5,18 +5,35 @@ export function formatText(text: string, values: Record<string, unknown>): strin
     return text.replace(/%\((\w+)\)s/g, (_, name: string) => String(values[name] ?? ''))
 }
 
-function formatAge(seconds: number): string {
-    if (seconds < 60) {
-        return formatText(strings.attrdefs.age.seconds, {count: seconds})
-    }
-    if (seconds < 3600) {
-        return formatText(strings.attrdefs.age.minutes, {count: Math.floor(seconds / 60)})
-    }
-    if (seconds < 86400) {
-        return formatText(strings.attrdefs.age.hours, {count: Math.floor(seconds / 3600)})
+const SPAN_UNITS = [['day', 86400], ['hour', 3600], ['minute', 60], ['second', 1]] as const
+
+function spanPart(unit: typeof SPAN_UNITS[number][0], count: number): string {
+    return formatText(strings.attrdefs.spans[unit][count === 1 ? 'one' : 'many'], {count})
+}
+
+/**
+ * A span in seconds, briefly: its largest unit, plus the next one down for days and hours. "3 days 4 h",
+ * "4 h 12 min", "12 min" or "5 s". Use it for every duration shown.
+ */
+export function formatSpan(seconds: number): string {
+    const total = Math.max(0, Math.floor(seconds))
+    const top = SPAN_UNITS.findIndex(([, size]) => total >= size)
+    if (top < 0) {
+        return spanPart('second', 0)
     }
 
-    return formatText(strings.attrdefs.age.days, {count: Math.floor(seconds / 86400)})
+    const [unit, size] = SPAN_UNITS[top]!
+    const parts = [spanPart(unit, Math.floor(total / size))]
+    // Days and hours get the next unit down too, when it isn't zero.
+    if (top < 2) {
+        const [next, nextSize] = SPAN_UNITS[top + 1]!
+        const count = Math.floor(total % size / nextSize)
+        if (count) {
+            parts.push(spanPart(next, count))
+        }
+    }
+
+    return parts.join(strings.attrdefs.spanJoin)
 }
 
 const pad = (n: number): string => String(n).padStart(2, '0')
@@ -32,5 +49,5 @@ export function formatTimeAgo(timestamp: number | null | undefined, now: number 
         `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
     const age = Math.max(0, Math.round(now / 1000 - timestamp))
 
-    return `${time} (${formatText(strings.attrdefs.ago, {age: formatAge(age)})})`
+    return `${time} (${formatText(strings.attrdefs.ago, {age: formatSpan(age)})})`
 }

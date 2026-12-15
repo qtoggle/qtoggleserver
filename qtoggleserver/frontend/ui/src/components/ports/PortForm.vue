@@ -17,6 +17,7 @@ import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {expectEvent} from '@/sync/expected'
+import {useBackgroundPoll} from '@/utils/background-poll'
 import {type PageAction, usePageActions} from '@/utils/page-actions'
 import {confirm} from '@/utils/use-confirm'
 import {useErrorToast} from '@/utils/use-error-toast'
@@ -86,23 +87,10 @@ useIntervalFn(() => {
     clock.value++
 }, TICK)
 
-let refreshing = false
-useIntervalFn(async () => {
-    // A slow device must not pile up requests, and a port being removed has nothing left to read.
-    if (refreshing || leaving.value || !('last_read' in props.port)) {
-        return
-    }
-    refreshing = true
-    try {
-        lastRead.value = (await getPort(props.port.id)).last_read
-    }
-    catch {
-        // Keep showing the last known time; the next refresh tries again.
-    }
-    finally {
-        refreshing = false
-    }
-}, LAST_READ_REFRESH)
+// A port being removed has nothing left to read.
+useBackgroundPoll(async () => {
+    lastRead.value = (await getPort(props.port.id)).last_read
+}, LAST_READ_REFRESH, () => leaving.value || !('last_read' in props.port))
 
 async function apply(): Promise<void> {
     const current = form.value

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import {computed, onMounted, onUnmounted, ref} from 'vue'
 
+import {inBackground} from '@/api/client'
 import {deleteDiscovered, getDiscovered, patchDiscoveredDevice, postSlaveDevice} from '@/api/endpoints'
 import type {DiscoveredDevice} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
 import AdoptForm from '@/components/devices/AdoptForm.vue'
 import ListToolbar from '@/components/ListToolbar.vue'
+import PageContainer from '@/components/PageContainer.vue'
 import {
     adoptAttrs, adoptedDeviceBody, discoveredRows, rowSearchText, SCAN_TIMEOUT, scanProgress
 } from '@/devices/discover'
@@ -75,7 +77,8 @@ async function scan(): Promise<void> {
         progress.value = scanProgress(Date.now() - started)
     }, 100)
     try {
-        const found = await getDiscovered(SCAN_TIMEOUT)
+        // The page shows the scan's own progress, so the request line stays out of it.
+        const found = await inBackground(() => getDiscovered(SCAN_TIMEOUT))
         if (id === scanId) {
             devices.value = found
         }
@@ -146,13 +149,13 @@ usePageCrumbs(() => [
     {label: t.title}
 ])
 usePageActions(() => [{
-    label: t.refresh, icon: 'i-bi-arrow-clockwise', button: 'neutral', disabled: scanning.value,
+    label: t.refresh, icon: 'i-bi-arrow-clockwise', button: 'neutral', clearIcon: true, disabled: scanning.value,
     testid: 'discover-refresh', onSelect: refresh
 }])
 </script>
 
 <template>
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-3 [--page-inset:max(0px,(100cqw-56rem)/2)]">
+    <PageContainer>
         <ListToolbar>
             <template #search>
                 <UInput
@@ -233,5 +236,5 @@ usePageActions(() => [{
                 />
             </template>
         </UModal>
-    </div>
+    </PageContainer>
 </template>

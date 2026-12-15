@@ -30,6 +30,9 @@ export const strings = {
     },
     pageBar: {
         up: 'Up',
+        back: 'Back to %(name)s',
+        collapseSidebar: 'Collapse Sidebar',
+        expandSidebar: 'Expand Sidebar',
         more: 'More Actions'
     },
     ports: {
@@ -176,6 +179,19 @@ export const strings = {
             pattern: 'Value has an invalid format.',
             required: 'This field is required.'
         },
+        network: {
+            ipMode: {name: 'Configure IP', description: "Automatic takes the address from the network's DHCP server."},
+            dnsMode: {
+                name: 'Configure DNS',
+                description: "Automatic takes the DNS server from the network's DHCP server.",
+                manualOnly: 'A manual IP address needs a manual DNS server.'
+            },
+            automatic: 'Automatic',
+            manual: 'Manual',
+            gatewayHint: 'Leave empty for a device that only talks to its local network.',
+            invalidIp: 'Enter an IP address such as 192.168.1.10.',
+            gatewayOutside: 'The gateway must be on the same network as the IP address.'
+        },
         yes: 'Yes',
         no: 'No',
         on: 'On',
@@ -188,7 +204,14 @@ export const strings = {
         ticksOff: 'off',
         never: 'never',
         ago: '%(age)s ago',
-        age: {seconds: '%(count)s s', minutes: '%(count)s min', hours: '%(count)s h', days: '%(count)s days'},
+        // One and many, for spans such as uptime and ages.
+        spans: {
+            day: {one: '%(count)s day', many: '%(count)s days'},
+            hour: {one: '%(count)s h', many: '%(count)s h'},
+            minute: {one: '%(count)s min', many: '%(count)s min'},
+            second: {one: '%(count)s s', many: '%(count)s s'}
+        },
+        spanJoin: ' ',
         durations: {
             milliseconds: '%(count)s milliseconds',
             second: '1 second',
@@ -334,8 +357,7 @@ export const strings = {
             timezone: {name: 'Timezone'},
             uptime: {
                 name: 'Uptime',
-                description: 'The number of seconds passed since the device has been turned on.',
-                unit: 's'
+                description: 'How long the device has been running since it was turned on.'
             },
             wifiSsid: {
                 name: 'Wi-Fi Network',

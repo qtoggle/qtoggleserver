@@ -32,15 +32,30 @@ export const sessionId = `qtoggleserverui-${randomHex(8)}`
 let serverTimeOffset: number | null = null
 
 export interface RequestObserver {
-    begin(): void
-    end(error: APIError | null): void
+    begin(background: boolean): void
+    end(error: APIError | null, background: boolean): void
 }
 
 let requestObserver: RequestObserver | null = null
+let backgroundDepth = 0
 
 /** Get told when each request starts and ends, for the status indicator. Listen requests are left out. */
 export function setRequestObserver(observer: RequestObserver | null): void {
     requestObserver = observer
+}
+
+/**
+ * Mark the requests `start` begins right away as background work, such as reloads and polling, which the request line
+ * leaves out. Requests begun after an `await` in it are not marked.
+ */
+export function inBackground<T>(start: () => T): T {
+    backgroundDepth++
+    try {
+        return start()
+    }
+    finally {
+        backgroundDepth--
+    }
 }
 
 /** Whether the local clock is known to be far from the server's. */
@@ -82,14 +97,15 @@ async function readBody(response: Response): Promise<unknown> {
 
 export async function apiCall<T = unknown>(options: APICallOptions): Promise<T> {
     const observer = options.path === '/listen' ? null : requestObserver
-    observer?.begin()
+    const background = backgroundDepth > 0
+    observer?.begin(background)
     try {
         const result = await request<T>(options)
-        observer?.end(null)
+        observer?.end(null, background)
         return result
     }
     catch (e) {
-        observer?.end(e instanceof APIError ? e : null)
+        observer?.end(e instanceof APIError ? e : null, background)
         throw e
     }
 }

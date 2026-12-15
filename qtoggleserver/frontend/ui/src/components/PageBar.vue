@@ -4,8 +4,10 @@ import {useRoute, useRouter} from 'vue-router'
 
 import {useSmallScreen} from '@/client-settings'
 import StatusDot from '@/components/ports/StatusDot.vue'
+import TipButton from '@/components/TipButton.vue'
 import {SECTIONS, sectionOfRoute} from '@/sections'
 import {strings} from '@/strings'
+import {formatText} from '@/utils/format'
 import {crumbStatus, currentPageCrumbs, goUp, parentCrumb, type PageCrumb} from '@/utils/page-crumbs'
 
 const route = useRoute()
@@ -43,8 +45,9 @@ const parent = computed(() => parentCrumb(crumbs.value))
         </UBreadcrumb>
     </template>
     <div v-else-if="current" class="flex min-w-0 items-center gap-1.5" data-testid="breadcrumbs">
-        <UButton
+        <TipButton
             v-if="parent"
+            :tip="formatText(strings.pageBar.back, {name: parent.label})"
             icon="i-bi-arrow-left"
             class="p-2.5"
             color="neutral"

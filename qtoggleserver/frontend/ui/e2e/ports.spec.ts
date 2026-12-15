@@ -269,3 +269,44 @@ test('says that hyphens are allowed in a port id', async ({page}) => {
     await page.getByTestId('add-port-id').fill('with-hyphen')
     await expect(page.getByTestId('add-port-id-error')).toBeHidden()
 })
+
+test('keeps the cells under their headers when a row is hovered', async ({page}) => {
+    const row = page.locator('[data-port="temp1"]')
+    await row.hover()
+    const cell = (await row.locator('[data-cell="value"]').boundingBox())!
+    const header = (await page.getByTestId('sort-value').locator('xpath=..').boundingBox())!
+    expect(cell.x).toBe(header.x)
+    // The highlight is inset from the row's top and bottom.
+    const highlight = await row.locator('td').first()
+        .evaluate(e => e.ownerDocument.defaultView!.getComputedStyle(e, '::before').top)
+    expect(highlight).toBe('4px')
+})
+
+test('centers the page on wide screens', async ({page}) => {
+    await page.setViewportSize({width: 1920, height: 800})
+    const list = (await page.getByTestId('port-list').boundingBox())!
+    const body = await page.locator('.app-scroll').evaluate((e) => {
+        const r = e.getBoundingClientRect()
+        return {left: r.left, right: r.left + e.clientWidth}
+    })
+    expect(list.x - body.left).toBeGreaterThan(200)
+    expect(Math.abs((list.x - body.left) - (body.right - list.x - list.width))).toBeLessThan(2)
+})
+
+test('keeps the filters popover in place when the count shows and hides', async ({page}) => {
+    // Wide enough that the popover doesn't touch the window's edge, which would hold it in place anyway.
+    await page.setViewportSize({width: 1920, height: 800})
+    await page.getByTestId('filters-button').click()
+    const popover = page.getByTestId('filters')
+    const left = async () => (await popover.boundingBox())!.x
+    // Let the opening animation finish, so the box isn't measured while it scales in. Canceled ones don't matter.
+    await popover.evaluate(e => Promise.all(e.ownerDocument.getAnimations()
+        .map((a: {finished: Promise<unknown>}) => a.finished.catch(() => null))))
+    const before = await left()
+    await page.getByTestId('filter-type').getByRole('tab', {name: 'Number'}).click()
+    await expect(page.getByTestId('filters-count')).toHaveText('1')
+    await expect.poll(left).toBe(before)
+    await page.getByTestId('filters-reset').click()
+    await expect(page.getByTestId('filters-count')).toBeHidden()
+    await expect.poll(left).toBe(before)
+})

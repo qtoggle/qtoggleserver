@@ -227,3 +227,56 @@ test('keeps the search row above the cards as they scroll under it', async ({pag
     expect(await toolbar.evaluate((e, {x, y}) => e.contains(e.ownerDocument.elementFromPoint(x, y)),
         {x: box.x + box.width / 2, y: box.y + box.height / 2})).toBe(true)
 })
+
+test('vibrates when a slider snaps to a new tick, not on every move', async ({page, request}) => {
+    await api(request, 'PUT', '/frontend/dashboard/panels', [{type: 'group', name: 'Home', children: [{
+        type: 'panel', name: 'Main', width: 4, height: 4, widgets: [{
+            type: 'Slider', id: 's1', label: 'Temp', left: 0, top: 0, width: 4, height: 1,
+            config: {portId: 'temp1', min: -20, max: 50, snap: 'strict', ticksCount: 8}
+        }]
+    }]}])
+    await page.addInitScript(() => {
+        const counter = globalThis as unknown as {vibrations: number, navigator: {vibrate: () => boolean}}
+        counter.vibrations = 0
+        counter.navigator.vibrate = () => {
+            counter.vibrations++
+            return true
+        }
+    })
+    await page.goto('/ui/dashboard/home/main')
+    const track = page.locator('[data-widget="s1"]').getByTestId('analog-track')
+    const box = (await track.boundingBox())!
+    const y = box.y + box.height / 2
+    await page.mouse.move(box.x + box.width * 0.6, y)
+    await page.mouse.down()
+    // About two ticks to the left, in many small moves.
+    await page.mouse.move(box.x + box.width * 0.3, y, {steps: 40})
+    await page.mouse.up()
+
+    const vibrations = await page.evaluate(() => (globalThis as unknown as {vibrations: number}).vibrations)
+    expect(vibrations).toBeGreaterThan(0)
+    expect(vibrations).toBeLessThan(5)
+})
+
+test('gives a text indicator room for letters below the line, like g, inside the widget', async ({page, request}) => {
+    // A big size in a short widget, so the height limits the font.
+    await api(request, 'PUT', '/frontend/dashboard/panels', [{type: 'group', name: 'Home', children: [{
+        type: 'panel', name: 'Main', width: 4, height: 4, widgets: [{
+            type: 'TextIndicator', id: 't1', label: 'Temp', left: 0, top: 0, width: 2, height: 1,
+            config: {portId: 'temp1', size: 10}
+        }]
+    }]}])
+    await page.goto('/ui/dashboard/home/main')
+    const text = page.locator('[data-widget="t1"]').getByTestId('text')
+    const box = await text.evaluate((e) => {
+        const style = e.ownerDocument.defaultView!.getComputedStyle(e)
+        return {
+            ratio: parseFloat(style.lineHeight) / parseFloat(style.fontSize),
+            height: e.getBoundingClientRect().height,
+            room: e.parentElement!.getBoundingClientRect().height
+        }
+    })
+    // Roboto reaches 1.17em from its ascenders to its descenders; a shorter line clips them under `truncate`.
+    expect(box.ratio).toBeGreaterThanOrEqual(1.17)
+    expect(box.height).toBeLessThanOrEqual(box.room + 0.5)
+})

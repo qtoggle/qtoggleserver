@@ -38,8 +38,12 @@ export interface Attrdef {
     common?: boolean
     showAnyway?: boolean | ((attrs: Record<string, unknown>, defs: Attrdefs) => boolean)
 
-    /** Overrides the field kind: `buttons` is an Off/On pair for a boolean. */
-    widget?: 'text' | 'textarea' | 'password' | 'slider' | 'buttons'
+    /** Overrides the field kind: `buttons` is an Off/On pair for a boolean, `network` edits the IP settings. */
+    widget?: 'text' | 'textarea' | 'password' | 'slider' | 'buttons' | 'network'
+    /** A field that edits these attributes together: its `valueFromUI` gives them as an object, sent as they are. */
+    covers?: string[]
+    /** Read-only data a field shows beside its value, such as the network settings in use. */
+    context?: Record<string, unknown>
     /** The values a slider steps through; without it, they come from `min`, `max` and `step`. */
     ticks?: TickMark[]
     /** Shows a read-only number as a meter, a dot or a signal glyph, depending on the value. */

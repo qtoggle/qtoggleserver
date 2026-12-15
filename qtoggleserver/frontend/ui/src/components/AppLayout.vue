@@ -8,6 +8,7 @@ import {mobileScreenMode} from '@/client-settings'
 import AccountMenu from '@/components/AccountMenu.vue'
 import PageActions from '@/components/PageActions.vue'
 import PageBar from '@/components/PageBar.vue'
+import SidebarCollapse from '@/components/SidebarCollapse.vue'
 import StatusIndicator from '@/components/StatusIndicator.vue'
 import {requiredLevel} from '@/router/access'
 import {usePageKey} from '@/router/page-key'
@@ -19,9 +20,11 @@ import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
 import {currentPageCrumbs, parentCrumb} from '@/utils/page-crumbs'
 import {pageScrolled, topBarExtended} from '@/utils/top-bar'
+import {useTrickle} from '@/utils/trickle'
 
 const session = useSessionStore()
 const connection = useConnectionStore()
+const syncProgress = useTrickle(() => connection.busy)
 const data = useDataStore()
 const route = useRoute()
 const pageKey = usePageKey(useRouter())
@@ -109,7 +112,7 @@ useEventListener(document, 'scroll', (event: Event) => {
                 >
                     <!-- Folds the sidebar to its icons; the browser keeps the choice. -->
                     <template #leading>
-                        <UDashboardSidebarCollapse :class="['p-2.5', collapseClass]" data-testid="sidebar-collapse" />
+                        <SidebarCollapse :class="['p-2.5', collapseClass]" data-testid="sidebar-collapse" />
                     </template>
                     <template #title>
                         <PageBar />
@@ -119,16 +122,26 @@ useEventListener(document, 'scroll', (event: Event) => {
                         <PageActions />
                     </template>
                 </UDashboardNavbar>
-                <!-- Requests in flight, along the bar's bottom border. -->
+                <!-- Requests in flight, along the bar's bottom border. It creeps up while they last, then fills. -->
                 <div class="relative">
-                    <UProgress
-                        v-if="connection.indicator === 'syncing'"
-                        size="xs"
+                    <div
+                        v-if="syncProgress !== null"
+                        role="progressbar"
                         :aria-label="strings.status.syncing"
-                        class="absolute inset-x-0 -top-px z-20"
-                        :ui="{base: 'rounded-none bg-transparent', indicator: 'rounded-none'}"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        :aria-valuenow="Math.round(syncProgress)"
+                        class="absolute inset-x-0 -top-px z-20 h-0.5 transition-opacity duration-200
+                            motion-reduce:transition-none"
+                        :class="syncProgress === 100 && 'opacity-0 delay-200'"
                         data-testid="sync-line"
-                    />
+                    >
+                        <div
+                            class="h-full bg-primary transition-[width] duration-200 ease-out
+                                motion-reduce:transition-none"
+                            :style="{width: `${syncProgress}%`}"
+                        />
+                    </div>
                 </div>
                 <!-- Only after the fast retries fail, so short blips don't flash it, as in the old UI. -->
                 <UAlert

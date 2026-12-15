@@ -233,13 +233,14 @@ usePageActions(() => {
     }
     const actions: PageAction[] = []
     if (canEdit.value) {
-        actions.push(editing.value
-            ? {label: t.done, icon: 'i-bi-check', button: 'primary', testid: 'edit-toggle', onSelect: toggleEditing}
-            : {label: t.edit, icon: 'i-bi-pencil', button: 'neutral', testid: 'edit-toggle', onSelect: toggleEditing})
+        const toggle = editing.value
+            ? {label: t.done, icon: 'i-bi-check', button: 'primary' as const}
+            : {label: t.edit, icon: 'i-bi-pencil', button: 'neutral' as const}
+        actions.push({...toggle, clearIcon: true, testid: 'edit-toggle', onSelect: toggleEditing})
     }
     if (editing.value) {
         actions.push(
-            {label: t.addWidget, icon: 'i-bi-plus', button: 'neutral', testid: 'add-widget',
+            {label: t.addWidget, icon: 'i-bi-plus', button: 'neutral', clearIcon: true, testid: 'add-widget',
                 onSelect: open(pickerOpen)},
             {label: t.panelSettings, icon: 'i-bi-sliders2', button: 'neutral',
                 testid: 'panel-settings-open', onSelect: open(settingsOpen)}
@@ -251,7 +252,10 @@ usePageActions(() => {
             : {label: t.setDefault, icon: 'i-bi-star', testid: 'set-default', onSelect: setDefault})
     }
     if (group) {
-        actions.push({label: t.add, icon: 'i-bi-plus', button: 'primary', testid: 'add-node', onSelect: open(addOpen)})
+        actions.push({
+            label: t.add, icon: 'i-bi-plus', button: 'primary', clearIcon: true, testid: 'add-node',
+            onSelect: open(addOpen)
+        })
     }
     if (group && panelPath.value.length) {
         actions.push({label: t.rename, icon: 'i-bi-pencil', testid: 'rename-group', onSelect: open(renameOpen)})

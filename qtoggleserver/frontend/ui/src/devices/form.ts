@@ -144,7 +144,11 @@ export function confirmQuestion(newAttrs: Record<string, unknown>, defs: Attrdef
 
 /** Whether changing these attributes makes the device reconnect. */
 export function willReconnect(newAttrs: Record<string, unknown>, defs: Attrdefs): boolean {
-    return Object.keys(newAttrs).some(name => defs[name]?.reconnect)
+    const covering = Object.values(defs).filter(def => def.covers)
+
+    return Object.keys(newAttrs).some(name => (
+        defs[name]?.reconnect || covering.some(def => def.reconnect && def.covers!.includes(name))
+    ))
 }
 
 /** A device that is enabled but never polled or listened to will not come online by itself. */

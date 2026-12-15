@@ -51,4 +51,22 @@ describe('connection store indicator', () => {
         connection.setStatus('connected')
         expect(connection.canWrite).toBe(true)
     })
+
+    it('leaves background requests out of syncing, but shows their errors', () => {
+        const connection = useConnectionStore()
+        connection.requestBegin(true)
+        expect(connection.indicator).toBe('ok')
+        expect(connection.busy).toBe(false)
+        connection.requestEnd(new APIError('busy', 503, 'Device is busy.'), true)
+        expect(connection.indicator).toBe('error')
+    })
+
+    it('reports busy without the lock time', () => {
+        const connection = useConnectionStore()
+        connection.requestBegin()
+        expect(connection.busy).toBe(true)
+        connection.requestEnd(null)
+        expect(connection.busy).toBe(false)
+        expect(connection.indicator).toBe('syncing')
+    })
 })

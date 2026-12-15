@@ -30,7 +30,7 @@ function openAdd(): void {
     addOpen.value = true
 }
 usePageActions(() => [
-    {label: t.add, icon: 'i-bi-plus', button: 'primary', testid: 'add-peripheral', onSelect: openAdd}
+    {label: t.add, icon: 'i-bi-plus', button: 'primary', clearIcon: true, testid: 'add-peripheral', onSelect: openAdd}
 ])
 
 const rows = computed(() => {

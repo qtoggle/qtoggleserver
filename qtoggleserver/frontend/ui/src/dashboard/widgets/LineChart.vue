@@ -129,7 +129,7 @@ const options = computed<Omit<uPlot.Options, 'width' | 'height'>>(() => {
         ],
         series: [{}, {
             stroke: () => cssColor(color),
-            width: 2,
+            width: 1.5,
             fill: c.fillArea ? () => cssColorAlpha(color, 0.2) : undefined,
             paths: boolean.value ? uPlot.paths.stepped!({align: 1}) : c.smoothLevel ? uPlot.paths.spline!() : undefined,
             points: {show: c.showDataPoints}

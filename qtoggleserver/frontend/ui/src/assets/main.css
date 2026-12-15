@@ -23,10 +23,9 @@
     --shadow-float-left: var(--app-shadow-float-left);
 }
 
-/* Cards and rows that can be clicked. Their colors and focus halo fade, and a row can set `--card-rest` to start
-   transparent. */
+/* Cards that can be clicked. Their colors and focus halo fade. */
 @utility card-interactive {
-    background-color: var(--card-rest, var(--ui-bg-elevated));
+    background-color: var(--ui-bg-elevated);
     outline-style: solid;
     outline-width: 0;
     transition-property: background-color, box-shadow, outline-color, outline-width;
@@ -45,6 +44,47 @@
     @media (prefers-reduced-motion: reduce) {
         transition: none;
     }
+}
+
+/* Table rows that can be clicked. The highlight is a rounded shape a little inside the row, behind its cells, so it
+   reads as deliberate wherever the table ends. The first cell draws it: a row's own ::before would become a cell. */
+@utility row-interactive {
+    position: relative;
+    isolation: isolate;
+
+    & > td:first-child::before {
+        content: '';
+        position: absolute;
+        inset: --spacing(1) 0;
+        z-index: -1;
+        border-radius: var(--radius-lg);
+        transition: background-color 150ms ease;
+    }
+
+    &:hover > td:first-child::before {
+        background-color: var(--ui-bg-elevated);
+    }
+
+    &:active:not(:has(button:active)) > td:first-child::before {
+        background-color: color-mix(in oklab, var(--ui-bg-elevated), var(--app-card-shade) 5%);
+    }
+
+    &:has(a:focus-visible) > td:first-child::before {
+        background-color: var(--ui-bg-accented);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        & > td:first-child::before {
+            transition: none;
+        }
+    }
+}
+
+/* A page column centered in the panel body, which is a `@container`. The margin is rounded to whole pixels, so an odd
+   width doesn't put lines and icons between pixels. Sticky rows' backdrops reach past it through `--page-inset`. */
+@utility page-column {
+    --page-inset: max(0px, round(down, (100cqw - var(--container-5xl)) / 2, 1px));
+    margin-left: var(--page-inset);
 }
 
 /* The backdrop of a sticky row under the top bar. It spans the panel's body edge to edge, past the page's padding and
@@ -95,9 +135,11 @@
 .light {
     --ui-bg: var(--qt-white);
     /* The sidebar and top bar sit a shade below the page, as in the dark theme. */
-    --app-chrome: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 15%);
-    --ui-bg-muted: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 25%);
-    --ui-bg-elevated: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 25%);
+    --app-chrome: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 25%);
+    /* Fields and outline buttons: a step from the page, lighter than the cards. */
+    --app-input: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 20%);
+    --ui-bg-muted: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 40%);
+    --ui-bg-elevated: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 40%);
     --ui-bg-accented: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 75%);
     --ui-bg-inverted: var(--qt-darkgray);
     --ui-border: color-mix(in srgb, var(--qt-white), var(--qt-lightgray) 75%);
@@ -212,7 +254,9 @@
     --round-shadow: 0 0 0.35rem 0 rgb(0 0 0 / 0.2);
     --round-pressed-shadow: inset 0 0 0.05em 0 rgb(0 0 0 / 0.8);
     --round-track: var(--ui-bg-elevated);
-    --qt-darkgray: #14171d;
+    /* Lighter than the light theme's root, which stays dark for the modal glass. */
+    --qt-root: #101318;
+    --qt-darkgray: #1b1f26;
     --qt-gray: #82858b;
     --qt-lightgray: #c2c6cd;
     --qt-magenta: #c78bff;

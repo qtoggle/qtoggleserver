@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="T">
 // Editable rows with an add button and a remove button per row; the form owns the data.
+import TipButton from '@/components/TipButton.vue'
 import {strings} from '@/strings'
 
 defineProps<{rows: T[], itemLabel: string, min?: number, max?: number}>()
@@ -16,10 +17,11 @@ const emit = defineEmits<{add: [], remove: [index: number]}>()
         >
             <div class="flex items-center justify-between">
                 <span class="text-sm font-medium">{{ itemLabel }} {{ index + 1 }}</span>
-                <UButton
+                <TipButton
+                    :tip="strings.widgets.remove"
                     icon="i-bi-trash"
                     color="neutral"
-                    variant="soft"
+                    variant="outline"
                     size="xs"
                     :disabled="rows.length <= (min ?? 0)"
                     :aria-label="strings.widgets.remove"

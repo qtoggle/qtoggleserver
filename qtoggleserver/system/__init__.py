@@ -54,7 +54,7 @@ def is_setup_mode() -> bool:
 def reboot() -> None:
     logger.debug("rebooting")
     if not settings.debug:
-        os.system("reboot")
+        os.system(settings.system.reboot_cmd)
 
 
 def uptime() -> int:

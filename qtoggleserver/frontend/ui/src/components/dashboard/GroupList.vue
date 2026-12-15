@@ -7,6 +7,7 @@ import LinkCard from '@/components/LinkCard.vue'
 import ListToolbar from '@/components/ListToolbar.vue'
 import PageContainer from '@/components/PageContainer.vue'
 import StarIcon from '@/components/StarIcon.vue'
+import TipButton from '@/components/TipButton.vue'
 import {nodeMeta} from '@/dashboard/meta'
 import {DEFAULT_PANEL_PREF, defaultPanelPath, nameToId, sortedChildren} from '@/dashboard/tree'
 import {useDataStore} from '@/stores/data'
@@ -74,22 +75,19 @@ function setDefault(ids: string[]): void {
                 </span>
                 <span class="text-xs text-muted" data-testid="node-meta">{{ item.meta }}</span>
                 <template v-if="item.node.type === 'panel'" #corner>
-                    <UTooltip
-                        :text="item.isDefault ? strings.dashboard.isDefaultTip : strings.dashboard.setDefaultTip"
+                    <TipButton
+                        :tip="item.isDefault ? strings.dashboard.isDefaultTip : strings.dashboard.setDefaultTip"
+                        :color="item.isDefault ? 'primary' : 'neutral'"
+                        variant="soft"
+                        size="sm"
+                        :aria-label="item.isDefault ? strings.dashboard.isDefault : strings.dashboard.setDefault"
+                        :aria-pressed="item.isDefault"
+                        data-testid="default-star"
+                        :data-default="item.isDefault"
+                        @click="setDefault(item.ids)"
                     >
-                        <UButton
-                            :color="item.isDefault ? 'primary' : 'neutral'"
-                            variant="soft"
-                            size="sm"
-                            :aria-label="item.isDefault ? strings.dashboard.isDefault : strings.dashboard.setDefault"
-                            :aria-pressed="item.isDefault"
-                            data-testid="default-star"
-                            :data-default="item.isDefault"
-                            @click="setDefault(item.ids)"
-                        >
-                            <StarIcon :filled="item.isDefault" />
-                        </UButton>
-                    </UTooltip>
+                        <StarIcon :filled="item.isDefault" />
+                    </TipButton>
                 </template>
             </LinkCard>
         </CardGrid>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref, useTemplateRef} from 'vue'
+import {computed, shallowRef, useTemplateRef} from 'vue'
 
 import type {DashboardWidget} from '@/api/types'
 import {bezelPx, useCellSize} from '@/components/dashboard/round'
@@ -86,7 +86,8 @@ interface Drag {
     moved: boolean
 }
 
-const drag = ref<Drag | null>(null)
+// Shallow, so its tick stays the object `snapFactor` returns. A reactive copy never matches, and vibrates on each move.
+const drag = shallowRef<Drag | null>(null)
 
 const portValue = computed(() => {
     const value = port.value?.value
