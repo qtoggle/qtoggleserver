@@ -288,7 +288,10 @@ class SlavePort(core_ports.BasePort):
             for name, value in attrs.items():
                 await self.set_attr(name, value)
         except Exception as e:
+            # Provision them instead, so that the master's settings aren't lost
             self.error("failed to hand over attributes to slave: %s", e)
+            self._cached_attrs.update(attrs)
+            self._provisioning.update(attrs)
 
         self.save_asap()
 

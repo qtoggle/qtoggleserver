@@ -691,6 +691,16 @@ class TestHandOverToSlave:
         # Retries stay on the master, since the slave doesn't report them
         assert slave_port._write_retry_count == 2
 
+    async def test_provisioned_when_sending_fails(self, slave, slave_port, mocker) -> None:
+        mocker.patch.object(slave, "api_call", side_effect=core_responses.HTTPError(500, "error"))
+        mocker.patch.object(slave_port, "save_asap")
+
+        slave_port.update_cached_attrs({"id": "port1", "writable": True, "enforce_value": False}, 0)
+        await slave_port._hand_over_task
+
+        assert slave_port.get_provisioning_attrs() == {"enforce_value": True}
+        assert await slave_port.get_attr("enforce_value") is True
+
     async def test_defaults_not_sent(self, slave, mocker) -> None:
         port = SlavePort(slave, {"id": "port1", "type": "number", "writable": True})
         api_call = mocker.patch.object(slave, "api_call")
