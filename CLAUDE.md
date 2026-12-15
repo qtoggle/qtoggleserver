@@ -248,7 +248,7 @@ The UI lives in `qtoggleserver/frontend/ui/`. It is a Vue 3 + TypeScript single-
 
 **UI rules:**
 - Labels use title case: buttons, menu items, page and dialog titles, field labels, headings, tabs, options ("Add Widget", "Fit the Whole Panel"). Small words (a, an, the, and, or, of, to, in, on, at, by, for, as, via) stay lowercase unless first or last. Full sentences keep sentence case: descriptions, help, errors, toasts, questions, tooltips. Values and fragments set into other text stay lowercase ("5 minutes", "good", "up to date").
-- Page actions go in the top bar through `usePageActions()`: the main one as a button, the rest in the ⋮ menu, destructive ones last. Phones keep only the first button, so put the most used action first. Form Apply/Discard stay in the sticky bottom bar.
+- Page actions go in the top bar through `usePageActions()`: the main one as a button, the rest in the ⋮ menu, destructive ones last. Phones keep only the first button, and only when its icon is clear without the label (`clearIcon`, such as + for Add), so put the most used action first. Icon-only buttons use `TipButton`, which shows the label on hover and on touch and hold; such a tip is the button's label, so it stays in title case. Form Apply/Discard stay in the sticky bottom bar.
 - List search rows use `ListToolbar`, which sticks under the top bar.
 - Page forms group fields with `FormSection`. Dialogs and side panels use `FormGroup`.
 - Dialog titles have no icon. Only `ConfirmDialog` shows one, for severity.
