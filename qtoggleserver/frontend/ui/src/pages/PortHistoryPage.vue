@@ -195,7 +195,6 @@ watch([fullId, () => data.loadCount], () => {
 onBeforeUnmount(() => {
     clearTimeout(fetchTimer)
     generation++
-    fetching.value = false
 })
 
 // A live range slides along with time, a pixel's worth at a time.
