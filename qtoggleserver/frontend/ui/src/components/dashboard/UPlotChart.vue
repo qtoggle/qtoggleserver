@@ -89,3 +89,11 @@ watch(() => props.xRange, applyRange)
         </div>
     </div>
 </template>
+
+<style>
+/* uPlot's own gray is lost on a dark theme. */
+.u-select {
+    background: color-mix(in oklab, var(--ui-primary) 20%, transparent);
+    border-inline: 1px solid var(--ui-primary);
+}
+</style>

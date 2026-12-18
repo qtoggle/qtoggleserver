@@ -119,6 +119,8 @@ const isInitial = computed(() => live.value && windowChoice.value === INITIAL_WI
 
 const samples = shallowRef<HistorySample[]>([])
 const loading = ref(false)
+// The request is out; the chart and its controls wait for it, so changes don't pile up.
+const fetching = ref(false)
 const loadError = ref<string | null>(null)
 let generation = 0
 let fetchTimer: ReturnType<typeof setTimeout> | undefined
@@ -131,6 +133,7 @@ async function load(): Promise<void> {
     }
 
     loading.value = true
+    fetching.value = true
     const {from, to} = withMargin(range.value)
     try {
         const result = await fetchHistory(id, from, to)
@@ -154,6 +157,7 @@ async function load(): Promise<void> {
     finally {
         if (current === generation) {
             loading.value = false
+            fetching.value = false
         }
     }
 }
@@ -191,6 +195,7 @@ watch([fullId, () => data.loadCount], () => {
 onBeforeUnmount(() => {
     clearTimeout(fetchTimer)
     generation++
+    fetching.value = false
 })
 
 // A live range slides along with time, a pixel's worth at a time.
@@ -254,7 +259,18 @@ const chartOptions = computed<Omit<uPlot.Options, 'width' | 'height'>>(() => {
 
     return {
         legend: {show: false},
-        cursor: {drag: {x: true, y: false, setScale: false}},
+        cursor: {
+            drag: {x: true, y: false, setScale: false},
+            // A plain drag moves through time; only Shift and drag selects an area.
+            bind: {
+                mousedown: (_u, _target, handler) => (event: MouseEvent) => {
+                    if (event.shiftKey && !fetching.value) {
+                        handler(event)
+                    }
+                    return null
+                }
+            }
+        },
         scales: {x: {time: true}, y: {range: yRange}},
         axes: [
             axis,
@@ -289,16 +305,23 @@ function zoomTo(next: TimeRange): TimeRange {
     return {from: Math.round(next.from), to: Math.round(Math.min(next.to, Date.now()))}
 }
 
-// Wheel zoom and drag panning. Touch screens do not zoom by dragging, so a drag pans there.
+// Wheel and pinch zoom, and drag panning that follows the pointer.
 const stage = ref<HTMLElement | null>(null)
 
+function plotRect(): DOMRect | undefined {
+    return (stage.value?.querySelector('.u-over') ?? stage.value)?.getBoundingClientRect()
+}
+
 function anchorAt(clientX: number): number {
-    const rect = (stage.value?.querySelector('.u-over') ?? stage.value)?.getBoundingClientRect()
+    const rect = plotRect()
     return rect && rect.width ? Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) : 0.5
 }
 
 function onWheel(event: WheelEvent): void {
     event.preventDefault()
+    if (fetching.value) {
+        return
+    }
     const horizontal = event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)
     const delta = horizontal ? event.deltaX || event.deltaY : event.deltaY
     const next = horizontal
@@ -309,19 +332,77 @@ function onWheel(event: WheelEvent): void {
     loadSoon()
 }
 
-let touchX: number | null = null
-function onPointerDown(event: PointerEvent): void {
-    touchX = event.pointerType === 'touch' ? event.clientX : null
+// Below this, a press is a tap or a click, not a drag.
+const DRAG_PX = 4
+
+const pointers = new Map<number, number>()
+// Where the current gesture started: the range, the pointers' middle, and the spread of two fingers.
+let gesture: {range: TimeRange, x: number, spread: number, moved: boolean} | null = null
+const dragging = ref(false)
+
+function middle(): number {
+    const xs = [...pointers.values()]
+    return xs.reduce((sum, x) => sum + x, 0) / xs.length
 }
-function onPointerUp(event: PointerEvent): void {
-    if (touchX === null || event.pointerType !== 'touch') {
+
+function spread(): number {
+    const [a, b] = [...pointers.values()]
+    return a !== undefined && b !== undefined ? Math.abs(a - b) : 0
+}
+
+// A finger added or lifted starts over from where the chart is now, so it doesn't jump.
+function restartGesture(): void {
+    gesture = pointers.size ? {range: range.value, x: middle(), spread: spread(), moved: gesture?.moved ?? false} : null
+}
+
+function onPointerDown(event: PointerEvent): void {
+    // Shift and drag is uPlot's area selection.
+    const selecting = event.pointerType === 'mouse' && event.shiftKey
+    if (fetching.value || event.button !== 0 || selecting || pointers.size > 1) {
         return
     }
-    const width = stage.value?.getBoundingClientRect().width || 1
-    const fraction = (touchX - event.clientX) / width
-    touchX = null
-    if (Math.abs(fraction) > 0.05) {
-        show(panRange(range.value, fraction, Date.now()))
+    pointers.set(event.pointerId, event.clientX)
+    restartGesture()
+}
+
+function onPointerMove(event: PointerEvent): void {
+    if (!gesture || !pointers.has(event.pointerId)) {
+        return
+    }
+    pointers.set(event.pointerId, event.clientX)
+    const x = middle()
+    if (!gesture.moved) {
+        if (Math.abs(x - gesture.x) < DRAG_PX && Math.abs(spread() - gesture.spread) < DRAG_PX) {
+            return
+        }
+        gesture.moved = true
+        dragging.value = true
+        live.value = false
+        stage.value?.setPointerCapture(event.pointerId)
+    }
+
+    const now = Date.now()
+    const width = plotRect()?.width || 1
+    let next = gesture.range
+    if (pointers.size > 1 && gesture.spread > DRAG_PX) {
+        next = zoomRange(next, gesture.spread / Math.max(DRAG_PX, spread()), anchorAt(gesture.x), now)
+    }
+    range.value = panRange(next, (gesture.x - x) / width, now)
+}
+
+function onPointerEnd(event: PointerEvent): void {
+    if (!pointers.delete(event.pointerId)) {
+        return
+    }
+    if (pointers.size) {
+        restartGesture()
+        return
+    }
+    const moved = gesture?.moved
+    gesture = null
+    dragging.value = false
+    if (moved) {
+        show(range.value)
     }
 }
 </script>
@@ -341,6 +422,7 @@ function onPointerUp(event: PointerEvent): void {
                             color="neutral"
                             variant="outline"
                             :aria-label="t.previous"
+                            :disabled="fetching"
                             data-testid="history-previous"
                             @click="goPrevious"
                         />
@@ -350,6 +432,7 @@ function onPointerUp(event: PointerEvent): void {
                             color="neutral"
                             variant="outline"
                             :aria-label="t.next"
+                            :disabled="fetching"
                             data-testid="history-next"
                             @click="goNext"
                         />
@@ -362,6 +445,7 @@ function onPointerUp(event: PointerEvent): void {
                             :title="item.label"
                             color="neutral"
                             :variant="windowChoice === item.value ? 'solid' : 'outline'"
+                            :disabled="fetching"
                             :data-testid="`history-window-${item.value}`"
                             @click="chooseWindow(item.value)"
                         />
@@ -372,6 +456,7 @@ function onPointerUp(event: PointerEvent): void {
                         :placeholder="t.custom"
                         :aria-label="t.window"
                         class="w-36 md:hidden"
+                        :disabled="fetching"
                         data-testid="history-window-select"
                         @update:model-value="chooseWindow($event as number)"
                     />
@@ -380,7 +465,7 @@ function onPointerUp(event: PointerEvent): void {
                         icon="i-bi-clock-history"
                         color="neutral"
                         variant="outline"
-                        :disabled="live"
+                        :disabled="live || fetching"
                         data-testid="history-now"
                         @click="goNow"
                     />
@@ -389,7 +474,7 @@ function onPointerUp(event: PointerEvent): void {
                         icon="i-bi-zoom-out"
                         color="neutral"
                         variant="outline"
-                        :disabled="isInitial"
+                        :disabled="isInitial || fetching"
                         data-testid="history-reset"
                         @click="resetZoom"
                     />
@@ -454,10 +539,13 @@ function onPointerUp(event: PointerEvent): void {
                 <div
                     ref="stage"
                     class="relative min-h-64 flex-1 touch-pan-y rounded-lg border border-default p-2"
+                    :class="dragging ? 'cursor-grabbing' : 'cursor-grab'"
                     data-testid="history-chart"
                     @wheel="onWheel"
                     @pointerdown="onPointerDown"
-                    @pointerup="onPointerUp"
+                    @pointermove="onPointerMove"
+                    @pointerup="onPointerEnd"
+                    @pointercancel="onPointerEnd"
                 >
                     <UPlotChart
                         :options="chartOptions"
@@ -472,14 +560,23 @@ function onPointerUp(event: PointerEvent): void {
                     >
                         {{ t.noData }}
                     </p>
-                    <div
-                        v-if="loading"
-                        class="absolute right-3 top-3 text-muted"
-                        :title="t.loading"
-                        data-testid="history-loading"
+                    <!-- Covers the chart while the request is out, so it takes no more changes. It fades in after a
+                         moment, so quick answers don't flash it. -->
+                    <Transition
+                        enter-active-class="transition-opacity duration-200 delay-150"
+                        enter-from-class="opacity-0"
                     >
-                        <UIcon name="i-bi-arrow-repeat" class="size-4 animate-spin" />
-                    </div>
+                        <div
+                            v-if="fetching"
+                            class="absolute inset-0 z-10 flex cursor-wait items-center justify-center rounded-lg
+                                bg-default/60"
+                            role="status"
+                            :aria-label="t.loading"
+                            data-testid="history-loading"
+                        >
+                            <UIcon name="i-bi-arrow-repeat" class="size-8 animate-spin text-muted" />
+                        </div>
+                    </Transition>
                     <div
                         v-if="loadError"
                         class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-default/80"
@@ -496,8 +593,11 @@ function onPointerUp(event: PointerEvent): void {
                         />
                     </div>
                 </div>
-                <p class="text-center text-xs text-muted">
+                <p class="text-center text-xs text-muted pointer-coarse:hidden">
                     {{ t.zoomHint }}
+                </p>
+                <p class="hidden text-center text-xs text-muted pointer-coarse:block">
+                    {{ t.zoomHintTouch }}
                 </p>
             </template>
         </template>
