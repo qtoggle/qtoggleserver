@@ -118,8 +118,9 @@ const isInitial = computed(() => live.value && windowChoice.value === INITIAL_WI
     Math.abs(range.value.to - range.value.from - INITIAL_WINDOW) < 1000)
 
 const samples = shallowRef<HistorySample[]>([])
+// From a change until its data comes; the toolbar waits for it, so changes don't pile up.
 const loading = ref(false)
-// The request is out; the chart and its controls wait for it, so changes don't pile up.
+// The request is out; the chart waits for it too. Quick wheel steps before it still add up into one request.
 const fetching = ref(false)
 const loadError = ref<string | null>(null)
 let generation = 0
@@ -129,6 +130,7 @@ async function load(): Promise<void> {
     const current = ++generation
     const id = fullId.value
     if (!id || !config.history_enabled) {
+        loading.value = false
         return
     }
 
@@ -421,7 +423,7 @@ function onPointerEnd(event: PointerEvent): void {
                             color="neutral"
                             variant="outline"
                             :aria-label="t.previous"
-                            :disabled="fetching"
+                            :disabled="loading"
                             data-testid="history-previous"
                             @click="goPrevious"
                         />
@@ -431,7 +433,7 @@ function onPointerEnd(event: PointerEvent): void {
                             color="neutral"
                             variant="outline"
                             :aria-label="t.next"
-                            :disabled="fetching"
+                            :disabled="loading"
                             data-testid="history-next"
                             @click="goNext"
                         />
@@ -444,7 +446,7 @@ function onPointerEnd(event: PointerEvent): void {
                             :title="item.label"
                             color="neutral"
                             :variant="windowChoice === item.value ? 'solid' : 'outline'"
-                            :disabled="fetching"
+                            :disabled="loading"
                             :data-testid="`history-window-${item.value}`"
                             @click="chooseWindow(item.value)"
                         />
@@ -455,7 +457,7 @@ function onPointerEnd(event: PointerEvent): void {
                         :placeholder="t.custom"
                         :aria-label="t.window"
                         class="w-36 md:hidden"
-                        :disabled="fetching"
+                        :disabled="loading"
                         data-testid="history-window-select"
                         @update:model-value="chooseWindow($event as number)"
                     />
@@ -464,7 +466,7 @@ function onPointerEnd(event: PointerEvent): void {
                         icon="i-bi-clock-history"
                         color="neutral"
                         variant="outline"
-                        :disabled="live || fetching"
+                        :disabled="live || loading"
                         data-testid="history-now"
                         @click="goNow"
                     />
@@ -473,7 +475,7 @@ function onPointerEnd(event: PointerEvent): void {
                         icon="i-bi-zoom-out"
                         color="neutral"
                         variant="outline"
-                        :disabled="isInitial || fetching"
+                        :disabled="isInitial || loading"
                         data-testid="history-reset"
                         @click="resetZoom"
                     />
