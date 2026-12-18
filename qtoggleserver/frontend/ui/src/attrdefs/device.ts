@@ -153,7 +153,7 @@ const STD_DEFS: Attrdefs = {
         valueToUI: value => typeof value === 'number' ? formatSpan(value) : null
     },
     wifi_ssid: {
-        section: 'wifi',
+        section: 'network',
         display_name: d.wifiSsid.name,
         description: d.wifiSsid.description,
         type: 'string',
@@ -162,10 +162,10 @@ const STD_DEFS: Attrdefs = {
         max: 32,
         optional: true,
         standard: true,
-        order: 170
+        order: 180
     },
     wifi_key: {
-        section: 'wifi',
+        section: 'network',
         display_name: d.wifiKey.name,
         description: d.wifiKey.description,
         type: 'string',
@@ -174,12 +174,12 @@ const STD_DEFS: Attrdefs = {
         max: 64,
         optional: true,
         standard: true,
-        order: 171,
+        order: 181,
         widget: 'password',
         maxLength: 64
     },
     wifi_bssid: {
-        section: 'wifi',
+        section: 'network',
         display_name: d.wifiBssid.name,
         description: d.wifiBssid.description,
         type: 'string',
@@ -187,29 +187,29 @@ const STD_DEFS: Attrdefs = {
         reconnect: true,
         optional: true,
         standard: true,
-        order: 172,
+        order: 182,
         placeholder: 'AA:BB:CC:DD:EE:FF',
         pattern: BSSID_PATTERN
     },
     wifi_bssid_current: {
-        section: 'wifi',
+        section: 'network',
         display_name: d.wifiBssidCurrent.name,
         description: d.wifiBssidCurrent.description,
         type: 'string',
         modifiable: false,
         optional: true,
         standard: true,
-        order: 173
+        order: 183
     },
     wifi_signal_strength: {
-        section: 'wifi',
+        section: 'network',
         display_name: d.wifiSignal.name,
         description: d.wifiSignal.description,
         type: 'number',
         modifiable: false,
         optional: true,
         standard: true,
-        order: 174,
+        order: 184,
         meter: 'wifi'
     },
     ip_address: {
@@ -221,7 +221,7 @@ const STD_DEFS: Attrdefs = {
         reconnect: true,
         optional: true,
         standard: true,
-        order: 180,
+        order: 170,
         placeholder: '192.168.1.2',
         pattern: IP_ADDRESS_PATTERN
     },
@@ -235,7 +235,7 @@ const STD_DEFS: Attrdefs = {
         reconnect: true,
         optional: true,
         standard: true,
-        order: 181,
+        order: 171,
         widget: 'text',
         placeholder: '255.255.255.0',
         pattern: IP_ADDRESS_PATTERN,
@@ -251,7 +251,7 @@ const STD_DEFS: Attrdefs = {
         reconnect: true,
         optional: true,
         standard: true,
-        order: 182,
+        order: 172,
         placeholder: '192.168.1.1',
         pattern: IP_ADDRESS_PATTERN
     },
@@ -264,7 +264,7 @@ const STD_DEFS: Attrdefs = {
         reconnect: true,
         optional: true,
         standard: true,
-        order: 183,
+        order: 173,
         placeholder: '192.168.1.1',
         pattern: IP_ADDRESS_PATTERN
     },
@@ -275,7 +275,7 @@ const STD_DEFS: Attrdefs = {
         modifiable: false,
         optional: true,
         standard: true,
-        order: 184
+        order: 174
     },
     ip_netmask_current: {
         section: 'network',
@@ -284,7 +284,7 @@ const STD_DEFS: Attrdefs = {
         modifiable: false,
         optional: true,
         standard: true,
-        order: 185,
+        order: 175,
         widget: 'text',
         valueToUI: value => typeof value === 'number' && value ? netmaskFromLen(value) : ''
     },
@@ -295,7 +295,7 @@ const STD_DEFS: Attrdefs = {
         modifiable: false,
         optional: true,
         standard: true,
-        order: 186
+        order: 176
     },
     ip_dns_current: {
         section: 'network',
@@ -304,7 +304,7 @@ const STD_DEFS: Attrdefs = {
         modifiable: false,
         optional: true,
         standard: true,
-        order: 187
+        order: 177
     },
     cpu_usage: {
         section: 'system',
@@ -446,7 +446,7 @@ function withCompounds(defs: Attrdefs, attrs: Record<string, unknown>): Attrdefs
     const network = withCompound(defs, attrs, 'ip_config', NETWORK_ATTRS, CURRENT_NETWORK_ATTRS, {
         section: 'network',
         display_name: strings.attrdefs.network.ipMode.name,
-        order: 180,
+        order: 170,
         widget: 'network',
         context: {...currentNetwork(attrs)},
         validate: value => Object.values(networkErrors(value as NetworkValue))[0] ?? null,
@@ -454,9 +454,9 @@ function withCompounds(defs: Attrdefs, attrs: Record<string, unknown>): Attrdefs
     })
 
     return withCompound(network, attrs, 'wifi_config', WIFI_ATTRS, CURRENT_WIFI_ATTRS, {
-        section: 'wifi',
+        section: 'network',
         display_name: strings.attrdefs.wifi.mode.name,
-        order: 170,
+        order: 180,
         widget: 'wifi',
         context: {...currentWifi(attrs)},
         validate: value => Object.values(wifiErrors(value as WifiValue))[0] ?? null,

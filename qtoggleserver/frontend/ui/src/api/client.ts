@@ -45,7 +45,7 @@ export function setRequestObserver(observer: RequestObserver | null): void {
 }
 
 /**
- * Mark the requests `start` begins right away as background work, such as reloads and polling, which the request line
+ * Mark the requests `start` begins right away as background work, such as reloads and polling, which the sync icon
  * leaves out. Requests begun after an `await` in it are not marked.
  */
 export function inBackground<T>(start: () => T): T {

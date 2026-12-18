@@ -100,6 +100,14 @@ watch([() => panelPath.value.join('/'), canEdit], () => {
     editing.value = canEdit.value && node?.type === 'panel' && !node.widgets?.length
 }, {immediate: true})
 
+// Going deeper zooms in, going back zooms out. A rename stays at the same depth and gets no effect.
+const depthTransition = ref('')
+watch(() => panelPath.value.join('/'), (path, old) => {
+    const depth = path ? path.split('/').length : 0
+    const oldDepth = old ? old.split('/').length : 0
+    depthTransition.value = depth > oldDepth ? 'dash-in' : depth < oldDepth ? 'dash-out' : ''
+})
+
 // Set while a change saves and moves this page, so a path going missing on the way is not an error.
 let moving = false
 
@@ -326,7 +334,7 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                 />
             </template>
         </UModal>
-        <template v-if="data.loaded && resolved">
+        <Transition v-if="data.loaded && resolved" :name="depthTransition" :css="Boolean(depthTransition)">
             <PanelView
                 v-if="isPanel(resolved.node)"
                 ref="panelView"
@@ -343,6 +351,6 @@ watch(() => data.fromServer && !resolved.value, (missing) => {
                 :nodes="resolved.node?.children ?? data.panels"
                 :path="panelPath"
             />
-        </template>
+        </Transition>
     </div>
 </template>

@@ -196,8 +196,31 @@
     transform: translateY(8px);
 }
 
+/* Dashboard moves between a group and what is in it. */
+.dash-in-enter-active,
+.dash-out-enter-active {
+    transition: opacity 200ms ease-out, transform 200ms ease-out;
+}
+
+.dash-in-enter-from {
+    opacity: 0;
+    transform: scale(0.97);
+}
+
+.dash-out-enter-from {
+    opacity: 0;
+    transform: scale(1.03);
+}
+
+/* Otherwise the zoomed page flashes a horizontal scrollbar. */
+.app-scroll:has(.dash-out-enter-active) {
+    overflow-x: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .page-enter-active {
+    .page-enter-active,
+    .dash-in-enter-active,
+    .dash-out-enter-active {
         transition: none;
     }
 }

@@ -147,20 +147,84 @@ test('goes back to now and to the last day', async ({page, request}) => {
     await expect(page.getByTestId('history-reset')).toBeDisabled()
 })
 
-test('zooms the time axis by dragging on the chart', async ({page, request}) => {
+test('zooms the time axis by Shift and dragging on the chart', async ({page, request}) => {
     await fakeHistory(page, NUM)
     await openHistory(page, request, NUM)
     const chart = page.getByTestId('history-chart').locator('.u-over')
     await expect(chart).toBeVisible()
     const box = (await chart.boundingBox())!
+    await page.keyboard.down('Shift')
     await page.mouse.move(box.x + box.width * 0.4, box.y + 50)
     await page.mouse.down()
     await page.mouse.move(box.x + box.width * 0.6, box.y + 50, {steps: 5})
+    // The selected area stands out from the chart.
+    await expect(page.getByTestId('history-chart').locator('.u-select')).toHaveCSS('border-left-style', 'solid')
     await page.mouse.up()
+    await page.keyboard.up('Shift')
     await expect(page.getByTestId('history-reset')).toBeEnabled()
     await expect(page.getByTestId('history-window-3600')).toHaveClass(/bg-inverted/)
     await page.getByTestId('history-reset').click()
     await expect(page.getByTestId('history-window-86400')).toHaveClass(/bg-inverted/)
+})
+
+test('moves back in time by dragging the chart, keeping the zoom', async ({page, request}) => {
+    const queries = await fakeHistory(page, NUM)
+    await openHistory(page, request, NUM)
+    const box = (await page.getByTestId('history-chart').locator('.u-over').boundingBox())!
+    await expect(page.getByTestId('history-now')).toBeDisabled()
+    const seen = queries.length
+    await page.mouse.move(box.x + box.width * 0.3, box.y + 50)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.8, box.y + 50, {steps: 5})
+    await page.mouse.up()
+    // Half the width back: half a day earlier, still a day long. Requests add a 10% margin on each side.
+    await expect(page.getByTestId('history-now')).toBeEnabled()
+    await expect(page.getByTestId('history-window-86400')).toHaveClass(/bg-inverted/)
+    await expect.poll(() => queries.slice(seen).some(q => Date.now() - q.to > 8 * HOUR)).toBe(true)
+})
+
+test('covers the chart and its controls while a change loads', async ({page, request}) => {
+    await fakeHistory(page, NUM)
+    await openHistory(page, request, NUM)
+    await expect(page.getByTestId('history-loading')).toBeHidden()
+    let release = (): void => {}
+    const held = new Promise<void>(resolve => release = resolve)
+    await page.route(`**/api/ports/${NUM}/history?*`, async (route) => {
+        await held
+        await route.fallback()
+    })
+    await page.getByTestId('history-previous').click()
+    await expect(page.getByTestId('history-loading')).toBeVisible()
+    await expect(page.getByTestId('history-next')).toBeDisabled()
+    await expect(page.getByTestId('history-window-3600')).toBeDisabled()
+    release()
+    await expect(page.getByTestId('history-loading')).toBeHidden()
+    await expect(page.getByTestId('history-next')).toBeEnabled()
+})
+
+test.describe('touch', () => {
+    test.use({hasTouch: true})
+
+    test('zooms by pinching', async ({page, request}) => {
+        await fakeHistory(page, NUM)
+        await openHistory(page, request, NUM)
+        const box = (await page.getByTestId('history-chart').locator('.u-over').boundingBox())!
+        const y = box.y + box.height / 2
+        const mid = box.x + box.width / 2
+        const cdp = await page.context().newCDPSession(page)
+        type TouchType = 'touchStart' | 'touchMove' | 'touchEnd'
+        const touch = (type: TouchType, spread: number): Promise<unknown> => cdp.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: type === 'touchEnd' ? [] : [{x: mid - spread, y, id: 1}, {x: mid + spread, y, id: 2}]
+        })
+        await touch('touchStart', 20)
+        for (let spread = 40; spread <= 400 && mid + spread < box.x + box.width; spread += 40) {
+            await touch('touchMove', spread)
+        }
+        await touch('touchEnd', 0)
+        await expect(page.getByTestId('history-reset')).toBeEnabled()
+        await expect(page.getByTestId('history-window-86400')).not.toHaveClass(/bg-inverted/)
+    })
 })
 
 test('zooms with the wheel', async ({page, request}) => {

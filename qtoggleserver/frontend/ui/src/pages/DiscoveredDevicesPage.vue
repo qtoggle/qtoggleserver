@@ -77,7 +77,7 @@ async function scan(): Promise<void> {
         progress.value = scanProgress(Date.now() - started)
     }, 100)
     try {
-        // The page shows the scan's own progress, so the request line stays out of it.
+        // The page shows the scan's own progress, so the sync icon stays out of it.
         const found = await inBackground(() => getDiscovered(SCAN_TIMEOUT))
         if (id === scanId) {
             devices.value = found

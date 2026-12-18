@@ -35,7 +35,7 @@ export const useConnectionStore = defineStore('connection', () => {
 
         return foregroundRequests.value > 0 ? 'syncing' : 'ok'
     })
-    /** Syncing right now, without the indicator's lock; the request line has its own delay. */
+    /** Syncing right now, without the indicator's lock; the status icon adds its own delay. */
     const busy = computed(() => liveIndicator.value === 'syncing')
 
     const indicator = ref<Indicator>('ok')
