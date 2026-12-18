@@ -329,11 +329,16 @@ function withPlaced(panel: DashboardPanel, widget: DashboardWidget): DashboardPa
     return {...panel, width: spot.columns, height: spot.rows, widgets}
 }
 
-/** Adds `widget` at the first free spot, then opens its config. */
-async function place(panel: DashboardPanel, widget: DashboardWidget): Promise<void> {
+/** Adds `widget` at the first free spot. Opens its config, or with `open` false, closes the one open. */
+async function place(panel: DashboardPanel, widget: DashboardWidget, open = true): Promise<void> {
     const next = withPlaced(panel, widget)
     const placed = next.widgets!.at(-1)!
-    configure(placed)
+    if (open) {
+        configure(placed)
+    }
+    else {
+        draft.value = null
+    }
     await save(next)
     await nextTick()
     room.value?.querySelector(`[data-widget="${placed.id}"]`)?.scrollIntoView({block: 'nearest'})
@@ -353,7 +358,8 @@ function duplicate(): void {
     const panel = changeWidget(props.panel, source.id, w => ({...w, ...configOf(source)}))
     // The saved widget has the current size; the draft is the fallback, should the widget be gone.
     const current = panel.widgets?.find(w => w.id === source.id) ?? source
-    void place(panel, {...JSON.parse(JSON.stringify(current)) as DashboardWidget, id: newWidgetId(data.panels)})
+    // The copy's config looks just like the source's, so it closes; on phones nothing would seem to happen.
+    void place(panel, {...JSON.parse(JSON.stringify(current)) as DashboardWidget, id: newWidgetId(data.panels)}, false)
 }
 
 // Other panels, by their names along the path, as the old UI's panel picker showed them.

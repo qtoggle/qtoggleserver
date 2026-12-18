@@ -190,13 +190,13 @@ test('adds a widget from the picker and configures it', async ({page, request}) 
     })
 })
 
-test('opens a widget config by clicking, and duplicates the widget', async ({page, request}) => {
+test('opens a widget config by clicking, and duplicates the widget, closing the config', async ({page, request}) => {
     await page.locator('[data-widget="s2"] [data-testid="widget-edit"]').click()
     const config = page.getByTestId('widget-config')
     await config.getByTestId('widget-label').fill('Changed')
     await expect(page.locator('[data-widget="s2"]')).toContainText('Changed')
     await config.getByTestId('widget-duplicate').click()
-    await expect(config.getByTestId('widget-label')).toHaveValue('Changed')
+    await expect(config).toBeHidden()
     await expect.poll(async () => (await panel(request, 'Scratch'))?.widgets?.map(w => w.label))
         .toEqual(['One', 'Changed', 'Changed'])
     const copy = (await panel(request, 'Scratch'))!.widgets![2]!
