@@ -162,8 +162,7 @@ export const strings = {
             connection: {title: 'Connection', description: 'How this server talks to the device.'},
             security: {title: 'Security', description: 'The passwords that protect the device.'},
             time: {title: 'Time', description: 'The clock of the device and how long it has been up.'},
-            wifi: {title: 'Wi-Fi', description: 'The wireless network the device connects to.'},
-            network: {title: 'Network', description: 'The address of the device on the network.'},
+            network: {title: 'Network', description: 'The address of the device and the Wi-Fi network it joins.'},
             system: {title: 'System', description: 'Load and health of the device.'},
             advanced: {title: 'Advanced', description: 'Features, configuration and virtual ports.'},
             other: {title: 'Other', description: 'Settings that this device or port adds itself.'}

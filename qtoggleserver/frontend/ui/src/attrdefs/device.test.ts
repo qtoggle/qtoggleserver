@@ -146,7 +146,7 @@ describe('deviceAttrdefs in order', () => {
     it('groups the definitions in sections', () => {
         const entries = orderedAttrdefs(deviceAttrdefs({...attrs, wifi_ssid: 'x', ip_address: ''}))
         const starts = entries.filter((e, i) => e.def.section !== entries[i - 1]?.def.section).map(e => e.name)
-        expect(starts).toEqual(['name', 'admin_password', 'uptime', 'wifi_ssid', 'ip_address', 'flags'])
+        expect(starts).toEqual(['name', 'admin_password', 'uptime', 'ip_address', 'flags'])
     })
 })
 
