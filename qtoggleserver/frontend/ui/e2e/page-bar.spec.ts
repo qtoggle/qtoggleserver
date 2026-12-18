@@ -43,18 +43,18 @@ test('shows the section title on pages without a path', async ({page}) => {
     await expect(page.getByTestId('top-bar').getByTestId('breadcrumbs')).toHaveText('Settings')
 })
 
-test('shows requests in flight as a line under the top bar, not as an icon', async ({page}) => {
+test('shows requests in flight as a sync icon in the top bar, sized like the other top bar buttons', async ({page}) => {
     await page.route('**/api/ports', async (route) => {
         await new Promise(resolve => setTimeout(resolve, 1500))
         await route.continue()
     })
-    await page.goto('/ui/settings')
-    await expect(page.getByTestId('sync-line')).toBeVisible()
-    await expect(page.getByTestId('status')).toHaveCount(0)
-    // It creeps forward like a progress bar, rather than sliding back and forth.
-    await expect.poll(async () => Number(await page.getByTestId('sync-line').getAttribute('aria-valuenow')))
-        .toBeGreaterThan(20)
-    await expect(page.getByTestId('sync-line')).toBeHidden()
+    await page.goto('/ui/ports')
+    const status = page.getByTestId('status')
+    await expect(status).toHaveAttribute('data-state', 'syncing')
+    const [own, other] = await Promise.all([status.boundingBox(), page.getByTestId('sidebar-collapse').boundingBox()])
+    expect(own!.height).toBe(other!.height)
+    expect(own!.width).toBe(other!.width)
+    await expect(status).toHaveAttribute('data-state', 'ok')
 })
 
 test.describe('small screen', () => {
