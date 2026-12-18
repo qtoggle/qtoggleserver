@@ -212,7 +212,8 @@ test.describe('touch', () => {
         const y = box.y + box.height / 2
         const mid = box.x + box.width / 2
         const cdp = await page.context().newCDPSession(page)
-        const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', spread: number): Promise<unknown> => cdp.send('Input.dispatchTouchEvent', {
+        type TouchType = 'touchStart' | 'touchMove' | 'touchEnd'
+        const touch = (type: TouchType, spread: number): Promise<unknown> => cdp.send('Input.dispatchTouchEvent', {
             type,
             touchPoints: type === 'touchEnd' ? [] : [{x: mid - spread, y, id: 1}, {x: mid + spread, y, id: 2}]
         })
