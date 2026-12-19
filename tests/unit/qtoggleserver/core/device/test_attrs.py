@@ -103,6 +103,20 @@ class TestAttrDefDriver:
         attrdef_driver.RECONNECT = True
         assert attrdef_driver.needs_reconnect()
 
+    def test_get_group(self):
+        """Should return the `GROUP` class attribute."""
+
+        attrdef_driver = MockAttrDefDriver()
+        attrdef_driver.GROUP = "Network"
+        assert attrdef_driver.get_group() == "Network"
+
+    def test_get_order(self):
+        """Should return the `ORDER` class attribute."""
+
+        attrdef_driver = MockAttrDefDriver()
+        attrdef_driver.ORDER = 450
+        assert attrdef_driver.get_order() == 450
+
     def test_is_enabled(self):
         """Should return `True` by default."""
 
@@ -212,6 +226,8 @@ class TestAttrDefDriver:
         mocker.patch.object(attrdef_driver, "get_choices", return_value=choices)
         mocker.patch.object(attrdef_driver, "get_pattern", return_value="^a-z$")
         mocker.patch.object(attrdef_driver, "needs_reconnect", return_value=True)
+        mocker.patch.object(attrdef_driver, "get_group", return_value="Network")
+        mocker.patch.object(attrdef_driver, "get_order", return_value=450)
         mocker.patch.object(attrdef_driver, "is_persisted", return_value=True)
         mocker.patch.object(attrdef_driver, "_getter")
         mocker.patch.object(attrdef_driver, "_setter")
@@ -230,6 +246,8 @@ class TestAttrDefDriver:
             "choices": choices,
             "pattern": "^a-z$",
             "reconnect": True,
+            "group": "Network",
+            "order": 450,
             "persisted": True,
             "getter": attrdef_driver._getter,
             "setter": attrdef_driver._setter,
@@ -248,6 +266,8 @@ class TestAttrDefDriver:
         attrdef_driver.get_choices.assert_called_once_with()
         attrdef_driver.get_pattern.assert_called_once_with()
         attrdef_driver.needs_reconnect.assert_called_once_with()
+        attrdef_driver.get_group.assert_called_once_with()
+        attrdef_driver.get_order.assert_called_once_with()
         attrdef_driver.is_persisted.assert_called_once_with()
         attrdef_driver._getter.assert_not_called()
         attrdef_driver._setter.assert_not_called()
@@ -327,6 +347,8 @@ class TestTickIntervalAttr:
         assert attrdef["standard"] is False
         assert attrdef["persisted"] is True
         assert attrdef["min"] == 1
+        assert attrdef["group"] == "Advanced"
+        assert attrdef["order"] == 730
         assert attrdef["display_name"] == "Tick Interval"
         assert "description" in attrdef
 
@@ -364,6 +386,8 @@ class TestLogLevelAttr:
         assert attrdef["modifiable"] is True
         assert attrdef["standard"] is False
         assert attrdef["persisted"] is True
+        assert attrdef["group"] == "Advanced"
+        assert attrdef["order"] == 740
         assert attrdef["display_name"] == "Log Level"
         assert "description" in attrdef
         assert [c["value"] for c in attrdef["choices"]] == ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
@@ -545,7 +569,19 @@ class TestGetSchema:
         assert "name" in properties
 
         for prop in properties.values():
-            for attr in ["min", "max", "choices", "step", "modifiable", "standard", "getter", "setter", "reconnect"]:
+            for attr in [
+                "min",
+                "max",
+                "choices",
+                "step",
+                "modifiable",
+                "standard",
+                "getter",
+                "setter",
+                "reconnect",
+                "group",
+                "order",
+            ]:
                 assert attr not in prop
 
     def test_get_subsequent_call(self, mocker):
@@ -1096,6 +1132,20 @@ class TestLoadDynamicAttrDef:
             device_attrs.load_dynamic_attrdef("test_attr", params)
 
         spy_load_attr.assert_called_once()
+
+    def test_group_and_order_from_config(self, mocker):
+        """Should place the attribute as the config says, not passing `group` and `order` to the driver."""
+
+        mock_driver_instance = mocker.Mock(spec=device_attrs.AttrDefDriver)
+        mock_driver_instance.to_attrdef.return_value = {"type": "string", "group": "System", "order": 680}
+        mock_driver_class = mocker.Mock(return_value=mock_driver_instance)
+        mocker.patch("qtoggleserver.utils.dynload.load_attr", return_value=mock_driver_class)
+
+        params = {"driver": "module.path.DriverClass", "param1": "value1", "group": "General", "order": 160}
+        result = device_attrs.load_dynamic_attrdef("test_attr", params)
+
+        mock_driver_class.assert_called_once_with(param1="value1")
+        assert result == {"type": "string", "group": "General", "order": 160}
 
     def test_params_not_mutated(self, mocker):
         """Should not mutate the original params dictionary."""
