@@ -766,3 +766,94 @@ class TestDoubledAttrdefs:
 
         assert schema["properties"]["device_history_interval"]["minimum"] == -1
         assert "group" not in schema["properties"]["device_history_interval"]
+
+
+class TestDoubledAttrs:
+    """Test that `device_<name>` attributes read and write the slave's `<name>`, one `device_` less each time, while
+    the master keeps its own `<name>`."""
+
+    @pytest.fixture
+    async def slave_port(self, slave, mocker) -> SlavePort:
+        # The master shows its own history attributes only with history on
+        mocker.patch("qtoggleserver.core.history.is_enabled", return_value=True)
+
+        return SlavePort(
+            slave,
+            {
+                "id": "port1",
+                "type": "number",
+                "enabled": True,
+                "writable": True,
+                "expression": "ADD(1, 2)",
+                "device_expression": "ADD(3, 4)",
+                "history_interval": 60,
+                "history_retention": 3600,
+            },
+        )
+
+    async def test_read_from_slave(self, slave_port) -> None:
+        attrs = await slave_port.get_attrs()
+
+        assert attrs["device_expression"] == "ADD(1, 2)"
+        assert attrs["device_device_expression"] == "ADD(3, 4)"
+        assert attrs["device_history_interval"] == 60
+        assert attrs["device_history_retention"] == 3600
+
+    async def test_master_keeps_own(self, slave_port) -> None:
+        attrs = await slave_port.get_attrs()
+
+        assert attrs["expression"] == ""
+        assert attrs["history_interval"] == 0
+
+    @pytest.mark.parametrize(
+        ("name", "value", "remote_name"),
+        [
+            ("device_expression", "ADD(5, 6)", "expression"),
+            ("device_device_expression", "ADD(5, 6)", "device_expression"),
+            ("device_history_interval", 30, "history_interval"),
+            ("device_history_retention", 7200, "history_retention"),
+        ],
+    )
+    async def test_written_to_slave(self, slave, slave_port, mocker, name, value, remote_name) -> None:
+        api_call = mocker.patch.object(slave, "api_call")
+
+        await core_api_ports.set_port_attrs(slave_port, {name: value}, ignore_extra_attrs=False)
+
+        api_call.assert_called_once_with("PATCH", "/ports/port1", {remote_name: value}, timeout=mocker.ANY)
+
+    async def test_master_writes_own(self, slave, slave_port, mocker) -> None:
+        api_call = mocker.patch.object(slave, "api_call")
+
+        await core_api_ports.set_port_attrs(slave_port, {"history_interval": 30}, ignore_extra_attrs=False)
+
+        api_call.assert_not_called()
+        assert await slave_port.get_attr("history_interval") == 30
+
+    async def test_provisioned_when_offline(self, slave, slave_port, mocker) -> None:
+        mocker.patch.object(slave, "is_online", return_value=False)
+        mocker.patch.object(slave_port, "trigger_update")
+
+        await core_api_ports.set_port_attrs(slave_port, {"device_expression": "ADD(5, 6)"}, ignore_extra_attrs=False)
+
+        assert slave_port.get_provisioning_attrs() == {"expression": "ADD(5, 6)"}
+
+    async def test_out_of_range_rejected(self, slave, slave_port, mocker) -> None:
+        api_call = mocker.patch.object(slave, "api_call")
+
+        with pytest.raises(core_api.APIError) as exc_info:
+            await core_api_ports.set_port_attrs(slave_port, {"device_history_interval": -2}, ignore_extra_attrs=False)
+
+        assert exc_info.value.code == "invalid-field"
+        assert exc_info.value.params["field"] == "device_history_interval"
+        api_call.assert_not_called()
+
+    async def test_unreported_rejected(self, slave, slave_port, mocker) -> None:
+        api_call = mocker.patch.object(slave, "api_call")
+
+        with pytest.raises(core_api.APIError) as exc_info:
+            await core_api_ports.set_port_attrs(
+                slave_port, {"device_device_history_interval": 30}, ignore_extra_attrs=False
+            )
+
+        assert exc_info.value.code == "no-such-attribute"
+        api_call.assert_not_called()
