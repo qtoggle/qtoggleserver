@@ -24,6 +24,18 @@ export function peripheralLabel(peripheral: Pick<Peripheral, 'id' | 'display_nam
     return peripheral.display_name || peripheral.id
 }
 
+/** The peripheral of each port that has one, by port id. */
+export function peripheralsByPort(peripherals: Peripheral[]): Map<string, Peripheral> {
+    const byPort = new Map<string, Peripheral>()
+    for (const peripheral of peripherals) {
+        for (const portId of peripheral.ports) {
+            byPort.set(portId, peripheral)
+        }
+    }
+
+    return byPort
+}
+
 /** The class name at the end of a driver path. */
 export function shortDriver(driver: string): string {
     return driver.split('.').at(-1) ?? driver

@@ -93,6 +93,8 @@ export const strings = {
         form: {
             device: 'Device',
             deviceDescription: 'Device to which the port belongs.',
+            peripheral: 'Peripheral',
+            peripheralDescription: 'Peripheral to which the port belongs.',
             history: 'History',
             remove: 'Remove Port',
             removeTitle: 'Remove port %(name)s?',

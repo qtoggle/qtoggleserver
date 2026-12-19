@@ -12,6 +12,7 @@ import FormActionBar from '@/components/FormActionBar.vue'
 import FormSection from '@/components/FormSection.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
 import {config} from '@/config'
+import {peripheralLabel} from '@/peripherals/peripherals'
 import {localId} from '@/ports/ports'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
@@ -49,6 +50,7 @@ const deviceLabel = computed(() => {
     return attrs?.display_name || attrs?.name || deviceName.value
 })
 const devicePath = computed(() => props.slave ? `/devices/${encodeURIComponent(props.slave.name)}` : '/settings')
+const peripheral = computed(() => data.portPeripherals.get(props.port.id))
 const canRemove = computed(() => !!props.port.virtual && (!props.slave || props.slave.online))
 
 const lastRead = ref<unknown>(props.port.last_read)
@@ -181,6 +183,22 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
                             variant="link"
                             class="px-0"
                             data-testid="port-device"
+                        />
+                    </div>
+                </FormSection>
+                <FormSection
+                    v-if="peripheral"
+                    :title="strings.ports.form.peripheral"
+                    :description="strings.ports.form.peripheralDescription"
+                >
+                    <div>
+                        <UButton
+                            :to="`/peripherals/${encodeURIComponent(peripheral.id)}`"
+                            :label="peripheralLabel(peripheral)"
+                            icon="i-bi-cpu"
+                            variant="link"
+                            class="px-0"
+                            data-testid="port-peripheral"
                         />
                     </div>
                 </FormSection>

@@ -87,7 +87,7 @@ describe('sync', () => {
 
     it('loads peripherals, and reloads them after an update under an unknown id', async () => {
         const peripheral = (id: string): Peripheral => ({id, name: id, display_name: '', driver: 'a.B', params: {},
-            force_enabled: null, enabled: true, online: true, static: false})
+            force_enabled: null, enabled: true, online: true, static: false, ports: []})
         vi.mocked(getPeripherals).mockResolvedValueOnce([peripheral('old')])
         startSync(AccessLevel.Admin)
         await answerListen()
