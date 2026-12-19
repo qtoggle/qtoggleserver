@@ -84,11 +84,12 @@ describe('validateName', () => {
 
     it('accepts no name and valid names', () => {
         expect(validateName('', slaves)).toBeNull()
-        expect(validateName('my_p.1-x', slaves)).toBeNull()
+        expect(validateName('my_p1-x', slaves)).toBeNull()
     })
 
     it('refuses bad characters and a leading digit', () => {
-        expect(validateName('my p', slaves)).toBe('Only letters, digits, hyphens, underscores and dots are permitted.')
+        expect(validateName('my p', slaves)).toBe('Only letters, digits, hyphens and underscores are permitted.')
+        expect(validateName('hub.extra', slaves)).not.toBeNull()
         expect(validateName('1abc', slaves)).not.toBeNull()
         expect(validateName('a'.repeat(65), slaves)).not.toBeNull()
     })

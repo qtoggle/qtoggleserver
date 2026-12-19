@@ -23,6 +23,10 @@ from .exceptions import NotOurPort
 logger = logging.getLogger(__package__)
 
 
+# No dots: a named peripheral calls its ports `<name>.<port id>`, and the part before the first dot names a slave
+NAME_PATTERN = r"^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$"
+
+
 class Peripheral(DriverParamsMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
     RUNNER_CLASS = runner_utils.ThreadedRunner
     RUNNER_QUEUE_SIZE = 64

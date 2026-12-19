@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import logging
+import re
 
 from collections.abc import ValuesView
 from typing import Any
@@ -10,8 +11,8 @@ from qtoggleserver.conf import settings
 from qtoggleserver.core.ports import BasePort
 from qtoggleserver.utils import dynload as dynload_utils
 
-from .exceptions import DriverLoadError, DuplicatePeripheral
-from .peripheral import Peripheral
+from .exceptions import DriverLoadError, DuplicatePeripheral, InvalidPeripheralName
+from .peripheral import NAME_PATTERN, Peripheral
 from .peripheralport import PeripheralPort
 
 
@@ -38,6 +39,11 @@ async def add(peripheral_args: dict[str, Any], static: bool = False, persisted_d
     # Merge params into peripheral args
     params = peripheral_args.pop("params", {})
     peripheral_args.update(params)
+
+    # Config and persisted data skip the API schema, so check the name here too
+    name = peripheral_args.get("name")
+    if name and not re.match(NAME_PATTERN, name):
+        raise InvalidPeripheralName(f"Invalid peripheral name {name}")
 
     logger.debug('creating peripheral with driver "%s"', class_path)
     try:

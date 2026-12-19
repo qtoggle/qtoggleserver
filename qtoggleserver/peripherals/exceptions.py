@@ -10,5 +10,9 @@ class DuplicatePeripheral(PeripheralException):
     pass
 
 
+class InvalidPeripheralName(PeripheralException):
+    pass
+
+
 class NotOurPort(PeripheralException):
     pass

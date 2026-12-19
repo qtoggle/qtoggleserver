@@ -139,6 +139,17 @@ class TestPostPeripherals:
             await peripherals_api_funcs.post_peripherals(request, payload)
         assert e.value.status == 400
 
+    async def test_name_with_dot_is_invalid(self, mock_api_request_maker, mock_peripheral1):
+        payload = MOCK_PERIPHERAL2_DATA.copy()
+        payload.pop("static")
+        payload["name"] = "hub.extra"
+        request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
+
+        with pytest.raises(core_api.APIError, match="invalid-field") as e:
+            await peripherals_api_funcs.post_peripherals(request, payload)
+        assert e.value.status == 400
+        assert e.value.params == {"field": "name"}
+
     async def test_display_name_must_be_string(self, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL2_DATA.copy()
         payload.pop("static")
