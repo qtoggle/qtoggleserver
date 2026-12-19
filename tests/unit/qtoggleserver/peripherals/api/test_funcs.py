@@ -20,6 +20,7 @@ MOCK_PERIPHERAL1_DATA = {
     "enabled": False,
     "force_enabled": None,
     "online": False,
+    "ports": [],
 }
 
 MOCK_PERIPHERAL2_DATA = {
@@ -32,6 +33,7 @@ MOCK_PERIPHERAL2_DATA = {
     "enabled": False,
     "force_enabled": None,
     "online": False,
+    "ports": [],
 }
 
 MOCK_PERIPHERAL3_DATA = {
@@ -44,7 +46,13 @@ MOCK_PERIPHERAL3_DATA = {
     "enabled": False,
     "force_enabled": None,
     "online": False,
+    "ports": [],
 }
+
+
+def _driver_args(payload: dict) -> dict:
+    """The args a payload is added with: the output-only fields of `to_json()` never reach the driver."""
+    return {k: v for k, v in payload.items() if k not in ("id", "enabled", "online", "ports")}
 
 
 class TestGetPeripherals:
@@ -88,7 +96,7 @@ class TestPostPeripherals:
         spy_init_ports = mocker.patch.object(mock_peripheral2, "init_ports")
         result = await peripherals_api_funcs.post_peripherals(request, payload)
 
-        spy_add.assert_called_once_with(payload)
+        spy_add.assert_called_once_with(_driver_args(payload))
         spy_init_ports.assert_called_once_with()
 
         assert result == MOCK_PERIPHERAL2_DATA
@@ -106,7 +114,7 @@ class TestPostPeripherals:
         spy_init_ports = mocker.patch.object(mock_peripheral2, "init_ports")
         result = await peripherals_api_funcs.post_peripherals(request, payload)
 
-        spy_add.assert_called_once_with(payload)
+        spy_add.assert_called_once_with(_driver_args(payload))
         spy_init_ports.assert_called_once_with()
 
         assert result.pop("id")
@@ -166,6 +174,24 @@ class TestPostPeripherals:
         spy_remove.assert_called_once_with(mock_peripheral2.get_id())
         spy_trigger_remove.assert_called_once_with()
 
+    async def test_update_after_ports_init(self, mock_api_request_maker, mock_peripheral1, mocker):
+        mock_peripheral2 = MockPeripheral(
+            name=MOCK_PERIPHERAL2_DATA["name"],
+            dummy_param=MOCK_PERIPHERAL2_DATA["params"]["dummy_param"],
+        )
+        payload = {"driver": MOCK_PERIPHERAL2_DATA["driver"], "name": "peripheral2", "params": {"dummy_param": "v"}}
+        request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
+
+        manager = mocker.MagicMock()
+        mocker.patch("qtoggleserver.peripherals.add", return_value=mock_peripheral2)
+        manager.attach_mock(mocker.patch.object(mock_peripheral2, "trigger_add"), "trigger_add")
+        manager.attach_mock(mocker.patch.object(mock_peripheral2, "init_ports"), "init_ports")
+        manager.attach_mock(mocker.patch.object(mock_peripheral2, "trigger_update"), "trigger_update")
+
+        await peripherals_api_funcs.post_peripherals(request, payload)
+
+        assert manager.mock_calls == [mocker.call.trigger_add(), mocker.call.init_ports(), mocker.call.trigger_update()]
+
     async def test_ok_with_display_name(self, mock_api_request_maker, mock_peripheral1, mocker):
         mock_peripheral2 = MockPeripheral(
             name=MOCK_PERIPHERAL2_DATA["name"],
@@ -183,7 +209,7 @@ class TestPostPeripherals:
         spy_init_ports = mocker.patch.object(mock_peripheral2, "init_ports")
         result = await peripherals_api_funcs.post_peripherals(request, payload)
 
-        spy_add.assert_called_once_with(payload)
+        spy_add.assert_called_once_with(_driver_args(payload))
         spy_init_ports.assert_called_once_with()
         assert result["display_name"] == "Peripheral Two"
 
@@ -283,7 +309,7 @@ class TestPatchPeripheral:
 
         spy_cleanup_ports.assert_called_once_with(persisted_data=False, trigger_event=False)
         spy_remove.assert_called_once_with(mock_peripheral1.get_id(), persisted_data=False)
-        spy_add.assert_called_once_with(payload)
+        spy_add.assert_called_once_with(_driver_args(payload))
         spy_init_ports.assert_called_once_with()
         spy_trigger_update.assert_called_once_with()
         assert result == MOCK_PERIPHERAL2_DATA
@@ -752,7 +778,7 @@ class TestPutPeripherals:
 
         spy_cleanup_ports.assert_called_once_with(persisted_data=True)
         spy_remove.assert_called_once_with(mock_peripheral1.get_id(), persisted_data=True)
-        spy_add.assert_has_calls([mocker.call(payload2), mocker.call(payload3)])
+        spy_add.assert_has_calls([mocker.call(_driver_args(payload2)), mocker.call(_driver_args(payload3))])
         spy_init_ports2.assert_called_once_with()
         spy_init_ports3.assert_called_once_with()
         spy_trigger_remove.assert_called_once_with()
@@ -760,6 +786,28 @@ class TestPutPeripherals:
         spy_trigger_add3.assert_called_once_with()
 
         assert result is None
+
+    async def test_update_after_ports_init(self, mock_api_request_maker, mock_peripheral1, mocker):
+        mock_peripheral2 = MockPeripheral(
+            name=MOCK_PERIPHERAL2_DATA["name"],
+            dummy_param=MOCK_PERIPHERAL2_DATA["params"]["dummy_param"],
+        )
+        payload2 = MOCK_PERIPHERAL2_DATA | {"ports": ["peripheral2.id1"]}
+
+        request = mock_api_request_maker("PUT", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
+        mocker.patch.object(mock_peripheral1, "cleanup_ports")
+        mocker.patch("qtoggleserver.peripherals.remove")
+        spy_add = mocker.patch("qtoggleserver.peripherals.add", return_value=mock_peripheral2)
+        manager = mocker.MagicMock()
+        manager.attach_mock(mocker.patch.object(mock_peripheral2, "trigger_add"), "trigger_add")
+        manager.attach_mock(mocker.patch.object(mock_peripheral2, "init_ports"), "init_ports")
+        manager.attach_mock(mocker.patch.object(mock_peripheral2, "trigger_update"), "trigger_update")
+
+        await peripherals_api_funcs.put_peripherals(request, [payload2])
+
+        # A backup holds the port ids, which some drivers would take for their own `ports` param
+        assert "ports" not in spy_add.call_args[0][0]
+        assert manager.mock_calls == [mocker.call.trigger_add(), mocker.call.init_ports(), mocker.call.trigger_update()]
 
     async def test_init_ports_failure_disables_failing_peripheral(
         self, mock_api_request_maker, mock_peripheral1, mocker

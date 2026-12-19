@@ -2,6 +2,8 @@ import asyncio
 
 from typing import Any
 
+import pytest
+
 from qtoggleserver.peripherals import events as peripherals_events
 from qtoggleserver.peripherals.exceptions import NotOurPort
 from tests.unit.qtoggleserver.mock.peripherals import MockPeripheral, MockPeripheralPort
@@ -1036,3 +1038,59 @@ class TestPeripheralToPersisted:
         assert "display_name" in persisted and "display_name" in json_data
         assert "force_enabled" in persisted and "force_enabled" in json_data
         assert "params" in persisted and "params" in json_data
+
+
+class TestPortsUpdate:
+    @pytest.fixture(autouse=True)
+    def no_delay(self, mocker):
+        mocker.patch.object(MockPeripheral, "PORTS_UPDATE_DELAY", 0)
+
+    def _fake_port(self, mocker, initial_id: str, full_id: str):
+        port = mocker.MagicMock()
+        port.get_initial_id.return_value = initial_id
+        port.get_id.return_value = full_id
+        port.remove = mocker.AsyncMock()
+        return port
+
+    def test_to_json_lists_full_port_ids(self, mocker):
+        p = MockPeripheral(name="test", dummy_param="v")
+        p._ports_by_id = {
+            "id1": self._fake_port(mocker, "id1", "test.id1"),
+            "id2": self._fake_port(mocker, "id2", "test.id2"),
+        }
+
+        assert p.to_json()["ports"] == ["test.id1", "test.id2"]
+
+    async def test_port_burst_triggers_one_update(self, mocker):
+        p = MockPeripheral(name="test", dummy_param="v")
+        fake_ports = [self._fake_port(mocker, f"id{i}", f"test.id{i}") for i in range(500)]
+        mocker.patch("qtoggleserver.core.ports.load", side_effect=[[port] for port in fake_ports])
+        spy_trigger_update = mocker.patch.object(p, "trigger_update")
+
+        for i in range(500):
+            await p.add_port({"driver": MockPeripheralPort, "id": f"id{i}"})
+        await asyncio.sleep(0.01)
+
+        spy_trigger_update.assert_called_once_with()
+        assert len(p.to_json()["ports"]) == 500
+
+    async def test_remove_port_triggers_update(self, mocker):
+        p = MockPeripheral(name="test", dummy_param="v")
+        p._ports_by_id = {"id1": self._fake_port(mocker, "id1", "test.id1")}
+        spy_trigger_update = mocker.patch.object(p, "trigger_update")
+
+        await p.remove_port("id1")
+        await asyncio.sleep(0.01)
+
+        spy_trigger_update.assert_called_once_with()
+
+    async def test_stop_drops_pending_update(self, mocker):
+        p = MockPeripheral(name="test", dummy_param="v")
+        p._ports_by_id = {"id1": self._fake_port(mocker, "id1", "test.id1")}
+        spy_trigger_update = mocker.patch.object(p, "trigger_update")
+
+        await p.remove_port("id1")
+        await p.stop_ports_update()
+        await asyncio.sleep(0.01)
+
+        spy_trigger_update.assert_not_called()
