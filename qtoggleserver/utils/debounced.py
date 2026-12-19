@@ -37,26 +37,35 @@ class Debounced:
         self._kwargs: dict = kwargs or {}
         self._queue: list[tuple] = []
         self._delay: float = delay
-        self._task: asyncio.Task | None = None
+        self._scheduled: bool = False
+        self._tasks: set[asyncio.Task] = set()
 
     def call(self, *args, **kwargs) -> None:
         # Push call details to queue
         self._queue.append((args, kwargs))
-        if self._task is None:
-            self._task = asyncio.create_task(self._run())
+        if not self._scheduled:
+            self._scheduled = True
+            task = asyncio.create_task(self._run())
+            self._tasks.add(task)
+            task.add_done_callback(self._tasks.discard)
 
     async def _run(self) -> None:
         await asyncio.sleep(self._delay)
 
+        # Calls made while the function runs must start a new round, not join this finished one
+        queue = self._queue
+        self._queue = []
+        self._scheduled = False
+
         args = list(self._args)
         if self._args_reducer:
-            args += reduce(self._args_reducer, (q[0] for q in self._queue))
+            args += reduce(self._args_reducer, (q[0] for q in queue))
         else:
-            args += (q[0] for q in self._queue)
+            args += (q[0] for q in queue)
 
-        kwargs = self._kwargs
+        kwargs = dict(self._kwargs)
         if self._kwargs_reducer:
-            kwargs |= reduce(self._kwargs_reducer, (q[1] for q in self._queue))
+            kwargs |= reduce(self._kwargs_reducer, (q[1] for q in queue))
 
         try:
             if inspect.iscoroutinefunction(self._func):
@@ -66,16 +75,12 @@ class Debounced:
         except Exception:
             logger.exception("error while executing debounced function: %s", self._func)
 
-        self._queue.clear()
-        self._task = None
-
     async def stop(self) -> None:
-        if self._task is not None:
-            self._task.cancel()
-            try:
-                await self._task
-            except asyncio.CancelledError:
-                pass
+        # The function itself may stop us, and a task can't wait for itself
+        tasks = [t for t in self._tasks if t is not asyncio.current_task()]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
         self._queue.clear()
-        self._task = None
+        self._scheduled = False
