@@ -440,6 +440,12 @@ class TestLegacyPersistedAttr:
         assert "persisted" not in await slave_port.get_attrdefs()
         assert "persisted" not in await slave_port.to_json()
 
+    async def test_placed_in_details(self, slave_port) -> None:
+        attrdef = (await slave_port.to_json())["definitions"]["persisted"]
+
+        assert attrdef["group"] == "Details"
+        assert attrdef["order"] == 270
+
     async def test_slave_definition_wins(self, slave) -> None:
         attrdef = {"type": "boolean", "modifiable": False}
         slave_port = SlavePort(
@@ -709,3 +715,54 @@ class TestHandOverToSlave:
 
         assert port._hand_over_task is None
         api_call.assert_not_called()
+
+
+class TestDoubledAttrdefs:
+    """Test the definitions of the slave's own copies of `expression`, `history_interval` and `history_retention`,
+    which the master shows as `device_<name>`, `device_device_<name>`, and so on."""
+
+    @pytest.fixture
+    async def slave_port(self, slave) -> SlavePort:
+        return SlavePort(
+            slave,
+            {
+                "id": "port1",
+                "type": "number",
+                "expression": "",
+                "device_expression": "",
+                "history_interval": 0,
+                "definitions": {
+                    # A slave that is itself a master names its slave's copy like this
+                    "device_expression": {"type": "string", "modifiable": True, "display_name": "Device Expression"},
+                },
+            },
+        )
+
+    async def test_sent_in_definitions(self, slave_port) -> None:
+        definitions = (await slave_port.to_json())["definitions"]
+
+        assert definitions["device_expression"]["display_name"] == "Device Expression"
+        assert definitions["device_expression"]["group"] == "Expressions"
+        assert definitions["device_expression"]["order"] == 430
+        assert definitions["device_history_interval"]["display_name"] == "Device History Sampling Interval"
+        assert definitions["device_history_interval"]["group"] == "History"
+        assert definitions["device_history_interval"]["order"] == 620
+
+    async def test_deeper_copies_numbered(self, slave_port) -> None:
+        definitions = (await slave_port.to_json())["definitions"]
+
+        assert definitions["device_device_expression"]["display_name"] == "Device(2) Expression"
+        assert definitions["device_device_expression"]["order"] == 431
+
+    async def test_only_reported_attrs(self, slave_port) -> None:
+        attrdefs = await slave_port.get_attrdefs()
+
+        assert "device_history_retention" not in attrdefs
+        assert "device_device_device_expression" not in attrdefs
+        assert "device_device_history_interval" not in attrdefs
+
+    async def test_validated(self, slave_port) -> None:
+        schema = await slave_port.get_schema()
+
+        assert schema["properties"]["device_history_interval"]["minimum"] == -1
+        assert "group" not in schema["properties"]["device_history_interval"]

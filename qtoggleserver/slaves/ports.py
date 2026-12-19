@@ -60,22 +60,40 @@ class SlavePort(core_ports.BasePort):
     # The slave reports when its values were read and when they expire
     READ_EXPIRE = True
 
-    _DEVICE_EXPRESSION_ATTRDEF = {"type": "string", "modifiable": True}
-
-    _DEVICE_HISTORY_INTERVAL_ATTRDEF = {
-        "type": "number",
-        "integer": True,
-        "modifiable": True,
-        "min": -1,
-        "max": 2147483647,
-    }
-
-    _DEVICE_HISTORY_RETENTION_ATTRDEF = {
-        "type": "number",
-        "integer": True,
-        "modifiable": True,
-        "min": 0,
-        "max": 2147483647,
+    # The definitions of the slave's own copies of these attributes, named `device_<name>`, `device_device_<name>`, ...
+    _DOUBLED_ATTRDEFS = {
+        "expression": {
+            "display_name": "Expression",
+            "description": "An expression that controls the port value directly on the device.",
+            "type": "string",
+            "modifiable": True,
+            "group": "Expressions",
+            "order": 430,
+        },
+        "history_interval": {
+            "display_name": "History Sampling Interval",
+            "description": "Determines how often the port value will be sampled and saved to history, directly on the "
+            "device.",
+            "type": "number",
+            "integer": True,
+            "modifiable": True,
+            "min": -1,
+            "max": 2147483647,
+            "group": "History",
+            "order": 620,
+        },
+        "history_retention": {
+            "display_name": "History Retention",
+            "description": "Determines for how long historical data will be kept for this port, directly on the "
+            "device.",
+            "type": "number",
+            "integer": True,
+            "modifiable": True,
+            "min": 0,
+            "max": 2147483647,
+            "group": "History",
+            "order": 630,
+        },
     }
 
     _PROVISIONING_ATTRDEF = {"type": ["string"], "modifiable": False}
@@ -85,6 +103,8 @@ class SlavePort(core_ports.BasePort):
         "description": "Controls whether the port value is preserved when the device restarts.",
         "type": "boolean",
         "modifiable": True,
+        "group": "Details",
+        "order": 270,
     }
 
     def __init__(self, slave: Slave, attrs: Attributes) -> None:
@@ -141,33 +161,6 @@ class SlavePort(core_ports.BasePort):
     async def get_standard_attrdefs(self) -> AttributeDefinitions:
         attrdefs = copy.copy(core_ports.STANDARD_ATTRDEFS)
 
-        # device_*expression
-        for i in range(1, 10):
-            slave_name = (i - 1) * "device_" + "expression"
-            master_name = i * "device_" + "expression"
-            if slave_name not in self._cached_attrs:
-                break
-
-            attrdefs[master_name] = self._DEVICE_EXPRESSION_ATTRDEF.copy()
-
-        # device_*history_interval
-        for i in range(1, 10):
-            slave_name = (i - 1) * "device_" + "history_interval"
-            master_name = i * "device_" + "history_interval"
-            if slave_name not in self._cached_attrs:
-                break
-
-            attrdefs[master_name] = self._DEVICE_HISTORY_INTERVAL_ATTRDEF.copy()
-
-        # device_*history_retention
-        for i in range(1, 10):
-            slave_name = (i - 1) * "device_" + "history_retention"
-            master_name = i * "device_" + "history_retention"
-            if slave_name not in self._cached_attrs:
-                break
-
-            attrdefs[master_name] = self._DEVICE_HISTORY_RETENTION_ATTRDEF.copy()
-
         # Hide attributes that the slave doesn't report, so that the master refuses to set them
         for name in REMOTE_ONLY_ATTRS:
             if name not in self._cached_attrs:
@@ -191,6 +184,18 @@ class SlavePort(core_ports.BasePort):
         # Slaves on qToggle API < 1.3 report `persisted` as a standard attribute, so they send no definition for it
         if "persisted" in self._cached_attrs and "persisted" not in attrdefs:
             attrdefs["persisted"] = self._PERSISTED_ATTRDEF.copy()
+
+        # The slave's own copies go after the master's attribute; they replace any definitions the slave sends for them
+        for name, attrdef in self._DOUBLED_ATTRDEFS.items():
+            for i in range(1, 10):
+                if (i - 1) * "device_" + name not in self._cached_attrs:
+                    break
+
+                nth = f"({i})" if i > 1 else ""
+                attrdefs[i * "device_" + name] = attrdef | {
+                    "display_name": f"Device{nth} {attrdef['display_name']}",
+                    "order": attrdef["order"] + i - 1,
+                }
 
         return attrdefs
 
