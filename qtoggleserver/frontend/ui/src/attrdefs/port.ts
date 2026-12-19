@@ -2,7 +2,7 @@ import type {Port} from '@/api/types'
 import {strings} from '@/strings'
 import {formatText, formatTimeAgo} from '@/utils/format'
 
-import {combineAttrdefs, orderedAttrdefs} from './build'
+import {combineAttrdefs, orderedAttrdefs, ownAttrdefs} from './build'
 import type {Attrdef, Attrdefs, AttrChoice, OrderedAttrdef, TickMark} from './types'
 
 const t = strings.attrdefs
@@ -366,12 +366,6 @@ const DISABLED_PORT_VISIBLE_ATTRS = ['id', 'enabled']
 /** Doubling goes at most this deep: `device_expression`, `device_device_expression`, and so on. */
 const MAX_DOUBLING = 8
 
-/** The `definitions` the port itself sends. */
-function ownDefinitions(port: Port): Attrdefs {
-    const defs = port.definitions
-    return defs && typeof defs === 'object' ? defs as Attrdefs : {}
-}
-
 /** Add the definitions of the `device_*` attributes this port has, right after the attribute they repeat. */
 function addDoubledDefs(defs: Attrdefs, port: Port): void {
     for (const details of DOUBLED_ATTRS_DETAILS) {
@@ -392,7 +386,7 @@ function addDoubledDefs(defs: Attrdefs, port: Port): void {
 
 /** The attribute definitions to show for a port: standard and own combined, filtered and in display order. */
 export function buildPortAttrdefs(port: Port): OrderedAttrdef[] {
-    let defs = combineAttrdefs(STD_PORT_ATTRDEFS, ownDefinitions(port))
+    let defs = combineAttrdefs(STD_PORT_ATTRDEFS, ownAttrdefs(port.definitions))
     // The old UI never showed the tag.
     delete defs.tag
     addDoubledDefs(defs, port)

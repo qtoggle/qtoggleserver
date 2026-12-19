@@ -10,7 +10,7 @@ import {strings} from '@/strings'
 import {formatSpan} from '@/utils/format'
 import {netmaskFromLen, netmaskToLen} from '@/utils/network'
 
-import {combineAttrdefs} from './build'
+import {combineAttrdefs, ownAttrdefs} from './build'
 import {configChoices, provisioningConfigs} from './provisioning'
 import {TIMEZONES} from './timezones'
 import type {Attrdef, Attrdefs} from './types'
@@ -466,8 +466,7 @@ function withCompounds(defs: Attrdefs, attrs: Record<string, unknown>): Attrdefs
 
 /** The definitions that apply to a device: standard and own combined, without those it does not have. */
 export function deviceAttrdefs(attrs: Record<string, unknown>): Attrdefs {
-    const own = attrs.definitions && typeof attrs.definitions === 'object' ? attrs.definitions as Attrdefs : {}
-    const defs = combineAttrdefs(STD_DEVICE_ATTRDEFS, own)
+    const defs = combineAttrdefs(STD_DEVICE_ATTRDEFS, ownAttrdefs(attrs.definitions))
 
     // Without choices, the configuration name is a plain text field.
     const configs = configChoices(attrs.vendor, provisioningConfigs.value)

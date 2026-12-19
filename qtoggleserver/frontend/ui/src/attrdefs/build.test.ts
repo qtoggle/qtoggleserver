@@ -1,7 +1,8 @@
 import {describe, expect, it} from 'vitest'
 
 import {
-    attrLabel, choiceItems, combineAttrdefs, fieldKind, orderedAttrdefs, sliderTicks, validateAttr, valueToUI
+    attrLabel, choiceItems, combineAttrdefs, fieldKind, orderedAttrdefs, ownAttrdefs, sliderTicks, validateAttr,
+    valueToUI
 } from './build'
 import type {Attrdef} from './types'
 
@@ -14,6 +15,19 @@ describe('combineAttrdefs', () => {
         expect(a.x.modifiable).toBe(false)
         combined.y!.section = 'x'
         expect(a.y).toEqual({type: 'string'})
+    })
+})
+
+describe('ownAttrdefs', () => {
+    it('drops the order the device sends and keeps the rest', () => {
+        expect(ownAttrdefs({a: {display_name: 'A', group: 'Details', order: 280}})).toEqual({
+            a: {display_name: 'A', group: 'Details'}
+        })
+    })
+
+    it('gives no definitions for a missing or bad value', () => {
+        expect(ownAttrdefs(undefined)).toEqual({})
+        expect(ownAttrdefs('x')).toEqual({})
     })
 })
 
