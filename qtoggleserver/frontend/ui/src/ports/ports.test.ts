@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import type {DeviceAttrs, Port, SlaveDevice} from '@/api/types'
+import type {DeviceAttrs, Peripheral, Port, SlaveDevice} from '@/api/types'
 
 import {
     canAddVirtualPort, devicePorts, formatPortValue, localId, portCountText, portCounts, portEntry, portPath, portSlave,
@@ -65,6 +65,14 @@ describe('portEntry', () => {
     it('reports the writable and virtual flags as booleans', () => {
         expect(portEntry(port('a', {writable: true}), null)).toMatchObject({writable: true, virtual: false})
     })
+
+    it('names the peripheral by its display name, or its id without one', () => {
+        expect(portEntry(port('a'), null, {id: 'p1', display_name: 'Lamp'} as Peripheral))
+            .toMatchObject({peripheralId: 'p1', peripheralLabel: 'Lamp'})
+        expect(portEntry(port('a'), null, {id: 'p1', display_name: ''} as Peripheral))
+            .toMatchObject({peripheralId: 'p1', peripheralLabel: 'p1'})
+        expect(portEntry(port('a'), null)).toMatchObject({peripheralId: null, peripheralLabel: null})
+    })
 })
 
 describe('sortEntries', () => {
@@ -101,6 +109,24 @@ describe('sortEntries by a column', () => {
 
     it('reverses the label order', () => {
         expect(ids('label', true)).toEqual(['d', 'c', 'b', 'a'])
+    })
+})
+
+describe('sortEntries by peripheral', () => {
+    const lamp = {id: 'lamp', display_name: 'Lamp'} as Peripheral
+    const fan = {id: 'fan', display_name: 'Fan'} as Peripheral
+    const entries = [
+        portEntry(port('a'), null),
+        portEntry(port('b'), null, lamp),
+        portEntry(port('c'), null, fan),
+        portEntry(port('d'), null),
+        portEntry(port('e'), null, fan)
+    ]
+    const ids = (desc: boolean): string[] => sortEntries(entries, 'peripheral', desc).map(e => e.label)
+
+    it('sorts by peripheral, then label, and keeps the ports without one last', () => {
+        expect(ids(false)).toEqual(['c', 'e', 'b', 'a', 'd'])
+        expect(ids(true)).toEqual(['b', 'c', 'e', 'a', 'd'])
     })
 })
 

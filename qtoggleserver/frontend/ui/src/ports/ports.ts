@@ -1,5 +1,6 @@
-import type {DeviceAttrs, Port, PortValue, SlaveDevice} from '@/api/types'
+import type {DeviceAttrs, Peripheral, Port, PortValue, SlaveDevice} from '@/api/types'
 import {roundPortValue} from '@/api/values'
+import {peripheralLabel} from '@/peripherals/peripherals'
 import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
 
@@ -53,6 +54,9 @@ export interface PortEntry {
     valueText: string
     writable: boolean
     virtual: boolean
+    /** The id of the port's peripheral, if it has one. */
+    peripheralId: string | null
+    peripheralLabel: string | null
 }
 
 export function formatPortValue(port: Pick<Port, 'type' | 'value' | 'unit' | 'choices'>): string {
@@ -71,7 +75,7 @@ export function formatPortValue(port: Pick<Port, 'type' | 'value' | 'unit' | 'ch
     return `${roundPortValue(Number(value))}${port.unit ? ` ${port.unit}` : ''}`
 }
 
-export function portEntry(port: Port, slave: SlaveDevice | null): PortEntry {
+export function portEntry(port: Port, slave: SlaveDevice | null, peripheral?: Peripheral): PortEntry {
     const id = localId(port.id, slave)
     return {
         id: port.id,
@@ -82,11 +86,13 @@ export function portEntry(port: Port, slave: SlaveDevice | null): PortEntry {
         value: port.value,
         valueText: formatPortValue(port),
         writable: !!port.writable,
-        virtual: !!port.virtual
+        virtual: !!port.virtual,
+        peripheralId: peripheral?.id ?? null,
+        peripheralLabel: peripheral ? peripheralLabel(peripheral) : null
     }
 }
 
-export type PortSortKey = 'status' | 'label' | 'value' | 'type'
+export type PortSortKey = 'status' | 'label' | 'value' | 'type' | 'peripheral'
 
 const STATUS_ORDER: PortStatus[] = ['online', 'offline', 'permanently-offline', 'disabled']
 
@@ -96,24 +102,29 @@ function compareByKey(a: PortEntry, b: PortEntry, key: PortSortKey): number {
             return STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status)
         case 'type':
             return collator.compare(a.type, b.type)
-        case 'value': {
-            // Entries without a value go last, whichever way it sorts.
-            if (a.value == null || b.value == null) {
-                return 0
-            }
+        case 'value':
             return Number(a.value) - Number(b.value)
-        }
+        case 'peripheral':
+            return collator.compare(a.peripheralLabel ?? '', b.peripheralLabel ?? '')
         default:
             return collator.compare(a.label, b.label)
     }
 }
 
-/** Sorted by `key`; ties go by label, then id. Entries without a value stay last when sorting by value. */
+// Entries without what these keys sort by go last, whichever way it sorts.
+const MISSING: Partial<Record<PortSortKey, (entry: PortEntry) => boolean>> = {
+    value: entry => entry.value == null,
+    peripheral: entry => entry.peripheralLabel == null
+}
+
+/** Sorted by `key`; ties go by label, then id. Entries without a value or a peripheral stay last for those keys. */
 export function sortEntries(entries: PortEntry[], key: PortSortKey = 'label', descending = false): PortEntry[] {
     const sign = descending ? -1 : 1
+    const missing = MISSING[key]
     return [...entries].sort((a, b) => {
-        if (key === 'value' && (a.value == null) !== (b.value == null)) {
-            return a.value == null ? 1 : -1
+        const order = missing ? Number(missing(a)) - Number(missing(b)) : 0
+        if (order) {
+            return order
         }
         return sign * compareByKey(a, b, key) || collator.compare(a.label, b.label) || collator.compare(a.id, b.id)
     })
