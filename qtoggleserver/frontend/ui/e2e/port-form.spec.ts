@@ -243,3 +243,24 @@ test('groups the fields in titled sections', async ({page, request}) => {
     await page.getByTestId('page-menu').click()
     await expect(page.getByTestId('port-remove')).toBeVisible()
 })
+
+test('links a peripheral\'s port to its peripheral, following changes made elsewhere', async ({page, request}) => {
+    const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_lamp', display_name: 'Lamp',
+        params: {port_ids: ['relay']}}
+    await api(request, 'POST', '/peripherals', data)
+    try {
+        await openPort(page, request, 'e2e_lamp.relay')
+        const link = page.getByTestId('port-peripheral')
+        await expect(link).toHaveText('Lamp')
+
+        await api(request, 'PATCH', '/peripherals/e2e_lamp', {driver: data.driver, display_name: 'Lamp 2'})
+        await expect(link).toHaveText('Lamp 2')
+
+        await link.click()
+        await expect(page).toHaveURL(/\/ui\/peripherals\/e2e_lamp$/)
+        await expect(page.getByTestId('peripheral-title')).toHaveText('Lamp 2')
+    }
+    finally {
+        await request.delete('/api/peripherals/e2e_lamp')
+    }
+})

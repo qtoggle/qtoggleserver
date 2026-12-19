@@ -3,14 +3,25 @@ import {describe, expect, it} from 'vitest'
 import type {Peripheral, SlaveDevice} from '@/api/types'
 
 import {
-    addBody, formErrors, formValuesEqual, formValuesFrom, fromChoice, parseParams, peripheralRows, peripheralStatus,
-    rowSearchText, shortDriver, toChoice, validateName
+    addBody, formErrors, formValuesEqual, formValuesFrom, fromChoice, parseParams, peripheralRows, peripheralsByPort,
+    peripheralStatus, rowSearchText, shortDriver, toChoice, validateName
 } from './peripherals'
 
 function peripheral(id: string, extra: Partial<Peripheral> = {}): Peripheral {
     return {id, name: id, display_name: '', driver: 'pkg.mod.Driver', params: {}, force_enabled: null, enabled: true,
-        online: true, static: false, ...extra}
+        online: true, static: false, ports: [], ...extra}
 }
+
+describe('peripheralsByPort', () => {
+    it('maps each port to its peripheral', () => {
+        const a = peripheral('a', {ports: ['a.p1', 'a.p2']})
+        const b = peripheral('b', {ports: ['p3']})
+        const byPort = peripheralsByPort([a, b, peripheral('c')])
+        expect([...byPort.keys()]).toEqual(['a.p1', 'a.p2', 'p3'])
+        expect(byPort.get('a.p2')).toBe(a)
+        expect(byPort.get('p3')).toBe(b)
+    })
+})
 
 describe('peripheralStatus', () => {
     it('tells the states apart', () => {

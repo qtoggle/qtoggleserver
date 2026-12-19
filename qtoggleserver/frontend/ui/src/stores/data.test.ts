@@ -81,7 +81,7 @@ describe('data store', () => {
     it('applies peripheral events and answers', () => {
         const store = useDataStore()
         const peripheral = {id: 'p', name: 'p', display_name: '', driver: 'a.B', params: {}, force_enabled: null,
-            enabled: true, online: true, static: false}
+            enabled: true, online: true, static: false, ports: []}
         store.applyEvent({type: 'peripheral-add', params: peripheral})
         expect(store.peripherals.p).toEqual(peripheral)
         store.applyEvent({type: 'peripheral-update', params: {...peripheral, online: false}})
@@ -90,6 +90,20 @@ describe('data store', () => {
         expect(Object.keys(store.peripherals)).toEqual(['q'])
         store.applyEvent({type: 'peripheral-remove', params: {id: 'q'}})
         expect(store.peripherals).toEqual({})
+    })
+
+    it('finds the peripheral of a port, following peripheral events', () => {
+        const store = useDataStore()
+        const peripheral = {id: 'p', name: 'p', display_name: '', driver: 'a.B', params: {}, force_enabled: null,
+            enabled: true, online: true, static: false, ports: []}
+        store.applyEvent({type: 'peripheral-add', params: peripheral})
+        expect(store.portPeripherals.get('p.a')).toBeUndefined()
+        store.applyEvent({type: 'peripheral-update', params: {...peripheral, ports: ['p.a', 'p.b']}})
+        expect(store.portPeripherals.get('p.a')?.id).toBe('p')
+        store.applyEvent({type: 'peripheral-update', params: {...peripheral, ports: ['p.b']}})
+        expect(store.portPeripherals.has('p.a')).toBe(false)
+        store.applyEvent({type: 'peripheral-remove', params: {id: 'p'}})
+        expect(store.portPeripherals.size).toBe(0)
     })
 
     describe('prefs', () => {

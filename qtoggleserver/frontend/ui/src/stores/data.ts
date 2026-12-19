@@ -1,9 +1,10 @@
 import {defineStore} from 'pinia'
-import {ref, toRaw} from 'vue'
+import {computed, ref, toRaw} from 'vue'
 
 import {sessionId} from '@/api/client'
 import {putDashboardPanels, putPrefs} from '@/api/endpoints'
 import type {DashboardNode, DeviceAttrs, Peripheral, Port, Prefs, ServerEvent, SlaveDevice} from '@/api/types'
+import {peripheralsByPort} from '@/peripherals/peripherals'
 import {debounce} from '@/utils/debounce'
 import {deepEqual} from '@/utils/deep-equal'
 
@@ -53,6 +54,8 @@ export const useDataStore = defineStore('data', () => {
     const slaves = ref<Record<string, SlaveDevice>>({})
     /** Only loaded for admins. */
     const peripherals = ref<Record<string, Peripheral>>({})
+    /** The peripheral of each port that has one, by port id; empty for non-admins. */
+    const portPeripherals = computed(() => peripheralsByPort(Object.values(peripherals.value)))
     const prefs = ref<Prefs>({})
     /** Counts dashboard changes made by other clients, so edits in progress can be dropped. */
     const externalDashboardChanges = ref(0)
@@ -248,7 +251,7 @@ export const useDataStore = defineStore('data', () => {
 
     return {
         loaded, fromServer, loadCount, externalDashboardChanges, savePanels, mainDevice, ports, slaves, peripherals,
-        prefs, panels,
+        portPeripherals, prefs, panels,
         setPeripheral, setPeripherals, setLoaded, toLoadedData, clear, applyEvent, getPref, setPref,
         removePref, onFlush, flushSaves
     }

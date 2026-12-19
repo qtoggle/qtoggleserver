@@ -62,6 +62,8 @@ export interface Peripheral {
     online: boolean
     /** Defined in the server configuration: cannot be changed or removed. */
     static: boolean
+    /** Full ids of its ports. */
+    ports: string[]
 }
 
 export interface FirmwareInfo {
