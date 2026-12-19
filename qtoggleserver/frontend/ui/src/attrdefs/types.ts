@@ -20,8 +20,8 @@ export interface Attrdef {
     modifiable?: boolean
     required?: boolean
     unit?: string
-    /** The group of fields this one belongs to; consecutive fields of the same group form a form section. */
-    section?: string
+    /** The name of the group the field shows in, such as "Network"; names match without regard to case. */
+    group?: string
     order?: number
     min?: number
     max?: number
@@ -30,8 +30,6 @@ export interface Attrdef {
     choices?: AttrChoice[]
     /** With `choices`, also allows typing a value that is not among them. */
     allowCustom?: boolean
-    /** Standard definitions are known; others come after them, in the `other` section. */
-    known?: boolean
     standard?: boolean
     optional?: boolean
     /** Shown even when the device does not report the attribute. */

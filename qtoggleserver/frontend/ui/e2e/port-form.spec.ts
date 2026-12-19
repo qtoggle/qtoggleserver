@@ -238,10 +238,29 @@ test('groups the fields in titled sections', async ({page, request}) => {
     await expect(titles).toHaveText([
         'Device', 'Value', 'General', 'Details', 'Limits', 'Expressions'
     ])
-    await expect(page.locator('[data-section="expressions"]')).toContainText('Expression')
-    await expect(page.locator('[data-section="expressions"] [data-testid="attr-expression"]')).toBeVisible()
+    await expect(page.locator('[data-group="expressions"]')).toContainText('Expression')
+    await expect(page.locator('[data-group="expressions"] [data-testid="attr-expression"]')).toBeVisible()
     await page.getByTestId('page-menu').click()
     await expect(page.getByTestId('port-remove')).toBeVisible()
+})
+
+test('places a group that the port brings by its order, with its name capitalized', async ({page, request}) => {
+    const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_pins', params: {input_ids: ['button']}}
+    await api(request, 'POST', '/peripherals', data)
+    try {
+        // A disabled port shows only its General fields
+        await api(request, 'PATCH', '/ports/e2e_pins.button', {enabled: true})
+        await openPort(page, request, 'e2e_pins.button')
+        const titles = page.getByTestId('form-section-title')
+        await expect.poll(async () => {
+            const texts = await titles.allTextContents()
+            return texts.slice(texts.indexOf('General'), texts.indexOf('General') + 3)
+        }).toEqual(['General', 'Input Pins', 'Details'])
+        await expect(page.locator('[data-group="input pins"] [data-testid="attr-pull_up"]')).toBeVisible()
+    }
+    finally {
+        await request.delete('/api/peripherals/e2e_pins')
+    }
 })
 
 test('links a peripheral\'s port to its peripheral, following changes made elsewhere', async ({page, request}) => {

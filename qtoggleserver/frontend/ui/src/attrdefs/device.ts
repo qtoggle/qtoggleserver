@@ -44,7 +44,7 @@ function passwordDef(
         max: 32,
         modifiable: true,
         standard: true,
-        section: 'security',
+        group: 'Security',
         showAnyway: true,
         order,
         widget: 'password',
@@ -57,7 +57,7 @@ function passwordDef(
 
 const STD_DEFS: Attrdefs = {
     name: {
-        section: 'general',
+        group: 'General',
         display_name: d.name.name,
         description: d.name.description,
         type: 'string',
@@ -70,7 +70,7 @@ const STD_DEFS: Attrdefs = {
         pattern: /^[_a-zA-Z][_a-zA-Z0-9-]*$/
     },
     display_name: {
-        section: 'general',
+        group: 'General',
         display_name: d.displayName.name,
         description: d.displayName.description,
         type: 'string',
@@ -84,64 +84,64 @@ const STD_DEFS: Attrdefs = {
         type: 'string',
         modifiable: false,
         standard: true,
-        section: 'general',
+        group: 'General',
         order: 120
     },
     firmware_auto_update: {
-        section: 'general',
+        group: 'General',
         display_name: d.firmwareAutoUpdate.name,
         description: d.firmwareAutoUpdate.description,
         type: 'boolean',
         modifiable: true,
         optional: true,
         standard: true,
-        order: 121
+        order: 130
     },
     api_version: {
-        section: 'general',
+        group: 'General',
         display_name: d.apiVersion.name,
         description: d.apiVersion.description,
         type: 'string',
         modifiable: false,
         standard: true,
-        order: 130
+        order: 140
     },
     vendor: {
         display_name: d.vendor.name,
         type: 'string',
         modifiable: false,
         standard: true,
-        section: 'general',
-        order: 140
+        group: 'General',
+        order: 150
     },
-    admin_password: passwordDef(d.adminPassword.name, d.adminPassword.description, 150),
-    normal_password: passwordDef(d.normalPassword.name, d.normalPassword.description, 151, {optional: true}),
-    viewonly_password: passwordDef(d.viewonlyPassword.name, d.viewonlyPassword.description, 152, {optional: true}),
+    admin_password: passwordDef(d.adminPassword.name, d.adminPassword.description, 200),
+    normal_password: passwordDef(d.normalPassword.name, d.normalPassword.description, 210, {optional: true}),
+    viewonly_password: passwordDef(d.viewonlyPassword.name, d.viewonlyPassword.description, 220, {optional: true}),
     date: {
-        section: 'time',
+        group: 'Time',
         display_name: d.date.name,
         description: d.date.description,
         type: 'string',
         modifiable: true,
         optional: true,
         standard: true,
-        order: 160,
+        order: 300,
         pattern: DATE_PATTERN,
         valueToUI: value => typeof value === 'number' ? formatDate(value) : null,
         valueFromUI: value => Math.round(Date.parse(String(value)) / 1000)
     },
     timezone: {
-        section: 'time',
+        group: 'Time',
         display_name: d.timezone.name,
         type: 'string',
         choices: TIMEZONES.map(zone => ({display_name: zone, value: zone})),
         modifiable: true,
         optional: true,
         standard: true,
-        order: 161
+        order: 310
     },
     uptime: {
-        section: 'time',
+        group: 'Time',
         display_name: d.uptime.name,
         description: d.uptime.description,
         type: 'number',
@@ -149,11 +149,11 @@ const STD_DEFS: Attrdefs = {
         modifiable: false,
         optional: true,
         standard: true,
-        order: 162,
+        order: 320,
         valueToUI: value => typeof value === 'number' ? formatSpan(value) : null
     },
     wifi_ssid: {
-        section: 'network',
+        group: 'Network',
         display_name: d.wifiSsid.name,
         description: d.wifiSsid.description,
         type: 'string',
@@ -162,10 +162,10 @@ const STD_DEFS: Attrdefs = {
         max: 32,
         optional: true,
         standard: true,
-        order: 180
+        order: 480
     },
     wifi_key: {
-        section: 'network',
+        group: 'Network',
         display_name: d.wifiKey.name,
         description: d.wifiKey.description,
         type: 'string',
@@ -174,12 +174,12 @@ const STD_DEFS: Attrdefs = {
         max: 64,
         optional: true,
         standard: true,
-        order: 181,
+        order: 490,
         widget: 'password',
         maxLength: 64
     },
     wifi_bssid: {
-        section: 'network',
+        group: 'Network',
         display_name: d.wifiBssid.name,
         description: d.wifiBssid.description,
         type: 'string',
@@ -187,33 +187,33 @@ const STD_DEFS: Attrdefs = {
         reconnect: true,
         optional: true,
         standard: true,
-        order: 182,
+        order: 500,
         placeholder: 'AA:BB:CC:DD:EE:FF',
         pattern: BSSID_PATTERN
     },
     wifi_bssid_current: {
-        section: 'network',
+        group: 'Network',
         display_name: d.wifiBssidCurrent.name,
         description: d.wifiBssidCurrent.description,
         type: 'string',
         modifiable: false,
         optional: true,
         standard: true,
-        order: 183
+        order: 510
     },
     wifi_signal_strength: {
-        section: 'network',
+        group: 'Network',
         display_name: d.wifiSignal.name,
         description: d.wifiSignal.description,
         type: 'number',
         modifiable: false,
         optional: true,
         standard: true,
-        order: 184,
+        order: 520,
         meter: 'wifi'
     },
     ip_address: {
-        section: 'network',
+        group: 'Network',
         display_name: d.ipAddress.name,
         description: d.ipAddress.description,
         type: 'string',
@@ -221,12 +221,12 @@ const STD_DEFS: Attrdefs = {
         reconnect: true,
         optional: true,
         standard: true,
-        order: 170,
+        order: 400,
         placeholder: '192.168.1.2',
         pattern: IP_ADDRESS_PATTERN
     },
     ip_netmask: {
-        section: 'network',
+        group: 'Network',
         display_name: d.ipNetmask.name,
         description: d.ipNetmask.description,
         type: 'number',
@@ -235,7 +235,7 @@ const STD_DEFS: Attrdefs = {
         reconnect: true,
         optional: true,
         standard: true,
-        order: 171,
+        order: 410,
         widget: 'text',
         placeholder: '255.255.255.0',
         pattern: IP_ADDRESS_PATTERN,
@@ -243,7 +243,7 @@ const STD_DEFS: Attrdefs = {
         valueFromUI: value => value ? netmaskToLen(String(value)) : 0
     },
     ip_gateway: {
-        section: 'network',
+        group: 'Network',
         display_name: d.ipGateway.name,
         description: d.ipGateway.description,
         type: 'string',
@@ -251,12 +251,12 @@ const STD_DEFS: Attrdefs = {
         reconnect: true,
         optional: true,
         standard: true,
-        order: 172,
+        order: 420,
         placeholder: '192.168.1.1',
         pattern: IP_ADDRESS_PATTERN
     },
     ip_dns: {
-        section: 'network',
+        group: 'Network',
         display_name: d.ipDns.name,
         description: d.ipDns.description,
         type: 'string',
@@ -264,122 +264,122 @@ const STD_DEFS: Attrdefs = {
         reconnect: true,
         optional: true,
         standard: true,
-        order: 173,
+        order: 430,
         placeholder: '192.168.1.1',
         pattern: IP_ADDRESS_PATTERN
     },
     ip_address_current: {
-        section: 'network',
+        group: 'Network',
         display_name: d.ipAddressCurrent.name,
         type: 'string',
         modifiable: false,
         optional: true,
         standard: true,
-        order: 174
+        order: 440
     },
     ip_netmask_current: {
-        section: 'network',
+        group: 'Network',
         display_name: d.ipNetmaskCurrent.name,
         type: 'number',
         modifiable: false,
         optional: true,
         standard: true,
-        order: 175,
+        order: 450,
         widget: 'text',
         valueToUI: value => typeof value === 'number' && value ? netmaskFromLen(value) : ''
     },
     ip_gateway_current: {
-        section: 'network',
+        group: 'Network',
         display_name: d.ipGatewayCurrent.name,
         type: 'string',
         modifiable: false,
         optional: true,
         standard: true,
-        order: 176
+        order: 460
     },
     ip_dns_current: {
-        section: 'network',
+        group: 'Network',
         display_name: d.ipDnsCurrent.name,
         type: 'string',
         modifiable: false,
         optional: true,
         standard: true,
-        order: 177
+        order: 470
     },
     cpu_usage: {
-        section: 'system',
+        group: 'System',
         display_name: d.cpuUsage.name,
         unit: '%',
         type: 'number',
         modifiable: false,
         optional: true,
         standard: true,
-        order: 190,
+        order: 600,
         meter: 'usage'
     },
     mem_usage: {
-        section: 'system',
+        group: 'System',
         display_name: d.memUsage.name,
         unit: '%',
         type: 'number',
         modifiable: false,
         optional: true,
         standard: true,
-        order: 191,
+        order: 610,
         meter: 'usage'
     },
     storage_usage: {
-        section: 'system',
+        group: 'System',
         display_name: d.storageUsage.name,
         unit: '%',
         type: 'number',
         modifiable: false,
         optional: true,
         standard: true,
-        order: 192,
+        order: 620,
         meter: 'usage'
     },
     temperature: {
-        section: 'system',
+        group: 'System',
         display_name: d.temperature.name,
         unit: '°C',
         type: 'number',
         modifiable: false,
         optional: true,
         standard: true,
-        order: 193,
+        order: 630,
         meter: 'temperature'
     },
     battery_level: {
-        section: 'system',
+        group: 'System',
         display_name: d.batteryLevel.name,
         unit: '%',
         type: 'number',
         modifiable: false,
         optional: true,
         standard: true,
-        order: 194,
+        order: 640,
         meter: 'battery'
     },
     low_battery: {
-        section: 'system',
+        group: 'System',
         display_name: d.lowBattery.name,
         type: 'boolean',
         modifiable: false,
         optional: true,
         standard: true,
-        order: 195
+        order: 650
     },
     flags: {
-        section: 'advanced',
+        group: 'Advanced',
         display_name: d.flags.name,
         description: d.flags.description,
         type: 'flags',
         standard: true,
-        order: 200
+        order: 700
     },
     config_name: {
-        section: 'advanced',
+        group: 'Advanced',
         display_name: d.configName.name,
         description: d.configName.description,
         type: 'string',
@@ -387,10 +387,10 @@ const STD_DEFS: Attrdefs = {
         optional: true,
         standard: true,
         allowCustom: true,
-        order: 210
+        order: 710
     },
     virtual_ports: {
-        section: 'advanced',
+        group: 'Advanced',
         display_name: d.virtualPorts.name,
         description: d.virtualPorts.description,
         type: 'number',
@@ -398,14 +398,12 @@ const STD_DEFS: Attrdefs = {
         modifiable: false,
         optional: true,
         standard: true,
-        order: 220
+        order: 720
     }
 }
 
-/** Standard definitions, all known, so own ones that the device adds come after them. */
-export const STD_DEVICE_ATTRDEFS: Attrdefs = Object.fromEntries(
-    Object.entries(STD_DEFS).map(([name, def]) => [name, {...def, known: true}])
-)
+/** The standard device attribute definitions. */
+export const STD_DEVICE_ATTRDEFS: Attrdefs = STD_DEFS
 
 /** Passwords that are set show as a mask, so the real ones are never kept in the page. */
 export function preprocessDeviceAttrs(attrs: Record<string, unknown>): Record<string, unknown> {
@@ -436,7 +434,7 @@ function withCompound(
 
     const covered = [...edits, ...shows]
     const result = Object.fromEntries(Object.entries(defs).filter(([other]) => !covered.includes(other)))
-    result[name] = {modifiable: true, reconnect: true, known: true, standard: true, covers: edits, ...def}
+    result[name] = {modifiable: true, reconnect: true, standard: true, covers: edits, ...def}
 
     return result
 }
@@ -444,9 +442,9 @@ function withCompound(
 /** The network and Wi-Fi settings, with the ones in use, become one field each, with switches. */
 function withCompounds(defs: Attrdefs, attrs: Record<string, unknown>): Attrdefs {
     const network = withCompound(defs, attrs, 'ip_config', NETWORK_ATTRS, CURRENT_NETWORK_ATTRS, {
-        section: 'network',
+        group: 'Network',
         display_name: strings.attrdefs.network.ipMode.name,
-        order: 170,
+        order: 400,
         widget: 'network',
         context: {...currentNetwork(attrs)},
         validate: value => Object.values(networkErrors(value as NetworkValue))[0] ?? null,
@@ -454,9 +452,9 @@ function withCompounds(defs: Attrdefs, attrs: Record<string, unknown>): Attrdefs
     })
 
     return withCompound(network, attrs, 'wifi_config', WIFI_ATTRS, CURRENT_WIFI_ATTRS, {
-        section: 'network',
+        group: 'Network',
         display_name: strings.attrdefs.wifi.mode.name,
-        order: 180,
+        order: 480,
         widget: 'wifi',
         context: {...currentWifi(attrs)},
         validate: value => Object.values(wifiErrors(value as WifiValue))[0] ?? null,
