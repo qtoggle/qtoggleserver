@@ -11,6 +11,7 @@ import DevicesPage from '@/pages/DevicesPage.vue'
 import LoginPage from '@/pages/LoginPage.vue'
 import NotFoundPage from '@/pages/NotFoundPage.vue'
 import PeripheralPage from '@/pages/PeripheralPage.vue'
+import PeripheralPortsPage from '@/pages/PeripheralPortsPage.vue'
 import PeripheralsPage from '@/pages/PeripheralsPage.vue'
 import PortHistoryPage from '@/pages/PortHistoryPage.vue'
 import PortPage from '@/pages/PortPage.vue'
@@ -72,6 +73,11 @@ export const router = createRouter({
             : []),
         {
             path: '/peripherals/:peripheral', name: 'peripherals-peripheral', component: PeripheralPage,
+            meta: {title: strings.sections.peripherals, minLevel: AccessLevel.Admin}
+        },
+        {
+            path: '/peripherals/:peripheral/ports', name: 'peripherals-peripheral-ports',
+            component: PeripheralPortsPage,
             meta: {title: strings.sections.peripherals, minLevel: AccessLevel.Admin}
         },
         {path: '/:path(.*)*', name: 'not-found', component: NotFoundPage}

@@ -6,8 +6,10 @@ import {deletePeripheral, getPeripherals, patchPeripheral} from '@/api/endpoints
 import {APIError} from '@/api/errors'
 import type {Peripheral} from '@/api/types'
 import FormActionBar from '@/components/FormActionBar.vue'
+import FormSection from '@/components/FormSection.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
 import {formErrors, formValuesEqual, formValuesFrom, patchBody} from '@/peripherals/peripherals'
+import {portCountText} from '@/ports/ports'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
@@ -35,6 +37,10 @@ const leaving = ref(false)
 const apiError = ref<string | null>(null)
 
 const readonly = computed(() => props.peripheral.static)
+const portCount = computed(() => {
+    const count = props.peripheral.ports.length
+    return count ? portCountText(count) : strings.peripherals.ports.none
+})
 const errors = computed(() => formErrors(values.value, data.slaves))
 const dirty = computed(() => !readonly.value && !formValuesEqual(values.value, base.value))
 
@@ -144,6 +150,22 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
                 </div>
             </template>
         </PeripheralFields>
+        <FormSection :title="t.sections.ports.title" :description="t.sections.ports.description">
+            <div class="flex items-center justify-between gap-4 text-sm">
+                <span class="text-muted" data-testid="peripheral-port-count">
+                    {{ portCount }}
+                </span>
+                <UButton
+                    v-if="peripheral.ports.length"
+                    :to="`/peripherals/${encodeURIComponent(peripheral.id)}/ports`"
+                    :label="t.showPorts"
+                    icon="i-bi-plug"
+                    color="neutral"
+                    variant="outline"
+                    data-testid="peripheral-show-ports"
+                />
+            </div>
+        </FormSection>
         <UAlert
             v-if="apiError"
             :description="apiError"
