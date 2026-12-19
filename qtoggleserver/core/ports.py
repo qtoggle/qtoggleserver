@@ -4,6 +4,7 @@ import contextlib
 import copy
 import inspect
 import logging
+import re
 import time
 
 from collections import deque
@@ -36,6 +37,9 @@ from qtoggleserver.utils.misc import append_traceback, stack_to_traceback
 
 TYPE_BOOLEAN = "boolean"
 TYPE_NUMBER = "number"
+
+# The spec allows port ids of up to 256 characters, more than the general field name limit of 64
+ID_PATTERN = r"^[a-zA-Z_][a-zA-Z0-9_.-]{0,255}$"
 
 logger = logging.getLogger(__name__)
 
@@ -1467,6 +1471,10 @@ async def load_iter(port_args: list[dict[str, Any]], trigger_add: bool = True) -
             continue
 
         port_id = port.get_id()
+        if not re.match(ID_PATTERN, port_id):
+            errors[i] = PortLoadError(f"Invalid port id {port_id}").with_traceback(stack_to_traceback())
+            continue
+
         if port_id in _ports_by_id:
             errors[i] = PortLoadError(f"A port with id {port_id} already exists").with_traceback(stack_to_traceback())
             continue
@@ -1489,6 +1497,16 @@ async def load_iter(port_args: list[dict[str, Any]], trigger_add: bool = True) -
 
         if new_id in _ports_by_id:
             logger.error("cannot map port %s to %s: new id already exists", old_id, new_id)
+            continue
+
+        if not re.match(ID_PATTERN, new_id):
+            logger.error("cannot map port %s to %s: invalid port id", old_id, new_id)
+            continue
+
+        # The `<slave name>.` prefix is reserved for that slave's ports
+        owner = slaves_devices.get_port_owner(new_id)
+        if owner and slaves_devices.get_port_owner(old_id) is not owner:
+            logger.error("cannot map port %s to %s: id is reserved for slave %s", old_id, new_id, owner.get_name())
             continue
 
         try:
@@ -1593,4 +1611,5 @@ async def reset() -> None:
 
 
 from qtoggleserver.core import main
+from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.utils import expressions as expressions_utils

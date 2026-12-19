@@ -8,11 +8,11 @@ import {newPortBody, stepVisible, validateId} from './add-port'
 const SLAVES = {s1: {name: 's1'} as SlaveDevice}
 
 describe('validateId', () => {
-    it('accepts the old UI\'s ids only', () => {
-        for (const id of ['a', '_a', '.a', 'a-b.c_1']) {
+    it('accepts the ids the server accepts', () => {
+        for (const id of ['a', '_a', 'a-b.c_1', 'a'.repeat(256)]) {
             expect(validateId(id, true, {})).toBeNull()
         }
-        for (const id of ['', '1a', '-a', 'a b', 'a/b']) {
+        for (const id of ['', '1a', '-a', '.a', 'a b', 'a/b', 'a'.repeat(257)]) {
             expect(validateId(id, true, {})).toBe(strings.ports.add.invalidId)
         }
     })
