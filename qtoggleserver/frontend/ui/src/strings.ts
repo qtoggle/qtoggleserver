@@ -156,7 +156,8 @@ export const strings = {
         }
     },
     attrdefs: {
-        sections: {
+        // Keys are the group names in lowercase, as attribute definitions name them.
+        groups: {
             value: {title: 'Value', description: 'The current value of the port.'},
             general: {title: 'General', description: 'Identity and state.'},
             details: {title: 'Details', description: 'The name and the kind of this port.'},
@@ -296,11 +297,6 @@ export const strings = {
             step: {name: 'Step', description: "Indicates the granularity for this port's value."},
             virtual: {name: 'Virtual Port', description: 'Tells whether this is a virtual port or not.'},
             expression: {name: 'Expression', description: 'An expression that controls the port value.'},
-            deviceExpression: {
-                description: 'An expression that controls the port value directly on the device.',
-                name1: 'Device Expression',
-                nameN: 'Device(%(nth)s) Expression'
-            },
             transformWrite: {
                 name: 'Write Transform Expression',
                 description: 'An expression to be applied on the value when written to the port.'
@@ -322,21 +318,9 @@ export const strings = {
                 name: 'History Sampling Interval',
                 description: 'Determines how often the port value will be sampled and saved to history.'
             },
-            deviceHistoryInterval: {
-                description: 'Determines how often the port value will be sampled and saved to history, ' +
-                    'directly on the device.',
-                name1: 'Device History Sampling Interval',
-                nameN: 'Device(%(nth)s) History Sampling Interval'
-            },
             historyRetention: {
                 name: 'History Retention Duration',
                 description: 'Determines for how long historical data will be kept for this port.'
-            },
-            deviceHistoryRetention: {
-                description: 'Determines for how long historical data will be kept for this port, ' +
-                    'directly on the device.',
-                name1: 'Device History Retention',
-                nameN: 'Device(%(nth)s) History Retention'
             }
         },
         device: {

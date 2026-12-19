@@ -9,10 +9,8 @@ export type FieldKind =
 
 /** Sliders only make sense for a few steps. */
 const MAX_SLIDER_STEPS = 101
-/** Definitions without an `order` go last. */
-const DEFAULT_ORDER = 1000
-/** The section of definitions that a device or port brings itself. */
-export const OTHER_SECTION = 'other'
+/** The group of attributes that have none. */
+export const OTHER_GROUP = 'Other'
 
 /** Merge `defs2` over `defs1`, attribute by attribute; the inputs stay unchanged. */
 export function combineAttrdefs(defs1: Attrdefs, defs2: Attrdefs): Attrdefs {
@@ -27,27 +25,58 @@ export function combineAttrdefs(defs1: Attrdefs, defs2: Attrdefs): Attrdefs {
     return combined
 }
 
-/** A device's own definitions, without the `order` it sends: the UI keeps its own order until it shows groups. */
+/** The `definitions` a device or port sends; none when the value is not an object. */
 export function ownAttrdefs(defs: unknown): Attrdefs {
-    if (!defs || typeof defs !== 'object') {
-        return {}
-    }
-
-    const result: Attrdefs = {}
-    for (const [name, def] of Object.entries(defs as Attrdefs)) {
-        result[name] = {...def}
-        delete result[name].order
-    }
-
-    return result
+    return defs && typeof defs === 'object' ? defs as Attrdefs : {}
 }
 
-/** Sort by name, then by `order`; definitions that are not known go to the `other` section. */
-export function orderedAttrdefs(defs: Attrdefs): OrderedAttrdef[] {
-    const entries = Object.entries(defs).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    entries.sort(([, a], [, b]) => (a.order || DEFAULT_ORDER) - (b.order || DEFAULT_ORDER))
+/** Group names match without regard to case. */
+export function groupKey(group: string): string {
+    return group.trim().toLowerCase()
+}
 
-    return entries.map(([name, def]) => ({name, def: def.known ? def : {...def, section: OTHER_SECTION}}))
+/** Known groups have their own title; others show their name with each word capitalized. */
+export function groupTitle(group: string): string {
+    const known = strings.attrdefs.groups[groupKey(group)]
+
+    return known?.title ?? group.trim().replace(/(^|\s)(\S)/g, (_, space: string, c: string) => space + c.toUpperCase())
+}
+
+/** Only known groups have a description. */
+export function groupDescription(group: string): string | undefined {
+    return strings.attrdefs.groups[groupKey(group)]?.description
+}
+
+const compare = (a: number, b: number): number => (a < b ? -1 : a > b ? 1 : 0)
+
+/**
+ * Each group goes at the lowest `order` among its attributes, and the attributes inside it by `order`, then by label.
+ * Groups and attributes without an `order` come after the others, and the Other group comes last.
+ */
+export function orderedAttrdefs(defs: Attrdefs): OrderedAttrdef[] {
+    const otherKey = groupKey(OTHER_GROUP)
+    const entries = Object.entries(defs).map(([name, def]) => {
+        const group = def.group?.trim() ? def.group : OTHER_GROUP
+        const order = def.order ?? Infinity
+
+        return {name, def: {...def, group}, key: groupKey(group), order, label: attrLabel(name, def)}
+    })
+
+    const groupOrder: Record<string, number> = {}
+    for (const entry of entries) {
+        groupOrder[entry.key] = Math.min(groupOrder[entry.key] ?? Infinity, entry.order)
+    }
+
+    entries.sort((a, b) => (
+        compare(Number(a.key === otherKey), Number(b.key === otherKey)) ||
+        compare(groupOrder[a.key] ?? Infinity, groupOrder[b.key] ?? Infinity) ||
+        a.key.localeCompare(b.key) ||
+        compare(a.order, b.order) ||
+        a.label.localeCompare(b.label) ||
+        a.name.localeCompare(b.name)
+    ))
+
+    return entries.map(({name, def}) => ({name, def}))
 }
 
 /** The number of steps from `min` to `max`, or null when the range is open. */

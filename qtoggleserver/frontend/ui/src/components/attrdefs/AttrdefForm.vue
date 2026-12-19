@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import {computed, reactive, ref, watch} from 'vue'
 
-import {OTHER_SECTION, validateAttr, valueFromUI, valueToUI} from '@/attrdefs/build'
+import {
+    OTHER_GROUP, groupDescription, groupKey, groupTitle, validateAttr, valueFromUI, valueToUI
+} from '@/attrdefs/build'
 import type {OrderedAttrdef} from '@/attrdefs/types'
 import type {NetworkValue} from '@/devices/network'
 import type {WifiValue} from '@/devices/wifi'
@@ -151,17 +153,18 @@ function markApplied(names: string[]): void {
     }
 }
 
-/** Runs of consecutive fields of the same section, in display order. */
-const sections = computed(() => {
-    const result: {id: string, entries: OrderedAttrdef[]}[] = []
+/** Runs of consecutive fields of the same group, in display order. */
+const groups = computed(() => {
+    const result: {key: string, name: string, entries: OrderedAttrdef[]}[] = []
     for (const entry of props.defs) {
-        const id = entry.def.section ?? OTHER_SECTION
+        const name = entry.def.group ?? OTHER_GROUP
+        const key = groupKey(name)
         const last = result.at(-1)
-        if (last?.id === id) {
+        if (last?.key === key) {
             last.entries.push(entry)
         }
         else {
-            result.push({id, entries: [entry]})
+            result.push({key, name, entries: [entry]})
         }
     }
 
@@ -195,13 +198,13 @@ defineExpose({dirty, changes, validate, setError, markApplied, reset})
     <div data-testid="attrdef-form" @keydown.enter="onEnter">
         <slot name="before" />
         <FormSection
-            v-for="section in sections"
-            :key="section.id"
-            :title="strings.attrdefs.sections[section.id]?.title ?? ''"
-            :description="strings.attrdefs.sections[section.id]?.description"
-            :data-section="section.id"
+            v-for="group in groups"
+            :key="group.key"
+            :title="groupTitle(group.name)"
+            :description="groupDescription(group.name)"
+            :data-group="group.key"
         >
-            <template v-for="entry in section.entries" :key="entry.name">
+            <template v-for="entry in group.entries" :key="entry.name">
                 <NetworkField
                     v-if="entry.def.widget === 'network'"
                     :def="entry.def"

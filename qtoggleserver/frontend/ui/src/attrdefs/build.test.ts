@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest'
 
 import {
-    attrLabel, choiceItems, combineAttrdefs, fieldKind, orderedAttrdefs, ownAttrdefs, sliderTicks, validateAttr,
-    valueToUI
+    attrLabel, choiceItems, combineAttrdefs, fieldKind, groupDescription, groupTitle, orderedAttrdefs, ownAttrdefs,
+    sliderTicks, validateAttr, valueToUI
 } from './build'
 import type {Attrdef} from './types'
 
@@ -13,16 +13,15 @@ describe('combineAttrdefs', () => {
         const combined = combineAttrdefs(a, b)
         expect(combined).toEqual({x: {display_name: 'X', modifiable: true}, y: {type: 'string'}, z: {type: 'number'}})
         expect(a.x.modifiable).toBe(false)
-        combined.y!.section = 'x'
+        combined.y!.group = 'x'
         expect(a.y).toEqual({type: 'string'})
     })
 })
 
 describe('ownAttrdefs', () => {
-    it('drops the order the device sends and keeps the rest', () => {
-        expect(ownAttrdefs({a: {display_name: 'A', group: 'Details', order: 280}})).toEqual({
-            a: {display_name: 'A', group: 'Details'}
-        })
+    it('gives the definitions the device sends', () => {
+        const defs = {a: {display_name: 'A', group: 'Details', order: 280}}
+        expect(ownAttrdefs(defs)).toBe(defs)
     })
 
     it('gives no definitions for a missing or bad value', () => {
@@ -31,17 +30,61 @@ describe('ownAttrdefs', () => {
     })
 })
 
-describe('orderedAttrdefs', () => {
-    it('sorts by order, then by name, and puts definitions without an order last', () => {
-        const names = orderedAttrdefs({
-            c: {known: true, order: 1}, b: {known: true, order: 2}, a: {known: true, order: 2}, z: {known: true}
-        }).map(e => e.name)
-        expect(names).toEqual(['c', 'a', 'b', 'z'])
+describe('groupTitle', () => {
+    it('uses the title of a known group, whatever the case', () => {
+        expect(groupTitle('network')).toBe('Network')
+        expect(groupTitle(' HISTORY ')).toBe('History')
     })
 
-    it('puts the definitions that are not known in the other section', () => {
-        const entries = orderedAttrdefs({a: {known: true, order: 1, section: 'x'}, b: {order: 2}, c: {order: 3}})
-        expect(entries.map(e => e.def.section)).toEqual(['x', 'other', 'other'])
+    it('capitalizes each word of other groups and keeps the rest as written', () => {
+        expect(groupTitle('power saving')).toBe('Power Saving')
+        expect(groupTitle('zigbee IEEE info')).toBe('Zigbee IEEE Info')
+    })
+})
+
+describe('groupDescription', () => {
+    it('describes known groups only', () => {
+        expect(groupDescription('Security')).toMatch(/passwords/)
+        expect(groupDescription('Power Saving')).toBeUndefined()
+    })
+})
+
+describe('orderedAttrdefs', () => {
+    const names = (defs: Record<string, Attrdef>): string[] => orderedAttrdefs(defs).map(e => e.name)
+
+    it('sorts by order, then by label, and puts attributes without an order last', () => {
+        expect(names({
+            c: {group: 'G', order: 1}, b: {group: 'G', order: 2, display_name: 'A'},
+            a: {group: 'G', order: 2, display_name: 'B'},
+            z: {group: 'G'}
+        })).toEqual(['c', 'b', 'a', 'z'])
+    })
+
+    it('places each group at the lowest order among its attributes', () => {
+        expect(names({
+            g1: {group: 'General', order: 100}, n1: {group: 'Network', order: 400}, n2: {group: 'Network', order: 410},
+            z1: {group: 'Zigbee', order: 150}, h1: {group: 'History', order: 600}, n0: {group: 'network', order: 90}
+        })).toEqual(['n0', 'n1', 'n2', 'g1', 'z1', 'h1'])
+    })
+
+    it('matches group names without regard to case', () => {
+        const entries = orderedAttrdefs({a: {group: 'Network', order: 1}, b: {group: 'NETWORK', order: 3},
+            c: {group: 'Time', order: 2}})
+        expect(entries.map(e => e.name)).toEqual(['a', 'b', 'c'])
+    })
+
+    it('puts groups without orders after the others, and the Other group last', () => {
+        const entries = orderedAttrdefs({
+            o: {order: 1}, u: {group: 'Unordered'}, g: {group: 'General', order: 500}, x: {group: 'other', order: 2}
+        })
+        expect(entries.map(e => e.name)).toEqual(['g', 'u', 'o', 'x'])
+        expect(entries[2]!.def.group).toBe('Other')
+    })
+
+    it('lets a device move a standard attribute to another group', () => {
+        const defs = combineAttrdefs({a: {group: 'General', order: 100}, b: {group: 'General', order: 110}},
+            {b: {group: 'Network', order: 405}})
+        expect(orderedAttrdefs(defs).map(e => [e.name, e.def.group])).toEqual([['a', 'General'], ['b', 'Network']])
     })
 
     it('does not change the given definitions', () => {

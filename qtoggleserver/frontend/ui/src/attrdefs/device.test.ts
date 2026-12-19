@@ -9,8 +9,8 @@ import {provisioningConfigs, resetProvisioningConfigs} from './provisioning'
 const names = (attrs: Record<string, unknown>): string[] => orderedAttrdefs(deviceAttrdefs(attrs)).map(e => e.name)
 
 describe('STD_DEVICE_ATTRDEFS', () => {
-    it('marks every definition as known', () => {
-        expect(Object.values(STD_DEVICE_ATTRDEFS).every(def => def.known)).toBe(true)
+    it('gives every definition a group and an order', () => {
+        expect(Object.values(STD_DEVICE_ATTRDEFS).every(def => def.group && def.order)).toBe(true)
     })
 
     it('has the passwords as password fields that warn when empty', () => {
@@ -90,25 +90,31 @@ describe('preprocessDeviceAttrs', () => {
 describe('deviceAttrdefs in order', () => {
     const attrs = {name: 'd', display_name: '', version: '1', api_version: '1.4', flags: [], uptime: 5}
 
-    it('shows the attributes the device has, in the old order, and the passwords always', () => {
+    it('shows the attributes the device has, in order, and the passwords always', () => {
         expect(names(attrs)).toEqual([
             'name', 'display_name', 'version', 'api_version', 'admin_password', 'normal_password',
             'viewonly_password', 'uptime', 'flags'
         ])
     })
 
-    it('puts the definitions that are not known in the other section, after the known ones', () => {
+    it('places own definitions by their group and order, and those without a group last, in Other', () => {
         const entries = orderedAttrdefs(deviceAttrdefs({
             ...attrs,
             tick_interval: 50,
-            definitions: {tick_interval: {display_name: 'Tick Interval', type: 'number', modifiable: true}}
+            extra: 1,
+            definitions: {
+                tick_interval: {display_name: 'Tick Interval', type: 'number', group: 'Advanced', order: 730},
+                extra: {type: 'number'}
+            }
         }))
-        expect(entries.at(-1)).toMatchObject({name: 'tick_interval', def: {section: 'other', modifiable: true}})
+        expect(entries.slice(-3).map(e => [e.name, e.def.group])).toEqual(
+            [['flags', 'Advanced'], ['tick_interval', 'Advanced'], ['extra', 'Other']]
+        )
     })
 
     it('lets the device definitions refine the standard ones', () => {
         const defs = deviceAttrdefs({...attrs, definitions: {uptime: {unit: 'min'}}})
-        expect(defs.uptime).toMatchObject({unit: 'min', known: true, display_name: 'Uptime'})
+        expect(defs.uptime).toMatchObject({unit: 'min', group: 'Time', display_name: 'Uptime'})
     })
 
     it('shows the network settings as one field', () => {
@@ -143,9 +149,9 @@ describe('deviceAttrdefs in order', () => {
         expect(defs.wifi_config).toBeUndefined()
     })
 
-    it('groups the definitions in sections', () => {
+    it('groups the definitions', () => {
         const entries = orderedAttrdefs(deviceAttrdefs({...attrs, wifi_ssid: 'x', ip_address: ''}))
-        const starts = entries.filter((e, i) => e.def.section !== entries[i - 1]?.def.section).map(e => e.name)
+        const starts = entries.filter((e, i) => e.def.group !== entries[i - 1]?.def.group).map(e => e.name)
         expect(starts).toEqual(['name', 'admin_password', 'uptime', 'ip_address', 'flags'])
     })
 })

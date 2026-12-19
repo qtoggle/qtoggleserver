@@ -1,4 +1,5 @@
-"""A peripheral for the end-to-end tests: it needs no hardware, and has the boolean ports named in `port_ids`."""
+"""A peripheral for the end-to-end tests: it needs no hardware, and has the boolean ports named in `port_ids` and
+`input_ids`."""
 
 from typing import Any
 
@@ -14,14 +15,41 @@ class E2EPort(PeripheralPort):
         return False
 
 
+class E2EInputPort(E2EPort):
+    """A port with an attribute in a group of its own, placed between the General and Details groups."""
+
+    ADDITIONAL_ATTRDEFS = {
+        "pull_up": {
+            "display_name": "Pull Up",
+            "type": "boolean",
+            "modifiable": True,
+            "group": "input pins",
+            "order": 150,
+        }
+    }
+
+    _pull_up = False
+
+    async def attr_is_pull_up(self) -> bool:
+        return self._pull_up
+
+    async def attr_set_pull_up(self, value: bool) -> None:
+        self._pull_up = value
+
+
 class E2EPeripheral(Peripheral):
-    def __init__(self, *, dummy: str = "", port_ids: list[str] | None = None, **kwargs: Any) -> None:
+    def __init__(
+        self, *, dummy: str = "", port_ids: list[str] | None = None, input_ids: list[str] | None = None, **kwargs: Any
+    ) -> None:
         super().__init__(**kwargs)
         self.dummy = dummy
         self.port_ids = port_ids or []
+        self.input_ids = input_ids or []
 
     async def make_port_args(self) -> list:
-        return [{"driver": E2EPort, "id": port_id} for port_id in self.port_ids]
+        return [{"driver": E2EPort, "id": port_id} for port_id in self.port_ids] + [
+            {"driver": E2EInputPort, "id": port_id} for port_id in self.input_ids
+        ]
 
     async def handle_enable(self) -> None:
         self.set_online(True)

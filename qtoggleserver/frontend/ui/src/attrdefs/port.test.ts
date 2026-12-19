@@ -10,14 +10,14 @@ function port(extra: Record<string, unknown> = {}): Port {
 }
 
 const names = (p: Port): string[] => buildPortAttrdefs(p).map(e => e.name)
-const sectionStarts = (p: Port): string[] => {
+const groupStarts = (p: Port): string[] => {
     const entries = buildPortAttrdefs(p)
-    return entries.filter((e, i) => e.def.section !== entries[i - 1]?.def.section).map(e => e.name)
+    return entries.filter((e, i) => e.def.group !== entries[i - 1]?.def.group).map(e => e.name)
 }
 
 describe('STD_PORT_ATTRDEFS', () => {
-    it('marks every definition as known', () => {
-        expect(Object.values(STD_PORT_ATTRDEFS).every(def => def.known)).toBe(true)
+    it('gives every definition a group and an order', () => {
+        expect(Object.values(STD_PORT_ATTRDEFS).every(def => def.group && def.order)).toBe(true)
     })
 
     it('has expressions as text areas and write retries as a slider with ticks', () => {
@@ -35,16 +35,16 @@ describe('STD_PORT_ATTRDEFS', () => {
 })
 
 describe('buildPortAttrdefs', () => {
-    it('shows only the attributes the port has, in the old order, in sections', () => {
+    it('shows only the attributes the port has, in groups', () => {
         const p = port({
             id: 'p1', enabled: true, online: true, type: 'number', display_name: 'P', writable: true, min: 0,
             max: 10, step: 1, integer: true, virtual: true, expression: '', history_interval: 0, history_retention: 0
         })
         expect(names(p)).toEqual([
-            'id', 'enabled', 'online', 'type', 'display_name', 'writable', 'min', 'max', 'integer', 'step', 'virtual',
+            'id', 'enabled', 'online', 'type', 'display_name', 'writable', 'virtual', 'min', 'max', 'integer', 'step',
             'expression', 'history_interval', 'history_retention'
         ])
-        expect(sectionStarts(p)).toEqual(['id', 'type', 'min', 'expression', 'history_interval'])
+        expect(groupStarts(p)).toEqual(['id', 'type', 'min', 'expression', 'history_interval'])
     })
 
     it('hides the tag', () => {
@@ -69,7 +69,7 @@ describe('buildPortAttrdefs', () => {
         expect(names(p)).not.toContain('d')
     })
 
-    it('combines own definitions over the standard ones and puts unknown attributes last, in the other section', () => {
+    it('combines own definitions over the standard ones and puts those without a group last, in Other', () => {
         const p = port({
             display_name: 'x', zeta: 1, alpha: 2,
             definitions: {zeta: {type: 'number', display_name: 'Z', modifiable: true}, alpha: {type: 'number'},
@@ -77,34 +77,39 @@ describe('buildPortAttrdefs', () => {
         })
         const entries = buildPortAttrdefs(p)
         expect(entries.map(e => e.name).slice(-2)).toEqual(['alpha', 'zeta'])
-        expect(entries.slice(-2).map(e => e.def.section)).toEqual(['other', 'other'])
+        expect(entries.slice(-2).map(e => e.def.group)).toEqual(['Other', 'Other'])
         const displayName = entries.find(e => e.name === 'display_name')!.def
         expect(displayName).toMatchObject({max: 10, modifiable: true, display_name: 'Display Name'})
     })
 
-    it('puts device expressions right after the expression with the old names', () => {
-        const p = port({expression: '', device_expression: '', device_device_expression: '', transform_write: ''})
+    it('places a custom group by its order', () => {
+        const p = port({
+            display_name: 'x', expression: '', pull_up: true,
+            definitions: {pull_up: {type: 'boolean', group: 'input pins', order: 350}}
+        })
+        expect(groupStarts(p)).toEqual(['id', 'type', 'pull_up', 'expression'])
+    })
+
+    it('shows the slave\'s own copies as the master defines them, edited like the attribute they copy', () => {
+        const p = port({
+            expression: '', device_expression: '', device_device_expression: '', transform_write: '',
+            history_interval: 0, device_history_interval: 0,
+            definitions: {
+                device_expression: {
+                    type: 'string', display_name: 'Device Expression', group: 'Expressions', order: 430
+                },
+                device_device_expression: {
+                    type: 'string', display_name: 'Device(2) Expression', group: 'Expressions', order: 431
+                },
+                device_history_interval: {type: 'number', group: 'History', order: 620}
+            }
+        })
         const entries = buildPortAttrdefs(p)
         const byName = Object.fromEntries(entries.map(e => [e.name, e.def]))
-        expect(byName.device_expression!.display_name).toBe('Device Expression')
-        expect(byName.device_device_expression!.display_name).toBe('Device(2) Expression')
         const order = entries.map(e => e.name).filter(n => n.includes('expression') || n.startsWith('transform'))
-        expect(order).toEqual(['expression', 'device_expression', 'device_device_expression', 'transform_write'])
-        expect(byName.device_expression!.section).toBe('expressions')
-    })
-
-    it('keeps the doubled attributes in the section of the attribute they repeat', () => {
-        const q = port({history_retention: 0, device_history_retention: 0, device_expression: ''})
-        const byName = Object.fromEntries(buildPortAttrdefs(q).map(e => [e.name, e.def]))
-        expect(byName.device_history_retention!.section).toBe('history')
-        expect(byName.device_expression!.section).toBe('expressions')
-    })
-
-    it('names doubled history attributes', () => {
-        const p = port({history_interval: 0, device_history_interval: 0, device_device_history_retention: 0})
-        const byName = Object.fromEntries(buildPortAttrdefs(p).map(e => [e.name, e.def]))
-        expect(byName.device_history_interval!.display_name).toBe('Device History Sampling Interval')
-        expect(byName.device_device_history_retention!.display_name).toBe('Device(2) History Retention')
+        expect(order).toEqual(['expression', 'transform_write', 'device_expression', 'device_device_expression'])
+        expect(fieldKind(byName.device_device_expression!)).toBe('textarea')
+        expect(byName.device_history_interval!.choices).toBe(STD_PORT_ATTRDEFS.history_interval!.choices)
     })
 })
 
