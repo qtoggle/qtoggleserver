@@ -314,8 +314,9 @@ function added(id: string): void {
                 :data-port="item.id"
             >
                 <StatusDot :status="item.status" />
-                <span class="flex min-h-10 min-w-0 flex-1 flex-col justify-center">
-                    <span class="truncate font-normal">{{ item.label }}</span>
+                <!-- A tighter line height for the name, so the gaps between the lines come out even. -->
+                <span class="flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-1">
+                    <span class="truncate leading-5 font-normal">{{ item.label }}</span>
                     <span v-if="item.subLabel" class="truncate text-xs text-muted">{{ item.subLabel }}</span>
                     <span
                         v-if="item.peripheralLabel"
