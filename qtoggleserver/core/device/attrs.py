@@ -64,6 +64,8 @@ class AttrDefDriver(metaclass=abc.ABCMeta):
     CHOICES: list[dict] | None = None
     PATTERN: str | None = None
     RECONNECT: bool = False
+    GROUP: str | None = None
+    ORDER: float | None = None
 
     PERSISTED: bool = False
     CACHE_LIFETIME: int = 0
@@ -107,6 +109,12 @@ class AttrDefDriver(metaclass=abc.ABCMeta):
 
     def needs_reconnect(self) -> bool:
         return self.RECONNECT
+
+    def get_group(self) -> str | None:
+        return self.GROUP
+
+    def get_order(self) -> float | None:
+        return self.ORDER
 
     def is_enabled(self) -> bool:
         return True
@@ -158,6 +166,8 @@ class AttrDefDriver(metaclass=abc.ABCMeta):
             "choices": self.get_choices(),
             "pattern": self.get_pattern(),
             "reconnect": self.needs_reconnect() or None,
+            "group": self.get_group(),
+            "order": self.get_order(),
             "persisted": self.is_persisted() or None,
             "getter": self._getter,
             "setter": self._setter,
@@ -598,6 +608,8 @@ ATTRDEFS = {
         "min": 1,
         "integer": True,
         "modifiable": True,
+        "group": "Advanced",
+        "order": 730,
         "standard": False,
         "persisted": True,
         "getter": lambda: settings.core.tick_interval,
@@ -608,6 +620,8 @@ ATTRDEFS = {
         "description": "The logging level.",  # TODO: i18n
         "type": "string",
         "modifiable": True,
+        "group": "Advanced",
+        "order": 740,
         "standard": False,
         "persisted": True,
         "choices": [
@@ -626,6 +640,8 @@ ATTRDEFS = {
 def load_dynamic_attrdef(name: str, params: dict[str, Any]) -> AttributeDefinition:
     params = params.copy()
     class_path = params.pop("driver")
+    # The config may place any attribute, whatever its driver says
+    layout = {k: params.pop(k) for k in ("group", "order") if k in params}
 
     logger.debug('creating device attribute "%s" with driver "%s"', name, class_path)
     try:
@@ -633,7 +649,7 @@ def load_dynamic_attrdef(name: str, params: dict[str, Any]) -> AttributeDefiniti
     except Exception:
         raise NoSuchDriver(class_path)
 
-    return attrdef_driver_class(**params).to_attrdef()
+    return attrdef_driver_class(**params).to_attrdef() | layout
 
 
 def load_dynamic_attrdefs() -> AttributeDefinitions:
@@ -706,7 +722,7 @@ def get_schema(loose: bool = False) -> GenericJSONDict:
         if "choices" in attrdef:
             attr_schema["enum"] = [c["value"] for c in attr_schema.pop("choices")]
 
-        for field in ("modifiable", "standard", "persisted", "getter", "setter", "reconnect"):
+        for field in ("modifiable", "standard", "persisted", "getter", "setter", "reconnect", "group", "order"):
             attr_schema.pop(field, None)
 
         schema["properties"][n] = attr_schema

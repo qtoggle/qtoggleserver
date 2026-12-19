@@ -38,6 +38,8 @@ class GPIO(ports.Port):
             "description": "Controls the port direction.",
             "type": "boolean",
             "modifiable": True,
+            "group": "Details",
+            "order": 280,
         }
     }
 

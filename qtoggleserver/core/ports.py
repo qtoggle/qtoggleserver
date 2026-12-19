@@ -1394,7 +1394,8 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
                 if "choices" in attrdef:
                     attr_schema["enum"] = [c["value"] for c in attr_schema.pop("choices")]
 
-                attr_schema.pop("modifiable", None)
+                for field in ("modifiable", "group", "order"):
+                    attr_schema.pop(field, None)
 
                 self._schema["properties"][name] = attr_schema
 

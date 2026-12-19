@@ -27,6 +27,21 @@ export function combineAttrdefs(defs1: Attrdefs, defs2: Attrdefs): Attrdefs {
     return combined
 }
 
+/** A device's own definitions, without the `order` it sends: the UI keeps its own order until it shows groups. */
+export function ownAttrdefs(defs: unknown): Attrdefs {
+    if (!defs || typeof defs !== 'object') {
+        return {}
+    }
+
+    const result: Attrdefs = {}
+    for (const [name, def] of Object.entries(defs as Attrdefs)) {
+        result[name] = {...def}
+        delete result[name].order
+    }
+
+    return result
+}
+
 /** Sort by name, then by `order`; definitions that are not known go to the `other` section. */
 export function orderedAttrdefs(defs: Attrdefs): OrderedAttrdef[] {
     const entries = Object.entries(defs).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))

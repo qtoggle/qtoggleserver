@@ -155,6 +155,9 @@ class PortForm extends mix(PageForm).with(AttrdefFormMixin) {
 
         let attrdefs = ObjectUtils.copy(port.definitions, /* deep = */ true)
 
+        /* The order devices send doesn't match the numbers used here */
+        ObjectUtils.forEach(attrdefs, (name, def) => delete def.order)
+
         /* Merge in some additional attribute definitions that we happen to know of */
         ObjectUtils.forEach(Attrdefs.ADDITIONAL_PORT_ATTRDEFS, function (name, def) {
             def = ObjectUtils.copy(def, /* deep = */ true)
