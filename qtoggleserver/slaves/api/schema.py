@@ -5,11 +5,11 @@ POST_SLAVE_DEVICES = {
     "properties": {
         "scheme": {"enum": ["http", "https"]},
         "host": {"type": "string", "maxLength": 256},
-        "port": {"type": "integer", "min": 0, "max": 65535},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
         "path": {"type": "string", "maxLength": 256},
         "admin_password": {"type": "string", "maxLength": 32},
         "admin_password_hash": {"type": "string", "minLength": 64, "maxLength": 64},
-        "poll_interval": {"type": "number", "min": 0, "max": 86400},
+        "poll_interval": {"type": "number", "minimum": 0, "maximum": 86400},
         "listen_enabled": {"type": "boolean"},
     },
     "additionalProperties": False,
@@ -20,7 +20,7 @@ PATCH_SLAVE_DEVICE = {
     "type": "object",
     "properties": {
         "enabled": {"type": "boolean"},
-        "poll_interval": {"type": "number", "min": 0, "max": 86400},
+        "poll_interval": {"type": "number", "minimum": 0, "maximum": 86400},
         "listen_enabled": {"type": "boolean"},
     },
     "additionalProperties": False,
