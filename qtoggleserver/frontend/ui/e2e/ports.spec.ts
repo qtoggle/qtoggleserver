@@ -148,8 +148,57 @@ test('filters by type, saves the filter and keeps it after a reload', async ({pa
     await expect(page.getByTestId('filters-count')).toBeHidden()
 })
 
+const LAMP = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_lamp', display_name: 'Lamp',
+    params: {port_ids: ['relay', 'fan']}}
+
+test('shows the peripheral of each port, following its changes, and finds ports by it', async ({page, request}) => {
+    await expect(page.locator('[data-port="relay1"]')).toBeVisible()
+    await expect(page.getByTestId('sort-peripheral')).toHaveCount(0)
+
+    await api(request, 'POST', '/peripherals', LAMP)
+    try {
+        const cell = page.locator('[data-port="e2e_lamp.relay"] [data-cell="peripheral"]')
+        await expect(cell).toHaveText('Lamp')
+        await expect(page.locator('[data-port="relay1"] [data-cell="peripheral"]')).toHaveText('')
+
+        await api(request, 'PATCH', '/peripherals/e2e_lamp', {driver: LAMP.driver, display_name: 'Lamp 2'})
+        await expect(cell).toHaveText('Lamp 2')
+
+        await page.getByTestId('port-search').fill('lamp 2')
+        await expect(page.locator('[data-port]')).toHaveCount(2)
+        await page.getByTestId('port-search').fill('')
+
+        await page.getByTestId('sort-peripheral').click()
+        await expect(page.locator('[data-port]').first()).toHaveAttribute('data-port', 'e2e_lamp.fan')
+        await page.getByTestId('sort-peripheral').click()
+        await expect(page.locator('[data-port]').first()).toHaveAttribute('data-port', 'e2e_lamp.fan')
+
+        await cell.getByRole('link').click()
+        await expect(page).toHaveURL(/\/ui\/peripherals\/e2e_lamp$/)
+        await page.goBack()
+
+        await request.delete('/api/peripherals/e2e_lamp')
+        await expect(page.locator('[data-port="e2e_lamp.relay"]')).toHaveCount(0)
+        await expect(page.getByTestId('sort-peripheral')).toHaveCount(0)
+    }
+    finally {
+        await request.delete('/api/peripherals/e2e_lamp')
+    }
+})
+
 test.describe('on a phone', () => {
     test.use({viewport: {width: 390, height: 844}})
+
+    test('shows the peripheral under the port name', async ({page, request}) => {
+        await api(request, 'POST', '/peripherals', LAMP)
+        try {
+            await expect(page.locator('[data-port="e2e_lamp.relay"] [data-cell="peripheral"]')).toHaveText('Lamp')
+            await expect(page.locator('[data-port="relay1"] [data-cell="peripheral"]')).toHaveCount(0)
+        }
+        finally {
+            await request.delete('/api/peripherals/e2e_lamp')
+        }
+    })
 
     test('shows the filters in a modal that the Back button closes', async ({page}) => {
         const url = page.url()

@@ -52,7 +52,9 @@ export const strings = {
         },
         writable: 'Writable',
         virtual: 'Virtual',
-        columns: {status: 'Status', name: 'Name', value: 'Value', type: 'Type', flags: 'Flags'},
+        columns: {
+            status: 'Status', name: 'Name', peripheral: 'Peripheral', value: 'Value', type: 'Type', flags: 'Flags'
+        },
         sortBy: 'Sort by %(column)s',
         portCount: {one: '1 port', many: '%(count)s ports'},
         filtersButton: 'Filters',

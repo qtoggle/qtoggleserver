@@ -57,12 +57,16 @@ usePageActions(() => canAdd.value
 
 const deviceBase = computed(() => `/ports/${encodeURIComponent(props.slave?.name ?? data.mainDevice?.name ?? '')}`)
 
+// Only the main device has peripherals; the column stays hidden while none of its ports has one.
+const showPeripherals = computed(() => !props.slave && ownPorts.value.some(port => data.portPeripherals.has(port.id)))
+
 const items = computed(() => {
     const re = searchRegExp(search.value)
-    const entries = filterPorts(ownPorts.value, filterValues.value).map(port => portEntry(port, props.slave))
-    // One string per row, so a search can span the name and the id, as in the old UI.
-    return sortEntries(entries.filter(e => !re || re.test(`${e.label} ${e.subLabel ?? ''}`)), sortKey.value,
-        descending.value)
+    const entries = filterPorts(ownPorts.value, filterValues.value)
+        .map(port => portEntry(port, props.slave, data.portPeripherals.get(port.id)))
+    // One string per row, so a search can span the name, the id and the peripheral.
+    const text = (e: PortEntry): string => `${e.label} ${e.subLabel ?? ''} ${e.peripheralLabel ?? ''}`
+    return sortEntries(entries.filter(e => !re || re.test(text(e))), sortKey.value, descending.value)
 })
 
 // Kept for the session only, not saved.
@@ -80,12 +84,14 @@ const CARD_GAP = 8
 const listElement = ref<HTMLElement | null>(null)
 const virtual = useVirtualList(items, listElement, 65, computed(() => isTable.value ? 0 : CARD_GAP))
 
-const COLUMNS: {key: PortSortKey, label: string, class: string}[] = [
+const PERIPHERAL_COLUMN = {key: 'peripheral', label: strings.ports.columns.peripheral, class: 'w-40'} as const
+const columns = computed<{key: PortSortKey, label: string, class: string}[]>(() => [
     {key: 'status', label: strings.ports.columns.status, class: 'w-12'},
     {key: 'label', label: strings.ports.columns.name, class: ''},
+    ...showPeripherals.value ? [PERIPHERAL_COLUMN] : [],
     {key: 'value', label: strings.ports.columns.value, class: 'w-40'},
     {key: 'type', label: strings.ports.columns.type, class: 'w-28'}
-]
+])
 
 function sortBy(key: PortSortKey): void {
     descending.value = sortKey.value === key ? !descending.value : false
@@ -197,7 +203,7 @@ function added(id: string): void {
             >
                 <tr>
                     <th
-                        v-for="column in COLUMNS"
+                        v-for="column in columns"
                         :key="column.key"
                         scope="col"
                         class="p-0"
@@ -261,6 +267,16 @@ function added(id: string): void {
                             </div>
                         </div>
                     </td>
+                    <td v-if="showPeripherals" class="truncate px-3 py-3" data-cell="peripheral">
+                        <UButton
+                            v-if="item.peripheralId"
+                            :to="`/peripherals/${encodeURIComponent(item.peripheralId)}`"
+                            :label="item.peripheralLabel ?? ''"
+                            variant="link"
+                            class="max-w-full px-0"
+                            @click.stop
+                        />
+                    </td>
                     <td class="truncate px-3 py-3 tabular-nums" data-cell="value">
                         {{ item.valueText }}
                     </td>
@@ -301,6 +317,14 @@ function added(id: string): void {
                 <span class="flex min-h-10 min-w-0 flex-1 flex-col justify-center">
                     <span class="truncate font-normal">{{ item.label }}</span>
                     <span v-if="item.subLabel" class="truncate text-xs text-muted">{{ item.subLabel }}</span>
+                    <span
+                        v-if="item.peripheralLabel"
+                        class="flex min-w-0 items-center gap-1 text-xs text-muted"
+                        data-cell="peripheral"
+                    >
+                        <UIcon name="i-bi-cpu" class="size-3 shrink-0" />
+                        <span class="truncate">{{ item.peripheralLabel }}</span>
+                    </span>
                 </span>
                 <span class="min-w-14 shrink-0 text-right text-sm tabular-nums text-toned" data-cell="value">
                     {{ item.valueText }}
