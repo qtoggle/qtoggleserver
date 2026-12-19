@@ -14,6 +14,7 @@ from qtoggleserver.utils import asyncio as asyncio_utils
 from qtoggleserver.utils import json as json_utils
 from qtoggleserver.utils import logging as logging_utils
 from qtoggleserver.utils import runner as runner_utils
+from qtoggleserver.utils.debounced import Debounced
 from qtoggleserver.utils.driver_params import DriverParamsMixin
 
 from .exceptions import NotOurPort
@@ -25,6 +26,7 @@ logger = logging.getLogger(__package__)
 class Peripheral(DriverParamsMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
     RUNNER_CLASS = runner_utils.ThreadedRunner
     RUNNER_QUEUE_SIZE = 64
+    PORTS_UPDATE_DELAY = 0.5  # seconds; drivers may add hundreds of ports in a burst
 
     logger = logger
 
@@ -52,6 +54,7 @@ class Peripheral(DriverParamsMixin, logging_utils.LoggableMixin, metaclass=abc.A
         self._online: bool = False
         self._runner: runner_utils.ThreadedRunner | None = None
         self._port_update_task: asyncio.Task | None = None
+        self._ports_update_debounced: Debounced = Debounced(self._trigger_ports_update, delay=self.PORTS_UPDATE_DELAY)
 
         logging_utils.LoggableMixin.__init__(self, self.get_id(), self.logger)
 
@@ -97,6 +100,7 @@ class Peripheral(DriverParamsMixin, logging_utils.LoggableMixin, metaclass=abc.A
             "force_enabled": self.get_force_enabled(),
             "params": self.get_params(),
             "online": self.is_online(),
+            "ports": [port.get_id() for port in self._ports_by_id.values()],
         }
 
     def to_persisted(self) -> GenericJSONDict:
@@ -173,6 +177,7 @@ class Peripheral(DriverParamsMixin, logging_utils.LoggableMixin, metaclass=abc.A
         except core_ports.PortLoadErrors as ple:
             raise ple.errors[0]
         self._ports_by_id[port.get_initial_id()] = port
+        self._ports_update_debounced.call()
         return port
 
     async def remove_port(self, port_id: str, persisted_data: bool = False) -> None:
@@ -184,6 +189,7 @@ class Peripheral(DriverParamsMixin, logging_utils.LoggableMixin, metaclass=abc.A
         except KeyError:
             raise NotOurPort(f"Port {port_id} does not belong to {self}") from None
 
+        self._ports_update_debounced.call()
         await port.remove(persisted_data=persisted_data)
 
     def get_ports(self) -> list[PeripheralPort]:
@@ -329,6 +335,13 @@ class Peripheral(DriverParamsMixin, logging_utils.LoggableMixin, metaclass=abc.A
         from .events import PeripheralUpdate
 
         await core_events.trigger(PeripheralUpdate(self))
+
+    async def _trigger_ports_update(self, *_) -> None:
+        await self.trigger_update()
+
+    async def stop_ports_update(self) -> None:
+        """Drop a pending ports update, so that no update event follows the removal of the peripheral."""
+        await self._ports_update_debounced.stop()
 
     async def handle_enable(self) -> None:
         pass

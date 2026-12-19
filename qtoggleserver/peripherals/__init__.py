@@ -66,6 +66,7 @@ async def remove(peripheral_id: str, persisted_data: bool = True) -> None:
     p.debug("cleaning up")
     await p.handle_cleanup()
     _registered_peripherals.pop(peripheral_id)
+    await p.stop_ports_update()
 
     logger.debug("peripheral %s removed", peripheral_id)
 

@@ -10,6 +10,14 @@ from qtoggleserver.slaves import devices as slaves_devices
 
 logger = logging.getLogger(__name__)
 
+# Fields of `Peripheral.to_json()` that a client may send back, as a restored backup does. They must not reach the
+# driver, whose own params may use the same names (e.g. `ports`).
+_OUTPUT_ONLY_FIELDS = ("id", "enabled", "online", "ports")
+
+
+def _without_output_fields(args: GenericJSONDict) -> GenericJSONDict:
+    return {k: v for k, v in args.items() if k not in _OUTPUT_ONLY_FIELDS}
+
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
 async def get_peripherals(request: core_api.APIRequest) -> GenericJSONList:
@@ -19,7 +27,7 @@ async def get_peripherals(request: core_api.APIRequest) -> GenericJSONList:
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
 async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict) -> GenericJSONDict:
     core_api_schema.validate(params, peripherals_api_schema.POST_PERIPHERALS)
-    args = params.copy()
+    args = _without_output_fields(params)
     args.setdefault("params", {})
 
     name = args.get("name")
@@ -53,6 +61,9 @@ async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict
         await peripherals.remove(peripheral.get_id())
         await peripheral.trigger_remove()
         raise core_api.APIError(400, "invalid-request", details=str(e))
+
+    # The add event went out before the ports existed
+    await peripheral.trigger_update()
 
     return peripheral.to_json()
 
@@ -136,7 +147,7 @@ async def patch_peripheral(
     }
 
     args: GenericJSONDict = old_args.copy()
-    args.update(params)
+    args.update(_without_output_fields(params))
     args.setdefault("params", {})
 
     if old_name != new_name:
@@ -200,7 +211,7 @@ async def put_peripherals(request: core_api.APIRequest, params: GenericJSONList)
 
     peripheral_list = []
     for args in params:
-        args = args.copy()
+        args = _without_output_fields(args)
         if args.pop("static", None):
             continue
         args.setdefault("params", {})
@@ -230,3 +241,6 @@ async def put_peripherals(request: core_api.APIRequest, params: GenericJSONList)
             logger.exception("failed to initialize ports for %s", p)
             p.set_force_enabled(False)
             await p.disable()
+
+        # The add event went out before the ports existed
+        await p.trigger_update()

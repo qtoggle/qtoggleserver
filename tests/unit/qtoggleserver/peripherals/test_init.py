@@ -98,3 +98,15 @@ class TestAdd:
             assert peripheral.to_json()["display_name"] == ""
         finally:
             await peripherals.remove(peripheral.get_id(), persisted_data=True)
+
+
+class TestRemove:
+    async def test_drops_pending_ports_update(self, mock_persist_driver, mocker):
+        peripheral = await peripherals.add(
+            {"driver": "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral", "dummy_param": "v", "name": "p1"}
+        )
+        spy_stop = mocker.patch.object(peripheral, "stop_ports_update")
+
+        await peripherals.remove(peripheral.get_id())
+
+        spy_stop.assert_called_once_with()
