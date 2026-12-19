@@ -272,3 +272,43 @@ test('follows changes made elsewhere while open', async ({page, request}) => {
     await expect(page).toHaveURL(/\/ui\/peripherals$/)
     await expect(toast(page, 'Peripheral Lamp 2 has been removed.')).toBeVisible()
 })
+
+test('lists the ports of a peripheral, following its changes, and links them', async ({page, request}) => {
+    await addPeripheral(request, 'e2e_multi', {display_name: 'Multi', params: {port_ids: ['a', 'b', 'c']}})
+    await page.goto('/ui/peripherals/e2e_multi')
+    await expect(page.getByTestId('peripheral-port-count')).toHaveText('3 ports')
+    await page.getByTestId('peripheral-show-ports').click()
+    await expect(page).toHaveURL(/\/ui\/peripherals\/e2e_multi\/ports$/)
+    await expect(page.locator('[data-port]')).toHaveCount(3)
+    await expect(page.getByTestId('sort-peripheral')).toHaveCount(0)
+
+    await page.getByTestId('port-search').fill('multi.b')
+    await expect(page.locator('[data-port]')).toHaveCount(1)
+    await page.locator('[data-port="e2e_multi.b"]').click()
+    await expect(page).toHaveURL(/\/ui\/ports\/[^/]+\/e2e_multi\.b$/)
+    await page.goBack()
+    await expect(page.getByTestId('port-search')).toHaveValue('multi.b')
+    await page.getByTestId('port-search').fill('')
+
+    const data = {driver: DRIVER, params: {port_ids: ['a']}}
+    const response = await request.patch('/api/peripherals/e2e_multi', {data})
+    expect(response.ok()).toBe(true)
+    await expect(page.locator('[data-port]')).toHaveCount(1)
+
+    await page.getByTestId('peripheral-title').click()
+    await expect(page).toHaveURL(/\/ui\/peripherals\/e2e_multi$/)
+    await expect(page.getByTestId('peripheral-port-count')).toHaveText('1 port')
+})
+
+test('says when a peripheral has no ports, and leaves its ports page when it goes away', async ({page, request}) => {
+    await addPeripheral(request, 'e2e_none')
+    await page.goto('/ui/peripherals/e2e_none')
+    await expect(page.getByTestId('peripheral-port-count')).toHaveText('This peripheral has no ports.')
+    await expect(page.getByTestId('peripheral-show-ports')).toHaveCount(0)
+
+    await addPeripheral(request, 'e2e_gone', {params: {port_ids: ['a']}})
+    await page.goto('/ui/peripherals/e2e_gone/ports')
+    await expect(page.locator('[data-port="e2e_gone.a"]')).toBeVisible()
+    await request.delete('/api/peripherals/e2e_gone')
+    await expect(page).toHaveURL(/\/ui\/peripherals$/)
+})

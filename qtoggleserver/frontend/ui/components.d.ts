@@ -52,6 +52,7 @@ declare module 'vue' {
     PeripheralForm: typeof import('./src/components/peripherals/PeripheralForm.vue')['default']
     PeripheralList: typeof import('./src/components/peripherals/PeripheralList.vue')['default']
     PortChips: typeof import('./src/components/ports/PortChips.vue')['default']
+    PortEntryList: typeof import('./src/components/ports/PortEntryList.vue')['default']
     PortForm: typeof import('./src/components/ports/PortForm.vue')['default']
     PortList: typeof import('./src/components/ports/PortList.vue')['default']
     ResponsivePopover: typeof import('./src/components/ResponsivePopover.vue')['default']

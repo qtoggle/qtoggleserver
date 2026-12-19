@@ -869,6 +869,11 @@ export const strings = {
         none: 'No peripherals yet.',
         noMatches: 'No peripherals match.',
         columns: {peripheral: 'Peripheral', driver: 'Driver'},
+        ports: {
+            title: 'Ports',
+            pageTitle: 'Ports of %(peripheral)s',
+            none: 'This peripheral has no ports.'
+        },
         static: 'Static',
         staticTip: 'Defined in the server configuration',
         statuses: {
@@ -892,8 +897,10 @@ export const strings = {
             sections: {
                 general: {title: 'General', description: 'How this peripheral is named.'},
                 driver: {title: 'Driver', description: 'The code that runs this peripheral, and its settings.'},
-                advanced: {title: 'Advanced', description: 'Control whether the peripheral runs.'}
+                advanced: {title: 'Advanced', description: 'Control whether the peripheral runs.'},
+                ports: {title: 'Ports', description: 'The ports that this peripheral provides.'}
             },
+            showPorts: 'Show Ports',
             forceEnabled: 'Force Enabled',
             forceEnabledDescription: 'Override the automatic enabled state. Auto follows the ports.',
             forceEnabledChoices: {disabled: 'Disabled', auto: 'Auto', enabled: 'Enabled'},
