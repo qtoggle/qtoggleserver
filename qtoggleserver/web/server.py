@@ -49,6 +49,7 @@ def _make_routing_table() -> list[URLSpec]:
         handlers_list += [
             URLSpec(r"^/api/frontend/dashboard/panels/?$", handlers.DashboardPanelsHandler),
             URLSpec(r"^/api/frontend/prefs/?$", handlers.PrefsHandler),
+            URLSpec(r"^/api/frontend/settings/?$", handlers.FrontendSettingsHandler),
             URLSpec(r"^/api/frontend/?$", handlers.FrontendHandler),
         ]
 

@@ -32,3 +32,16 @@ class DashboardUpdateEvent(FrontendEvent):
 
     async def make_params(self) -> GenericJSONDict:
         return {"panels": self.panels}
+
+
+class FrontendSettingsUpdateEvent(FrontendEvent):
+    REQUIRED_ACCESS = core_api.ACCESS_LEVEL_VIEWONLY
+    TYPE = "frontend-settings-update"
+
+    def __init__(self, settings: GenericJSONDict, **kwargs) -> None:
+        self.settings: GenericJSONDict = settings
+
+        super().__init__(**kwargs)
+
+    async def make_params(self) -> GenericJSONDict:
+        return {"settings": self.settings}
