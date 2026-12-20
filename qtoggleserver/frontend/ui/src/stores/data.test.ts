@@ -235,14 +235,10 @@ describe('data store', () => {
             expect(store.settings).toEqual({a: 1})
         })
 
-        it('takes updates from other sessions only', () => {
+        it('takes updates from events', () => {
             const store = loaded({a: 1})
-            store.applyEvent({type: 'frontend-settings-update', params: {settings: {a: 2}}, session_id: sessionId})
-            expect(store.settings).toEqual({a: 1})
-            store.applyEvent({type: 'frontend-settings-update', params: {settings: {a: 3}}, session_id: 'other'})
-            expect(store.settings).toEqual({a: 3})
-            store.applyEvent({type: 'frontend-settings-update', params: {settings: {a: 4}}, session_id: ''})
-            expect(store.settings).toEqual({a: 4})
+            store.applyEvent({type: 'frontend-settings-update', params: {settings: {a: 2}}, session_id: 'other'})
+            expect(store.settings).toEqual({a: 2})
         })
     })
 })

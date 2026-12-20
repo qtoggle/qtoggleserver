@@ -217,10 +217,7 @@ export const useDataStore = defineStore('data', () => {
                 }
                 break
             case 'frontend-settings-update':
-                // Our own saves are already shown, and may be older than changes made since.
-                if (event.session_id !== sessionId) {
-                    settings.value = event.params.settings
-                }
+                settings.value = event.params.settings
                 break
         }
     }
