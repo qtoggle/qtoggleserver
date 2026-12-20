@@ -9,7 +9,7 @@ import {activeFilterCount, DEFAULT_FILTER, filterPorts, filterPref, PORT_FILTERS
 import {canAddVirtualPort, devicePorts, localId} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
-import {usePageActions} from '@/utils/page-actions'
+import type {PageAction} from '@/utils/page-actions'
 import {useDialogHistory} from '@/utils/dialog-history'
 import {useOpenWhenLoaded} from '@/utils/open-when-loaded'
 
@@ -37,12 +37,13 @@ const canAdd = computed(() => !!data.mainDevice && canAddVirtualPort(data.mainDe
 function openAdd(): void {
     addOpen.value = true
 }
-usePageActions(() => canAdd.value
+// The list shows them, with those of the open group.
+const pageActions = computed<PageAction[]>(() => canAdd.value
     ? [{
             label: strings.ports.add.button, icon: 'i-bi-plus', button: 'primary', clearIcon: true, testid: 'add-port',
             onSelect: openAdd
         }]
-    : null)
+    : [])
 
 const rootLabel = computed(() => props.slave
     ? props.slave.attrs?.display_name || props.slave.name
@@ -82,6 +83,7 @@ function added(id: string): void {
             :shown="activeFilters ? filteredPorts : undefined"
             :root-prefix="slave?.name"
             :root-label="rootLabel"
+            :actions="pageActions"
             :slave="slave"
             :list-key="listKey"
             :port-path="portPath"

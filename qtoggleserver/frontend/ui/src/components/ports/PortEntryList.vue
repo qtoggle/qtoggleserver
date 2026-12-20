@@ -7,18 +7,25 @@ import {useRoute, useRouter} from 'vue-router'
 import type {Peripheral, Port, SlaveDevice} from '@/api/types'
 import ListToolbar from '@/components/ListToolbar.vue'
 import {collator} from '@/ports/devices'
-import {buildPortTree, countShown, findGroup, groupName, groupPath, portGroupSettings} from '@/ports/groups'
+import {
+    buildPortTree, countShown, findGroup, groupDefaultName, groupName, groupNameChange, groupPath, portGroupSettings
+} from '@/ports/groups'
 import type {PortEntry, PortSortKey} from '@/ports/ports'
 import {localId, portCountText, portEntry, sortEntries} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {useDialogHistory} from '@/utils/dialog-history'
 import {formatText} from '@/utils/format'
 import {useListState} from '@/utils/list-state'
+import {useErrorToast} from '@/utils/use-error-toast'
+import type {PageAction} from '@/utils/page-actions'
+import {usePageActions} from '@/utils/page-actions'
 import {searchRegExp} from '@/utils/search'
 import {pageScrolled} from '@/utils/top-bar'
 import {useVirtualList} from '@/utils/virtual-list'
 
 import PortChips from './PortChips.vue'
+import RenameGroupForm from './RenameGroupForm.vue'
 import StatusDot from './StatusDot.vue'
 
 const props = defineProps<{
@@ -39,6 +46,8 @@ const props = defineProps<{
     peripherals?: Map<string, Peripheral>
     /** Shown instead of the list, when set. */
     emptyText?: string
+    /** The page's own actions, shown before those of the open group. */
+    actions?: PageAction[]
 }>()
 
 interface GroupRow {
@@ -86,6 +95,46 @@ const path = computed(() => groupPath(group.value).map((g, i, all) => ({
     label: i ? groupName(g, settings.value) : props.rootLabel,
     to: i < all.length - 1 ? groupLink(g.key) : undefined
 })))
+
+const t = strings.ports.groups
+const showError = useErrorToast()
+const renameOpen = ref(false)
+const renaming = ref(false)
+useDialogHistory(() => renameOpen.value, () => {
+    renameOpen.value = false
+})
+
+const hasCustomName = computed(() => !!settings.value[group.value.key]?.display_name?.trim())
+
+async function saveName(name: string): Promise<void> {
+    const {path, value} = groupNameChange(settings.value, group.value.key, name)
+    renaming.value = true
+    try {
+        await data.saveSetting(path, value)
+        renameOpen.value = false
+    }
+    catch (e) {
+        showError(e, t.saveFailed)
+    }
+    finally {
+        renaming.value = false
+    }
+}
+
+// The pages are only for admins, who are the only ones to name groups.
+usePageActions(() => {
+    const actions = [...props.actions ?? []]
+    if (group.value !== tree.value.root) {
+        actions.push({label: t.rename, icon: 'i-bi-pencil', testid: 'rename-group', onSelect: () => {
+            renameOpen.value = true
+        }})
+        if (hasCustomName.value) {
+            actions.push({label: t.reset, icon: 'i-bi-arrow-counterclockwise', testid: 'reset-group-name',
+                onSelect: () => void saveName('')})
+        }
+    }
+    return actions.length ? actions : null
+})
 
 const items = computed<Row[]>(() => {
     const re = searchRegExp(search.value)
@@ -381,4 +430,15 @@ function open(item: Row): void {
             :style="{height: `${virtual.after.value - CARD_GAP}px`}"
         />
     </nav>
+    <UModal v-model:open="renameOpen" :title="t.rename">
+        <template #body>
+            <RenameGroupForm
+                :name="groupName(group, settings)"
+                :default-name="groupDefaultName(group)"
+                :busy="renaming"
+                @save="saveName"
+                @cancel="renameOpen = false"
+            />
+        </template>
+    </UModal>
 </template>

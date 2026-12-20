@@ -170,3 +170,19 @@ export function groupName(group: PortGroup, settings: Record<string, PortGroupSe
 export function groupSettingPath(key: string, name: keyof PortGroupSettings): string[] {
     return [SETTINGS_KEY, key, name]
 }
+
+/**
+ * The setting to save for a new group name: blank goes back to the default, and drops the group's settings when
+ * nothing else is left in them.
+ */
+export function groupNameChange(settings: Record<string, PortGroupSettings>, key: string, name: string):
+{path: string[], value: unknown} {
+    const trimmed = name.trim()
+    if (trimmed) {
+        return {path: groupSettingPath(key, 'display_name'), value: trimmed}
+    }
+    const others = Object.keys(settings[key] ?? {}).filter(field => field !== 'display_name')
+    return others.length
+        ? {path: groupSettingPath(key, 'display_name'), value: undefined}
+        : {path: [SETTINGS_KEY, key], value: undefined}
+}

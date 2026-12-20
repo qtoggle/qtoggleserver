@@ -4,7 +4,8 @@ import type {Port} from '@/api/types'
 
 import type {PortGroup, PortTree} from './groups'
 import {
-    buildPortTree, countShown, findGroup, groupDefaultName, groupName, groupPath, groupSettingPath, portGroupSettings
+    buildPortTree, countShown, findGroup, groupDefaultName, groupName, groupNameChange, groupPath, groupSettingPath,
+    portGroupSettings
 } from './groups'
 
 function port(id: string): Port {
@@ -187,5 +188,23 @@ describe('countShown', () => {
         expect(counts.get('')).toBe(4)
         expect(counts.get('alarm')).toBe(3)
         expect(counts.get('alarm.area1')).toBe(1)
+    })
+})
+
+describe('groupNameChange', () => {
+    it('saves a trimmed name', () => {
+        expect(groupNameChange({}, 'alarm', ' Home ')).toEqual(
+            {path: ['port_groups', 'alarm', 'display_name'], value: 'Home'})
+    })
+
+    it('drops the group settings for a blank name when nothing else is in them', () => {
+        expect(groupNameChange({alarm: {display_name: 'A'}}, 'alarm', ' ')).toEqual(
+            {path: ['port_groups', 'alarm'], value: undefined})
+    })
+
+    it('keeps other group settings for a blank name', () => {
+        const settings = {alarm: {display_name: 'A', icon: 'x'} as Record<string, string>}
+        expect(groupNameChange(settings, 'alarm', '')).toEqual(
+            {path: ['port_groups', 'alarm', 'display_name'], value: undefined})
     })
 })
