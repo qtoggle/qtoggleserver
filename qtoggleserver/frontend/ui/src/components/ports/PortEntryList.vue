@@ -362,7 +362,10 @@ function open(item: Row): void {
                     @click="open(item)"
                 >
                     <td class="px-3 py-3">
-                        <StatusDot :status="item.status" />
+                        <!-- As wide as the group icon, so the dot lines up with it. -->
+                        <span class="flex size-4 items-center justify-center">
+                            <StatusDot :status="item.status" />
+                        </span>
                     </td>
                     <td class="min-w-0 px-3 py-3">
                         <div class="flex items-center gap-2">
@@ -449,7 +452,9 @@ function open(item: Row): void {
                 outline-primary/25 focus-visible:outline-3 focus-visible:ring-primary"
                 :data-port="item.id"
             >
-                <StatusDot :status="item.status" />
+                <span class="flex size-4 shrink-0 items-center justify-center">
+                    <StatusDot :status="item.status" />
+                </span>
                 <!-- A tighter line height for the name, so the gaps between the lines come out even. -->
                 <span class="flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-1">
                     <span class="truncate leading-5 font-normal">{{ item.label }}</span>
