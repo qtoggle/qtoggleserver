@@ -138,6 +138,19 @@ export function findGroup(tree: PortTree, key: string | null | undefined): PortG
     }
 }
 
+/** `start` and every group below it, each with the groups between them, for a search through all of them. */
+export function groupsBelow(start: PortGroup): {group: PortGroup, trail: PortGroup[]}[] {
+    const result: {group: PortGroup, trail: PortGroup[]}[] = []
+    function visit(group: PortGroup, trail: PortGroup[]): void {
+        result.push({group, trail})
+        const next = group === start ? [] : [...trail, group]
+        group.groups.forEach(sub => visit(sub, next))
+    }
+    visit(start, [])
+
+    return result
+}
+
 /** The groups from the top of the list down to `group`, both included. */
 export function groupPath(group: PortGroup): PortGroup[] {
     const path: PortGroup[] = []

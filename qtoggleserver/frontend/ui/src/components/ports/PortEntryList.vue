@@ -6,9 +6,11 @@ import {useRoute, useRouter} from 'vue-router'
 
 import type {Peripheral, Port, SlaveDevice} from '@/api/types'
 import ListToolbar from '@/components/ListToolbar.vue'
+import TipButton from '@/components/TipButton.vue'
 import {collator} from '@/ports/devices'
 import {
-    buildPortTree, countShown, findGroup, groupDefaultName, groupName, groupNameChange, groupPath, portGroupSettings
+    buildPortTree, countShown, findGroup, groupDefaultName, groupName, groupNameChange, groupPath, groupsBelow,
+    portGroupSettings
 } from '@/ports/groups'
 import type {PortEntry, PortSortKey} from '@/ports/ports'
 import {localId, portCountText, portEntry, sortEntries} from '@/ports/ports'
@@ -24,6 +26,7 @@ import {searchRegExp} from '@/utils/search'
 import {pageScrolled} from '@/utils/top-bar'
 import {useVirtualList} from '@/utils/virtual-list'
 
+import GroupTrail from './GroupTrail.vue'
 import PortChips from './PortChips.vue'
 import RenameGroupForm from './RenameGroupForm.vue'
 import StatusDot from './StatusDot.vue'
@@ -57,9 +60,12 @@ interface GroupRow {
     label: string
     subLabel: string
     countText: string
+    /** The groups between the open one and the row, when searching all of them. */
+    path: string
 }
 
-type Row = GroupRow | (PortEntry & {kind: 'port', rowKey: string})
+type PortRow = PortEntry & {kind: 'port', rowKey: string, path: string}
+type Row = GroupRow | PortRow
 
 const router = useRouter()
 const route = useRoute()
@@ -136,31 +142,52 @@ usePageActions(() => {
     return actions.length ? actions : null
 })
 
+// Off, the search only goes through the rows shown, as in any list.
+const searchAll = useListState(`${props.listKey}:search-all`, false)
+const canSearchAll = computed(() => group.value.groups.some(sub => counts.value.get(sub.key)))
+const searchingAll = computed(() => searchAll.value && canSearchAll.value && !!search.value.trim())
+
 const items = computed<Row[]>(() => {
     const re = searchRegExp(search.value)
-    const groups: GroupRow[] = group.value.groups
-        .filter(sub => counts.value.get(sub.key))
-        .map((sub): GroupRow => ({
-            kind: 'group', rowKey: `g:${sub.key}`, key: sub.key, label: groupName(sub, settings.value),
-            subLabel: localId(sub.key, props.slave), countText: portCountText(counts.value.get(sub.key)!)
-        }))
-        .filter(row => !re || re.test(`${row.label} ${row.subLabel}`))
-        .sort((a, b) => collator.compare(a.label, b.label) || collator.compare(a.key, b.key))
-    if (sortKey.value === 'label' && descending.value) {
-        groups.reverse()
+    const start = group.value
+    const scope = searchingAll.value ? groupsBelow(start) : [{group: start, trail: []}]
+    const groups: GroupRow[] = []
+    const ports: PortRow[] = []
+    const entry = (port: Port, path: string): PortRow => ({
+        ...portEntry(port, props.slave, props.peripherals?.get(port.id)), kind: 'port', rowKey: `p:${port.id}`, path
+    })
+    // The port named like the open group comes first, before its subgroups.
+    const own = start.own && isShown(start.own) ? [entry(start.own, '')] : []
+    for (const {group: g, trail} of scope) {
+        // Where the group's rows sit below the open group, shown when searching all of them.
+        const path = (g === start ? [] : [...trail, g]).map(p => groupName(p, settings.value)).join(' › ')
+        for (const sub of g.groups) {
+            const count = counts.value.get(sub.key)
+            if (count) {
+                groups.push({
+                    kind: 'group', rowKey: `g:${sub.key}`, key: sub.key, label: groupName(sub, settings.value),
+                    subLabel: localId(sub.key, props.slave), countText: portCountText(count), path
+                })
+            }
+        }
+        if (g !== start && g.own && isShown(g.own)) {
+            ports.push(entry(g.own, path))
+        }
+        ports.push(...g.ports.filter(isShown).map(port => entry(port, path)))
     }
 
-    // One string per row, so a search can span the name, the id and the peripheral.
-    const matches = (e: PortEntry): boolean =>
-        !re || re.test(`${e.label} ${e.subLabel ?? ''} ${e.peripheralLabel ?? ''}`)
-    const entry = (port: Port): PortEntry => portEntry(port, props.slave, props.peripherals?.get(port.id))
-    const toRow = (e: PortEntry): Row => ({...e, kind: 'port', rowKey: `p:${e.id}`})
-    // The port named like the group comes first, before its subgroups.
-    const own = group.value.own && isShown(group.value.own) ? [entry(group.value.own)].filter(matches) : []
-    const ports = sortEntries(group.value.ports.filter(isShown).map(entry).filter(matches), sortKey.value,
-        descending.value)
+    // One string per row, so a search can span the name, the id, the peripheral and the groups it is in.
+    const matches = (row: Row): boolean => !re || re.test(row.kind === 'group'
+        ? `${row.label} ${row.subLabel} ${row.path}`
+        : `${row.label} ${row.subLabel ?? ''} ${row.peripheralLabel ?? ''} ${row.path}`)
+    const shownGroups = groups.filter(matches)
+        .sort((a, b) => collator.compare(a.label, b.label) || collator.compare(a.key, b.key))
+    if (sortKey.value === 'label' && descending.value) {
+        shownGroups.reverse()
+    }
+    const shownPorts = sortEntries(ports.filter(matches), sortKey.value, descending.value)
 
-    return [...own.map(toRow), ...groups, ...ports.map(toRow)]
+    return [...own.filter(matches), ...shownGroups, ...shownPorts]
 })
 
 // Kept for the session only, not saved.
@@ -206,13 +233,26 @@ function open(item: Row): void {
     <!-- The search, the table on wide screens and the cards on phones, of a list of ports. -->
     <ListToolbar ref="toolbar" :header-below="hasTable">
         <template #search>
-            <UInput
-                v-model="search"
-                icon="i-bi-search"
-                :placeholder="strings.ports.searchPorts"
-                class="w-full"
-                data-testid="port-search"
-            />
+            <div class="flex items-center gap-2">
+                <UInput
+                    v-model="search"
+                    icon="i-bi-search"
+                    :placeholder="searchAll && canSearchAll ? t.searchAllPlaceholder : strings.ports.searchPorts"
+                    class="w-full"
+                    data-testid="port-search"
+                />
+                <TipButton
+                    v-if="canSearchAll"
+                    :tip="t.searchAll"
+                    :aria-label="t.searchAll"
+                    :aria-pressed="searchAll"
+                    icon="i-bi-diagram-3"
+                    :color="searchAll ? 'primary' : 'neutral'"
+                    :variant="searchAll ? 'soft' : 'outline'"
+                    data-testid="search-all"
+                    @click="searchAll = !searchAll"
+                />
+            </div>
         </template>
         <slot name="toolbar" />
         <template v-if="path.length > 1" #below>
@@ -287,17 +327,19 @@ function open(item: Row): void {
                         <UIcon name="i-bi-collection" class="block size-4 text-muted" />
                     </td>
                     <td class="min-w-0 px-3 py-3">
-                        <div class="flex min-h-10 min-w-0 flex-col justify-center">
+                        <!-- A tighter line height for the name, so the gaps between the lines come out even. -->
+                        <div class="flex min-h-10 min-w-0 flex-col justify-center gap-1">
                             <RouterLink
                                 :to="groupLink(item.key)"
-                                class="block truncate rounded font-normal outline-0 outline-solid outline-primary/25
-                                transition-[color,box-shadow,outline-width] focus-visible:outline-3
+                                class="block truncate rounded leading-5 font-normal outline-0 outline-solid
+                                outline-primary/25 transition-[color,box-shadow,outline-width] focus-visible:outline-3
                                 focus-visible:ring focus-visible:ring-primary"
                                 @click.stop
                             >
                                 {{ item.label }}
                             </RouterLink>
                             <span class="block truncate text-xs text-muted">{{ item.subLabel }}</span>
+                            <GroupTrail v-if="item.path" :path="item.path" />
                         </div>
                     </td>
                     <td v-if="showPeripherals" />
@@ -322,12 +364,13 @@ function open(item: Row): void {
                     </td>
                     <td class="min-w-0 px-3 py-3">
                         <div class="flex items-center gap-2">
-                            <div class="flex min-h-10 min-w-0 flex-col justify-center">
+                            <!-- A tighter line height for the name, so the gaps between the lines come out even. -->
+                            <div class="flex min-h-10 min-w-0 flex-col justify-center gap-1">
                                 <RouterLink
                                     :to="portPath(item.id)"
-                                    class="block truncate rounded font-normal outline-0 outline-solid outline-primary/25
-                                    transition-[color,box-shadow,outline-width] focus-visible:outline-3
-                                    focus-visible:ring focus-visible:ring-primary"
+                                    class="block truncate rounded leading-5 font-normal outline-0 outline-solid
+                                    outline-primary/25 transition-[color,box-shadow,outline-width]
+                                    focus-visible:outline-3 focus-visible:ring focus-visible:ring-primary"
                                     @click.stop
                                 >
                                     {{ item.label }}
@@ -335,6 +378,7 @@ function open(item: Row): void {
                                 <span v-if="item.subLabel" class="block truncate text-xs text-muted">
                                     {{ item.subLabel }}
                                 </span>
+                                <GroupTrail v-if="item.path" :path="item.path" />
                             </div>
                         </div>
                     </td>
@@ -389,6 +433,7 @@ function open(item: Row): void {
                 <span class="flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-1">
                     <span class="truncate leading-5 font-normal">{{ item.label }}</span>
                     <span class="truncate text-xs text-muted">{{ item.subLabel }}</span>
+                    <GroupTrail v-if="item.path" :path="item.path" />
                 </span>
                 <span class="shrink-0 text-right text-sm text-muted" data-cell="value">{{ item.countText }}</span>
                 <UIcon name="i-bi-chevron-right" class="size-4 shrink-0 text-muted" />
@@ -407,6 +452,7 @@ function open(item: Row): void {
                 <span class="flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-1">
                     <span class="truncate leading-5 font-normal">{{ item.label }}</span>
                     <span v-if="item.subLabel" class="truncate text-xs text-muted">{{ item.subLabel }}</span>
+                    <GroupTrail v-if="item.path" :path="item.path" />
                     <span
                         v-if="item.peripheralLabel"
                         class="flex min-w-0 items-center gap-1 text-xs text-muted"

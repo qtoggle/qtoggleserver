@@ -5,7 +5,7 @@ import type {Port} from '@/api/types'
 import type {PortGroup, PortTree} from './groups'
 import {
     buildPortTree, countShown, findGroup, groupDefaultName, groupName, groupNameChange, groupPath, groupSettingPath,
-    portGroupSettings
+    groupsBelow, portGroupSettings
 } from './groups'
 
 function port(id: string): Port {
@@ -206,5 +206,13 @@ describe('groupNameChange', () => {
         const settings = {alarm: {display_name: 'A', icon: 'x'} as Record<string, string>}
         expect(groupNameChange(settings, 'alarm', '')).toEqual(
             {path: ['port_groups', 'alarm', 'display_name'], value: undefined})
+    })
+})
+
+describe('groupsBelow', () => {
+    it('lists the group and all below it, with the groups between', () => {
+        const t = tree(['a.x.p', 'a.x.y.q', 'a.x.y.r', 'a.z', 'b'])
+        const found = groupsBelow(t.byKey.get('a')!).map(e => [e.group.key, e.trail.map(g => g.key)])
+        expect(found).toEqual([['a', []], ['a.x', []], ['a.x.y', ['a.x']]])
     })
 })

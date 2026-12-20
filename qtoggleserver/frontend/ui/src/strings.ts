@@ -66,7 +66,9 @@ export const strings = {
             hint: 'Groups come from port ids. The name only changes how the group shows, for everyone.',
             save: 'Save',
             cancel: 'Cancel',
-            saveFailed: 'Saving the group name failed.'
+            saveFailed: 'Saving the group name failed.',
+            searchAll: 'Search All Ports',
+            searchAllPlaceholder: 'Search All Ports...'
         },
         filters: {
             all: 'All',

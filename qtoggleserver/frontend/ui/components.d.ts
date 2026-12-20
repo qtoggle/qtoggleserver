@@ -35,6 +35,7 @@ declare module 'vue' {
     FormGroup: typeof import('./src/components/FormGroup.vue')['default']
     FormSection: typeof import('./src/components/FormSection.vue')['default']
     GroupList: typeof import('./src/components/dashboard/GroupList.vue')['default']
+    GroupTrail: typeof import('./src/components/ports/GroupTrail.vue')['default']
     IconChip: typeof import('./src/components/IconChip.vue')['default']
     LeaveModal: typeof import('./src/components/LeaveModal.vue')['default']
     LinkCard: typeof import('./src/components/LinkCard.vue')['default']
