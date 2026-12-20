@@ -1528,15 +1528,14 @@ class TestLoadIter:
         assert "Invalid port id" in str(e.value.errors[0])
         assert core_ports.get(port_id) is None
 
-    @pytest.mark.parametrize("new_id", ["bad id", "hub.mapped"])
+    @pytest.mark.parametrize("new_id", ["bad id", ".mapped"])
     async def test_refuses_bad_mapping(self, mocker, new_id):
-        """Should keep the original id when the mapping is invalid or uses a slave's reserved prefix."""
+        """Should keep the original id when the mapping is invalid."""
         from qtoggleserver.conf import settings
         from qtoggleserver.core import ports as core_ports
         from tests.unit.qtoggleserver.mock.ports import MockNumberPort
 
         mocker.patch("asyncio.Lock")
-        mocker.patch("qtoggleserver.slaves.devices._slaves_by_name", {"hub": mocker.Mock()})
         mocker.patch.dict(settings.port_mappings, {"test_map2": new_id})
 
         ports = await core_ports.load(

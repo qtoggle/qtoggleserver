@@ -1503,12 +1503,6 @@ async def load_iter(port_args: list[dict[str, Any]], trigger_add: bool = True) -
             logger.error("cannot map port %s to %s: invalid port id", old_id, new_id)
             continue
 
-        # The `<slave name>.` prefix is reserved for that slave's ports
-        owner = slaves_devices.get_port_owner(new_id)
-        if owner and slaves_devices.get_port_owner(old_id) is not owner:
-            logger.error("cannot map port %s to %s: id is reserved for slave %s", old_id, new_id, owner.get_name())
-            continue
-
         try:
             port.map_id(new_id)
         except Exception as e:
@@ -1611,5 +1605,4 @@ async def reset() -> None:
 
 
 from qtoggleserver.core import main
-from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.utils import expressions as expressions_utils
