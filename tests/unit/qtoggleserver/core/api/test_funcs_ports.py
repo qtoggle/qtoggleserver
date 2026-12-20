@@ -7,6 +7,7 @@ from qtoggleserver.conf import settings
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core import vports as core_vports
+from qtoggleserver.core.api import schema as core_api_schema
 from qtoggleserver.core.api.funcs import ports as ports_api_funcs
 from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.slaves.devices import Slave
@@ -713,3 +714,15 @@ class TestRestoreSlaveNamespace:
             if port is not None:
                 await port.remove(persisted_data=False)
             await core_vports.remove("other.port2")
+
+
+class TestPostPortsIdLength:
+    """Test that `POST /ports` takes ids of up to 256 characters."""
+
+    def test_accepts_256(self) -> None:
+        core_api_schema.validate({"id": "p" * 256, "type": "boolean"}, core_api_schema.POST_PORTS)
+
+    def test_refuses_257(self) -> None:
+        with pytest.raises(core_api.APIError, match="invalid-field") as exc_info:
+            core_api_schema.validate({"id": "p" * 257, "type": "boolean"}, core_api_schema.POST_PORTS)
+        assert exc_info.value.params == {"field": "id"}

@@ -1501,6 +1501,51 @@ class TestLoadIter:
         if port:
             await port.remove(persisted_data=False)
 
+    async def test_accepts_long_id(self, mocker):
+        """Should accept a port id of 256 characters, as the spec allows."""
+        from qtoggleserver.core import ports as core_ports
+        from tests.unit.qtoggleserver.mock.ports import MockNumberPort
+
+        mocker.patch("asyncio.Lock")
+        port_id = "p" * 256
+
+        ports = await core_ports.load([{"driver": MockNumberPort, "port_id": port_id, "value": 1}], trigger_add=False)
+        try:
+            assert ports[0].get_id() == port_id
+        finally:
+            await ports[0].remove(persisted_data=False)
+
+    @pytest.mark.parametrize("port_id", ["p" * 257, "1abc", "has space", "a/b"])
+    async def test_refuses_invalid_id(self, mocker, port_id):
+        """Should refuse a port whose id doesn't follow the spec."""
+        from qtoggleserver.core import ports as core_ports
+        from tests.unit.qtoggleserver.mock.ports import MockNumberPort
+
+        mocker.patch("asyncio.Lock")
+
+        with pytest.raises(core_ports.PortLoadErrors) as e:
+            await core_ports.load([{"driver": MockNumberPort, "port_id": port_id, "value": 1}], trigger_add=False)
+        assert "Invalid port id" in str(e.value.errors[0])
+        assert core_ports.get(port_id) is None
+
+    @pytest.mark.parametrize("new_id", ["bad id", ".mapped"])
+    async def test_refuses_bad_mapping(self, mocker, new_id):
+        """Should keep the original id when the mapping is invalid."""
+        from qtoggleserver.conf import settings
+        from qtoggleserver.core import ports as core_ports
+        from tests.unit.qtoggleserver.mock.ports import MockNumberPort
+
+        mocker.patch("asyncio.Lock")
+        mocker.patch.dict(settings.port_mappings, {"test_map2": new_id})
+
+        ports = await core_ports.load(
+            [{"driver": MockNumberPort, "port_id": "test_map2", "value": 1}], trigger_add=False
+        )
+        try:
+            assert ports[0].get_id() == "test_map2"
+        finally:
+            await ports[0].remove(persisted_data=False)
+
     async def test_trigger_add_called_when_enabled(self, mocker):
         """Should call trigger_add on each port when trigger_add=True."""
         from qtoggleserver.core import ports as core_ports

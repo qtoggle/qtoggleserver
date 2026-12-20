@@ -5,6 +5,7 @@ from typing import Any
 
 import jsonschema
 
+from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.typing import GenericJSONDict
 
 from . import APIError
@@ -30,7 +31,7 @@ PATCH_PORTS = {"type": "array", "items": {"type": "object"}, "additionalProperti
 POST_PORTS = {
     "type": "object",
     "properties": {
-        "id": {"type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$"},
+        "id": {"type": "string", "pattern": core_ports.ID_PATTERN},
         "type": {"enum": ["boolean", "number"]},
         "min": {"type": "number"},
         "max": {"type": "number"},

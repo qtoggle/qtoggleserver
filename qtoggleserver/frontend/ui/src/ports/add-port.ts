@@ -2,7 +2,8 @@ import type {SlaveDevice} from '@/api/types'
 import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
 
-const VALID_ID_RE = /^[_a-zA-Z.][_a-zA-Z0-9.-]*$/
+/** As the server checks it: up to 256 characters. */
+const VALID_ID_RE = /^[_a-zA-Z][_a-zA-Z0-9.-]{0,255}$/
 
 export interface NewPort {
     id: string
