@@ -137,10 +137,6 @@ class SlavePort(core_ports.BasePort):
 
         super().__init__(port_id)
 
-        # These attributes must also be directly available to their direct getters, not just via `get_attr`
-        self._type = attrs.get("type", core_ports.TYPE_BOOLEAN)
-        self._integer = attrs.get("integer", False)
-
         # The port is new, so no write to it can be older than now
         self.update_cached_attrs(attrs, int(time.time() * 1000))
 
@@ -261,6 +257,11 @@ class SlavePort(core_ports.BasePort):
         """Replace the cached attributes. If `attrs` has a value, the slave took it at `timestamp_ms` or later."""
 
         self._cached_attrs = attrs.copy()
+
+        # A port loaded from persisted data may have been created without its real type
+        self._type = attrs.get("type", self._type)
+        self._integer = attrs.get("integer", self._integer)
+        self._value_schema = None
 
         # Value can be found among attrs, but we don't want it as attribute
         if "value" in attrs:
