@@ -70,6 +70,7 @@ async function submit(): Promise<void> {
                 <UBadge
                     v-if="prefix"
                     :label="prefix"
+                    :title="prefix"
                     color="neutral"
                     variant="outline"
                     size="lg"
