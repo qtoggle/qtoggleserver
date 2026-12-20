@@ -10,6 +10,12 @@ from qtoggleserver.slaves import devices as slaves_devices
 
 logger = logging.getLogger(__name__)
 
+
+def _is_slave_prefix(name: str | None) -> bool:
+    """Tell if a peripheral name would put its ports under a slave's `<slave name>.` prefix."""
+    return bool(name) and slaves_devices.get(name.split(".", 1)[0]) is not None
+
+
 # Fields of `Peripheral.to_json()` that a client may send back, as a restored backup does. They must not reach the
 # driver, whose own params may use the same names (e.g. `ports`).
 _OUTPUT_ONLY_FIELDS = ("id", "enabled", "online", "ports")
@@ -34,8 +40,8 @@ async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict
     if name and peripherals.get(name):
         raise core_api.APIError(400, "duplicate-peripheral")
 
-    # A named peripheral calls its ports `<name>.<port id>`, and that prefix is reserved for a slave's own ports
-    if name and slaves_devices.get(name):
+    # A named peripheral calls its ports `<name>.<port id>`, and a slave's name is reserved for its own ports
+    if _is_slave_prefix(name):
         raise core_api.APIError(400, "duplicate-peripheral")
 
     try:
@@ -114,8 +120,8 @@ async def patch_peripheral(
     new_params = params.get("params", old_params)
     new_force_enabled = params.get("force_enabled", old_force_enabled)
 
-    # A named peripheral calls its ports `<name>.<port id>`, and that prefix is reserved for a slave's own ports
-    if new_name != old_name and new_name and slaves_devices.get(new_name):
+    # A named peripheral calls its ports `<name>.<port id>`, and a slave's name is reserved for its own ports
+    if new_name != old_name and _is_slave_prefix(new_name):
         raise core_api.APIError(400, "duplicate-peripheral")
 
     structural_change = (
@@ -216,10 +222,10 @@ async def put_peripherals(request: core_api.APIRequest, params: GenericJSONList)
             continue
         args.setdefault("params", {})
 
-        # A named peripheral calls its ports `<name>.<port id>`, and that prefix is reserved for a slave's own ports
+        # A named peripheral calls its ports `<name>.<port id>`, and a slave's name is reserved for its own ports
         name = args.get("name")
-        if name and slaves_devices.get(name):
-            logger.error('skipping peripheral "%s": a slave device already has that name', name)
+        if _is_slave_prefix(name):
+            logger.error('skipping peripheral "%s": its ports would take the prefix of a slave device', name)
             continue
 
         try:

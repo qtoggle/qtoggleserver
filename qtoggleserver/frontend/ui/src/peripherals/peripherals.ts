@@ -7,7 +7,7 @@ import {formatText} from '@/utils/format'
 const F = strings.peripherals.form
 
 /** What the server accepts as a name. */
-const NAME_RE = /^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/
+const NAME_RE = /^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$/
 
 export type PeripheralStatus = Extract<DeviceStatus, 'online' | 'offline' | 'disabled'>
 
@@ -130,7 +130,7 @@ export function parseParams(text: string): ParamsResult {
         : {error: F.paramsNotObject}
 }
 
-/** An error text, or null for an empty or valid name. Slave names are out, as ports are named after them. */
+/** An error text, or null for an empty or valid name. A slave's name can't start it, as ports are named after it. */
 export function validateName(name: string, slaves: Record<string, SlaveDevice>): string | null {
     if (!name) {
         return null
@@ -139,7 +139,9 @@ export function validateName(name: string, slaves: Record<string, SlaveDevice>):
         return F.nameInvalid
     }
 
-    return slaves[name] ? formatText(F.nameReserved, {device: name}) : null
+    const prefix = name.split('.', 1)[0] ?? name
+
+    return slaves[prefix] ? formatText(F.nameReserved, {device: prefix}) : null
 }
 
 /** The first error of the form's fields, shown beside them, or null when it can be sent. */
