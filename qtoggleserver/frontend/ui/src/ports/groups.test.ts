@@ -4,7 +4,7 @@ import type {Port} from '@/api/types'
 
 import type {PortGroup, PortTree} from './groups'
 import {
-    buildPortTree, findGroup, groupDefaultName, groupName, groupPath, groupSettingPath, portGroupSettings
+    buildPortTree, countShown, findGroup, groupDefaultName, groupName, groupPath, groupSettingPath, portGroupSettings
 } from './groups'
 
 function port(id: string): Port {
@@ -177,5 +177,15 @@ describe('group names', () => {
 
     it('keeps settings under the full key', () => {
         expect(groupSettingPath('hub.alarm', 'display_name')).toEqual(['port_groups', 'hub.alarm', 'display_name'])
+    })
+})
+
+describe('countShown', () => {
+    it('counts shown ports with subgroups and own ports', () => {
+        const t = tree(['alarm', 'alarm.zone1', 'alarm.area1.armed', 'alarm.area1.x', 'y'])
+        const counts = countShown(t.root, p => p.id !== 'alarm.area1.x')
+        expect(counts.get('')).toBe(4)
+        expect(counts.get('alarm')).toBe(3)
+        expect(counts.get('alarm.area1')).toBe(1)
     })
 })

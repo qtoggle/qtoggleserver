@@ -109,6 +109,19 @@ function makeGroup(node: Node, key: string, relative: string, parent: PortGroup 
     return group
 }
 
+/** How many ports that pass `isShown` each group holds, with its subgroups, by key. */
+export function countShown(group: PortGroup, isShown: (port: Port) => boolean,
+    counts = new Map<string, number>()): Map<string, number> {
+    let count = (group.own && isShown(group.own) ? 1 : 0) + group.ports.filter(isShown).length
+    for (const sub of group.groups) {
+        countShown(sub, isShown, counts)
+        count += counts.get(sub.key)!
+    }
+    counts.set(group.key, count)
+
+    return counts
+}
+
 /** The group with `key`, or the closest one above it when it's gone, as a file browser does. */
 export function findGroup(tree: PortTree, key: string | null | undefined): PortGroup {
     let k = key ?? ''

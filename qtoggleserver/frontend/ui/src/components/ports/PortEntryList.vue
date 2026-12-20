@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import {useElementSize, useMediaQuery} from '@vueuse/core'
-import {computed, ref, useTemplateRef} from 'vue'
-import {useRouter} from 'vue-router'
+import {computed, ref, useTemplateRef, watch} from 'vue'
+import type {RouteLocationRaw} from 'vue-router'
+import {useRoute, useRouter} from 'vue-router'
 
 import type {Peripheral, Port, SlaveDevice} from '@/api/types'
 import ListToolbar from '@/components/ListToolbar.vue'
+import {collator} from '@/ports/devices'
+import {buildPortTree, countShown, findGroup, groupName, groupPath, portGroupSettings} from '@/ports/groups'
 import type {PortEntry, PortSortKey} from '@/ports/ports'
-import {portEntry, sortEntries} from '@/ports/ports'
+import {localId, portCountText, portEntry, sortEntries} from '@/ports/ports'
+import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
 import {useListState} from '@/utils/list-state'
@@ -18,7 +22,14 @@ import PortChips from './PortChips.vue'
 import StatusDot from './StatusDot.vue'
 
 const props = defineProps<{
+    /** All the ports of the list, which make its groups. */
     ports: Port[]
+    /** The ports that pass the filters, when some are set; groups without any hide. */
+    shown?: Port[]
+    /** The prefix all ports of the list share, such as a slave's name, taken off before grouping. */
+    rootPrefix?: string
+    /** The name of the whole list, at the start of the group path. */
+    rootLabel: string
     /** The device of the ports; null for the main device. */
     slave: SlaveDevice | null
     /** Names the search and sort state, so each list keeps its own. */
@@ -30,15 +41,77 @@ const props = defineProps<{
     emptyText?: string
 }>()
 
+interface GroupRow {
+    kind: 'group'
+    rowKey: string
+    key: string
+    label: string
+    subLabel: string
+    countText: string
+}
+
+type Row = GroupRow | (PortEntry & {kind: 'port', rowKey: string})
+
 const router = useRouter()
+const route = useRoute()
+const data = useDataStore()
 const search = useListState(`${props.listKey}:search`, '')
 
-const items = computed(() => {
+const tree = computed(() => buildPortTree(props.ports, props.rootPrefix))
+const shownIds = computed(() => props.shown ? new Set(props.shown.map(port => port.id)) : null)
+const isShown = (port: Port): boolean => !shownIds.value || shownIds.value.has(port.id)
+const counts = computed(() => countShown(tree.value.root, isShown))
+
+const groupParam = computed(() => typeof route.query.group === 'string' ? route.query.group : null)
+const group = computed(() => findGroup(tree.value, groupParam.value))
+
+function groupLink(key: string): RouteLocationRaw {
+    return {query: {...route.query, group: key === tree.value.root.key ? undefined : key}}
+}
+
+// When the group goes away, the URL follows to the closest one left; a snapshot may lack groups that still exist.
+watch(() => data.fromServer && groupParam.value !== null && group.value.key !== groupParam.value, (moved) => {
+    if (moved) {
+        void router.replace(groupLink(group.value.key))
+    }
+}, {immediate: true})
+
+// A search was for the group left behind.
+watch(() => group.value.key, () => {
+    search.value = ''
+})
+
+const settings = computed(() => portGroupSettings(data.settings))
+const path = computed(() => groupPath(group.value).map((g, i, all) => ({
+    label: i ? groupName(g, settings.value) : props.rootLabel,
+    to: i < all.length - 1 ? groupLink(g.key) : undefined
+})))
+
+const items = computed<Row[]>(() => {
     const re = searchRegExp(search.value)
-    const entries = props.ports.map(port => portEntry(port, props.slave, props.peripherals?.get(port.id)))
+    const groups: GroupRow[] = group.value.groups
+        .filter(sub => counts.value.get(sub.key))
+        .map((sub): GroupRow => ({
+            kind: 'group', rowKey: `g:${sub.key}`, key: sub.key, label: groupName(sub, settings.value),
+            subLabel: localId(sub.key, props.slave), countText: portCountText(counts.value.get(sub.key)!)
+        }))
+        .filter(row => !re || re.test(`${row.label} ${row.subLabel}`))
+        .sort((a, b) => collator.compare(a.label, b.label) || collator.compare(a.key, b.key))
+    if (sortKey.value === 'label' && descending.value) {
+        groups.reverse()
+    }
+
     // One string per row, so a search can span the name, the id and the peripheral.
-    const text = (e: PortEntry): string => `${e.label} ${e.subLabel ?? ''} ${e.peripheralLabel ?? ''}`
-    return sortEntries(entries.filter(e => !re || re.test(text(e))), sortKey.value, descending.value)
+    const matches = (e: PortEntry): boolean =>
+        !re || re.test(`${e.label} ${e.subLabel ?? ''} ${e.peripheralLabel ?? ''}`)
+    const entry = (port: Port): PortEntry => portEntry(port, props.slave, props.peripherals?.get(port.id))
+    const toRow = (e: PortEntry): Row => ({...e, kind: 'port', rowKey: `p:${e.id}`})
+    // The port named like the group comes first, before its subgroups.
+    const own = group.value.own && isShown(group.value.own) ? [entry(group.value.own)].filter(matches) : []
+    const ports = sortEntries(group.value.ports.filter(isShown).map(entry).filter(matches), sortKey.value,
+        descending.value)
+
+    return [...own.map(toRow), ...groups, ...ports.map(toRow)]
 })
 
 // Kept for the session only, not saved.
@@ -75,8 +148,8 @@ function ariaSort(key: PortSortKey): 'ascending' | 'descending' | 'none' {
     return sortKey.value !== key ? 'none' : descending.value ? 'descending' : 'ascending'
 }
 
-function open(item: PortEntry): void {
-    void router.push(props.portPath(item.id))
+function open(item: Row): void {
+    void router.push(item.kind === 'group' ? groupLink(item.key) : props.portPath(item.id))
 }
 </script>
 
@@ -93,6 +166,9 @@ function open(item: PortEntry): void {
             />
         </template>
         <slot name="toolbar" />
+        <template v-if="path.length > 1" #below>
+            <UBreadcrumb :items="path" data-testid="group-path" />
+        </template>
     </ListToolbar>
     <p v-if="emptyText" class="py-8 text-muted">
         {{ emptyText }}
@@ -149,58 +225,93 @@ function open(item: PortEntry): void {
         </thead>
         <tbody class="divide-y divide-default">
             <tr v-if="virtual.before.value" aria-hidden="true" :style="{height: `${virtual.before.value}px`}" />
-            <tr
-                v-for="{item, index} in virtual.rows.value"
-                :key="item.id"
-                :ref="virtual.measure"
-                :data-index="index"
-                class="row-interactive cursor-pointer"
-                :data-port="item.id"
-                @click="open(item)"
-            >
-                <td class="px-3 py-3">
-                    <StatusDot :status="item.status" />
-                </td>
-                <td class="min-w-0 px-3 py-3">
-                    <div class="flex items-center gap-2">
+            <template v-for="{item, index} in virtual.rows.value" :key="item.rowKey">
+                <tr
+                    v-if="item.kind === 'group'"
+                    :ref="virtual.measure"
+                    :data-index="index"
+                    class="row-interactive cursor-pointer"
+                    :data-group="item.key"
+                    @click="open(item)"
+                >
+                    <td class="px-3 py-3">
+                        <UIcon name="i-bi-collection" class="block size-4 text-muted" />
+                    </td>
+                    <td class="min-w-0 px-3 py-3">
                         <div class="flex min-h-10 min-w-0 flex-col justify-center">
                             <RouterLink
-                                :to="portPath(item.id)"
+                                :to="groupLink(item.key)"
                                 class="block truncate rounded font-normal outline-0 outline-solid outline-primary/25
-                                    transition-[color,box-shadow,outline-width] focus-visible:outline-3
-                                    focus-visible:ring focus-visible:ring-primary"
+                                transition-[color,box-shadow,outline-width] focus-visible:outline-3
+                                focus-visible:ring focus-visible:ring-primary"
                                 @click.stop
                             >
                                 {{ item.label }}
                             </RouterLink>
-                            <span v-if="item.subLabel" class="block truncate text-xs text-muted">
-                                {{ item.subLabel }}
-                            </span>
+                            <span class="block truncate text-xs text-muted">{{ item.subLabel }}</span>
                         </div>
-                    </div>
-                </td>
-                <td v-if="showPeripherals" class="truncate px-3 py-3" data-cell="peripheral">
-                    <UButton
-                        v-if="item.peripheralId"
-                        :to="`/peripherals/${encodeURIComponent(item.peripheralId)}`"
-                        :label="item.peripheralLabel ?? ''"
-                        variant="link"
-                        class="max-w-full px-0"
-                        @click.stop
-                    />
-                </td>
-                <td class="truncate px-3 py-3 tabular-nums" data-cell="value">
-                    {{ item.valueText }}
-                </td>
-                <td class="truncate px-3 py-3 text-muted" data-cell="type">
-                    {{ strings.ports.filters[item.type] }}
-                </td>
-                <td class="px-3 py-3">
-                    <span class="flex gap-1">
-                        <PortChips :type="item.type" :writable="item.writable" :virtual="item.virtual" />
-                    </span>
-                </td>
-            </tr>
+                    </td>
+                    <td v-if="showPeripherals" />
+                    <td class="truncate px-3 py-3 text-muted" data-cell="value">
+                        {{ item.countText }}
+                    </td>
+                    <td />
+                    <td class="px-3 py-3">
+                        <UIcon name="i-bi-chevron-right" class="block size-4 text-muted" />
+                    </td>
+                </tr>
+                <tr
+                    v-else
+                    :ref="virtual.measure"
+                    :data-index="index"
+                    class="row-interactive cursor-pointer"
+                    :data-port="item.id"
+                    @click="open(item)"
+                >
+                    <td class="px-3 py-3">
+                        <StatusDot :status="item.status" />
+                    </td>
+                    <td class="min-w-0 px-3 py-3">
+                        <div class="flex items-center gap-2">
+                            <div class="flex min-h-10 min-w-0 flex-col justify-center">
+                                <RouterLink
+                                    :to="portPath(item.id)"
+                                    class="block truncate rounded font-normal outline-0 outline-solid outline-primary/25
+                                    transition-[color,box-shadow,outline-width] focus-visible:outline-3
+                                    focus-visible:ring focus-visible:ring-primary"
+                                    @click.stop
+                                >
+                                    {{ item.label }}
+                                </RouterLink>
+                                <span v-if="item.subLabel" class="block truncate text-xs text-muted">
+                                    {{ item.subLabel }}
+                                </span>
+                            </div>
+                        </div>
+                    </td>
+                    <td v-if="showPeripherals" class="truncate px-3 py-3" data-cell="peripheral">
+                        <UButton
+                            v-if="item.peripheralId"
+                            :to="`/peripherals/${encodeURIComponent(item.peripheralId)}`"
+                            :label="item.peripheralLabel ?? ''"
+                            variant="link"
+                            class="max-w-full px-0"
+                            @click.stop
+                        />
+                    </td>
+                    <td class="truncate px-3 py-3 tabular-nums" data-cell="value">
+                        {{ item.valueText }}
+                    </td>
+                    <td class="truncate px-3 py-3 text-muted" data-cell="type">
+                        {{ strings.ports.filters[item.type] }}
+                    </td>
+                    <td class="px-3 py-3">
+                        <span class="flex gap-1">
+                            <PortChips :type="item.type" :writable="item.writable" :virtual="item.virtual" />
+                        </span>
+                    </td>
+                </tr>
+            </template>
             <tr v-if="virtual.after.value" aria-hidden="true" :style="{height: `${virtual.after.value}px`}" />
         </tbody>
     </table>
@@ -215,37 +326,55 @@ function open(item: PortEntry): void {
             aria-hidden="true"
             :style="{height: `${virtual.before.value - CARD_GAP}px`}"
         />
-        <RouterLink
-            v-for="{item, index} in virtual.rows.value"
-            :key="item.id"
-            :ref="virtual.measure"
-            :data-index="index"
-            :to="portPath(item.id)"
-            class="flex items-center gap-3 rounded-lg px-3 py-3 ring-1 ring-default card-interactive
+        <template v-for="{item, index} in virtual.rows.value" :key="item.rowKey">
+            <RouterLink
+                v-if="item.kind === 'group'"
+                :ref="virtual.measure"
+                :data-index="index"
+                :to="groupLink(item.key)"
+                class="flex items-center gap-3 rounded-lg px-3 py-3 ring-1 ring-default card-interactive
                 outline-primary/25 focus-visible:outline-3 focus-visible:ring-primary"
-            :data-port="item.id"
-        >
-            <StatusDot :status="item.status" />
-            <!-- A tighter line height for the name, so the gaps between the lines come out even. -->
-            <span class="flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-1">
-                <span class="truncate leading-5 font-normal">{{ item.label }}</span>
-                <span v-if="item.subLabel" class="truncate text-xs text-muted">{{ item.subLabel }}</span>
-                <span
-                    v-if="item.peripheralLabel"
-                    class="flex min-w-0 items-center gap-1 text-xs text-muted"
-                    data-cell="peripheral"
-                >
-                    <UIcon name="i-bi-cpu" class="size-3 shrink-0" />
-                    <span class="truncate">{{ item.peripheralLabel }}</span>
+                :data-group="item.key"
+            >
+                <UIcon name="i-bi-collection" class="size-4 shrink-0 text-muted" />
+                <span class="flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-1">
+                    <span class="truncate leading-5 font-normal">{{ item.label }}</span>
+                    <span class="truncate text-xs text-muted">{{ item.subLabel }}</span>
                 </span>
-            </span>
-            <span class="min-w-14 shrink-0 text-right text-sm tabular-nums text-toned" data-cell="value">
-                {{ item.valueText }}
-            </span>
-            <span class="flex shrink-0 gap-1">
-                <PortChips :type="item.type" :writable="item.writable" :virtual="item.virtual" />
-            </span>
-        </RouterLink>
+                <span class="shrink-0 text-right text-sm text-muted" data-cell="value">{{ item.countText }}</span>
+                <UIcon name="i-bi-chevron-right" class="size-4 shrink-0 text-muted" />
+            </RouterLink>
+            <RouterLink
+                v-else
+                :ref="virtual.measure"
+                :data-index="index"
+                :to="portPath(item.id)"
+                class="flex items-center gap-3 rounded-lg px-3 py-3 ring-1 ring-default card-interactive
+                outline-primary/25 focus-visible:outline-3 focus-visible:ring-primary"
+                :data-port="item.id"
+            >
+                <StatusDot :status="item.status" />
+                <!-- A tighter line height for the name, so the gaps between the lines come out even. -->
+                <span class="flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-1">
+                    <span class="truncate leading-5 font-normal">{{ item.label }}</span>
+                    <span v-if="item.subLabel" class="truncate text-xs text-muted">{{ item.subLabel }}</span>
+                    <span
+                        v-if="item.peripheralLabel"
+                        class="flex min-w-0 items-center gap-1 text-xs text-muted"
+                        data-cell="peripheral"
+                    >
+                        <UIcon name="i-bi-cpu" class="size-3 shrink-0" />
+                        <span class="truncate">{{ item.peripheralLabel }}</span>
+                    </span>
+                </span>
+                <span class="min-w-14 shrink-0 text-right text-sm tabular-nums text-toned" data-cell="value">
+                    {{ item.valueText }}
+                </span>
+                <span class="flex shrink-0 gap-1">
+                    <PortChips :type="item.type" :writable="item.writable" :virtual="item.virtual" />
+                </span>
+            </RouterLink>
+        </template>
         <div
             v-if="virtual.after.value > CARD_GAP"
             aria-hidden="true"

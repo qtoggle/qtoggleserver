@@ -157,9 +157,11 @@ test('shows the peripheral of each port, following its changes, and finds ports 
 
     await api(request, 'POST', '/peripherals', LAMP)
     try {
+        await expect(page.locator('[data-port="relay1"] [data-cell="peripheral"]')).toHaveText('')
+        // The peripheral's ports are in a group named after it.
+        await page.locator('[data-group="e2e_lamp"]').click()
         const cell = page.locator('[data-port="e2e_lamp.relay"] [data-cell="peripheral"]')
         await expect(cell).toHaveText('Lamp')
-        await expect(page.locator('[data-port="relay1"] [data-cell="peripheral"]')).toHaveText('')
 
         await api(request, 'PATCH', '/peripherals/e2e_lamp', {driver: LAMP.driver, display_name: 'Lamp 2'})
         await expect(cell).toHaveText('Lamp 2')
@@ -179,6 +181,7 @@ test('shows the peripheral of each port, following its changes, and finds ports 
 
         await request.delete('/api/peripherals/e2e_lamp')
         await expect(page.locator('[data-port="e2e_lamp.relay"]')).toHaveCount(0)
+        await expect(page).not.toHaveURL(/group=/)
         await expect(page.getByTestId('sort-peripheral')).toHaveCount(0)
     }
     finally {
@@ -192,8 +195,9 @@ test.describe('on a phone', () => {
     test('shows the peripheral under the port name', async ({page, request}) => {
         await api(request, 'POST', '/peripherals', LAMP)
         try {
-            await expect(page.locator('[data-port="e2e_lamp.relay"] [data-cell="peripheral"]')).toHaveText('Lamp')
             await expect(page.locator('[data-port="relay1"] [data-cell="peripheral"]')).toHaveCount(0)
+            await page.locator('[data-group="e2e_lamp"]').click()
+            await expect(page.locator('[data-port="e2e_lamp.relay"] [data-cell="peripheral"]')).toHaveText('Lamp')
         }
         finally {
             await request.delete('/api/peripherals/e2e_lamp')
