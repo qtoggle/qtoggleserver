@@ -44,6 +44,10 @@ usePageActions(() => canAdd.value
         }]
     : null)
 
+const rootLabel = computed(() => props.slave
+    ? props.slave.attrs?.display_name || props.slave.name
+    : data.mainDevice?.display_name || data.mainDevice?.name || '')
+
 const deviceBase = computed(() => `/ports/${encodeURIComponent(props.slave?.name ?? data.mainDevice?.name ?? '')}`)
 
 // Only the main device has peripherals; the column stays hidden while none of its ports has one.
@@ -74,7 +78,10 @@ function added(id: string): void {
 <template>
     <PageContainer>
         <PortEntryList
-            :ports="filteredPorts"
+            :ports="ownPorts"
+            :shown="activeFilters ? filteredPorts : undefined"
+            :root-prefix="slave?.name"
+            :root-label="rootLabel"
             :slave="slave"
             :list-key="listKey"
             :port-path="portPath"

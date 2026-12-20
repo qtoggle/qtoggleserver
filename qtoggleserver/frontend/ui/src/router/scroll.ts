@@ -64,8 +64,8 @@ export function restoreScroll(
             return
         }
         const element = scroller()
-        // A change of query only keeps the page, and its scroll.
-        if (element && to.path !== from.path) {
+        // A change of query only keeps the page, and its scroll; opening a port group counts as a new page.
+        if (element && (to.path !== from.path || to.query.group !== from.query.group)) {
             const offset = saved ? offsets.get(position() ?? -1) ?? 0 : 0
             element.scrollTop = offset
             // The page may fill in over a few frames, and until then the browser caps the offset.

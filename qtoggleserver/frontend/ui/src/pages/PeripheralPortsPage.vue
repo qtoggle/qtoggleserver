@@ -56,6 +56,8 @@ const pathOf = (id: string): string => portPath(id, data.slaves, data.mainDevice
             v-if="peripheral"
             :key="peripheral.id"
             :ports="ports"
+            :root-prefix="peripheral.name ?? undefined"
+            :root-label="title"
             :slave="null"
             :list-key="`peripheral-ports:${peripheral.id}`"
             :port-path="pathOf"
