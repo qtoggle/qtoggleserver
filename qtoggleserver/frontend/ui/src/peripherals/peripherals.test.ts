@@ -84,18 +84,19 @@ describe('validateName', () => {
 
     it('accepts no name and valid names', () => {
         expect(validateName('', slaves)).toBeNull()
-        expect(validateName('my_p1-x', slaves)).toBeNull()
+        expect(validateName('my_p.1-x', slaves)).toBeNull()
     })
 
     it('refuses bad characters and a leading digit', () => {
-        expect(validateName('my p', slaves)).toBe('Only letters, digits, hyphens and underscores are permitted.')
-        expect(validateName('hub.extra', slaves)).not.toBeNull()
+        expect(validateName('my p', slaves)).toBe('Only letters, digits, hyphens, underscores and dots are permitted.')
         expect(validateName('1abc', slaves)).not.toBeNull()
         expect(validateName('a'.repeat(65), slaves)).not.toBeNull()
     })
 
     it('refuses the name of a slave device', () => {
         expect(validateName('hub', slaves)).toBe('This name is reserved for the ports of device "hub".')
+        expect(validateName('hub.extra', slaves)).toBe('This name is reserved for the ports of device "hub".')
+        expect(validateName('hubx.extra', slaves)).toBeNull()
     })
 })
 

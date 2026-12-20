@@ -4,6 +4,7 @@ import types
 
 import pytest
 
+from qtoggleserver import peripherals
 from qtoggleserver.conf import settings
 from qtoggleserver.core import main as core_main
 from qtoggleserver.core import ports as core_ports
@@ -466,6 +467,21 @@ class TestPeripheralNameClash:
     async def test_peripheral_name_counts_without_ports(self, mock_peripheral1) -> None:
         """Test that the name is taken even before the peripheral has loaded any port."""
         assert slaves_devices.is_name_used_locally("peripheral1") is True
+
+    async def test_dotted_peripheral_name_counts(self, mock_persist_driver) -> None:
+        """Test that a peripheral named `<slave name>.<more>` takes the prefix too, even without ports."""
+        p = await peripherals.add(
+            {
+                "driver": "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral",
+                "dummy_param": "v",
+                "name": "slave1.x",
+            }
+        )
+        try:
+            assert slaves_devices.is_name_used_locally("slave1") is True
+            assert slaves_devices.is_name_used_locally("slave") is False
+        finally:
+            await peripherals.remove(p.get_id(), persisted_data=True)
 
     async def test_unrelated_peripheral_name(self, mock_peripheral1) -> None:
         assert slaves_devices.is_name_used_locally("slave1") is False

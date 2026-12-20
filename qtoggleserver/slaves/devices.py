@@ -1620,11 +1620,11 @@ def is_name_used_locally(name: str) -> bool:
     if not name:
         return False
 
-    # Matched by name, not id: an unnamed peripheral gets a generated id but gives its ports no prefix
-    if any(p.get_name() == name for p in peripherals.get_all()):
-        return True
-
     prefix = f"{name}."
+
+    # Matched by name, not id: an unnamed peripheral gets a generated id but gives its ports no prefix
+    if any(p.get_name() == name or (p.get_name() or "").startswith(prefix) for p in peripherals.get_all()):
+        return True
 
     return any(p.get_id().startswith(prefix) and not isinstance(p, SlavePort) for p in core_ports.get_all())
 

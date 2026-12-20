@@ -139,10 +139,10 @@ class TestPostPeripherals:
             await peripherals_api_funcs.post_peripherals(request, payload)
         assert e.value.status == 400
 
-    async def test_name_with_dot_is_invalid(self, mock_api_request_maker, mock_peripheral1):
+    async def test_invalid_name(self, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL2_DATA.copy()
         payload.pop("static")
-        payload["name"] = "hub.extra"
+        payload["name"] = "bad name"
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
 
         with pytest.raises(core_api.APIError, match="invalid-field") as e:
@@ -898,6 +898,16 @@ class TestPeripheralSlaveNameClash:
         with pytest.raises(core_api.APIError, match="duplicate-peripheral") as e:
             await peripherals_api_funcs.post_peripherals(request, payload)
         assert e.value.status == 400
+
+    async def test_post_dotted_name_refused(self, slave_peripheral2, mock_api_request_maker, mock_peripheral1):
+        """Test that a dotted name is refused when its first part is a slave's name."""
+        payload = MOCK_PERIPHERAL2_DATA.copy()
+        payload.pop("static")
+        payload["name"] = f"{MOCK_PERIPHERAL2_DATA['name']}.extra"
+        request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
+
+        with pytest.raises(core_api.APIError, match="duplicate-peripheral"):
+            await peripherals_api_funcs.post_peripherals(request, payload)
 
     async def test_rename_refused(self, slave_peripheral2, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL2_DATA.copy()

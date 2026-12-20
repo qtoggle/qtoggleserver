@@ -19,12 +19,25 @@ class TestAdd:
         with pytest.raises(ValueError):
             await peripherals.add({"driver": "no_dot_in_this_path"})
 
-    async def test_name_with_dot_raises_invalid_name(self, mock_persist_driver):
+    async def test_invalid_name_raises(self, mock_persist_driver):
         with pytest.raises(peripherals.InvalidPeripheralName):
             await peripherals.add(
-                {"driver": "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral", "name": "hub.extra"}
+                {"driver": "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral", "name": "bad name"}
             )
-        assert peripherals.get("hub.extra") is None
+        assert peripherals.get("bad name") is None
+
+    async def test_dotted_name_allowed(self, mock_persist_driver):
+        peripheral = await peripherals.add(
+            {
+                "driver": "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral",
+                "dummy_param": "v",
+                "name": "tablet.led",
+            }
+        )
+        try:
+            assert peripheral.get_name() == "tablet.led"
+        finally:
+            await peripherals.remove(peripheral.get_id(), persisted_data=True)
 
     async def test_persists_display_name(self, mock_persist_driver):
         peripheral = await peripherals.add(

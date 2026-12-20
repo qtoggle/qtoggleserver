@@ -869,7 +869,7 @@ export const strings = {
             id: 'ID',
             name: 'Name',
             namePlaceholder: 'my_peripheral',
-            nameInvalid: 'Only letters, digits, hyphens and underscores are permitted.',
+            nameInvalid: 'Only letters, digits, hyphens, underscores and dots are permitted.',
             nameReserved: 'This name is reserved for the ports of device "%(device)s".',
             displayName: 'Display Name',
             driver: 'Driver',
