@@ -51,3 +51,8 @@ export function formatTimeAgo(timestamp: number | null | undefined, now: number 
 
     return `${time} (${formatText(strings.attrdefs.ago, {age: formatSpan(age)})})`
 }
+
+/** Capitalize the first letter of each word, leaving the rest as it is. */
+export function capitalizeWords(text: string): string {
+    return text.replace(/(^|\s)(\S)/g, (_, space: string, c: string) => space + c.toUpperCase())
+}

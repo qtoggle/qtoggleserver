@@ -1,5 +1,5 @@
 import {strings} from '@/strings'
-import {formatText} from '@/utils/format'
+import {capitalizeWords, formatText} from '@/utils/format'
 
 import type {Attrdef, Attrdefs, OrderedAttrdef, TickMark} from './types'
 
@@ -39,7 +39,7 @@ export function groupKey(group: string): string {
 export function groupTitle(group: string): string {
     const known = strings.attrdefs.groups[groupKey(group)]
 
-    return known?.title ?? group.trim().replace(/(^|\s)(\S)/g, (_, space: string, c: string) => space + c.toUpperCase())
+    return known?.title ?? capitalizeWords(group.trim())
 }
 
 /** Only known groups have a description. */
