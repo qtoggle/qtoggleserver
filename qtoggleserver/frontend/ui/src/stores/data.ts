@@ -2,8 +2,10 @@ import {defineStore} from 'pinia'
 import {computed, ref, toRaw} from 'vue'
 
 import {sessionId} from '@/api/client'
-import {putDashboardPanels, putPrefs} from '@/api/endpoints'
-import type {DashboardNode, DeviceAttrs, Peripheral, Port, Prefs, ServerEvent, SlaveDevice} from '@/api/types'
+import {putDashboardPanels, putFrontendSettings, putPrefs} from '@/api/endpoints'
+import type {
+    DashboardNode, DeviceAttrs, FrontendSettings, Peripheral, Port, Prefs, ServerEvent, SlaveDevice
+} from '@/api/types'
 import {peripheralsByPort} from '@/peripherals/peripherals'
 import {debounce} from '@/utils/debounce'
 import {deepEqual} from '@/utils/deep-equal'
@@ -28,6 +30,37 @@ function reconcile<T>(target: Record<string, T>, items: T[], keyOf: (item: T) =>
     }
 }
 
+type Tree = Record<string, unknown>
+
+/** The value at `path` in `root`, or undefined when any part of the path is missing. */
+function valueAt(root: Tree, path: string[]): unknown {
+    let node: unknown = root
+    for (const key of path) {
+        node = node && typeof node === 'object' ? (node as Tree)[key] : undefined
+    }
+
+    return node
+}
+
+/** A copy of `root` with `value` at `path`, making objects on the way; undefined removes it. */
+function withValueAt(root: Tree, path: string[], value: unknown): Tree {
+    const copy = structuredClone(toRaw(root))
+    let node = copy
+    for (const key of path.slice(0, -1)) {
+        const child = node[key]
+        node[key] = child && typeof child === 'object' && !Array.isArray(child) ? child : {}
+        node = node[key] as Tree
+    }
+    if (value === undefined) {
+        delete node[path.at(-1)!]
+    }
+    else {
+        node[path.at(-1)!] = value
+    }
+
+    return copy
+}
+
 export interface LoadedData {
     mainDevice: DeviceAttrs | null
     ports: Port[]
@@ -35,6 +68,7 @@ export interface LoadedData {
     peripherals: Peripheral[]
     prefs: Prefs
     panels: DashboardNode[]
+    settings: FrontendSettings
 }
 
 /** Prefs are saved at most every second, as in the old UI. */
@@ -61,6 +95,8 @@ export const useDataStore = defineStore('data', () => {
     const externalDashboardChanges = ref(0)
     /** The dashboard's top level groups and panels. */
     const panels = ref<DashboardNode[]>([])
+    /** Shared by all users; only admin changes them. */
+    const settings = ref<FrontendSettings>({})
 
     // Saves sent but not answered yet, and delayed saves that forms send on `flushSaves()`.
     let savesPending = 0
@@ -106,6 +142,9 @@ export const useDataStore = defineStore('data', () => {
         if (!deepEqual(toRaw(panels.value), data.panels)) {
             panels.value = data.panels
         }
+        if (!deepEqual(toRaw(settings.value), data.settings)) {
+            settings.value = data.settings
+        }
         loaded.value = true
         fromServer.value = source === 'server'
         if (source === 'server') {
@@ -121,7 +160,8 @@ export const useDataStore = defineStore('data', () => {
             slaves: Object.values(toRaw(slaves.value)),
             peripherals: Object.values(toRaw(peripherals.value)),
             prefs: toRaw(prefs.value),
-            panels: toRaw(panels.value)
+            panels: toRaw(panels.value),
+            settings: toRaw(settings.value)
         }
     }
 
@@ -134,6 +174,7 @@ export const useDataStore = defineStore('data', () => {
         peripherals.value = {}
         prefs.value = {}
         panels.value = []
+        settings.value = {}
     }
 
     function applyEvent(event: ServerEvent): void {
@@ -175,6 +216,9 @@ export const useDataStore = defineStore('data', () => {
                     externalDashboardChanges.value++
                 }
                 break
+            case 'frontend-settings-update':
+                settings.value = event.params.settings
+                break
         }
     }
 
@@ -193,12 +237,7 @@ export const useDataStore = defineStore('data', () => {
 
     /** Read a pref by path, as in the old UI's `dashboard.default_panel`. */
     function getPref(path: string[]): unknown {
-        let node: unknown = prefs.value
-        for (const key of path) {
-            node = node && typeof node === 'object' ? (node as Record<string, unknown>)[key] : undefined
-        }
-
-        return node
+        return valueAt(prefs.value, path)
     }
 
     let panelsSaving: Promise<unknown> = Promise.resolve()
@@ -222,37 +261,52 @@ export const useDataStore = defineStore('data', () => {
 
     /** Set a pref by path, keeping all others, and save soon. */
     function setPref(path: string[], value: unknown): void {
-        const root = structuredClone(toRaw(prefs.value))
-        let node = root
-        for (const key of path.slice(0, -1)) {
-            const child = node[key]
-            node[key] = child && typeof child === 'object' && !Array.isArray(child) ? child : {}
-            node = node[key] as Prefs
-        }
-        node[path.at(-1)!] = value
-        prefs.value = root
+        prefs.value = withValueAt(prefs.value, path, value)
         prefsSaver.call()
     }
 
     /** Remove a pref by path, keeping all others, and save soon. Nothing happens if it is not there. */
     function removePref(path: string[]): void {
-        if (getPref(path) === undefined) {
+        if (getPref(path) !== undefined) {
+            setPref(path, undefined)
+        }
+    }
+
+    /** Read a shared setting by path. */
+    function getSetting(path: string[]): unknown {
+        return valueAt(settings.value, path)
+    }
+
+    let settingsSaving: Promise<unknown> = Promise.resolve()
+
+    /**
+     * Set a shared setting by path, or remove it with undefined, and save it at once, one save at a time.
+     * A failed save puts the old settings back.
+     */
+    async function saveSetting(path: string[], value: unknown): Promise<void> {
+        if (value === undefined && getSetting(path) === undefined) {
             return
         }
-        const root = structuredClone(toRaw(prefs.value))
-        let node = root
-        for (const key of path.slice(0, -1)) {
-            node = node[key] as Prefs
+        const previous = settings.value
+        const next = withValueAt(previous, path, value)
+        settings.value = next
+        const saving = counted(settingsSaving.then(() => putFrontendSettings(next)))
+        settingsSaving = saving.catch(() => undefined)
+        try {
+            await saving
         }
-        delete node[path.at(-1)!]
-        prefs.value = root
-        prefsSaver.call()
+        catch (e) {
+            if (toRaw(settings.value) === next) {
+                settings.value = previous
+            }
+            throw e
+        }
     }
 
     return {
         loaded, fromServer, loadCount, externalDashboardChanges, savePanels, mainDevice, ports, slaves, peripherals,
-        portPeripherals, prefs, panels,
+        portPeripherals, prefs, panels, settings,
         setPeripheral, setPeripherals, setLoaded, toLoadedData, clear, applyEvent, getPref, setPref,
-        removePref, onFlush, flushSaves
+        removePref, getSetting, saveSetting, onFlush, flushSaves
     }
 })

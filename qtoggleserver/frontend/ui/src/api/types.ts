@@ -85,6 +85,9 @@ export interface BackupEndpointInfo {
 
 export type Prefs = Record<string, unknown>
 
+/** UI settings that all users share; only admin changes them. */
+export type FrontendSettings = Record<string, unknown>
+
 // Dashboard panels, as the old UI stores them. Unknown fields must be kept and written back unchanged.
 
 export interface DashboardWidget {
@@ -136,3 +139,4 @@ export type ServerEvent =
     | {type: 'peripheral-add' | 'peripheral-update', params: Peripheral}
     | {type: 'peripheral-remove', params: {id: string}}
     | {type: 'dashboard-update', params: {panels: DashboardNode[]}, session_id?: string}
+    | {type: 'frontend-settings-update', params: {settings: FrontendSettings}, session_id?: string}
