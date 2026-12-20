@@ -3,7 +3,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {isReactive} from 'vue'
 
 import {sessionId} from '@/api/client'
-import {putDashboardPanels, putPrefs} from '@/api/endpoints'
+import {putDashboardPanels, putFrontendSettings, putPrefs} from '@/api/endpoints'
 
 import type {Port} from '@/api/types'
 
@@ -11,7 +11,8 @@ import {useDataStore} from './data'
 
 vi.mock('@/api/endpoints', () => ({
     putPrefs: vi.fn(async () => {}),
-    putDashboardPanels: vi.fn(async () => {})
+    putDashboardPanels: vi.fn(async () => {}),
+    putFrontendSettings: vi.fn(async () => {})
 }))
 
 function makePort(id: string, extra: Partial<Port> = {}): Port {
@@ -24,7 +25,7 @@ describe('data store', () => {
     it('gives raw objects for the snapshot, not reactive ones', () => {
         const store = useDataStore()
         store.setLoaded({mainDevice: null, ports: [makePort('a')], slaves: [], peripherals: [], prefs: {a: {}},
-            panels: []})
+            panels: [], settings: {}})
         const data = store.toLoadedData()
         expect(isReactive(data.ports[0])).toBe(false)
         expect(isReactive(data.prefs)).toBe(false)
@@ -34,26 +35,26 @@ describe('data store', () => {
     it('keeps unchanged ports on reload, so their views do not redraw', () => {
         const store = useDataStore()
         store.setLoaded({mainDevice: null, ports: [makePort('a'), makePort('b')], slaves: [], peripherals: [],
-            prefs: {}, panels: []})
+            prefs: {}, panels: [], settings: {}})
         const portA = store.ports.a
         const portB = store.ports.b
 
         const ports = [makePort('a'), makePort('b', {value: true}), makePort('c')]
-        store.setLoaded({mainDevice: null, ports, slaves: [], peripherals: [], prefs: {}, panels: []})
+        store.setLoaded({mainDevice: null, ports, slaves: [], peripherals: [], prefs: {}, panels: [], settings: {}})
         expect(store.ports.a).toBe(portA)
         expect(store.ports.b).not.toBe(portB)
         expect(store.ports.b!.value).toBe(true)
         expect(Object.keys(store.ports)).toEqual(['a', 'b', 'c'])
 
         store.setLoaded({mainDevice: null, ports: [makePort('c')], slaves: [], peripherals: [], prefs: {},
-            panels: []})
+            panels: [], settings: {}})
         expect(Object.keys(store.ports)).toEqual(['c'])
     })
 
     it('applies events', () => {
         const store = useDataStore()
         store.setLoaded({mainDevice: null, ports: [makePort('a')], slaves: [], peripherals: [], prefs: {},
-            panels: []})
+            panels: [], settings: {}})
 
         store.applyEvent({type: 'value-change', params: {id: 'a', value: true}})
         expect(store.ports.a!.value).toBe(true)
@@ -116,7 +117,7 @@ describe('data store', () => {
         it('reads and sets nested prefs, keeping the others, and saves after a second', () => {
             const store = useDataStore()
             const prefs = {ports: {filter_type: 'all'}, dashboard: {x: 1}}
-            store.setLoaded({mainDevice: null, ports: [], slaves: [], peripherals: [], prefs, panels: []})
+            store.setLoaded({mainDevice: null, ports: [], slaves: [], peripherals: [], prefs, panels: [], settings: {}})
             expect(store.getPref(['ports', 'filter_type'])).toBe('all')
             expect(store.getPref(['nope', 'deeper'])).toBeUndefined()
 
@@ -133,7 +134,7 @@ describe('data store', () => {
         it('removes a pref, keeping the others, and does nothing for a missing one', () => {
             const store = useDataStore()
             store.setLoaded({mainDevice: null, ports: [], slaves: [], peripherals: [],
-                prefs: {devices: {a: 1, b: 2}}, panels: []})
+                prefs: {devices: {a: 1, b: 2}}, panels: [], settings: {}})
             store.removePref(['devices', 'x'])
             store.removePref(['nope', 'deeper'])
             vi.advanceTimersByTime(1000)
@@ -196,5 +197,52 @@ describe('data store', () => {
         answer()
         await saving
         expect(store.flushSaves()).toBe(false)
+    })
+
+    describe('settings', () => {
+        function loaded(settings: Record<string, unknown>): ReturnType<typeof useDataStore> {
+            const store = useDataStore()
+            store.setLoaded({mainDevice: null, ports: [], slaves: [], peripherals: [], prefs: {}, panels: [], settings})
+            vi.mocked(putFrontendSettings).mockClear()
+            return store
+        }
+
+        it('reads, sets and removes by path, saving at once', async () => {
+            const store = loaded({port_groups: {a: {display_name: 'A'}}})
+            expect(store.getSetting(['port_groups', 'a', 'display_name'])).toBe('A')
+            expect(store.getSetting(['nope', 'deeper'])).toBeUndefined()
+
+            await store.saveSetting(['port_groups', 'b', 'display_name'], 'B')
+            expect(putFrontendSettings).toHaveBeenLastCalledWith(
+                {port_groups: {a: {display_name: 'A'}, b: {display_name: 'B'}}})
+
+            await store.saveSetting(['port_groups', 'a'], undefined)
+            expect(store.settings).toEqual({port_groups: {b: {display_name: 'B'}}})
+            expect(putFrontendSettings).toHaveBeenCalledTimes(2)
+        })
+
+        it('saves nothing when removing what is not there', async () => {
+            const store = loaded({})
+            await store.saveSetting(['port_groups', 'x'], undefined)
+            expect(putFrontendSettings).not.toHaveBeenCalled()
+            expect(store.settings).toEqual({})
+        })
+
+        it('puts the old settings back when a save fails', async () => {
+            const store = loaded({a: 1})
+            vi.mocked(putFrontendSettings).mockRejectedValueOnce(new Error('no'))
+            await expect(store.saveSetting(['a'], 2)).rejects.toThrow('no')
+            expect(store.settings).toEqual({a: 1})
+        })
+
+        it('takes updates from other sessions only', () => {
+            const store = loaded({a: 1})
+            store.applyEvent({type: 'frontend-settings-update', params: {settings: {a: 2}}, session_id: sessionId})
+            expect(store.settings).toEqual({a: 1})
+            store.applyEvent({type: 'frontend-settings-update', params: {settings: {a: 3}}, session_id: 'other'})
+            expect(store.settings).toEqual({a: 3})
+            store.applyEvent({type: 'frontend-settings-update', params: {settings: {a: 4}}, session_id: ''})
+            expect(store.settings).toEqual({a: 4})
+        })
     })
 })

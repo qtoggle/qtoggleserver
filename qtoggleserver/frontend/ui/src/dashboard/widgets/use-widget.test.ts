@@ -43,7 +43,7 @@ describe('useWidget', () => {
     beforeEach(() => {
         setActivePinia(createPinia())
         useDataStore().setLoaded({mainDevice: null, ports: [port('a')], slaves: [], peripherals: [], prefs: {},
-            panels: []})
+            panels: [], settings: {}})
         useSessionStore().accessLevel = AccessLevel.Normal
         useConnectionStore().setStatus('connected')
     })

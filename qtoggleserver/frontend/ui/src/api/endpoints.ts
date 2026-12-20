@@ -1,8 +1,8 @@
 import {apiCall, DEFAULT_TIMEOUT} from './client'
 import type {Method} from './client'
 import type {
-    BackupEndpointInfo, DashboardNode, DeviceAttrs, FirmwareInfo, Peripheral, Port, PortValue, Prefs, ServerEvent,
-    SlaveDevice
+    BackupEndpointInfo, DashboardNode, DeviceAttrs, FirmwareInfo, FrontendSettings, Peripheral, Port, PortValue, Prefs,
+    ServerEvent, SlaveDevice
 } from './types'
 import {roundPortValue} from './values'
 
@@ -117,6 +117,15 @@ export function getPrefs(): Promise<Prefs> {
 
 export function putPrefs(prefs: Prefs): Promise<void> {
     return apiCall({method: 'PUT', path: '/frontend/prefs', body: prefs})
+}
+
+export function getFrontendSettings(): Promise<FrontendSettings> {
+    return apiCall({path: '/frontend/settings'})
+}
+
+/** Replaces all settings; the server tells other sessions with a `frontend-settings-update` event. */
+export function putFrontendSettings(settings: FrontendSettings): Promise<void> {
+    return apiCall({method: 'PUT', path: '/frontend/settings', body: settings})
 }
 
 /** Seconds to wait for slow calls, as the old UI's `LONG_SERVER_TIMEOUT`. */

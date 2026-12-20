@@ -3,7 +3,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {AccessLevel} from '@/api/access'
 import {
-    getDashboardPanels, getDevice, getPeripherals, getPorts, getPrefs, getSlaveDevices, listen
+    getDashboardPanels, getDevice, getFrontendSettings, getPeripherals, getPorts, getPrefs, getSlaveDevices, listen
 } from '@/api/endpoints'
 import {APIError} from '@/api/errors'
 import type {Peripheral, Port, ServerEvent} from '@/api/types'
@@ -24,7 +24,8 @@ vi.mock('@/api/endpoints', () => ({
     getSlaveDevices: vi.fn(),
     getPeripherals: vi.fn(),
     getPrefs: vi.fn(),
-    getDashboardPanels: vi.fn()
+    getDashboardPanels: vi.fn(),
+    getFrontendSettings: vi.fn()
 }))
 
 vi.mock('./snapshot', async importOriginal => ({
@@ -55,6 +56,7 @@ describe('sync', () => {
         vi.mocked(getPeripherals).mockResolvedValue([])
         vi.mocked(getPrefs).mockResolvedValue({theme: 'dark'})
         vi.mocked(getDashboardPanels).mockResolvedValue([{type: 'panel', name: 'Lights'}])
+        vi.mocked(getFrontendSettings).mockResolvedValue({port_groups: {}})
     })
 
     afterEach(() => {
@@ -82,6 +84,7 @@ describe('sync', () => {
         expect(Object.keys(data.ports)).toEqual(['a'])
         expect(data.prefs).toEqual({theme: 'dark'})
         expect(data.panels).toEqual([{type: 'panel', name: 'Lights'}])
+        expect(data.settings).toEqual({port_groups: {}})
         expect(getSlaveDevices).toHaveBeenCalledOnce()
     })
 
@@ -191,7 +194,7 @@ describe('sync', () => {
     it('shows the snapshot until the server answers', async () => {
         vi.mocked(readSnapshot).mockResolvedValueOnce({mainDevice: null, ports: [makePort('old', true)], slaves: [],
             peripherals: [],
-            prefs: {}, panels: []})
+            prefs: {}, panels: [], settings: {}})
         setCredentials('viewer', 'x')
         startSync(AccessLevel.ViewOnly)
         await vi.advanceTimersByTimeAsync(0)
@@ -216,7 +219,7 @@ describe('sync', () => {
         await answerListen()
 
         resolveSnapshot({mainDevice: null, ports: [makePort('old')], slaves: [], peripherals: [], prefs: {},
-            panels: []})
+            panels: [], settings: {}})
         await vi.advanceTimersByTimeAsync(0)
         expect(Object.keys(useDataStore().ports)).toEqual(['a'])
     })
