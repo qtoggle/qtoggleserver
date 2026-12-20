@@ -1,10 +1,15 @@
+from qtoggleserver.peripherals.peripheral import NAME_PATTERN
+
+
+NAME_SCHEMA = {"oneOf": [{"type": "string", "pattern": NAME_PATTERN}, {"type": "null"}]}
+
 POST_PERIPHERALS = {
     "type": "object",
     "properties": {
         "driver": {
             "type": "string",
         },
-        "name": {"oneOf": [{"type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$"}, {"type": "null"}]},
+        "name": NAME_SCHEMA,
         "display_name": {"type": "string", "maxLength": 64},
         "force_enabled": {"oneOf": [{"type": "boolean"}, {"type": "null"}]},
         "params": {"type": "object"},
@@ -21,7 +26,7 @@ PATCH_PERIPHERAL = {
         "driver": {
             "type": "string",
         },
-        "name": {"oneOf": [{"type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$"}, {"type": "null"}]},
+        "name": NAME_SCHEMA,
         "display_name": {"type": "string", "maxLength": 64},
         "force_enabled": {"oneOf": [{"type": "boolean"}, {"type": "null"}]},
         "params": {"type": "object"},
@@ -40,7 +45,7 @@ PUT_PERIPHERALS = {
             "driver": {
                 "type": "string",
             },
-            "name": {"oneOf": [{"type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$"}, {"type": "null"}]},
+            "name": NAME_SCHEMA,
             "display_name": {"type": "string", "maxLength": 64},
             "params": {"type": "object"},
             "force_enabled": {"oneOf": [{"type": "boolean"}, {"type": "null"}]},

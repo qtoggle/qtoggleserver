@@ -7,7 +7,7 @@ import {formatText} from '@/utils/format'
 const F = strings.peripherals.form
 
 /** What the server accepts as a name. */
-const NAME_RE = /^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$/
+const NAME_RE = /^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/
 
 export type PeripheralStatus = Extract<DeviceStatus, 'online' | 'offline' | 'disabled'>
 
