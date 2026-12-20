@@ -118,7 +118,7 @@ const MISSING: Partial<Record<PortSortKey, (entry: PortEntry) => boolean>> = {
 }
 
 /** Sorted by `key`; ties go by label, then id. Entries without a value or a peripheral stay last for those keys. */
-export function sortEntries(entries: PortEntry[], key: PortSortKey = 'label', descending = false): PortEntry[] {
+export function sortEntries<T extends PortEntry>(entries: T[], key: PortSortKey = 'label', descending = false): T[] {
     const sign = descending ? -1 : 1
     const missing = MISSING[key]
     return [...entries].sort((a, b) => {

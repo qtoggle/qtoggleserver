@@ -156,3 +156,32 @@ test('shows no group actions at the top of the list', async ({page}) => {
     await expect(page.getByTestId('add-port')).toBeVisible()
     await expect(page.getByTestId('page-menu')).toHaveCount(0)
 })
+
+test('searches all groups below the open one, showing where each row is', async ({page, request}) => {
+    await addPorts(request, IDS)
+    await api(request, 'PUT', '/frontend/settings', {port_groups: {'grp.area1': {display_name: 'Upstairs'}}})
+    await openMainPorts(page)
+
+    // At first the search only goes through the rows shown.
+    await page.getByTestId('port-search').fill('zone')
+    await expect.poll(() => rows(page)).toEqual([])
+    await page.getByTestId('search-all').click()
+    await expect(page.getByTestId('search-all')).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => rows(page)).toEqual(['grp.zone1', 'grp.zone2'])
+    await expect(page.locator('[data-port="grp.zone1"] [data-cell="group-trail"]')).toHaveText('Grp')
+
+    // Group names count, so a port is found by the groups it is in.
+    await page.getByTestId('port-search').fill('upstairs')
+    await expect.poll(() => rows(page)).toEqual(['group:grp.area1', 'grp.area1.armed'])
+    await expect(page.locator('[data-port="grp.area1.armed"] [data-cell="group-trail"]'))
+        .toHaveText('Grp › Upstairs')
+
+    await page.locator('[data-group="grp.area1"]').click()
+    await expect(page).toHaveURL(/\?group=grp\.area1$/)
+    await expect(page.getByTestId('port-search')).toHaveValue('')
+    // A group without subgroups has nothing more to search.
+    await expect(page.getByTestId('search-all')).toHaveCount(0)
+
+    await page.goBack()
+    await expect(page.getByTestId('search-all')).toHaveAttribute('aria-pressed', 'true')
+})
