@@ -44,6 +44,7 @@ test('opens groups made from port ids, with a path and Back', async ({page, requ
     await addPorts(request, IDS)
     await openMainPorts(page)
     await expect(page.locator('[data-group="grp"] [data-cell="value"]')).toHaveText('4 ports')
+    await expect(page.locator('[data-group="grp"] [data-cell="type"]')).toHaveText('Group')
     await expect(page.locator('[data-port="grp.zone1"]')).toHaveCount(0)
     await expect(page.getByTestId('group-path')).toHaveCount(0)
 

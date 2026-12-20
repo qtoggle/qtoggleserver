@@ -346,7 +346,9 @@ function open(item: Row): void {
                     <td class="truncate px-3 py-3 text-muted" data-cell="value">
                         {{ item.countText }}
                     </td>
-                    <td />
+                    <td class="truncate px-3 py-3 text-muted" data-cell="type">
+                        {{ t.type }}
+                    </td>
                     <td class="px-3 py-3">
                         <UIcon name="i-bi-chevron-right" class="block size-4 text-muted" />
                     </td>
