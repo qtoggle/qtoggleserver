@@ -1,7 +1,7 @@
 import type {APIRequestContext, Page} from '@playwright/test'
 
 import {expect, test} from './fixtures'
-import {api} from './setup'
+import {api, chooseMenuAction} from './setup'
 
 const DRIVER = 'e2e_peripherals.E2EPeripheral'
 
@@ -37,6 +37,7 @@ test.afterEach(async ({request}) => {
     const prefs = await (await request.get('/api/frontend/prefs')).json() as Record<string, unknown>
     delete prefs.ports
     await api(request, 'PUT', '/frontend/prefs', prefs)
+    await api(request, 'PUT', '/frontend/settings', {})
 })
 
 test('opens groups made from port ids, with a path and Back', async ({page, request}) => {
@@ -112,4 +113,46 @@ test('takes the peripheral name off its ports before grouping', async ({page, re
     finally {
         await request.delete('/api/peripherals/e2e_grp')
     }
+})
+
+test('renames a group for everyone, on both pages, and resets the name', async ({page, request}) => {
+    const data = {driver: DRIVER, name: 'e2e_grp', params: {port_ids: ['power', 'bat.soc', 'bat.volt']}}
+    expect((await request.post('/api/peripherals', {data})).ok()).toBe(true)
+    try {
+        const other = await page.context().newPage()
+        await other.goto('/ui/peripherals/e2e_grp/ports')
+        await expect(other.locator('[data-group="e2e_grp.bat"]')).toContainText('Bat')
+
+        await openMainPorts(page)
+        await page.goto(`${page.url()}?group=e2e_grp.bat`)
+        await expect(page.getByTestId('add-port')).toBeVisible()
+        await page.getByTestId('page-menu').click()
+        await expect(page.getByTestId('reset-group-name')).toHaveCount(0)
+        await page.getByTestId('rename-group').click()
+        await expect(page.getByTestId('group-name')).toHaveAttribute('placeholder', 'Bat')
+        await page.getByTestId('group-name').fill('Battery')
+        await page.getByTestId('group-name-save').click()
+        await expect(page.getByTestId('rename-group-form')).toHaveCount(0)
+        await expect(page.getByTestId('group-path')).toContainText('Battery')
+
+        // Another session sees the name at once, on the peripheral's page.
+        await expect(other.locator('[data-group="e2e_grp.bat"]')).toContainText('Battery')
+        expect(await (await request.get('/api/frontend/settings')).json()).toEqual(
+            {port_groups: {'e2e_grp.bat': {display_name: 'Battery'}}})
+
+        await chooseMenuAction(page, 'reset-group-name')
+        await expect(page.getByTestId('group-path')).not.toContainText('Battery')
+        await expect(other.locator('[data-group="e2e_grp.bat"]')).not.toContainText('Battery')
+        expect(await (await request.get('/api/frontend/settings')).json()).toEqual({port_groups: {}})
+        await other.close()
+    }
+    finally {
+        await request.delete('/api/peripherals/e2e_grp')
+    }
+})
+
+test('shows no group actions at the top of the list', async ({page}) => {
+    await openMainPorts(page)
+    await expect(page.getByTestId('add-port')).toBeVisible()
+    await expect(page.getByTestId('page-menu')).toHaveCount(0)
 })

@@ -59,6 +59,15 @@ export const strings = {
         portCount: {one: '1 port', many: '%(count)s ports'},
         filtersButton: 'Filters',
         resetFilters: 'Reset Filters',
+        groups: {
+            rename: 'Rename Group',
+            reset: 'Reset Group Name',
+            name: 'Name',
+            hint: 'Groups come from port ids. The name only changes how the group shows, for everyone.',
+            save: 'Save',
+            cancel: 'Cancel',
+            saveFailed: 'Saving the group name failed.'
+        },
         filters: {
             all: 'All',
             online: 'Online Status',
