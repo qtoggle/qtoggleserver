@@ -26,16 +26,16 @@ const deviceLabel = computed(() => isMain.value
     : slave.value?.attrs?.display_name || slave.value?.name)
 
 const portsCrumb = {label: strings.sections.ports, icon: 'i-bi-plug', to: '/ports'}
-const deviceCrumbs = computed(() => known.value
-    ? [{label: deviceLabel.value!, to: `/ports/${encodeURIComponent(deviceName.value!)}`}]
-    : [])
+const deviceCrumb = computed(() => known.value
+    ? {label: deviceLabel.value!, to: `/ports/${encodeURIComponent(deviceName.value!)}`}
+    : null)
+const crumbs = computed(() => deviceCrumb.value ? [portsCrumb, deviceCrumb.value] : [portsCrumb])
 
-// Without slaves the bar shows only the section.
-usePageCrumbs(() => config.slaves_enabled ? [portsCrumb, ...deviceCrumbs.value] : null)
-// Without slaves the section stands for the main device's list.
+// Without slaves the bar shows only the section, which stands for the main device's list.
+usePageCrumbs(() => config.slaves_enabled ? crumbs.value : null)
 const listCrumbs = computed(() => config.slaves_enabled
-    ? [portsCrumb, ...deviceCrumbs.value]
-    : [{...portsCrumb, to: deviceCrumbs.value[0]?.to ?? portsCrumb.to}])
+    ? crumbs.value
+    : [{...portsCrumb, to: deviceCrumb.value?.to ?? portsCrumb.to}])
 
 // Without slaves there is only the main device, so there is nothing to choose.
 watch(() => [data.loaded, route.name, data.mainDevice?.name] as const, ([loaded, name, main]) => {
