@@ -70,6 +70,15 @@ The old frontend (`qui-server` dependency) has its framework source in a sibling
 
 To handle attribute writes, implement `attr_set_<name>(value)`. Declare custom attributes in the `ADDITIONAL_ATTRDEFS` class dict.
 
+### Attribute groups and order
+Attribute definitions may set `group` (a human-readable name, such as "Network") and `order` (a number). The UI groups and sorts form fields by them. Standard attributes have fixed ones, from the API 1.4 spec tables; the UI keeps them in `frontend/ui/src/attrdefs/`. Additional attributes set their own, as in `core/device/attrs.py`, `slaves/ports.py` and addon `ADDITIONAL_ATTRDEFS`. Entries in the `core.device_attrs` config can set them too; the server takes them out before it builds the driver.
+
+### Port ids and prefixes
+Port ids match `ID_PATTERN` in `core/ports.py`: up to 256 characters, dots allowed. A dot splits an id into a prefix and the rest:
+- Slave ports are `<slave name>.<remote id>`. The part before the first dot names the slave (`slaves.devices.get_port_owner()`), so no local port may use a slave's name as its prefix.
+- Named peripherals call their ports `<peripheral name>.<port id>`. Peripheral names may have dots, but their first part must not be a slave's name.
+- `slaves.devices.is_name_used_locally()` and the peripheral API keep slave names and local prefixes apart. Keep `core` free of imports from `slaves`.
+
 ### `core_ports.get_all()` returns a `ValuesView`
 Always wrap it with `list()` before iterating across `await` points or during mutations:
 ```python
@@ -91,6 +100,9 @@ All production code requires type annotations (ruff `ANN` rules). `*args`, `**kw
 - Use `MockPersistDriver`, `MockBooleanPort`/`MockNumberPort`, and `MockPeripheral` from `tests/unit/qtoggleserver/mock/` in fixtures.
 - Mock `asyncio.Lock` with `mocker.patch("asyncio.Lock")` when creating ports outside the running event loop.
 - `tests/conftest.py` provides common fixtures (`mock_persist_driver`, `mock_num_port1`, etc.).
+
+### Wording
+In comments, commit messages and PR text, call devices that run an older version of the qToggle API "older implementations". Don't name a specific firmware such as espqtoggle.
 
 ### Commit messages
 Follow the existing history's convention: `<area/path>: <Imperative, capitalized summary>`, no trailing period. The area is usually a module path relative to `qtoggleserver/` (`core/ports`, `peripherals`, `lib/polled`, `utils/misc`), omitted only for changes that aren't scoped to one area. Examples from `git log`:
@@ -229,8 +241,8 @@ The UI lives in `qtoggleserver/frontend/ui/`. It is a Vue 3 + TypeScript single-
 
 **Server side** (`qtoggleserver/frontend/`):
 - `web.py` — serves `ui/dist/`, injects the server config and `<base href>` into `index.html`, and honors `X-Forwarded-Path`.
-- `api/funcs.py` — frontend API calls (dashboard panels, prefs), used by both UIs.
-- `events.py` — frontend events (e.g. `DashboardUpdateEvent`).
+- `api/funcs.py` — frontend API calls, used by both UIs: dashboard panels, prefs and settings. Prefs are per user. Settings are shared: anyone who can view reads them, only admins write them. Use settings for what every user should see, such as port group names.
+- `events.py` — frontend events (`DashboardUpdateEvent`, `FrontendSettingsUpdateEvent`).
 
 **Layout (`ui/src/`):**
 - `api/` — HTTP client, request signing, endpoints and types.
@@ -253,4 +265,7 @@ The UI lives in `qtoggleserver/frontend/ui/`. It is a Vue 3 + TypeScript single-
 - Page forms group fields with `FormSection`. Dialogs and side panels use `FormGroup`.
 - Dialog titles have no icon. Only `ConfirmDialog` shows one, for severity.
 - Requests the UI sends on its own, such as polls and reloads, run as background work: poll with `useBackgroundPoll()`, or wrap the call in `inBackground()`. The sync icon in the top bar is only for what the user waits for.
+- Pages set their top bar path with `usePageCrumbs()`. A component inside a page may call it too, to add to the page's path; when the component goes, the page's own path shows again. `usePageActions()` works the same way.
+- Port lists group ports by the dots in their ids (`ports/groups.ts`). The open group is in the URL as `?group=<prefix>`. Group names are saved in the shared settings, under `port_groups.<prefix>.display_name`.
+- Icons come from Bootstrap Icons (`i-bi-*`), the only icon set installed. Below 16 px, use filled icons: thin outlines blur.
 - Show durations with `formatSpan()` (`src/utils/format.ts`): "3 days 4 h", "4 h 12 min", "12 min", "5 s". Don't write new duration text by hand. Fixed choice labels, such as "1 week", stay as they are.
