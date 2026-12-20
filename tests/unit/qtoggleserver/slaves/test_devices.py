@@ -4,7 +4,7 @@ import types
 
 import pytest
 
-from qtoggleserver import peripherals
+from qtoggleserver import peripherals, persist
 from qtoggleserver.conf import settings
 from qtoggleserver.core import main as core_main
 from qtoggleserver.core import ports as core_ports
@@ -364,6 +364,21 @@ class TestRenameNameClash:
         await local_port_maker("slave2")
 
         await slave._handle_rename("slave2")
+
+
+class TestRenamePortsPersistedData:
+    async def test_keeps_whole_records(self, slave, mock_persist_driver) -> None:
+        """Test that renaming keeps the saved settings of the slave's ports, not just their ids."""
+        record = {"id": "slave1.port1", "expression": "ADD($a, 1)", "tag": "t", "attrs": {"type": "number"}}
+        await persist.insert("slave_ports", dict(record))
+        await persist.insert("slave_ports", {"id": "other.port1", "expression": "1"})
+
+        await slave._rename_ports_persisted_data("slave2")
+
+        records = {r["id"]: r for r in await persist.query("slave_ports")}
+        assert set(records) == {"slave2.port1", "other.port1"}
+        assert records["slave2.port1"] == dict(record, id="slave2.port1")
+        assert records["other.port1"]["expression"] == "1"
 
 
 class TestAddPortFailureIsolation:

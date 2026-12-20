@@ -134,6 +134,18 @@ class TestReadValueTime:
         assert await slave_port.read_value() == 5
         assert slave_port.get_read_value_time() == 1000
 
+    async def test_update_cached_attrs_type(self, slave) -> None:
+        """Test that a port created without its type, as from persisted data, takes it from later attributes."""
+        port = SlavePort(slave, {"id": "port1"})
+        assert port.get_type() == core_ports.TYPE_BOOLEAN
+        assert (await port.get_value_schema())["type"] == "boolean"
+
+        port.update_cached_attrs({"id": "port1", "type": "number", "integer": True, "min": 0, "max": 4}, 1000)
+
+        assert port.get_type() == core_ports.TYPE_NUMBER
+        assert port.is_integer()
+        assert await port.get_value_schema() == {"type": "integer", "minimum": 0, "maximum": 4}
+
     async def test_new_port_value_time(self, slave, freezer) -> None:
         now_ms = int(time.time() * 1000)
         port = SlavePort(slave, {"id": "port1", "type": "number", "value": 5})

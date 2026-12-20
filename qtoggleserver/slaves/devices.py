@@ -520,7 +520,8 @@ class Slave(logging_utils.LoggableMixin):
             await port.save()
 
     async def _rename_ports_persisted_data(self, new_name: str) -> None:
-        port_data_list = await persist.query(SlavePort.PERSIST_COLLECTION, fields=["id"])
+        # Load whole records: they are inserted again under the new ids
+        port_data_list = await persist.query(SlavePort.PERSIST_COLLECTION)
         my_port_data_list = [d for d in port_data_list if d["id"].startswith(f"{self._name}.")]
 
         # Remove old records
