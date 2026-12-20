@@ -20,7 +20,7 @@ const search = ref('')
 
 const choices = computed(() => {
     const all = portChoices(Object.values(data.ports), data.slaves, data.mainDevice, serverConfig.slaves_enabled,
-        props.filter)
+        data.settings, props.filter)
     // A port that is gone, or no longer passes the filter, still shows by its id.
     if (model.value && !all.some(c => c.value === model.value)) {
         all.unshift({value: model.value, label: model.value, device: '', phrase: model.value})
