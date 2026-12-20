@@ -5,7 +5,7 @@ defineProps<{path: string}>()
 
 <template>
     <span class="flex min-w-0 items-center gap-1 text-xs text-muted" data-cell="group-trail">
-        <UIcon name="i-bi-collection" class="size-3 shrink-0" />
+        <UIcon name="i-bi-stack" class="size-3 shrink-0" />
         <span class="truncate">{{ path }}</span>
     </span>
 </template>

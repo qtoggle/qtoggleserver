@@ -324,7 +324,7 @@ function open(item: Row): void {
                     @click="open(item)"
                 >
                     <td class="px-3 py-3">
-                        <UIcon name="i-bi-collection" class="block size-4 text-muted" />
+                        <UIcon name="i-bi-stack" class="block size-4 text-muted" />
                     </td>
                     <td class="min-w-0 px-3 py-3">
                         <!-- A tighter line height for the name, so the gaps between the lines come out even. -->
@@ -431,7 +431,7 @@ function open(item: Row): void {
                 outline-primary/25 focus-visible:outline-3 focus-visible:ring-primary"
                 :data-group="item.key"
             >
-                <UIcon name="i-bi-collection" class="size-4 shrink-0 text-muted" />
+                <UIcon name="i-bi-stack" class="size-4 shrink-0 text-muted" />
                 <span class="flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-1">
                     <span class="truncate leading-5 font-normal">{{ item.label }}</span>
                     <span class="truncate text-xs text-muted">{{ item.subLabel }}</span>
