@@ -16,7 +16,7 @@ from qtoggleserver.core.device import attrs as core_device_attrs
 from qtoggleserver.utils import json as json_utils
 
 
-SESSION_ID_RE = re.compile(r"[a-zA-Z0-9-]{1,32}")
+SESSION_ID_RE = re.compile(r"[a-zA-Z0-9-]{1,64}")
 
 logger = logging.getLogger(__name__)
 

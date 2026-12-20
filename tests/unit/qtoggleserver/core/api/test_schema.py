@@ -58,10 +58,10 @@ class TestReverseDeviceId:
 
 
 class TestSessionId:
-    @pytest.mark.parametrize("session_id", ["abc123", "qtoggleserverui-0a1b2c3d", "a" * 32])
+    @pytest.mark.parametrize("session_id", ["abc123", "qtoggleserverui-0a1b2c3d", "a" * 64])
     def test_valid(self, session_id) -> None:
         assert SESSION_ID_RE.fullmatch(session_id)
 
-    @pytest.mark.parametrize("session_id", ["abc!!!", "my_hub-1234", "a" * 33])
+    @pytest.mark.parametrize("session_id", ["abc!!!", "my_hub-1234", "a" * 65])
     def test_invalid(self, session_id) -> None:
         assert not SESSION_ID_RE.fullmatch(session_id)
