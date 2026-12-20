@@ -55,6 +55,7 @@ declare module 'vue' {
     PortEntryList: typeof import('./src/components/ports/PortEntryList.vue')['default']
     PortForm: typeof import('./src/components/ports/PortForm.vue')['default']
     PortList: typeof import('./src/components/ports/PortList.vue')['default']
+    RenameGroupForm: typeof import('./src/components/ports/RenameGroupForm.vue')['default']
     ResponsivePopover: typeof import('./src/components/ResponsivePopover.vue')['default']
     RestoreModal: typeof import('./src/components/devices/tools/RestoreModal.vue')['default']
     RoundButton: typeof import('./src/components/dashboard/RoundButton.vue')['default']
