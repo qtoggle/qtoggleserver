@@ -137,10 +137,6 @@ class SlavePort(core_ports.BasePort):
 
         super().__init__(port_id)
 
-        # These attributes must also be directly available to their direct getters, not just via `get_attr`
-        self._type = core_ports.TYPE_BOOLEAN
-        self._integer = False
-
         # The port is new, so no write to it can be older than now
         self.update_cached_attrs(attrs, int(time.time() * 1000))
 
