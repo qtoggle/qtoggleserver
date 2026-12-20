@@ -67,11 +67,11 @@ PATCH_PORT_SEQUENCE = {
         },
         "delays": {
             "type": "array",
-            "items": {"type": "integer", "min": 0, "max": 60000},
+            "items": {"type": "integer", "minimum": 0, "maximum": 60000},
             "minItems": 0,
             "maxItems": 256,
         },
-        "repeat": {"type": "integer", "min": 0, "max": 65535},
+        "repeat": {"type": "integer", "minimum": 0, "maximum": 65535},
     },
     "additionalProperties": False,
     "required": ["values", "delays", "repeat"],
@@ -83,7 +83,7 @@ PATCH_WEBHOOKS = {
         "enabled": {"type": "boolean"},
         "scheme": {"enum": ["http", "https"]},
         "host": {"type": "string", "maxLength": 256},
-        "port": {"type": "integer", "min": 1, "max": 65535},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
         "path": {"type": "string", "maxLength": 256},
         "password": {"type": "string", "maxLength": 32},
         "password_hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
@@ -100,11 +100,11 @@ PATCH_REVERSE = {
         "enabled": {"type": "boolean"},
         "scheme": {"enum": ["http", "https"]},
         "host": {"type": "string", "maxLength": 256},
-        "port": {"type": "integer", "min": 1, "max": 65535},
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
         "path": {"type": "string", "maxLength": 256},
         "password": {"type": "string", "maxLength": 32},
         "password_hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-        "device_id": {"type": "string", "pattern": "^[a-zA-Z0-9]{1,64}"},
+        "device_id": {"type": "string", "pattern": "^[_a-zA-Z][a-zA-Z0-9_.-]{0,63}$"},
         "timeout": {"type": "integer", "minimum": 1, "maximum": 3600},
     },
     "additionalProperties": False,
@@ -124,10 +124,11 @@ def _validate_schema(json: Any, schema: GenericJSONDict) -> tuple[str, str | Non
         jsonschema.Draft4Validator(schema=schema).validate(json)
         return None
     except jsonschema.ValidationError as e:
-        try:
-            field = e.path.pop()
+        if e.path:
+            # Report the field, not the index of a bad list item inside it
+            field = next((p for p in reversed(e.path) if isinstance(p, str)), None)
             return "invalid", field
-        except Exception:
+        else:
             try:
                 field = re.match(r"\'(\w+)\' is a required property", e.message).group(1)
                 return "missing", field

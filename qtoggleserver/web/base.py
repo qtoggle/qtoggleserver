@@ -16,7 +16,7 @@ from qtoggleserver.core.device import attrs as core_device_attrs
 from qtoggleserver.utils import json as json_utils
 
 
-SESSION_ID_RE = re.compile(r"[a-zA-Z0-9]{1,32}")
+SESSION_ID_RE = re.compile(r"[a-zA-Z0-9-]{1,64}")
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +135,7 @@ class APIHandler(BaseHandler):
 
         # Validate session id
         session_id = self.request.headers.get("Session-Id")
-        if session_id and not SESSION_ID_RE.match(session_id):
+        if session_id and not SESSION_ID_RE.fullmatch(session_id):
             raise core_api.APIError(400, "invalid-header", header="Session-Id")
 
     async def call_api_func(self, func: Callable, default_status: int = 200, **kwargs) -> None:

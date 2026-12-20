@@ -647,7 +647,9 @@ class Slave(logging_utils.LoggableMixin):
             return
 
         h = hashlib.sha1(str(int(time.time() * 1000) + random.randint(0, 10000)).encode()).hexdigest()[:8]
-        self._listen_session_id = f"{core_device_attrs.name.lower()}-{h}"
+        # Session ids may only have letters, digits and dashes, but device names may also have underscores
+        self._listen_session_id = f"{core_device_attrs.name.lower().replace('_', '-')}-{h}"
+        # Older implementations refuse session ids longer than 32 characters
         self._listen_session_id = self._listen_session_id[:32]
 
         self.debug("starting listening mechanism (%s)", self._listen_session_id)
