@@ -88,6 +88,30 @@ test('shows the groups of a port in its breadcrumbs, and goes up one group on ph
     await expect(page).toHaveURL(new RegExp(`${list.replace(/[.?]/g, '\\$&')}$`))
 })
 
+test('adds a virtual port into the open group', async ({page, request}) => {
+    await addPorts(request, IDS)
+    try {
+        await openMainPorts(page)
+        await page.getByTestId('add-port').click()
+        await expect(page.getByTestId('add-port-prefix')).toHaveCount(0)
+        await page.keyboard.press('Escape')
+
+        await page.locator('[data-group="grp"]').click()
+        await page.locator('[data-group="grp.area1"]').click()
+        await page.getByTestId('add-port').click()
+        await expect(page.getByTestId('add-port-prefix')).toHaveText('grp.area1.')
+        await page.getByTestId('add-port-id').fill('zone3')
+        await page.getByTestId('add-port-submit').click()
+        await expect(page).toHaveURL(/\/grp\.area1\.zone3$/)
+        await expect(page.getByTestId('breadcrumbs')).toContainText('Area1')
+        const ids = ((await (await request.get('/api/ports')).json()) as {id: string}[]).map(p => p.id)
+        expect(ids).toContain('grp.area1.zone3')
+    }
+    finally {
+        await removePorts(request, ['grp.area1.zone3'])
+    }
+})
+
 test('goes up when the open group goes away, and opens a group from its link', async ({page, request}) => {
     await addPorts(request, IDS)
     await openMainPorts(page)
