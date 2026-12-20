@@ -161,6 +161,13 @@ export function groupPath(group: PortGroup): PortGroup[] {
     return path
 }
 
+/** The groups below the top of the list down to `group`, with their names, as the breadcrumbs show them. */
+export function groupCrumbs(
+    group: PortGroup, settings: Record<string, PortGroupSettings>
+): {key: string, label: string}[] {
+    return groupPath(group).slice(1).map(g => ({key: g.key, label: groupName(g, settings)}))
+}
+
 /** The name made from the group's prefix: `bedroom_light` gives "Bedroom Light". */
 export function groupDefaultName(group: PortGroup): string {
     const words = group.relative.split(/[._-]+/).filter(Boolean)

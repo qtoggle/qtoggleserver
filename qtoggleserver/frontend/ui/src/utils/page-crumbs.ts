@@ -45,10 +45,17 @@ export function parentCrumb(crumbs: PageCrumb[]): PageCrumb | null {
     return crumbs.slice(0, -1).reverse().find(crumb => crumb.to) ?? null
 }
 
-/** Go up to `to`. When the user came from there, go back instead, so history doesn't pile up. */
+/**
+ * Go up to `to`. When the user came from there, go back instead, so history doesn't pile up. Only the port group in the
+ * query tells pages apart; a search left in it doesn't.
+ */
 export function goUp(router: Router, to: string): void {
     const back = (history.state as {back?: string | null} | null)?.back
-    if (back && router.resolve(back).path === router.resolve(to).path) {
+    const page = (path: string): string => {
+        const route = router.resolve(path)
+        return `${route.path}?${String(route.query.group ?? '')}`
+    }
+    if (back && page(back) === page(to)) {
         router.back()
     }
     else {

@@ -28,9 +28,5 @@ useTopBarExtension(() => true)
         <div v-if="$slots.default" class="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
             <slot />
         </div>
-        <!-- A full-width row under the search, such as the path of the group being shown. -->
-        <div v-if="$slots.below" class="min-w-0 basis-full">
-            <slot name="below" />
-        </div>
     </div>
 </template>

@@ -60,6 +60,7 @@ export const strings = {
         filtersButton: 'Filters',
         resetFilters: 'Reset Filters',
         groups: {
+            type: 'Group',
             rename: 'Rename Group',
             reset: 'Reset Group Name',
             name: 'Name',

@@ -28,7 +28,7 @@ const title = computed(() => peripheral.value ? peripheralLabel(peripheral.value
 // A port can go away a moment before the peripheral's update does.
 const ports = computed(() => (peripheral.value?.ports ?? []).map(id => data.ports[id]).filter((p): p is Port => !!p))
 
-usePageCrumbs(() => [
+const crumbs = computed(() => [
     {label: strings.sections.peripherals, icon: 'i-bi-cpu', to: '/peripherals'},
     ...(peripheral.value
         ? [{
@@ -38,6 +38,7 @@ usePageCrumbs(() => [
         : []),
     {label: t.title, title: title.value ? formatText(t.pageTitle, {peripheral: title.value}) : undefined}
 ])
+usePageCrumbs(() => crumbs.value)
 
 // A snapshot may predate a newer peripheral, so wait for the server.
 watch(() => data.fromServer && !peripheral.value, (missing) => {
@@ -57,7 +58,7 @@ const pathOf = (id: string): string => portPath(id, data.slaves, data.mainDevice
             :key="peripheral.id"
             :ports="ports"
             :root-prefix="peripheral.name ?? undefined"
-            :root-label="title"
+            :crumbs="crumbs"
             :slave="null"
             :list-key="`peripheral-ports:${peripheral.id}`"
             :port-path="pathOf"

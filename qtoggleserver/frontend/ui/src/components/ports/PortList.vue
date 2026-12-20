@@ -10,13 +10,18 @@ import {canAddVirtualPort, devicePorts, localId} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import type {PageAction} from '@/utils/page-actions'
+import type {PageCrumb} from '@/utils/page-crumbs'
 import {useDialogHistory} from '@/utils/dialog-history'
 import {useOpenWhenLoaded} from '@/utils/open-when-loaded'
 
 import AddPortForm from './AddPortForm.vue'
 import PortEntryList from './PortEntryList.vue'
 
-const props = defineProps<{slave: SlaveDevice | null}>()
+const props = defineProps<{
+    slave: SlaveDevice | null
+    /** The page's crumbs, the last one for this list. */
+    crumbs: PageCrumb[]
+}>()
 
 const data = useDataStore()
 // Per device, so each device's list keeps its own.
@@ -44,10 +49,6 @@ const pageActions = computed<PageAction[]>(() => canAdd.value
             onSelect: openAdd
         }]
     : [])
-
-const rootLabel = computed(() => props.slave
-    ? props.slave.attrs?.display_name || props.slave.name
-    : data.mainDevice?.display_name || data.mainDevice?.name || '')
 
 const deviceBase = computed(() => `/ports/${encodeURIComponent(props.slave?.name ?? data.mainDevice?.name ?? '')}`)
 
@@ -82,7 +83,7 @@ function added(id: string): void {
             :ports="ownPorts"
             :shown="activeFilters ? filteredPorts : undefined"
             :root-prefix="slave?.name"
-            :root-label="rootLabel"
+            :crumbs="crumbs"
             :actions="pageActions"
             :slave="slave"
             :list-key="listKey"
