@@ -327,11 +327,12 @@ function open(item: Row): void {
                         <UIcon name="i-bi-collection" class="block size-4 text-muted" />
                     </td>
                     <td class="min-w-0 px-3 py-3">
-                        <div class="flex min-h-10 min-w-0 flex-col justify-center">
+                        <!-- A tighter line height for the name, so the gaps between the lines come out even. -->
+                        <div class="flex min-h-10 min-w-0 flex-col justify-center gap-1">
                             <RouterLink
                                 :to="groupLink(item.key)"
-                                class="block truncate rounded font-normal outline-0 outline-solid outline-primary/25
-                                transition-[color,box-shadow,outline-width] focus-visible:outline-3
+                                class="block truncate rounded leading-5 font-normal outline-0 outline-solid
+                                outline-primary/25 transition-[color,box-shadow,outline-width] focus-visible:outline-3
                                 focus-visible:ring focus-visible:ring-primary"
                                 @click.stop
                             >
@@ -363,12 +364,13 @@ function open(item: Row): void {
                     </td>
                     <td class="min-w-0 px-3 py-3">
                         <div class="flex items-center gap-2">
-                            <div class="flex min-h-10 min-w-0 flex-col justify-center">
+                            <!-- A tighter line height for the name, so the gaps between the lines come out even. -->
+                            <div class="flex min-h-10 min-w-0 flex-col justify-center gap-1">
                                 <RouterLink
                                     :to="portPath(item.id)"
-                                    class="block truncate rounded font-normal outline-0 outline-solid outline-primary/25
-                                    transition-[color,box-shadow,outline-width] focus-visible:outline-3
-                                    focus-visible:ring focus-visible:ring-primary"
+                                    class="block truncate rounded leading-5 font-normal outline-0 outline-solid
+                                    outline-primary/25 transition-[color,box-shadow,outline-width]
+                                    focus-visible:outline-3 focus-visible:ring focus-visible:ring-primary"
                                     @click.stop
                                 >
                                     {{ item.label }}
