@@ -5,7 +5,8 @@ import {useRoute, useRouter} from 'vue-router'
 import PortForm from '@/components/ports/PortForm.vue'
 import PageContainer from '@/components/PageContainer.vue'
 import {config} from '@/config'
-import {localId, portStatus} from '@/ports/ports'
+import {buildPortTree, findGroup, groupCrumbs, portGroupSettings} from '@/ports/groups'
+import {devicePorts, localId, portStatus} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {usePageCrumbs} from '@/utils/page-crumbs'
@@ -38,9 +39,21 @@ const deviceLabel = computed(() => isMain.value
 const title = computed(() => port.value ? port.value.display_name || localId(port.value.id, slave.value) : '')
 const listPath = computed(() => deviceName.value ? `/ports/${encodeURIComponent(deviceName.value)}` : '/ports')
 
+// The groups the port sits in on its list, so the user can go back to them.
+const groups = computed(() => {
+    if (!port.value) {
+        return []
+    }
+    const tree = buildPortTree(devicePorts(Object.values(data.ports), data.slaves, slave.value), slave.value?.name)
+    return groupCrumbs(findGroup(tree, port.value.id), portGroupSettings(data.settings))
+})
+
+const groupHref = (key: string): string => router.resolve({path: listPath.value, query: {group: key}}).fullPath
+
 usePageCrumbs(() => [
     {label: strings.sections.ports, icon: 'i-bi-plug', to: '/ports'},
     ...(config.slaves_enabled && deviceLabel.value ? [{label: deviceLabel.value, to: listPath.value}] : []),
+    ...groups.value.map(g => ({label: g.label, to: groupHref(g.key)})),
     ...(port.value ? [{label: title.value, status: portStatus(port.value, slave.value), testid: 'port-title'}] : [])
 ])
 

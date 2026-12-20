@@ -46,11 +46,11 @@ test('opens groups made from port ids, with a path and Back', async ({page, requ
     await expect(page.locator('[data-group="grp"] [data-cell="value"]')).toHaveText('4 ports')
     await expect(page.locator('[data-group="grp"] [data-cell="type"]')).toHaveText('Group')
     await expect(page.locator('[data-port="grp.zone1"]')).toHaveCount(0)
-    await expect(page.getByTestId('group-path')).toHaveCount(0)
+    await expect(page.getByTestId('breadcrumbs')).not.toContainText('Grp')
 
     await page.locator('[data-group="grp"]').click()
     await expect(page).toHaveURL(/\?group=grp$/)
-    await expect(page.getByTestId('group-path')).toContainText('Grp')
+    await expect(page.getByTestId('breadcrumbs')).toContainText('Grp')
     // The port named like the group comes first, then the subgroups, then the other ports.
     await expect.poll(() => rows(page)).toEqual(['grp', 'group:grp.area1', 'grp.zone1', 'grp.zone2'])
     await expect(page.locator('[data-group="grp.area1"]')).toContainText('Area1')
@@ -59,7 +59,7 @@ test('opens groups made from port ids, with a path and Back', async ({page, requ
     await expect(page).toHaveURL(/\?group=grp\.area1$/)
     await expect.poll(() => rows(page)).toEqual(['grp.area1.armed'])
 
-    await page.getByTestId('group-path').getByRole('link', {name: 'Grp'}).click()
+    await page.getByTestId('breadcrumbs').getByRole('link', {name: 'Grp'}).click()
     await expect(page).toHaveURL(/\?group=grp$/)
     await page.goBack()
     await expect(page).toHaveURL(/\?group=grp\.area1$/)
@@ -67,6 +67,25 @@ test('opens groups made from port ids, with a path and Back', async ({page, requ
     await page.goBack()
     await expect(page).toHaveURL(/\/ui\/ports\/[^/?]+$/)
     await expect(page.locator('[data-group="grp"]')).toBeVisible()
+})
+
+test('shows the groups of a port in its breadcrumbs, and goes up one group on phones', async ({page, request}) => {
+    await addPorts(request, IDS)
+    await openMainPorts(page)
+    const list = page.url()
+    await page.goto(`${list}/grp.area1.armed`)
+    const crumbs = page.getByTestId('breadcrumbs')
+    await expect(crumbs).toContainText('Grp')
+    await expect(crumbs).toContainText('Area1')
+    await crumbs.getByRole('link', {name: 'Area1'}).click()
+    await expect(page).toHaveURL(/\?group=grp\.area1$/)
+    await expect.poll(() => rows(page)).toEqual(['grp.area1.armed'])
+
+    await page.setViewportSize({width: 400, height: 700})
+    await page.getByTestId('up').click()
+    await expect(page).toHaveURL(/\?group=grp$/)
+    await page.getByTestId('up').click()
+    await expect(page).toHaveURL(new RegExp(`${list.replace(/[.?]/g, '\\$&')}$`))
 })
 
 test('goes up when the open group goes away, and opens a group from its link', async ({page, request}) => {
@@ -108,7 +127,7 @@ test('takes the peripheral name off its ports before grouping', async ({page, re
         await expect(page.locator('[data-group="e2e_grp.bat"]')).toContainText('Bat')
 
         await page.locator('[data-group="e2e_grp.bat"]').click()
-        await expect(page.getByTestId('group-path')).toContainText('e2e_grp')
+        await expect(page.getByTestId('breadcrumbs')).toContainText('Bat')
         await expect.poll(() => rows(page)).toEqual(['e2e_grp.bat.soc', 'e2e_grp.bat.volt'])
     }
     finally {
@@ -134,7 +153,7 @@ test('renames a group for everyone, on both pages, and resets the name', async (
         await page.getByTestId('group-name').fill('Battery')
         await page.getByTestId('group-name-save').click()
         await expect(page.getByTestId('rename-group-form')).toHaveCount(0)
-        await expect(page.getByTestId('group-path')).toContainText('Battery')
+        await expect(page.getByTestId('breadcrumbs')).toContainText('Battery')
 
         // Another session sees the name at once, on the peripheral's page.
         await expect(other.locator('[data-group="e2e_grp.bat"]')).toContainText('Battery')
@@ -142,7 +161,7 @@ test('renames a group for everyone, on both pages, and resets the name', async (
             {port_groups: {'e2e_grp.bat': {display_name: 'Battery'}}})
 
         await chooseMenuAction(page, 'reset-group-name')
-        await expect(page.getByTestId('group-path')).not.toContainText('Battery')
+        await expect(page.getByTestId('breadcrumbs')).not.toContainText('Battery')
         await expect(other.locator('[data-group="e2e_grp.bat"]')).not.toContainText('Battery')
         expect(await (await request.get('/api/frontend/settings')).json()).toEqual({port_groups: {}})
         await other.close()

@@ -25,16 +25,17 @@ const deviceLabel = computed(() => isMain.value
     ? data.mainDevice?.display_name || data.mainDevice?.name
     : slave.value?.attrs?.display_name || slave.value?.name)
 
-usePageCrumbs(() => {
-    // Without slaves the bar shows only the section.
-    if (!config.slaves_enabled) {
-        return null
-    }
-    return [
-        {label: strings.sections.ports, icon: 'i-bi-plug', to: '/ports'},
-        ...(known.value ? [{label: deviceLabel.value!, to: `/ports/${encodeURIComponent(deviceName.value!)}`}] : [])
-    ]
-})
+const portsCrumb = {label: strings.sections.ports, icon: 'i-bi-plug', to: '/ports'}
+const deviceCrumbs = computed(() => known.value
+    ? [{label: deviceLabel.value!, to: `/ports/${encodeURIComponent(deviceName.value!)}`}]
+    : [])
+
+// Without slaves the bar shows only the section.
+usePageCrumbs(() => config.slaves_enabled ? [portsCrumb, ...deviceCrumbs.value] : null)
+// Without slaves the section stands for the main device's list.
+const listCrumbs = computed(() => config.slaves_enabled
+    ? [portsCrumb, ...deviceCrumbs.value]
+    : [{...portsCrumb, to: deviceCrumbs.value[0]?.to ?? portsCrumb.to}])
 
 // Without slaves there is only the main device, so there is nothing to choose.
 watch(() => [data.loaded, route.name, data.mainDevice?.name] as const, ([loaded, name, main]) => {
@@ -55,7 +56,12 @@ watch(() => data.fromServer && !!deviceName.value && !known.value, (missing) => 
 <template>
     <div class="flex min-h-full shrink-0 flex-col gap-4">
         <template v-if="data.loaded">
-            <PortList v-if="known" :key="deviceName!" :slave="slave" />
+            <PortList
+                v-if="known"
+                :key="deviceName!"
+                :slave="slave"
+                :crumbs="listCrumbs"
+            />
             <DeviceList v-else-if="!deviceName && config.slaves_enabled" />
         </template>
     </div>

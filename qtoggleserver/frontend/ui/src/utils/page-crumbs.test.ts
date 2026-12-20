@@ -37,6 +37,15 @@ describe('usePageCrumbs', () => {
         next.unmount()
     })
 
+    it('shows the older crumbs again when the newer ones go', () => {
+        const page = mount(() => [{label: 'Page'}])
+        const list = mount(() => [{label: 'Page'}, {label: 'Group'}])
+        expect(currentPageCrumbs()?.at(-1)?.label).toBe('Group')
+        list.unmount()
+        expect(currentPageCrumbs()?.at(-1)?.label).toBe('Page')
+        page.unmount()
+    })
+
     it('leaves the bar to the route when a page has none', () => {
         const app = mount(() => null)
         expect(currentPageCrumbs()).toBeNull()
@@ -79,7 +88,10 @@ describe('goUp', () => {
     const router = {
         back: vi.fn(),
         push: vi.fn(),
-        resolve: (to: string) => ({path: to.split('?')[0]})
+        resolve: (to: string) => {
+            const url = new URL(to, 'http://x')
+            return {path: url.pathname, query: Object.fromEntries(url.searchParams)}
+        }
     }
 
     afterEach(() => {
@@ -92,6 +104,15 @@ describe('goUp', () => {
         goUp(router as unknown as Router, '/ports/hub')
         expect(router.back).toHaveBeenCalled()
         expect(router.push).not.toHaveBeenCalled()
+    })
+
+    it('tells port groups apart', () => {
+        history.replaceState({back: '/ports/hub?group=hub.alarm.area1'}, '')
+        goUp(router as unknown as Router, '/ports/hub?group=hub.alarm')
+        expect(router.push).toHaveBeenCalledWith('/ports/hub?group=hub.alarm')
+        history.replaceState({back: '/ports/hub?group=hub.alarm'}, '')
+        goUp(router as unknown as Router, '/ports/hub?group=hub.alarm')
+        expect(router.back).toHaveBeenCalled()
     })
 
     it('opens the parent otherwise', () => {

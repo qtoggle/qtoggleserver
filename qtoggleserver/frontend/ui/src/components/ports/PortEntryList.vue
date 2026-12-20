@@ -9,7 +9,7 @@ import ListToolbar from '@/components/ListToolbar.vue'
 import TipButton from '@/components/TipButton.vue'
 import {collator} from '@/ports/devices'
 import {
-    buildPortTree, countShown, findGroup, groupDefaultName, groupName, groupNameChange, groupPath, groupsBelow,
+    buildPortTree, countShown, findGroup, groupCrumbs, groupDefaultName, groupName, groupNameChange, groupsBelow,
     portGroupSettings
 } from '@/ports/groups'
 import type {PortEntry, PortSortKey} from '@/ports/ports'
@@ -22,6 +22,8 @@ import {useListState} from '@/utils/list-state'
 import {useErrorToast} from '@/utils/use-error-toast'
 import type {PageAction} from '@/utils/page-actions'
 import {usePageActions} from '@/utils/page-actions'
+import type {PageCrumb} from '@/utils/page-crumbs'
+import {usePageCrumbs} from '@/utils/page-crumbs'
 import {searchRegExp} from '@/utils/search'
 import {pageScrolled} from '@/utils/top-bar'
 import {useVirtualList} from '@/utils/virtual-list'
@@ -38,8 +40,8 @@ const props = defineProps<{
     shown?: Port[]
     /** The prefix all ports of the list share, such as a slave's name, taken off before grouping. */
     rootPrefix?: string
-    /** The name of the whole list, at the start of the group path. */
-    rootLabel: string
+    /** The page's crumbs, the last one for the list itself. The list adds the path of the open group. */
+    crumbs: PageCrumb[]
     /** The device of the ports; null for the main device. */
     slave: SlaveDevice | null
     /** Names the search and sort state, so each list keeps its own. */
@@ -97,10 +99,18 @@ watch(() => group.value.key, () => {
 })
 
 const settings = computed(() => portGroupSettings(data.settings))
-const path = computed(() => groupPath(group.value).map((g, i, all) => ({
-    label: i ? groupName(g, settings.value) : props.rootLabel,
-    to: i < all.length - 1 ? groupLink(g.key) : undefined
-})))
+usePageCrumbs(() => {
+    const groups = groupCrumbs(group.value, settings.value)
+    if (!groups.length) {
+        return props.crumbs
+    }
+    const href = (key: string): string => router.resolve(groupLink(key)).fullPath
+    const list = {...props.crumbs.at(-1)!, to: href(tree.value.root.key)}
+    return [
+        ...props.crumbs.slice(0, -1), list,
+        ...groups.map((g, i) => ({label: g.label, to: i < groups.length - 1 ? href(g.key) : undefined}))
+    ]
+})
 
 const t = strings.ports.groups
 const showError = useErrorToast()
@@ -255,9 +265,6 @@ function open(item: Row): void {
             </div>
         </template>
         <slot name="toolbar" />
-        <template v-if="path.length > 1" #below>
-            <UBreadcrumb :items="path" data-testid="group-path" />
-        </template>
     </ListToolbar>
     <p v-if="emptyText" class="py-8 text-muted">
         {{ emptyText }}
