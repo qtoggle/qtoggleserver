@@ -156,3 +156,18 @@ test('shows no group actions at the top of the list', async ({page}) => {
     await expect(page.getByTestId('add-port')).toBeVisible()
     await expect(page.getByTestId('page-menu')).toHaveCount(0)
 })
+
+test('renames the group the dialog was opened for, even if it goes away meanwhile', async ({page, request}) => {
+    await addPorts(request, IDS)
+    await openMainPorts(page)
+    await page.goto(`${page.url()}?group=grp.area1`)
+    await chooseMenuAction(page, 'rename-group')
+    await removePorts(request, ['grp.area1.armed'])
+    await expect(page).toHaveURL(/\?group=grp$/)
+
+    await page.getByTestId('group-name').fill('Upstairs')
+    await page.getByTestId('group-name-save').click()
+    await expect(page.getByTestId('rename-group-form')).toHaveCount(0)
+    expect(await (await request.get('/api/frontend/settings')).json()).toEqual(
+        {port_groups: {'grp.area1': {display_name: 'Upstairs'}}})
+})

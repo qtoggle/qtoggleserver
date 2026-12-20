@@ -10,6 +10,7 @@ import {collator} from '@/ports/devices'
 import {
     buildPortTree, countShown, findGroup, groupDefaultName, groupName, groupNameChange, groupPath, portGroupSettings
 } from '@/ports/groups'
+import type {PortGroup} from '@/ports/groups'
 import type {PortEntry, PortSortKey} from '@/ports/ports'
 import {localId, portCountText, portEntry, sortEntries} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
@@ -99,6 +100,8 @@ const path = computed(() => groupPath(group.value).map((g, i, all) => ({
 const t = strings.ports.groups
 const showError = useErrorToast()
 const renameOpen = ref(false)
+// Kept while the dialog is open, so a group that goes away meanwhile doesn't make it rename the one above.
+const renamed = ref<PortGroup | null>(null)
 const renaming = ref(false)
 useDialogHistory(() => renameOpen.value, () => {
     renameOpen.value = false
@@ -106,8 +109,8 @@ useDialogHistory(() => renameOpen.value, () => {
 
 const hasCustomName = computed(() => !!settings.value[group.value.key]?.display_name?.trim())
 
-async function saveName(name: string): Promise<void> {
-    const {path, value} = groupNameChange(settings.value, group.value.key, name)
+async function saveName(key: string, name: string): Promise<void> {
+    const {path, value} = groupNameChange(settings.value, key, name)
     renaming.value = true
     try {
         await data.saveSetting(path, value)
@@ -126,11 +129,12 @@ usePageActions(() => {
     const actions = [...props.actions ?? []]
     if (group.value !== tree.value.root) {
         actions.push({label: t.rename, icon: 'i-bi-pencil', testid: 'rename-group', onSelect: () => {
+            renamed.value = group.value
             renameOpen.value = true
         }})
         if (hasCustomName.value) {
             actions.push({label: t.reset, icon: 'i-bi-arrow-counterclockwise', testid: 'reset-group-name',
-                onSelect: () => void saveName('')})
+                onSelect: () => void saveName(group.value.key, '')})
         }
     }
     return actions.length ? actions : null
@@ -433,10 +437,11 @@ function open(item: Row): void {
     <UModal v-model:open="renameOpen" :title="t.rename">
         <template #body>
             <RenameGroupForm
-                :name="groupName(group, settings)"
-                :default-name="groupDefaultName(group)"
+                v-if="renamed"
+                :name="groupName(renamed, settings)"
+                :default-name="groupDefaultName(renamed)"
                 :busy="renaming"
-                @save="saveName"
+                @save="name => saveName(renamed!.key, name)"
                 @cancel="renameOpen = false"
             />
         </template>
