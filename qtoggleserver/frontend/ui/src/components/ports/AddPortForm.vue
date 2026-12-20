@@ -11,7 +11,11 @@ import type {NewPort} from '@/ports/add-port'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 
-const props = defineProps<{slave: SlaveDevice | null}>()
+const props = defineProps<{
+    slave: SlaveDevice | null
+    /** Put before the id typed, so the port goes into the open group, such as `alarm.`. */
+    prefix?: string
+}>()
 const emit = defineEmits<{added: [id: string], cancel: []}>()
 
 const data = useDataStore()
@@ -29,7 +33,8 @@ const types = [
     {value: 'number', label: strings.ports.filters.number}
 ]
 
-const idError = computed(() => id.value ? validateId(id.value, !props.slave, data.slaves) : null)
+const fullId = computed(() => `${props.prefix ?? ''}${id.value}`)
+const idError = computed(() => id.value ? validateId(fullId.value, !props.slave, data.slaves) : null)
 const showStep = computed(() => stepVisible({type: type.value, min: min.value}))
 
 async function submit(): Promise<void> {
@@ -39,10 +44,10 @@ async function submit(): Promise<void> {
     busy.value = true
     apiError.value = null
     try {
-        const port: NewPort = {id: id.value, type: type.value, min: min.value, max: max.value,
+        const port: NewPort = {id: fullId.value, type: type.value, min: min.value, max: max.value,
             integer: integer.value, step: step.value}
         await postPort(newPortBody(port), props.slave?.name ?? null)
-        emit('added', props.slave ? `${props.slave.name}.${id.value}` : id.value)
+        emit('added', props.slave ? `${props.slave.name}.${fullId.value}` : fullId.value)
     }
     catch (e) {
         apiError.value = e instanceof APIError ? e.pretty : String(e)
@@ -61,14 +66,26 @@ async function submit(): Promise<void> {
         @submit.prevent="submit"
     >
         <UFormField :label="strings.ports.add.id" required>
-            <UInput
-                v-model="id"
-                :placeholder="strings.ports.add.idPlaceholder"
-                class="w-full"
-                autofocus
-                autocomplete="off"
-                data-testid="add-port-id"
-            />
+            <UFieldGroup class="w-full">
+                <UBadge
+                    v-if="prefix"
+                    :label="prefix"
+                    :title="prefix"
+                    color="neutral"
+                    variant="outline"
+                    size="lg"
+                    class="max-w-1/2 truncate"
+                    data-testid="add-port-prefix"
+                />
+                <UInput
+                    v-model="id"
+                    :placeholder="strings.ports.add.idPlaceholder"
+                    class="min-w-0 flex-1"
+                    autofocus
+                    autocomplete="off"
+                    data-testid="add-port-id"
+                />
+            </UFieldGroup>
         </UFormField>
         <p v-if="idError" class="-mt-2 text-sm text-error" data-testid="add-port-id-error">
             {{ idError }}

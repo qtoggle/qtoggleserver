@@ -54,6 +54,10 @@ const props = defineProps<{
     /** The page's own actions, shown before those of the open group. */
     actions?: PageAction[]
 }>()
+const emit = defineEmits<{
+    /** The open group's key, or null at the top of the list. */
+    group: [key: string | null]
+}>()
 
 interface GroupRow {
     kind: 'group'
@@ -97,6 +101,7 @@ watch(() => data.fromServer && groupParam.value !== null && group.value.key !== 
 watch(() => group.value.key, () => {
     search.value = ''
 })
+watch(() => group.value === tree.value.root ? null : group.value.key, key => emit('group', key), {immediate: true})
 
 const settings = computed(() => portGroupSettings(data.settings))
 usePageCrumbs(() => {

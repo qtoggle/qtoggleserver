@@ -27,6 +27,9 @@ const data = useDataStore()
 // Per device, so each device's list keeps its own.
 const listKey = `ports:${props.slave?.name ?? ''}`
 const addOpen = ref(false)
+// New ports go into the open group: its prefix comes before the id typed.
+const groupKey = ref<string | null>(null)
+const addPrefix = computed(() => groupKey.value ? `${localId(groupKey.value, props.slave)}.` : '')
 useDialogHistory(() => addOpen.value, () => {
     addOpen.value = false
 })
@@ -90,6 +93,7 @@ function added(id: string): void {
             :port-path="portPath"
             :peripherals="showPeripherals ? data.portPeripherals : undefined"
             :empty-text="ownPorts.length ? undefined : strings.ports.noPorts"
+            @group="groupKey = $event"
         >
             <template #toolbar>
                 <ResponsivePopover :title="strings.ports.filtersButton">
@@ -133,7 +137,12 @@ function added(id: string): void {
         </PortEntryList>
         <UModal v-if="canAdd" v-model:open="addOpen" :title="strings.ports.add.title">
             <template #body>
-                <AddPortForm :slave="slave" @added="added" @cancel="addOpen = false" />
+                <AddPortForm
+                    :slave="slave"
+                    :prefix="addPrefix"
+                    @added="added"
+                    @cancel="addOpen = false"
+                />
             </template>
         </UModal>
     </PageContainer>
