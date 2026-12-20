@@ -190,6 +190,30 @@ test('adds a widget from the picker and configures it', async ({page, request}) 
     })
 })
 
+test('shows the port groups by their names in the port picker, and follows renames', async ({page, request}) => {
+    await api(request, 'POST', '/ports', {id: 'alarm.area1.armed', type: 'boolean'})
+    await api(request, 'POST', '/ports', {id: 'alarm.area1.zone1', type: 'boolean'})
+    try {
+        await page.getByTestId('add-widget').click()
+        await page.getByTestId('pick-OnOffButton').click()
+        await page.getByTestId('widget-config').getByTestId('port-field').click()
+        const option = page.getByRole('option', {name: /^armed/})
+        await expect(option).toContainText('Alarm Area1')
+
+        // A rename made elsewhere shows at once, and the search finds the ports by the new name.
+        await api(request, 'PUT', '/frontend/settings', {port_groups: {'alarm.area1': {display_name: 'Ground Floor'}}})
+        await expect(option).toContainText('Ground Floor')
+        await page.getByPlaceholder('Search…').fill('ground floor armed')
+        await expect(page.getByRole('option')).toHaveCount(1)
+        await expect(option).toBeVisible()
+    }
+    finally {
+        await api(request, 'PUT', '/frontend/settings', {})
+        await request.delete('/api/ports/alarm.area1.armed')
+        await request.delete('/api/ports/alarm.area1.zone1')
+    }
+})
+
 test('opens a widget config by clicking, and duplicates the widget, closing the config', async ({page, request}) => {
     await page.locator('[data-widget="s2"] [data-testid="widget-edit"]').click()
     const config = page.getByTestId('widget-config')
