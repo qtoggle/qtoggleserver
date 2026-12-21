@@ -1,19 +1,17 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 
-import {attrLabel, choiceItems, fieldKind, needsText, sliderTicks} from '@/attrdefs/build'
-import type {Attrdef} from '@/attrdefs/types'
-import OptionalNumberField from '@/dashboard/widgets/forms/OptionalNumberField.vue'
+import {attrLabel, choiceItems, fieldKind, needsText} from '@/attrdefs/build'
+import {isNested} from '@/attrdefs/nested'
+import type {Attrdef, FieldErrors} from '@/attrdefs/types'
 import type {DotTone, Tone} from '@/devices/stats'
 import {
     batteryTone, clampPercent, temperatureDot, temperatureText, usageTone, wifiLevel, wifiText
 } from '@/devices/stats'
 import {strings} from '@/strings'
 
-import SegmentedControl from '@/components/SegmentedControl.vue'
-
-import ChoiceSelect from './ChoiceSelect.vue'
-import ComboField from './ComboField.vue'
+import AttrdefInput from './AttrdefInput.vue'
+import NestedField from './NestedField.vue'
 
 const props = defineProps<{
     name: string
@@ -21,44 +19,22 @@ const props = defineProps<{
     /** Shown instead of the definition's name. */
     label?: string
     error?: string | null
+    /** The errors of what a list or an object holds. */
+    inside?: Record<string, FieldErrors>
+    /** The value may be missing, as for an optional property of an object. */
+    clearable?: boolean
     warning?: string | null
 }>()
 const model = defineModel<unknown>({required: true})
 
 const kind = computed(() => fieldKind(props.def))
-// Lists and objects have no field to edit them yet.
-const readonly = computed(() => !props.def.modifiable || kind.value === 'json')
+const readonly = computed(() => !props.def.modifiable)
 // Short values sit beside their label, which keeps long forms short.
 const compact = computed(() => (
-    (readonly.value && !['flags', 'json'].includes(kind.value)) || kind.value === 'checkbox'
+    (readonly.value && kind.value !== 'flags') || (kind.value === 'checkbox' && !props.clearable)
 ))
+const mandatory = computed(() => props.def.required ?? needsText(props.def))
 const items = computed(() => choiceItems(props.def))
-const ticks = computed(() => sliderTicks(props.def))
-
-const numberModel = computed({
-    get: () => (typeof model.value === 'number' ? model.value : null),
-    set: (value: number | null) => {
-        model.value = value
-    }
-})
-const textModel = computed({
-    get: () => (typeof model.value === 'string' ? model.value : ''),
-    set: (value: string) => {
-        model.value = value
-    }
-})
-const choiceModel = computed({
-    get: () => model.value as string | number,
-    set: (value: string | number) => {
-        model.value = value
-    }
-})
-const boolModel = computed({
-    get: () => !!model.value,
-    set: (value: boolean) => {
-        model.value = value
-    }
-})
 
 // Full class names, so Tailwind can find them.
 const BAR: Record<Tone, string> = {primary: 'bg-primary', warning: 'bg-warning', error: 'bg-error'}
@@ -89,29 +65,6 @@ const meter = computed(() => {
 })
 const flags = computed(() => (Array.isArray(model.value) ? model.value.map(String) : []))
 
-const tickIndex = computed(() => {
-    if (typeof model.value !== 'number') {
-        return 0
-    }
-    const value = model.value
-    let best = 0
-    ticks.value.forEach((tick, i) => {
-        if (Math.abs(tick.value - value) < Math.abs((ticks.value[best]?.value ?? 0) - value)) {
-            best = i
-        }
-    })
-
-    return best
-})
-
-function setTick(index: number | number[] | undefined): void {
-    const i = Array.isArray(index) ? index[0] : index
-    const tick = i == null ? null : ticks.value[i]
-    if (tick) {
-        model.value = tick.value
-    }
-}
-
 /** A read-only value shows its unit after it, since a hint would float in the middle of the row. */
 const staticUnit = computed(() => (model.value == null || model.value === '' ? null : props.def.unit))
 
@@ -129,11 +82,6 @@ const staticTail = computed(() => {
 })
 
 /** A read-only field shows its value as text. */
-const onOffItems = [
-    {value: false, label: strings.attrdefs.off},
-    {value: true, label: strings.attrdefs.on}
-]
-
 const staticText = computed(() => {
     const value = model.value
     if (value == null || value === '') {
@@ -148,21 +96,30 @@ const staticText = computed(() => {
     if (kind.value === 'checkbox') {
         return value ? strings.attrdefs.yes : strings.attrdefs.no
     }
-    if (kind.value === 'json') {
-        return JSON.stringify(value, null, 2)
-    }
 
     return String(value)
 })
 </script>
 
 <template>
+    <NestedField
+        v-if="isNested(def)"
+        v-model="model"
+        :name="name"
+        :def="def"
+        :label="label ?? attrLabel(name, def)"
+        :error="error"
+        :inside="inside"
+        :clearable="clearable"
+        :warning="warning"
+    />
     <UFormField
+        v-else
         :label="label ?? attrLabel(name, def)"
         :description="def.description"
         :hint="readonly || kind === 'meter' ? undefined : def.unit"
         :error="error || undefined"
-        :required="needsText(def) && !readonly"
+        :required="mandatory && !readonly"
         :orientation="compact ? 'horizontal' : 'vertical'"
         :ui="formFieldUi"
         :data-testid="`attr-${name}`"
@@ -220,56 +177,13 @@ const staticText = computed(() => {
                 {{ staticText }}
             </template>
         </p>
-        <ChoiceSelect
-            v-else-if="kind === 'select'"
-            v-model="choiceModel"
-            :items="items"
-        />
-        <ComboField
-            v-else-if="kind === 'combo'"
-            v-model="textModel"
-            :items="items"
-            :maxlength="def.maxLength"
-        />
-        <!-- An explicit label keeps reka from reading the label's `innerText`, which forces a layout per switch. -->
-        <USwitch v-else-if="kind === 'checkbox'" v-model="boolModel" :aria-label="label ?? attrLabel(name, def)" />
-        <SegmentedControl
-            v-else-if="kind === 'buttons'"
-            :model-value="model as boolean"
-            :items="onOffItems"
-            :data-testid="`attr-${name}-buttons`"
-            @update:model-value="model = $event"
-        />
-        <div v-else-if="kind === 'slider'" class="flex items-center gap-3">
-            <USlider
-                :model-value="tickIndex"
-                :min="0"
-                :max="Math.max(1, ticks.length - 1)"
-                :step="1"
-                class="flex-1"
-                @update:model-value="setTick"
-            />
-            <span class="min-w-12 text-right text-sm tabular-nums" data-testid="slider-value">
-                {{ ticks[tickIndex]?.label }}
-            </span>
-        </div>
-        <OptionalNumberField v-else-if="kind === 'number'" v-model="numberModel" :step="def.step" />
-        <UTextarea
-            v-else-if="kind === 'textarea'"
-            v-model="textModel"
-            :rows="2"
-            autocomplete="off"
-            autoresize
-            class="w-full"
-        />
-        <UInput
+        <AttrdefInput
             v-else
-            v-model="textModel"
-            :type="kind === 'password' ? 'password' : 'text'"
-            :maxlength="def.maxLength"
-            :placeholder="def.placeholder"
-            :autocomplete="kind === 'password' ? 'new-password' : 'off'"
-            class="w-full"
+            v-model="model"
+            :name="name"
+            :def="def"
+            :label="label ?? attrLabel(name, def)"
+            :clearable="clearable"
         />
         <p v-if="warning" class="mt-1 flex items-start gap-1 text-sm text-warning" data-testid="attr-warning">
             <UIcon name="i-bi-exclamation-triangle" class="mt-0.5 size-4 shrink-0" />
