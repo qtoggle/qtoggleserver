@@ -1355,7 +1355,7 @@ class TestPortSetAttr:
 
 class TestPortToJSON:
     async def test_definitions_filtered(self, mock_num_port1, mocker):
-        """Should strip private (`_`-prefixed) fields and `pattern` from additional attrdefs in the result."""
+        """Should strip private (`_`-prefixed) fields from additional attrdefs in the result, and keep `pattern`."""
 
         mocker.patch.object(
             mock_num_port1,
@@ -1378,6 +1378,7 @@ class TestPortToJSON:
             "extra_attr": {
                 "type": "string",
                 "modifiable": True,
+                "pattern": "^.*$",
             },
         }
 
