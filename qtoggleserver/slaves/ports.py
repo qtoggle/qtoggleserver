@@ -166,7 +166,7 @@ class SlavePort(core_ports.BasePort):
         for name in SLAVE_OR_MASTER_ATTRS:
             if self.attr_on_slave(name):
                 if name in self._cached_attrs:
-                    attrdefs[name] = attrdefs[name] | {"enabled": True}
+                    attrdefs[name] = attrdefs[name] | {"_enabled": True}
                 else:
                     attrdefs.pop(name)
 
