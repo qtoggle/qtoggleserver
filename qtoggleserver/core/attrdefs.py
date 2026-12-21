@@ -20,8 +20,8 @@ _LIMIT_KEYWORDS = {
     "object": ("minProperties", "maxProperties"),
 }
 
-# The spec's rule for the keys of maps (objects with free keys), the same as for port ids
-_MAP_KEY_PATTERN = r"^[_a-zA-Z][a-zA-Z0-9_.-]{0,255}$"
+# The spec's rule for the keys of maps (objects with free keys)
+_MAP_KEY_SCHEMA = {"minLength": 1, "maxLength": 256}
 
 
 async def resolve(attrdefs: AttributeDefinitions, *args) -> AttributeDefinitions:
@@ -66,9 +66,9 @@ def to_schema(attrdef: AttributeDefinition) -> GenericJSONDict:
             schema["additionalProperties"] = False
         else:
             schema["additionalProperties"] = to_schema(attrdef["values"])
-            schema["propertyNames"] = {"pattern": _MAP_KEY_PATTERN}
+            schema["propertyNames"] = _MAP_KEY_SCHEMA
             if "keys" in attrdef:
-                schema["propertyNames"] = {"allOf": [schema["propertyNames"], to_schema(attrdef["keys"])]}
+                schema["propertyNames"] = {"allOf": [_MAP_KEY_SCHEMA, to_schema(attrdef["keys"])]}
 
     if type_ in _LIMIT_KEYWORDS:
         for field, keyword in zip(("min", "max"), _LIMIT_KEYWORDS[type_], strict=True):
