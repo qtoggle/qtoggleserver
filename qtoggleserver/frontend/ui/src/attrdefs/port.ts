@@ -72,7 +72,7 @@ const STD_DEFS: Attrdefs = {
         standard: true,
         order: 100,
         maxLength: 64,
-        pattern: /^[_a-zA-Z][._a-zA-Z0-9-]*$/
+        pattern: '^[_a-zA-Z][._a-zA-Z0-9-]*$'
     },
     enabled: {
         group: 'General',

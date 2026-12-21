@@ -25,9 +25,13 @@ export function combineAttrdefs(defs1: Attrdefs, defs2: Attrdefs): Attrdefs {
     return combined
 }
 
-/** The `definitions` a device or port sends; none when the value is not an object. */
+/** The `definitions` a device or port sends, leaving out entries that are not objects. */
 export function ownAttrdefs(defs: unknown): Attrdefs {
-    return defs && typeof defs === 'object' ? defs as Attrdefs : {}
+    if (!defs || typeof defs !== 'object') {
+        return {}
+    }
+
+    return Object.fromEntries(Object.entries(defs).filter(([, def]) => def && typeof def === 'object'))
 }
 
 /** Group names match without regard to case. */
@@ -241,6 +245,16 @@ function validateNumber(def: Attrdef, value: unknown): string | null {
     return null
 }
 
+/** Patterns that are not valid JavaScript regular expressions match anything; the server still checks them. */
+function matchesPattern(pattern: string, text: string): boolean {
+    try {
+        return new RegExp(pattern).test(text)
+    }
+    catch {
+        return true
+    }
+}
+
 function validateText(def: Attrdef, value: unknown): string | null {
     const text = String(value ?? '')
     if (def.required && !text) {
@@ -252,7 +266,7 @@ function validateText(def: Attrdef, value: unknown): string | null {
     if (def.max != null && text.length > def.max) {
         return formatText(strings.attrdefs.validation.maxLength, {count: def.max})
     }
-    if (def.pattern && text && !def.pattern.test(text)) {
+    if (def.pattern && text && !matchesPattern(def.pattern, text)) {
         return strings.attrdefs.validation.pattern
     }
 
