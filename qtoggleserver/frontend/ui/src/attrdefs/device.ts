@@ -34,9 +34,7 @@ function formatDate(seconds: number): string {
         `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
-function passwordDef(
-    name: string, description: string, order: number, extra: Attrdef = {}
-): Attrdef {
+function passwordDef(name: string, description: string, order: number): Attrdef {
     return {
         display_name: name,
         description,
@@ -50,8 +48,7 @@ function passwordDef(
         widget: 'password',
         maxLength: 32,
         placeholder: d.unset,
-        checkWarning: value => value ? null : d.passwordDescription,
-        ...extra
+        checkWarning: value => value ? null : d.passwordDescription
     }
 }
 
@@ -93,7 +90,6 @@ const STD_DEFS: Attrdefs = {
         description: d.firmwareAutoUpdate.description,
         type: 'boolean',
         modifiable: true,
-        optional: true,
         standard: true,
         order: 130
     },
@@ -115,15 +111,14 @@ const STD_DEFS: Attrdefs = {
         order: 150
     },
     admin_password: passwordDef(d.adminPassword.name, d.adminPassword.description, 200),
-    normal_password: passwordDef(d.normalPassword.name, d.normalPassword.description, 210, {optional: true}),
-    viewonly_password: passwordDef(d.viewonlyPassword.name, d.viewonlyPassword.description, 220, {optional: true}),
+    normal_password: passwordDef(d.normalPassword.name, d.normalPassword.description, 210),
+    viewonly_password: passwordDef(d.viewonlyPassword.name, d.viewonlyPassword.description, 220),
     date: {
         group: 'Time',
         display_name: d.date.name,
         description: d.date.description,
         type: 'string',
         modifiable: true,
-        optional: true,
         standard: true,
         order: 300,
         pattern: DATE_PATTERN,
@@ -136,7 +131,6 @@ const STD_DEFS: Attrdefs = {
         type: 'string',
         choices: TIMEZONES.map(zone => ({display_name: zone, value: zone})),
         modifiable: true,
-        optional: true,
         standard: true,
         order: 310
     },
@@ -147,7 +141,6 @@ const STD_DEFS: Attrdefs = {
         type: 'number',
         integer: true,
         modifiable: false,
-        optional: true,
         standard: true,
         order: 320,
         valueToUI: value => typeof value === 'number' ? formatSpan(value) : null
@@ -160,7 +153,6 @@ const STD_DEFS: Attrdefs = {
         modifiable: true,
         reconnect: true,
         max: 32,
-        optional: true,
         standard: true,
         order: 480
     },
@@ -172,7 +164,6 @@ const STD_DEFS: Attrdefs = {
         modifiable: true,
         reconnect: true,
         max: 64,
-        optional: true,
         standard: true,
         order: 490,
         widget: 'password',
@@ -185,7 +176,6 @@ const STD_DEFS: Attrdefs = {
         type: 'string',
         modifiable: true,
         reconnect: true,
-        optional: true,
         standard: true,
         order: 500,
         placeholder: 'AA:BB:CC:DD:EE:FF',
@@ -197,7 +187,6 @@ const STD_DEFS: Attrdefs = {
         description: d.wifiBssidCurrent.description,
         type: 'string',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 510
     },
@@ -207,7 +196,6 @@ const STD_DEFS: Attrdefs = {
         description: d.wifiSignal.description,
         type: 'number',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 520,
         meter: 'wifi'
@@ -219,7 +207,6 @@ const STD_DEFS: Attrdefs = {
         type: 'string',
         modifiable: true,
         reconnect: true,
-        optional: true,
         standard: true,
         order: 400,
         placeholder: '192.168.1.2',
@@ -233,7 +220,6 @@ const STD_DEFS: Attrdefs = {
         modifiable: true,
         integer: true,
         reconnect: true,
-        optional: true,
         standard: true,
         order: 410,
         widget: 'text',
@@ -249,7 +235,6 @@ const STD_DEFS: Attrdefs = {
         type: 'string',
         modifiable: true,
         reconnect: true,
-        optional: true,
         standard: true,
         order: 420,
         placeholder: '192.168.1.1',
@@ -262,7 +247,6 @@ const STD_DEFS: Attrdefs = {
         type: 'string',
         modifiable: true,
         reconnect: true,
-        optional: true,
         standard: true,
         order: 430,
         placeholder: '192.168.1.1',
@@ -273,7 +257,6 @@ const STD_DEFS: Attrdefs = {
         display_name: d.ipAddressCurrent.name,
         type: 'string',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 440
     },
@@ -282,7 +265,6 @@ const STD_DEFS: Attrdefs = {
         display_name: d.ipNetmaskCurrent.name,
         type: 'number',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 450,
         widget: 'text',
@@ -293,7 +275,6 @@ const STD_DEFS: Attrdefs = {
         display_name: d.ipGatewayCurrent.name,
         type: 'string',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 460
     },
@@ -302,7 +283,6 @@ const STD_DEFS: Attrdefs = {
         display_name: d.ipDnsCurrent.name,
         type: 'string',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 470
     },
@@ -312,7 +292,6 @@ const STD_DEFS: Attrdefs = {
         unit: '%',
         type: 'number',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 600,
         meter: 'usage'
@@ -323,7 +302,6 @@ const STD_DEFS: Attrdefs = {
         unit: '%',
         type: 'number',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 610,
         meter: 'usage'
@@ -334,7 +312,6 @@ const STD_DEFS: Attrdefs = {
         unit: '%',
         type: 'number',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 620,
         meter: 'usage'
@@ -345,7 +322,6 @@ const STD_DEFS: Attrdefs = {
         unit: '°C',
         type: 'number',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 630,
         meter: 'temperature'
@@ -356,7 +332,6 @@ const STD_DEFS: Attrdefs = {
         unit: '%',
         type: 'number',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 640,
         meter: 'battery'
@@ -366,7 +341,6 @@ const STD_DEFS: Attrdefs = {
         display_name: d.lowBattery.name,
         type: 'boolean',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 650
     },
@@ -384,7 +358,6 @@ const STD_DEFS: Attrdefs = {
         description: d.configName.description,
         type: 'string',
         modifiable: true,
-        optional: true,
         standard: true,
         allowCustom: true,
         order: 710
@@ -396,7 +369,6 @@ const STD_DEFS: Attrdefs = {
         type: 'number',
         integer: true,
         modifiable: false,
-        optional: true,
         standard: true,
         order: 720
     }

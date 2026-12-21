@@ -31,7 +31,6 @@ export interface Attrdef {
     /** With `choices`, also allows typing a value that is not among them. */
     allowCustom?: boolean
     standard?: boolean
-    optional?: boolean
     /** Shown even when the device does not report the attribute. */
     common?: boolean
     showAnyway?: boolean | ((attrs: Record<string, unknown>, defs: Attrdefs) => boolean)
