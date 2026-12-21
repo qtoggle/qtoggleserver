@@ -196,7 +196,19 @@ export const strings = {
             minLength: 'Enter a text of at least %(count)s characters.',
             maxLength: 'Enter a text of at most %(count)s characters.',
             pattern: 'Value has an invalid format.',
-            required: 'This field is required.'
+            required: 'This field is required.',
+            boolean: 'Value must be true or false.',
+            text: 'Value must be a text.',
+            choice: 'Value is not among the available choices.',
+            list: 'Value must be a list.',
+            object: 'Value must be an object.',
+            minItems: 'Number of items must be at least %(count)s.',
+            maxItems: 'Number of items must be at most %(count)s.',
+            duplicate: 'Same as item %(number)s.',
+            unknownKey: 'Unknown key.',
+            invalidKey: 'Invalid key.',
+            item: 'Item %(number)s',
+            at: '%(path)s: %(message)s'
         },
         network: {
             ipMode: {name: 'Configure IP', description: "Automatic takes the address from the network's DHCP server."},

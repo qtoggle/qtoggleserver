@@ -34,6 +34,25 @@ describe('ownAttrdefs', () => {
         expect(ownAttrdefs({a: null, b: 'x', c: {type: 'boolean'}})).toEqual({c: {type: 'boolean'}})
     })
 
+    it('skips definitions of an unknown type, at any depth', () => {
+        const known = {
+            a: {type: 'list', items: {type: 'object', properties: {x: {type: 'number'}}}},
+            b: {type: 'object', values: {type: 'boolean'}, keys: {type: 'string'}},
+            c: {group: 'Details'}
+        }
+        const unknown = {
+            d: {type: 'union', variants: [{type: 'number'}]},
+            e: {type: 'list', items: {type: 'union', variants: []}},
+            f: {type: 'object', properties: {x: {type: 'string'}, y: {type: 'other'}}},
+            g: {type: 'object', values: {type: 'other'}},
+            h: {type: 'list'},
+            i: {type: 'object'},
+            j: {type: 'list', items: {display_name: 'No type'}},
+            k: {type: 'flags'}
+        }
+        expect(ownAttrdefs({...known, ...unknown})).toEqual(known)
+    })
+
     it('gives no definitions for a missing or bad value', () => {
         expect(ownAttrdefs(undefined)).toEqual({})
         expect(ownAttrdefs('x')).toEqual({})
@@ -115,6 +134,8 @@ describe('fieldKind', () => {
         expect(fieldKind({type: 'string'})).toBe('text')
         expect(fieldKind({type: 'string', choices: [{value: 'a'}]})).toBe('select')
         expect(fieldKind({type: 'flags'})).toBe('flags')
+        expect(fieldKind({type: 'list', items: {type: 'string'}})).toBe('json')
+        expect(fieldKind({type: 'object', values: {type: 'string'}})).toBe('json')
         expect(fieldKind({type: 'string', widget: 'textarea'})).toBe('textarea')
         expect(fieldKind({type: 'string', widget: 'password'})).toBe('password')
         expect(fieldKind({type: 'number', widget: 'slider'})).toBe('slider')
@@ -177,8 +198,8 @@ describe('validateAttr', () => {
         expect(validateAttr({type: 'number'}, '')).toBe('This field is required.')
     })
 
-    it('wants required text', () => {
-        expect(validateAttr({type: 'string', required: true}, '')).toBe('This field is required.')
+    it('wants a text when it has a minimum length', () => {
+        expect(validateAttr({type: 'string', min: 1}, '')).toBe('This field is required.')
         expect(validateAttr({type: 'string'}, '')).toBeNull()
     })
 
@@ -212,6 +233,83 @@ describe('validateAttr', () => {
     it('does not check select and checkbox values', () => {
         expect(validateAttr({type: 'number', choices: [{value: 1}]}, 'junk')).toBeNull()
         expect(validateAttr({type: 'boolean'}, true)).toBeNull()
+    })
+})
+
+describe('validateAttr for lists', () => {
+    const list = (items: Attrdef, rest: Attrdef = {}): Attrdef => ({type: 'list', items, ...rest})
+
+    it('checks the number of items', () => {
+        const def = list({type: 'string'}, {min: 1, max: 2})
+        expect(validateAttr(def, ['a'])).toBeNull()
+        expect(validateAttr(def, [])).toBe('Number of items must be at least 1.')
+        expect(validateAttr(def, ['a', 'b', 'c'])).toBe('Number of items must be at most 2.')
+    })
+
+    it('wants a list', () => {
+        expect(validateAttr(list({type: 'string'}), null)).toBe('Value must be a list.')
+        expect(validateAttr(list({type: 'string'}), {0: 'a'})).toBe('Value must be a list.')
+    })
+
+    it('finds repeated items only when they must be unique', () => {
+        const items: Attrdef = {type: 'object', values: {type: 'number'}}
+        const value = [{a: 1, b: 2}, {a: 1}, {b: 2, a: 1}]
+        expect(validateAttr(list(items), value)).toBeNull()
+        expect(validateAttr(list(items, {unique: true}), value)).toBe('Item 3: Same as item 1.')
+    })
+
+    it('wants items of the exact type, as the server does', () => {
+        const error = (items: Attrdef, value: unknown) => validateAttr(list(items), [value])
+        expect(error({type: 'number'}, 1.5)).toBeNull()
+        expect(error({type: 'number'}, '1')).toBe('Item 1: Value must be a valid real number.')
+        expect(error({type: 'number', integer: true}, 1.5)).toBe('Item 1: Value must be a valid integer number.')
+        expect(error({type: 'number', max: 5}, 6)).toBe('Item 1: Value must be at most 5.')
+        expect(error({type: 'boolean'}, false)).toBeNull()
+        expect(error({type: 'boolean'}, 0)).toBe('Item 1: Value must be true or false.')
+        expect(error({type: 'string'}, 1)).toBe('Item 1: Value must be a text.')
+        expect(error({type: 'string', max: 1}, 'ab')).toBe('Item 1: Enter a text of at most 1 characters.')
+        expect(error({type: 'string', pattern: '^a+$'}, '')).toBe('Item 1: Value has an invalid format.')
+    })
+
+    it('checks the choices of items', () => {
+        const def = list({type: 'string', choices: [{value: 'a'}, {value: 'b'}]})
+        expect(validateAttr(def, ['b', 'a'])).toBeNull()
+        expect(validateAttr(def, ['a', 'c'])).toBe('Item 2: Value is not among the available choices.')
+    })
+})
+
+describe('validateAttr for objects', () => {
+    it('checks the keys and values of an object with fixed keys', () => {
+        const def: Attrdef = {type: 'object', properties: {
+            value: {type: 'number', required: true},
+            display_name: {type: 'string', max: 4}
+        }}
+        expect(validateAttr(def, {value: 1})).toBeNull()
+        expect(validateAttr(def, {display_name: 'One'})).toBe('Value: This field is required.')
+        expect(validateAttr(def, {value: 1, display_name: 'Three'}))
+            .toBe('Display Name: Enter a text of at most 4 characters.')
+        expect(validateAttr(def, {value: 1, constructor: 2})).toBe('constructor: Unknown key.')
+        expect(validateAttr(def, [])).toBe('Value must be an object.')
+        expect(validateAttr(def, null)).toBe('Value must be an object.')
+    })
+
+    it('checks the keys and values of an object with free keys', () => {
+        const def: Attrdef = {type: 'object', values: {type: 'boolean'}, keys: {type: 'string', max: 5}, min: 1, max: 2}
+        expect(validateAttr(def, {'a.b-1': true})).toBeNull()
+        expect(validateAttr(def, {})).toBe('Number of items must be at least 1.')
+        expect(validateAttr(def, {a: true, b: true, c: true})).toBe('Number of items must be at most 2.')
+        expect(validateAttr(def, {'1a': true})).toBe('1a: Invalid key.')
+        expect(validateAttr(def, {toolong: true})).toBe('toolong: Enter a text of at most 5 characters.')
+        expect(validateAttr(def, {a: 1})).toBe('a: Value must be true or false.')
+    })
+
+    it('says where a problem inside nested values is', () => {
+        const def: Attrdef = {type: 'list', items: {type: 'object', properties: {
+            value: {type: 'number', required: true},
+            tags: {type: 'list', items: {type: 'string'}, display_name: 'Tag List'}
+        }}}
+        expect(validateAttr(def, [{value: 1}, {}])).toBe('Item 2, Value: This field is required.')
+        expect(validateAttr(def, [{value: 1, tags: ['a', 2]}])).toBe('Item 1, Tag List, Item 2: Value must be a text.')
     })
 })
 

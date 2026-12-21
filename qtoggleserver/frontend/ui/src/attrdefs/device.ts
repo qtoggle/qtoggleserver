@@ -60,7 +60,6 @@ const STD_DEFS: Attrdefs = {
         type: 'string',
         min: 1,
         max: 32,
-        required: true,
         modifiable: true,
         standard: true,
         order: 100,
