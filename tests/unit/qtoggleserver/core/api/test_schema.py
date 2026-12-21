@@ -90,7 +90,12 @@ class TestErrors:
         assert e.value.params == {"field": "other"}
 
     def test_invalid_in_list_item(self) -> None:
-        assert_invalid({"count": 1, "items": [{"x": 1}, {"x": "a"}]}, self.SCHEMA, "x")
+        assert_invalid({"count": 1, "items": [{"x": 1}, {"x": "a"}]}, self.SCHEMA, "items")
+
+    def test_missing_in_list_item(self) -> None:
+        schema = dict(self.SCHEMA, properties=dict(self.SCHEMA["properties"]))
+        schema["properties"]["items"] = {"type": "array", "items": {"type": "object", "required": ["x"]}}
+        assert_invalid({"count": 1, "items": [{}]}, schema, "items")
 
     def test_invalid_without_field(self) -> None:
         with pytest.raises(core_api.APIError, match="invalid-request") as e:

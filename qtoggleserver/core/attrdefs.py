@@ -12,6 +12,17 @@ CALLABLE_FIELDS = ("_enabled", "modifiable", "min", "max")
 # Boolean fields that clients take as false when missing
 _FALSE_BY_DEFAULT_FIELDS = ("integer", "reconnect")
 
+# JSON Schema keywords for `min` and `max`, by attrdef type
+_LIMIT_KEYWORDS = {
+    "string": ("minLength", "maxLength"),
+    "number": ("minimum", "maximum"),
+    "list": ("minItems", "maxItems"),
+    "object": ("minProperties", "maxProperties"),
+}
+
+# The spec's rule for the keys of maps (objects with free keys), the same as for port ids
+_MAP_KEY_PATTERN = r"^[_a-zA-Z][a-zA-Z0-9_.-]{0,255}$"
+
 
 async def resolve(attrdefs: AttributeDefinitions, *args) -> AttributeDefinitions:
     """Call the callable fields of each definition with `args`, and leave out the disabled definitions."""
@@ -37,20 +48,32 @@ def to_schema(attrdef: AttributeDefinition) -> GenericJSONDict:
     """Return the JSON Schema that values of `attrdef` must match."""
 
     type_ = attrdef["type"]
-    schema = {"type": type_}
+    schema = {"type": "array" if type_ == "list" else type_}
 
-    if type_ == "string":
-        if "min" in attrdef:
-            schema["minLength"] = attrdef["min"]
-        if "max" in attrdef:
-            schema["maxLength"] = attrdef["max"]
-    elif type_ == "number":
-        if attrdef.get("integer"):
-            schema["type"] = "integer"
-        if "min" in attrdef:
-            schema["minimum"] = attrdef["min"]
-        if "max" in attrdef:
-            schema["maximum"] = attrdef["max"]
+    if type_ == "number" and attrdef.get("integer"):
+        schema["type"] = "integer"
+    elif type_ == "list":
+        schema["items"] = to_schema(attrdef["items"])
+        if attrdef.get("unique"):
+            schema["uniqueItems"] = True
+    elif type_ == "object":
+        if "properties" in attrdef:
+            properties = attrdef["properties"]
+            schema["properties"] = {name: to_schema(d) for name, d in properties.items()}
+            required = [name for name, d in properties.items() if d.get("required")]
+            if required:
+                schema["required"] = required
+            schema["additionalProperties"] = False
+        else:
+            schema["additionalProperties"] = to_schema(attrdef["values"])
+            schema["propertyNames"] = {"pattern": _MAP_KEY_PATTERN}
+            if "keys" in attrdef:
+                schema["propertyNames"] = {"allOf": [schema["propertyNames"], to_schema(attrdef["keys"])]}
+
+    if type_ in _LIMIT_KEYWORDS:
+        for field, keyword in zip(("min", "max"), _LIMIT_KEYWORDS[type_], strict=True):
+            if field in attrdef:
+                schema[keyword] = attrdef[field]
 
     if "pattern" in attrdef:
         schema["pattern"] = attrdef["pattern"]
