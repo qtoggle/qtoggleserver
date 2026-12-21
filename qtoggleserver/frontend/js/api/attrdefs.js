@@ -558,7 +558,6 @@ export const STD_DEVICE_ATTRDEFS = {
         description: gettext('Automatically check and apply firmware updates.'),
         type: 'boolean',
         modifiable: true,
-        optional: true,
         standard: true,
         order: 121
     },
@@ -601,7 +600,6 @@ export const STD_DEVICE_ATTRDEFS = {
         description: gettext("The normal user's password, required to perform regular tasks."),
         type: 'string',
         max: 32,
-        optional: true,
         modifiable: true,
         standard: true,
         showAnyway: true,
@@ -620,7 +618,6 @@ export const STD_DEVICE_ATTRDEFS = {
         description: gettext("The view-only user's password required for view-only privileges."),
         type: 'string',
         max: 32,
-        optional: true,
         modifiable: true,
         standard: true,
         showAnyway: true,
@@ -639,7 +636,6 @@ export const STD_DEVICE_ATTRDEFS = {
         description: gettext("The current system date and time, in your app's timezone."),
         type: 'string',
         modifiable: true,
-        optional: true,
         standard: true,
         separator: true,
         order: 160,
@@ -655,7 +651,6 @@ export const STD_DEVICE_ATTRDEFS = {
         type: 'string',
         choices: TIMEZONE_CHOICES,
         modifiable: true,
-        optional: true,
         standard: true,
         separator: false,
         order: 161
@@ -667,7 +662,6 @@ export const STD_DEVICE_ATTRDEFS = {
         unit: gettext('s'),
         integer: true,
         modifiable: false,
-        optional: true,
         standard: true,
         order: 162
     },
@@ -679,7 +673,6 @@ export const STD_DEVICE_ATTRDEFS = {
         modifiable: true,
         reconnect: true,
         max: 32,
-        optional: true,
         standard: true,
         order: 170
     },
@@ -690,7 +683,6 @@ export const STD_DEVICE_ATTRDEFS = {
         modifiable: true,
         reconnect: true,
         max: 64,
-        optional: true,
         standard: true,
         order: 171,
         field: {
@@ -707,7 +699,6 @@ export const STD_DEVICE_ATTRDEFS = {
         type: 'string',
         modifiable: true,
         reconnect: true,
-        optional: true,
         standard: true,
         order: 172,
         field: {
@@ -722,7 +713,6 @@ export const STD_DEVICE_ATTRDEFS = {
         description: gettext('The BSSID (MAC address) of the access point to which the device is currently connected.'),
         type: 'string',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 173
     },
@@ -731,7 +721,6 @@ export const STD_DEVICE_ATTRDEFS = {
         description: gettext('Indicates the quality of the Wi-Fi connection.'),
         type: 'number',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 174,
         field: {
@@ -745,7 +734,6 @@ export const STD_DEVICE_ATTRDEFS = {
         type: 'string',
         modifiable: true,
         reconnect: true,
-        optional: true,
         standard: true,
         order: 180,
         field: {
@@ -761,7 +749,6 @@ export const STD_DEVICE_ATTRDEFS = {
         modifiable: true,
         integer: true,
         reconnect: true,
-        optional: true,
         standard: true,
         order: 181,
         valueToUI: v => v ? netmaskFromLen(v) : '',
@@ -779,7 +766,6 @@ export const STD_DEVICE_ATTRDEFS = {
         type: 'string',
         modifiable: true,
         reconnect: true,
-        optional: true,
         standard: true,
         order: 182,
         field: {
@@ -794,7 +780,6 @@ export const STD_DEVICE_ATTRDEFS = {
         type: 'string',
         modifiable: true,
         reconnect: true,
-        optional: true,
         standard: true,
         order: 183,
         field: {
@@ -807,7 +792,6 @@ export const STD_DEVICE_ATTRDEFS = {
         display_name: gettext('IP Address (Current)'),
         type: 'string',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 184
     },
@@ -815,7 +799,6 @@ export const STD_DEVICE_ATTRDEFS = {
         display_name: gettext('Network Mask (Current)'),
         type: 'number',
         modifiable: false,
-        optional: true,
         standard: true,
         valueToUI: v => v ? netmaskFromLen(v) : '',
         field: {
@@ -827,7 +810,6 @@ export const STD_DEVICE_ATTRDEFS = {
         display_name: gettext('Gateway (Current)'),
         type: 'string',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 186
     },
@@ -835,7 +817,6 @@ export const STD_DEVICE_ATTRDEFS = {
         display_name: gettext('DNS Server (Current)'),
         type: 'string',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 187
     },
@@ -844,7 +825,6 @@ export const STD_DEVICE_ATTRDEFS = {
         unit: '%',
         type: 'number',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 190,
         field: {
@@ -857,7 +837,6 @@ export const STD_DEVICE_ATTRDEFS = {
         unit: '%',
         type: 'number',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 191,
         field: {
@@ -870,7 +849,6 @@ export const STD_DEVICE_ATTRDEFS = {
         unit: '%',
         type: 'number',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 192,
         field: {
@@ -883,7 +861,6 @@ export const STD_DEVICE_ATTRDEFS = {
         unit: '\xb0C',
         type: 'number',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 193,
         field: function (def) {
@@ -906,7 +883,6 @@ export const STD_DEVICE_ATTRDEFS = {
         unit: '%',
         type: 'number',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 194,
         field: {
@@ -918,7 +894,6 @@ export const STD_DEVICE_ATTRDEFS = {
         display_name: gettext('Low Battery'),
         type: 'boolean',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 195
     },
@@ -935,7 +910,6 @@ export const STD_DEVICE_ATTRDEFS = {
         description: gettext('Indicates a particular device configuration.'),
         type: 'string',
         modifiable: true,
-        optional: true,
         standard: true,
         order: 210,
         field: {
@@ -948,7 +922,6 @@ export const STD_DEVICE_ATTRDEFS = {
         type: 'number',
         integer: 'true',
         modifiable: false,
-        optional: true,
         standard: true,
         order: 220
     }
@@ -992,7 +965,6 @@ export const STD_PORT_ATTRDEFS = {
         type: 'boolean',
         modifiable: false,
         standard: true,
-        optional: true,
         order: 120
     },
     last_read: {
@@ -1001,7 +973,6 @@ export const STD_PORT_ATTRDEFS = {
         type: 'string',
         modifiable: false,
         standard: true,
-        optional: true,
         valueToUI: formatTimeAgo,
         order: 125
     },
@@ -1013,7 +984,6 @@ export const STD_PORT_ATTRDEFS = {
         type: 'number',
         modifiable: true,
         standard: true,
-        optional: true,
         min: 0,
         max: 2147483647,
         integer: true,
@@ -1048,7 +1018,6 @@ export const STD_PORT_ATTRDEFS = {
         max: 64,
         modifiable: true,
         standard: true,
-        optional: true,
         order: 170
     },
     writable: {
@@ -1065,7 +1034,6 @@ export const STD_PORT_ATTRDEFS = {
         type: 'boolean',
         modifiable: true,
         standard: true,
-        optional: true,
         order: 181
     },
     internal: {
@@ -1075,7 +1043,6 @@ export const STD_PORT_ATTRDEFS = {
         type: 'boolean',
         modifiable: true,
         standard: true,
-        optional: true,
         order: 182
     },
     min: {
@@ -1085,7 +1052,6 @@ export const STD_PORT_ATTRDEFS = {
         modifiable: false,
         separator: true,
         standard: true,
-        optional: true,
         order: 190
     },
     max: {
@@ -1094,7 +1060,6 @@ export const STD_PORT_ATTRDEFS = {
         type: 'number',
         modifiable: false,
         standard: true,
-        optional: true,
         order: 200
     },
     integer: {
@@ -1103,7 +1068,6 @@ export const STD_PORT_ATTRDEFS = {
         type: 'boolean',
         modifiable: false,
         standard: true,
-        optional: true,
         order: 210
     },
     step: {
@@ -1112,7 +1076,6 @@ export const STD_PORT_ATTRDEFS = {
         type: 'number',
         modifiable: false,
         standard: true,
-        optional: true,
         order: 220
     },
     // TODO choices
@@ -1124,7 +1087,6 @@ export const STD_PORT_ATTRDEFS = {
         modifiable: true,
         separator: true,
         standard: true,
-        optional: true,
         order: 230
     },
     virtual: {
@@ -1133,7 +1095,6 @@ export const STD_PORT_ATTRDEFS = {
         type: 'boolean',
         modifiable: false,
         standard: true,
-        optional: true,
         order: 240
     },
     expression: {
@@ -1143,7 +1104,6 @@ export const STD_PORT_ATTRDEFS = {
         modifiable: true,
         separator: true,
         standard: true,
-        optional: true,
         order: 250,
         field: {
             class: TextAreaField,
@@ -1156,7 +1116,6 @@ export const STD_PORT_ATTRDEFS = {
         type: 'string',
         modifiable: true,
         standard: true,
-        optional: true,
         field: {
             class: TextAreaField,
             resize: 'vertical'
@@ -1169,7 +1128,6 @@ export const STD_PORT_ATTRDEFS = {
         type: 'string',
         modifiable: true,
         standard: true,
-        optional: true,
         order: 260
     },
     transform_read: {
@@ -1178,7 +1136,6 @@ export const STD_PORT_ATTRDEFS = {
         type: 'string',
         modifiable: true,
         standard: true,
-        optional: true,
         order: 270
     },
     write_retry_count: {
@@ -1193,7 +1150,6 @@ export const STD_PORT_ATTRDEFS = {
         modifiable: true,
         separator: true,
         standard: true,
-        optional: true,
         order: 275
     },
     write_retry_interval: {
@@ -1203,7 +1159,6 @@ export const STD_PORT_ATTRDEFS = {
         choices: WRITE_RETRY_INTERVAL_CHOICES,
         modifiable: true,
         standard: true,
-        optional: true,
         order: 276
     },
     enforce_value: {
@@ -1212,7 +1167,6 @@ export const STD_PORT_ATTRDEFS = {
         type: 'boolean',
         modifiable: true,
         standard: true,
-        optional: true,
         order: 277
     },
     history_interval: {
@@ -1222,7 +1176,6 @@ export const STD_PORT_ATTRDEFS = {
         choices: HISTORY_INTERVAL_CHOICES,
         modifiable: true,
         standard: true,
-        optional: true,
         separator: true,
         order: 280
     },
@@ -1235,7 +1188,6 @@ export const STD_PORT_ATTRDEFS = {
         choices: HISTORY_INTERVAL_CHOICES,
         modifiable: true,
         standard: true,
-        optional: true,
         separator: true
         /* order is added dynamically */
     },
@@ -1246,7 +1198,6 @@ export const STD_PORT_ATTRDEFS = {
         choices: HISTORY_RETENTION_CHOICES,
         modifiable: true,
         standard: true,
-        optional: true,
         order: 290
     },
     device_history_retention: {
@@ -1257,8 +1208,7 @@ export const STD_PORT_ATTRDEFS = {
         type: 'number',
         choices: HISTORY_RETENTION_CHOICES,
         modifiable: true,
-        standard: true,
-        optional: true
+        standard: true
         /* order is added dynamically */
     }
 }
