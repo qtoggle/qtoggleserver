@@ -21,7 +21,23 @@ describe('combineAttrdefs', () => {
 describe('ownAttrdefs', () => {
     it('gives the definitions the device sends', () => {
         const defs = {a: {display_name: 'A', group: 'Details', order: 280}}
-        expect(ownAttrdefs(defs)).toBe(defs)
+        expect(ownAttrdefs(defs)).toEqual(defs)
+    })
+
+    it('turns a pattern into a regular expression that validation can use', () => {
+        const def = ownAttrdefs({a: {type: 'string', modifiable: true, pattern: '^[a-z]+$'}}).a!
+        expect(def.pattern).toEqual(/^[a-z]+$/)
+        expect(validateAttr(def, 'abc')).toBeNull()
+        expect(validateAttr(def, 'ABC')).not.toBeNull()
+    })
+
+    it('leaves out a pattern that is not a valid regular expression', () => {
+        const defs = ownAttrdefs({a: {type: 'string', pattern: '(['}})
+        expect(defs.a).toEqual({type: 'string'})
+    })
+
+    it('skips definitions that are not objects', () => {
+        expect(ownAttrdefs({a: null, b: 'x', c: {type: 'boolean'}})).toEqual({c: {type: 'boolean'}})
     })
 
     it('gives no definitions for a missing or bad value', () => {

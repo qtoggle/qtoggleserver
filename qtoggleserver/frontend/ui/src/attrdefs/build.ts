@@ -1,7 +1,7 @@
 import {strings} from '@/strings'
 import {capitalizeWords, formatText} from '@/utils/format'
 
-import type {Attrdef, Attrdefs, OrderedAttrdef, TickMark} from './types'
+import type {ApiAttrdef, Attrdef, Attrdefs, OrderedAttrdef, TickMark} from './types'
 
 export type FieldKind =
     'select' | 'combo' | 'checkbox' | 'buttons' | 'slider' | 'meter' | 'number' | 'text' | 'textarea' | 'password'
@@ -25,9 +25,36 @@ export function combineAttrdefs(defs1: Attrdefs, defs2: Attrdefs): Attrdefs {
     return combined
 }
 
-/** The `definitions` a device or port sends; none when the value is not an object. */
+/** A pattern the API sends, or nothing when it is not a valid regular expression. */
+function parsePattern(pattern: string): RegExp | undefined {
+    try {
+        return new RegExp(pattern)
+    }
+    catch {
+        return undefined
+    }
+}
+
+/** The `definitions` a device or port sends, made fit for the UI; none when the value is not an object. */
 export function ownAttrdefs(defs: unknown): Attrdefs {
-    return defs && typeof defs === 'object' ? defs as Attrdefs : {}
+    if (!defs || typeof defs !== 'object') {
+        return {}
+    }
+
+    const own: Attrdefs = {}
+    for (const [name, apiDef] of Object.entries(defs as Record<string, ApiAttrdef | null>)) {
+        if (!apiDef || typeof apiDef !== 'object') {
+            continue
+        }
+        const {pattern, ...def} = apiDef
+        own[name] = def as Attrdef
+        const regExp = typeof pattern === 'string' ? parsePattern(pattern) : undefined
+        if (regExp) {
+            own[name].pattern = regExp
+        }
+    }
+
+    return own
 }
 
 /** Group names match without regard to case. */
