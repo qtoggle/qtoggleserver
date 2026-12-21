@@ -156,6 +156,15 @@ describe('validateAttr', () => {
         expect(validateAttr(def, '3.5')).toBe('Value must be a valid integer number.')
     })
 
+    it('checks the range of numbers', () => {
+        const def: Attrdef = {type: 'number', min: -1, max: 10}
+        expect(validateAttr(def, -1)).toBeNull()
+        expect(validateAttr(def, '10')).toBeNull()
+        expect(validateAttr(def, -2)).toBe('Value must be at least -1.')
+        expect(validateAttr(def, '10.5')).toBe('Value must be at most 10.')
+        expect(validateAttr({type: 'number', min: 0}, 1e9)).toBeNull()
+    })
+
     it('checks real numbers', () => {
         expect(validateAttr({type: 'number'}, 3.5)).toBeNull()
         expect(validateAttr({type: 'number'}, '-3.5')).toBeNull()

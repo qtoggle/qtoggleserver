@@ -168,7 +168,11 @@ test('changes an attribute of the device itself', async ({page, request, slave})
 test('shows what the device refuses in the field', async ({page, request, slave}) => {
     await addSlave(request, slave)
     await openForm(page)
-    await field(page, 'tick_interval').locator('input').fill('0')
+    // The UI checks the range itself, so the server's refusal of an accepted value is faked.
+    await page.route(/\/device(\?|$)/, route => route.request().method() === 'PATCH'
+        ? route.fulfill({status: 400, json: {error: 'invalid-field', field: 'tick_interval'}})
+        : route.fallback())
+    await field(page, 'tick_interval').locator('input').fill('5')
     await field(page, 'tick_interval').locator('input').press('Tab')
     await page.getByTestId('device-apply').click()
     await expect(field(page, 'tick_interval')).toContainText('Invalid value.')
