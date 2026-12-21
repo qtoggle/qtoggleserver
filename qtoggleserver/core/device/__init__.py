@@ -29,10 +29,10 @@ async def load() -> None:
         logger.debug("loaded %s", name)
 
     # Load persisted device attributes
-    attrdefs = device_attrs.get_attrdefs()
+    attrdefs = await device_attrs.get_attrdefs()
     attrs = {}
     for name, attrdef in attrdefs.items():
-        if attrdef.get("persisted") and attrdef.get("modifiable") and data.get(name) is not None:
+        if attrdef.get("_persisted") and attrdef.get("modifiable") and data.get(name) is not None:
             attrs[name] = data[name]
     if attrs:
         await device_attrs.set_attrs(attrs)
@@ -46,10 +46,10 @@ async def load() -> None:
 async def save() -> None:
     data = {name: getattr(device_attrs, name) for name in _PASSWORD_HASH_ATTRS}
 
-    attrdefs = device_attrs.get_attrdefs()
+    attrdefs = await device_attrs.get_attrdefs()
     attrs = await device_attrs.get_attrs()
     for name, attrdef in attrdefs.items():
-        if attrdef.get("persisted") and attrs.get(name) is not None:
+        if attrdef.get("_persisted") and attrs.get(name) is not None:
             data[name] = attrs[name]
 
     logger.debug("saving persisted data")

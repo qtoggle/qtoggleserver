@@ -1,7 +1,6 @@
 import abc
 import asyncio
 import contextlib
-import copy
 import inspect
 import logging
 import re
@@ -13,6 +12,7 @@ from typing import Any, NamedTuple
 
 from qtoggleserver import persist
 from qtoggleserver.conf import settings
+from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import expressions as core_expressions
 from qtoggleserver.core import history as core_history
@@ -78,7 +78,7 @@ STANDARD_ATTRDEFS = {
         "type": "string",
         "choices": [{"value": "boolean", "display_name": "Boolean"}, {"value": "number", "display_name": "Number"}],
     },
-    "unit": {"type": "string", "modifiable": True, "max": 16, "enabled": _attrdef_unit_enabled},
+    "unit": {"type": "string", "modifiable": True, "max": 16, "_enabled": _attrdef_unit_enabled},
     "writable": {"type": "boolean"},
     "enabled": {"type": "boolean", "modifiable": True},
     "min": {"type": "number"},
@@ -97,14 +97,14 @@ STANDARD_ATTRDEFS = {
     "internal": {"type": "boolean", "modifiable": True},
     "virtual": {"type": "boolean"},
     "online": {"type": "boolean"},
-    "last_read": {"type": "number", "integer": True, "enabled": _attrdef_read_expire_enabled},
+    "last_read": {"type": "number", "integer": True, "_enabled": _attrdef_read_expire_enabled},
     "expires": {
         "type": "number",
         "integer": True,
         "min": 0,
         "max": 2147483647,
         "modifiable": True,
-        "enabled": _attrdef_read_expire_enabled,
+        "_enabled": _attrdef_read_expire_enabled,
     },
     "history_interval": {
         "type": "number",
@@ -112,7 +112,7 @@ STANDARD_ATTRDEFS = {
         "min": -1,
         "max": 2147483647,
         "modifiable": True,
-        "enabled": lambda p: core_history.is_enabled(),
+        "_enabled": lambda p: core_history.is_enabled(),
     },
     "history_retention": {
         "type": "number",
@@ -120,7 +120,7 @@ STANDARD_ATTRDEFS = {
         "min": 0,
         "max": 2147483647,
         "modifiable": True,
-        "enabled": lambda p: core_history.is_enabled(),
+        "_enabled": lambda p: core_history.is_enabled(),
     },
     "write_retry_count": {
         "type": "number",
@@ -128,7 +128,7 @@ STANDARD_ATTRDEFS = {
         "min": 0,
         "max": 100,
         "modifiable": True,
-        "enabled": _attrdef_write_retry_enabled,
+        "_enabled": _attrdef_write_retry_enabled,
     },
     "write_retry_interval": {
         "type": "number",
@@ -136,12 +136,12 @@ STANDARD_ATTRDEFS = {
         "min": 0,
         "max": 3600000,
         "modifiable": True,
-        "enabled": _attrdef_write_retry_enabled,
+        "_enabled": _attrdef_write_retry_enabled,
     },
     "enforce_value": {
         "type": "boolean",
         "modifiable": True,
-        "enabled": _attrdef_enforce_value_enabled,
+        "_enabled": _attrdef_enforce_value_enabled,
     },
 }
 
@@ -337,26 +337,10 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
 
     async def get_attrdefs(self) -> AttributeDefinitions:
         if self._standard_attrdefs_cache is None:
-            self._standard_attrdefs_cache = (await self.get_standard_attrdefs()).copy()
-            for name, attrdef in list(self._standard_attrdefs_cache.items()):
-                enabled = attrdef.get("enabled", True)
-                if callable(enabled):
-                    enabled = enabled(self)
-                if inspect.isawaitable(enabled):
-                    enabled = await enabled
-                if not enabled:
-                    self._standard_attrdefs_cache.pop(name)
+            self._standard_attrdefs_cache = await core_attrdefs.resolve(await self.get_standard_attrdefs(), self)
 
         if self._additional_attrdefs_cache is None:
-            self._additional_attrdefs_cache = (await self.get_additional_attrdefs()).copy()
-            for name, attrdef in list(self._additional_attrdefs_cache.items()):
-                enabled = attrdef.get("enabled", True)
-                if callable(enabled):
-                    enabled = enabled(self)
-                if inspect.isawaitable(enabled):
-                    enabled = await enabled
-                if not enabled:
-                    self._additional_attrdefs_cache.pop(name)
+            self._additional_attrdefs_cache = await core_attrdefs.resolve(await self.get_additional_attrdefs(), self)
 
         return self._standard_attrdefs_cache | self._additional_attrdefs_cache
 
@@ -1174,12 +1158,8 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
         attrs["value"] = self.get_last_read_value() if self._enabled else None
 
         if self._to_json_attrdefs_cache is None:
-            attrdefs: AttributeDefinitions = copy.deepcopy(await self.get_additional_attrdefs())
+            attrdefs = {n: core_attrdefs.to_json(d) for n, d in (await self.get_additional_attrdefs()).items()}
             for attrdef in attrdefs.values():
-                # Remove unwanted fields from attribute definition
-                for name in list(attrdef):
-                    if name.startswith("_"):
-                        attrdef.pop(name)
                 attrdef.pop("pattern", None)
             self._to_json_attrdefs_cache = attrdefs
 
@@ -1242,7 +1222,7 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
             attrdef = (await self.get_attrdefs()).get(name)
             if not attrdef:
                 continue  # don't load attribute w/o definition
-            if attrdef.get("persisted") is False:
+            if attrdef.get("_persisted") is False:
                 continue  # don't load attributes marked as non-persisted
 
             try:
@@ -1370,56 +1350,24 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
                 if await self.get_attr(name) is None:
                     continue
 
-                attr_schema = dict(attrdef)
-
-                if attr_schema["type"] == "string":
-                    if "min" in attr_schema:
-                        attr_schema["minLength"] = attr_schema.pop("min")
-
-                    if "max" in attr_schema:
-                        attr_schema["maxLength"] = attr_schema.pop("max")
-                elif attr_schema["type"] == "number":
-                    if attr_schema.get("integer"):
-                        attr_schema["type"] = "integer"
-
-                    if "min" in attr_schema:
-                        attr_schema["minimum"] = attr_schema.pop("min")
-
-                    if "max" in attr_schema:
-                        attr_schema["maximum"] = attr_schema.pop("max")
-
-                if "choices" in attrdef:
-                    attr_schema["enum"] = [c["value"] for c in attr_schema.pop("choices")]
-
-                for field in ("modifiable", "group", "order"):
-                    attr_schema.pop(field, None)
-
-                self._schema["properties"][name] = attr_schema
+                self._schema["properties"][name] = core_attrdefs.to_schema(attrdef)
 
         return self._schema
 
     async def get_value_schema(self) -> GenericJSONDict:
         if self._value_schema is None:
-            self._value_schema = {}
-
-            c = await self.get_attr("choices")
-            if c is not None:
-                self._value_schema["enum"] = [i["value"] for i in c]
+            # The value follows the port's own attributes, as if they were an attribute definition
+            attrdef = {"type": self.get_type(), "integer": self.is_integer()}
+            choices = await self.get_attr("choices")
+            if choices is not None:
+                attrdef["choices"] = choices
             else:
-                m = await self.get_attr("min")
-                if m is not None:
-                    self._value_schema["minimum"] = m
+                for field in ("min", "max"):
+                    value = await self.get_attr(field)
+                    if value is not None:
+                        attrdef[field] = value
 
-                m = await self.get_attr("max")
-                if m is not None:
-                    self._value_schema["maximum"] = m
-
-                if self.is_integer():
-                    self._value_schema["type"] = "integer"
-                elif self.get_type() == TYPE_BOOLEAN:
-                    self._value_schema["type"] = "boolean"
-                else:  # assuming number
-                    self._value_schema["type"] = "number"
+            self._value_schema = core_attrdefs.to_schema(attrdef)
 
         return self._value_schema
 

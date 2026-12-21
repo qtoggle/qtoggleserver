@@ -1,6 +1,5 @@
 import abc
 import asyncio
-import copy
 import hashlib
 import inspect
 import logging
@@ -15,6 +14,7 @@ from typing import Any
 
 from qtoggleserver import system, version
 from qtoggleserver.conf import settings
+from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core.typing import Attribute, AttributeDefinition, AttributeDefinitions, Attributes, GenericJSONDict
 from qtoggleserver.system import fwupdate
 from qtoggleserver.utils import cache as cache_utils
@@ -31,7 +31,6 @@ logger = logging.getLogger(__name__)
 
 EMPTY_PASSWORD_HASH = hashlib.sha256(b"").hexdigest()
 ATTRS_UPDATE_INTERVAL = 5
-ATTRDEF_CALLABLE_FIELDS = {"modifiable", "min", "max", "enabled"}
 
 
 name: str = re.sub(r"[^a-zA-Z0-9_-]", "", socket.gethostname())
@@ -153,7 +152,7 @@ class AttrDefDriver(metaclass=abc.ABCMeta):
 
     def to_attrdef(self) -> AttributeDefinition:
         attrdef = {
-            "enabled": self.is_enabled,  # intentionally supplied as callable
+            "_enabled": self.is_enabled,  # intentionally supplied as callable
             "display_name": self.get_display_name(),
             "description": self.get_description(),
             "type": self.get_type(),
@@ -168,9 +167,9 @@ class AttrDefDriver(metaclass=abc.ABCMeta):
             "reconnect": self.needs_reconnect() or None,
             "group": self.get_group(),
             "order": self.get_order(),
-            "persisted": self.is_persisted() or None,
-            "getter": self._getter,
-            "setter": self._setter,
+            "_persisted": self.is_persisted() or None,
+            "_getter": self._getter,
+            "_setter": self._setter,
         }
 
         # Keep only non-null fields
@@ -296,113 +295,113 @@ ATTRDEFS = {
         "min": 1,
         "max": 32,
         "pattern": r"^[_a-zA-Z][_a-zA-Z0-9-]{0,31}$",
-        "standard": True,
-        "persisted": True,
-        "getter": attr_get_name,
-        "setter": attr_set_name,
+        "_standard": True,
+        "_persisted": True,
+        "_getter": attr_get_name,
+        "_setter": attr_set_name,
     },
     "display_name": {
         "type": "string",
         "modifiable": True,
         "max": 64,
-        "standard": True,
-        "persisted": True,
-        "getter": attr_get_display_name,
-        "setter": attr_set_display_name,
+        "_standard": True,
+        "_persisted": True,
+        "_getter": attr_get_display_name,
+        "_setter": attr_set_display_name,
     },
     "version": {
         "type": "string",
-        "standard": True,
-        "getter": attr_get_version,
+        "_standard": True,
+        "_getter": attr_get_version,
     },
     "firmware_auto_update": {
         "type": "boolean",
         "modifiable": True,
-        "standard": True,
-        "enabled": lambda: bool(settings.system.fwupdate.driver),
-        "getter": attr_is_auto_update_enabled,
-        "setter": attr_set_auto_update_enabled,
+        "_standard": True,
+        "_enabled": lambda: bool(settings.system.fwupdate.driver),
+        "_getter": attr_is_auto_update_enabled,
+        "_setter": attr_set_auto_update_enabled,
     },
     "api_version": {
         "type": "string",
-        "standard": True,
-        "getter": attr_get_api_version,
+        "_standard": True,
+        "_getter": attr_get_api_version,
     },
     "vendor": {
         "type": "string",
-        "standard": True,
-        "getter": lambda: version.VENDOR,
+        "_standard": True,
+        "_getter": lambda: version.VENDOR,
     },
     "admin_password": {
         "type": "string",
         "modifiable": True,
         "max": 32,
-        "standard": True,
-        "getter": lambda: attr_get_password("admin"),
-        "setter": lambda v: attr_set_password("admin", v),
+        "_standard": True,
+        "_getter": lambda: attr_get_password("admin"),
+        "_setter": lambda v: attr_set_password("admin", v),
     },
     "normal_password": {
         "type": "string",
         "modifiable": True,
         "max": 32,
-        "standard": True,
-        "getter": lambda: attr_get_password("normal"),
-        "setter": lambda v: attr_set_password("normal", v),
+        "_standard": True,
+        "_getter": lambda: attr_get_password("normal"),
+        "_setter": lambda v: attr_set_password("normal", v),
     },
     "viewonly_password": {
         "type": "string",
         "modifiable": True,
         "max": 32,
-        "standard": True,
-        "getter": lambda: attr_get_password("viewonly"),
-        "setter": lambda v: attr_set_password("viewonly", v),
+        "_standard": True,
+        "_getter": lambda: attr_get_password("viewonly"),
+        "_setter": lambda v: attr_set_password("viewonly", v),
     },
     "flags": {
         "type": ["string"],
-        "standard": True,
-        "getter": attr_get_flags,
+        "_standard": True,
+        "_getter": attr_get_flags,
     },
     "virtual_ports": {
         "type": "number",
-        "standard": True,
-        "enabled": lambda: bool(settings.core.virtual_ports),
-        "getter": lambda: settings.core.virtual_ports,
+        "_standard": True,
+        "_enabled": lambda: bool(settings.core.virtual_ports),
+        "_getter": lambda: settings.core.virtual_ports,
     },
     "uptime": {
         "type": "number",
-        "standard": True,
-        "getter": system.uptime,
+        "_standard": True,
+        "_getter": system.uptime,
     },
     "date": {
         "type": "number",
         "modifiable": system.date.has_set_date_support,
         # mark as non-standard if no set support, to make attribute non-modifiable
-        "standard": system.date.has_set_date_support,
-        "enabled": system.date.has_real_date_time,
-        "getter": lambda: int(time.time()),
-        "setter": lambda v: system.date.set_date(datetime.fromtimestamp(v, tz=UTC)),
+        "_standard": system.date.has_set_date_support,
+        "_enabled": system.date.has_real_date_time,
+        "_getter": lambda: int(time.time()),
+        "_setter": lambda v: system.date.set_date(datetime.fromtimestamp(v, tz=UTC)),
     },
     "timezone": {
         "type": "string",
         "modifiable": True,
         "choices": [{"value": zone} for zone in system.date.get_timezones()],
-        "standard": True,
-        "enabled": system.date.has_timezone_support,
-        "getter": system.date.get_timezone,
-        "setter": system.date.set_timezone,
+        "_standard": True,
+        "_enabled": system.date.has_timezone_support,
+        "_getter": system.date.get_timezone,
+        "_setter": system.date.set_timezone,
     },
     "wifi_ssid": {
         "type": "string",
         "max": 32,
         "modifiable": True,
-        "standard": True,
-        "enabled": system.net.has_wifi_support,
+        "_standard": True,
+        "_enabled": system.net.has_wifi_support,
         "reconnect": True,
-        "getter": {
+        "_getter": {
             "call": system.net.get_wifi_config,
             "key": "ssid",
         },
-        "setter": {
+        "_setter": {
             "call": system.net.set_wifi_config,
             "key": "ssid",
         },
@@ -411,14 +410,14 @@ ATTRDEFS = {
         "type": "string",
         "max": 64,
         "modifiable": True,
-        "standard": True,
-        "enabled": system.net.has_wifi_support,
+        "_standard": True,
+        "_enabled": system.net.has_wifi_support,
         "reconnect": True,
-        "getter": {
+        "_getter": {
             "call": system.net.get_wifi_config,
             "key": "psk",
         },
-        "setter": {
+        "_setter": {
             "call": system.net.set_wifi_config,
             "key": "psk",
         },
@@ -427,14 +426,14 @@ ATTRDEFS = {
         "type": "string",
         "pattern": r"^([a-fA-F0-9]{2}:[a-fA-F0-9]{2}:[a-fA-F0-9]{2}:[a-fA-F0-9]{2}:[a-fA-F0-9]{2}:[a-fA-F0-9]{2})?$",
         "modifiable": True,
-        "standard": True,
-        "enabled": system.net.has_wifi_support,
+        "_standard": True,
+        "_enabled": system.net.has_wifi_support,
         "reconnect": True,
-        "getter": {
+        "_getter": {
             "call": system.net.get_wifi_config,
             "key": "bssid",
         },
-        "setter": {
+        "_setter": {
             "call": system.net.set_wifi_config,
             "key": "bssid",
         },
@@ -442,9 +441,9 @@ ATTRDEFS = {
     "wifi_bssid_current": {
         "type": "string",
         "modifiable": False,
-        "standard": True,
-        "enabled": system.net.has_wifi_support,
-        "getter": {
+        "_standard": True,
+        "_enabled": system.net.has_wifi_support,
+        "_getter": {
             "call": system.net.get_wifi_config,
             "key": "bssid_current",
         },
@@ -452,9 +451,9 @@ ATTRDEFS = {
     "wifi_signal_strength": {
         "type": "number",
         "modifiable": False,
-        "standard": True,
-        "enabled": system.net.has_wifi_support,
-        "getter": {
+        "_standard": True,
+        "_enabled": system.net.has_wifi_support,
+        "_getter": {
             "call": system.net.get_wifi_config,
             "key": "signal_strength_current",
             "transform": lambda v: int(v),
@@ -464,14 +463,14 @@ ATTRDEFS = {
         "type": "string",
         "pattern": r"^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})?$",
         "modifiable": True,
-        "standard": True,
-        "enabled": system.net.has_ip_support,
+        "_standard": True,
+        "_enabled": system.net.has_ip_support,
         "reconnect": True,
-        "getter": {
+        "_getter": {
             "call": system.net.get_ip_config,
             "key": "address",
         },
-        "setter": {
+        "_setter": {
             "call": system.net.set_ip_config,
             "key": "address",
         },
@@ -482,24 +481,24 @@ ATTRDEFS = {
         "max": 31,
         "integer": True,
         "modifiable": True,
-        "standard": True,
-        "enabled": system.net.has_ip_support,
+        "_standard": True,
+        "_enabled": system.net.has_ip_support,
         "reconnect": True,
-        "getter": {"call": system.net.get_ip_config, "key": "netmask", "transform": lambda v: int(v or 0)},
-        "setter": {"call": system.net.set_ip_config, "key": "netmask", "transform": lambda v: str(v)},
+        "_getter": {"call": system.net.get_ip_config, "key": "netmask", "transform": lambda v: int(v or 0)},
+        "_setter": {"call": system.net.set_ip_config, "key": "netmask", "transform": lambda v: str(v)},
     },
     "ip_gateway": {
         "type": "string",
         "pattern": r"^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})?$",
         "modifiable": True,
-        "standard": True,
-        "enabled": system.net.has_ip_support,
+        "_standard": True,
+        "_enabled": system.net.has_ip_support,
         "reconnect": True,
-        "getter": {
+        "_getter": {
             "call": system.net.get_ip_config,
             "key": "gateway",
         },
-        "setter": {
+        "_setter": {
             "call": system.net.set_ip_config,
             "key": "gateway",
         },
@@ -508,14 +507,14 @@ ATTRDEFS = {
         "type": "string",
         "pattern": r"^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})?$",
         "modifiable": True,
-        "standard": True,
-        "enabled": system.net.has_ip_support,
+        "_standard": True,
+        "_enabled": system.net.has_ip_support,
         "reconnect": True,
-        "getter": {
+        "_getter": {
             "call": system.net.get_ip_config,
             "key": "dns",
         },
-        "setter": {
+        "_setter": {
             "call": system.net.set_ip_config,
             "key": "dns",
         },
@@ -523,9 +522,9 @@ ATTRDEFS = {
     "ip_address_current": {
         "type": "string",
         "modifiable": False,
-        "standard": True,
-        "enabled": system.net.has_ip_support,
-        "getter": {
+        "_standard": True,
+        "_enabled": system.net.has_ip_support,
+        "_getter": {
             "call": system.net.get_ip_config,
             "key": "address_current",
         },
@@ -533,16 +532,16 @@ ATTRDEFS = {
     "ip_netmask_current": {
         "type": "number",
         "modifiable": False,
-        "standard": True,
-        "enabled": system.net.has_ip_support,
-        "getter": {"call": system.net.get_ip_config, "key": "netmask_current", "transform": lambda v: int(v or 0)},
+        "_standard": True,
+        "_enabled": system.net.has_ip_support,
+        "_getter": {"call": system.net.get_ip_config, "key": "netmask_current", "transform": lambda v: int(v or 0)},
     },
     "ip_gateway_current": {
         "type": "string",
         "modifiable": False,
-        "standard": True,
-        "enabled": system.net.has_ip_support,
-        "getter": {
+        "_standard": True,
+        "_enabled": system.net.has_ip_support,
+        "_getter": {
             "call": system.net.get_ip_config,
             "key": "gateway_current",
         },
@@ -550,9 +549,9 @@ ATTRDEFS = {
     "ip_dns_current": {
         "type": "string",
         "modifiable": False,
-        "standard": True,
-        "enabled": system.net.has_ip_support,
-        "getter": {
+        "_standard": True,
+        "_enabled": system.net.has_ip_support,
+        "_getter": {
             "call": system.net.get_ip_config,
             "key": "dns_current",
         },
@@ -562,25 +561,25 @@ ATTRDEFS = {
         "min": 0,
         "max": 100,
         "modifiable": False,
-        "standard": True,
-        "getter": system.get_cpu_usage,
+        "_standard": True,
+        "_getter": system.get_cpu_usage,
     },
     "mem_usage": {
         "type": "number",
         "min": 0,
         "max": 100,
         "modifiable": False,
-        "standard": True,
-        "getter": system.get_mem_usage,
+        "_standard": True,
+        "_getter": system.get_mem_usage,
     },
     "storage_usage": {
         "type": "number",
         "min": 0,
         "max": 100,
         "modifiable": False,
-        "standard": True,
-        "enabled": system.storage.has_storage_support,
-        "getter": system.storage.get_storage_usage,
+        "_standard": True,
+        "_enabled": system.storage.has_storage_support,
+        "_getter": system.storage.get_storage_usage,
     },
     "temperature": {
         "type": "number",
@@ -588,18 +587,18 @@ ATTRDEFS = {
         "min": lambda: settings.system.temperature.min,
         "max": lambda: settings.system.temperature.max,
         # mark as non-standard to expose min/max fields
-        "standard": False,
-        "enabled": system.temperature.has_temperature_support,
-        "getter": system.temperature.get_temperature,
+        "_standard": False,
+        "_enabled": system.temperature.has_temperature_support,
+        "_getter": system.temperature.get_temperature,
     },
     "battery_level": {
         "type": "number",
         "min": 0,
         "max": 100,
         "modifiable": False,
-        "standard": True,
-        "enabled": system.battery.has_battery_support,
-        "getter": system.battery.get_battery_level,
+        "_standard": True,
+        "_enabled": system.battery.has_battery_support,
+        "_getter": system.battery.get_battery_level,
     },
     "tick_interval": {
         "display_name": "Tick Interval",  # TODO: i18n
@@ -610,10 +609,10 @@ ATTRDEFS = {
         "modifiable": True,
         "group": "Advanced",
         "order": 730,
-        "standard": False,
-        "persisted": True,
-        "getter": lambda: settings.core.tick_interval,
-        "setter": lambda v: setattr(settings.core, "tick_interval", v),
+        "_standard": False,
+        "_persisted": True,
+        "_getter": lambda: settings.core.tick_interval,
+        "_setter": lambda v: setattr(settings.core, "tick_interval", v),
     },
     "log_level": {
         "display_name": "Log Level",  # TODO: i18n
@@ -622,8 +621,8 @@ ATTRDEFS = {
         "modifiable": True,
         "group": "Advanced",
         "order": 740,
-        "standard": False,
-        "persisted": True,
+        "_standard": False,
+        "_persisted": True,
         "choices": [
             {"display_name": "Debug", "value": "DEBUG"},
             {"display_name": "Info", "value": "INFO"},
@@ -631,8 +630,8 @@ ATTRDEFS = {
             {"display_name": "Error", "value": "ERROR"},
             {"display_name": "Critical", "value": "CRITICAL"},
         ],
-        "getter": lambda: logging.getLevelName(logging.getLogger().level),
-        "setter": _set_log_level,
+        "_getter": lambda: logging.getLevelName(logging.getLogger().level),
+        "_setter": _set_log_level,
     },
 }
 
@@ -670,26 +669,17 @@ def load_dynamic_attrdefs() -> AttributeDefinitions:
     return attrdefs
 
 
-def get_attrdefs() -> AttributeDefinitions:
+async def get_attrdefs() -> AttributeDefinitions:
     global _attrdefs_cache
 
     if _attrdefs_cache is None:
         logger.debug("initializing attribute definitions")
-        _attrdefs_cache = copy.deepcopy(ATTRDEFS) | load_dynamic_attrdefs()
-
-        # Transform some callable values into corresponding results
-        for n, attrdef in list(_attrdefs_cache.items()):
-            for k, v in attrdef.items():
-                if callable(v) and k in ATTRDEF_CALLABLE_FIELDS:
-                    attrdef[k] = v()
-
-            if attrdef.pop("enabled", True) is False:
-                _attrdefs_cache.pop(n)
+        _attrdefs_cache = await core_attrdefs.resolve(ATTRDEFS | load_dynamic_attrdefs())
 
     return _attrdefs_cache
 
 
-def get_schema(loose: bool = False) -> GenericJSONDict:
+async def get_schema(loose: bool = False) -> GenericJSONDict:
     global _schema
 
     # Use cached value, but only when `loose` is false, as `loose` schema is never cached
@@ -698,34 +688,9 @@ def get_schema(loose: bool = False) -> GenericJSONDict:
 
     schema = {"type": "object", "properties": {}, "additionalProperties": loose}
 
-    for n, attrdef in get_attrdefs().items():
-        if not attrdef.get("modifiable"):
-            continue
-
-        attr_schema = attrdef.copy()
-        if attr_schema["type"] == "string":
-            if "min" in attr_schema:
-                attr_schema["minLength"] = attr_schema.pop("min")
-
-            if "max" in attr_schema:
-                attr_schema["maxLength"] = attr_schema.pop("max")
-        elif attr_schema["type"] == "number":
-            if attr_schema.get("integer"):
-                attr_schema["type"] = "integer"
-
-            if "min" in attr_schema:
-                attr_schema["minimum"] = attr_schema.pop("min")
-
-            if "max" in attr_schema:
-                attr_schema["maximum"] = attr_schema.pop("max")
-
-        if "choices" in attrdef:
-            attr_schema["enum"] = [c["value"] for c in attr_schema.pop("choices")]
-
-        for field in ("modifiable", "standard", "persisted", "getter", "setter", "reconnect", "group", "order"):
-            attr_schema.pop(field, None)
-
-        schema["properties"][n] = attr_schema
+    for n, attrdef in (await get_attrdefs()).items():
+        if attrdef.get("modifiable"):
+            schema["properties"][n] = core_attrdefs.to_schema(attrdef)
 
     if not loose:
         _schema = schema
@@ -739,12 +704,12 @@ async def get_attrs() -> Attributes:
     if _attrs_cache is not None:
         return _attrs_cache.copy()
 
-    attrdefs = get_attrdefs()
+    attrdefs = await get_attrdefs()
 
     # Do a first round to gather all required calls and ensure we only call each function once, caching its result
     call_results = {}
     for n, attrdef in attrdefs.items():
-        getter = attrdef["getter"]
+        getter = attrdef["_getter"]
         if isinstance(getter, dict):
             call = getter["call"]
             call_results[call] = None
@@ -758,7 +723,7 @@ async def get_attrs() -> Attributes:
     # Do a second round to prepare attribute values
     _attrs_cache = {}
     for n, attrdef in attrdefs.items():
-        getter = attrdef["getter"]
+        getter = attrdef["_getter"]
         if not getter:
             continue
 
@@ -788,12 +753,12 @@ async def set_attrs(attrs: Attributes, ignore_extra: bool = False) -> bool:
     invalidate_attrs()
 
     reboot_required = False
-    attrdefs = get_attrdefs()
+    attrdefs = await get_attrdefs()
 
     # Call getters first so that we have all current attribute values, needed for a complete setter argument list
     getter_call_results = {}
     for n, attrdef in attrdefs.items():
-        getter = attrdef["getter"]
+        getter = attrdef["_getter"]
         if isinstance(getter, dict):
             call = getter["call"]
             getter_call_results[call] = None
@@ -837,7 +802,7 @@ async def set_attrs(attrs: Attributes, ignore_extra: bool = False) -> bool:
             setattr(core_device_attrs, n, value)
             continue
 
-        setter = attrdef["setter"]
+        setter = attrdef["_setter"]
         if isinstance(setter, dict):
             call = setter["call"]
             key = setter.get("key")
@@ -859,8 +824,8 @@ async def set_attrs(attrs: Attributes, ignore_extra: bool = False) -> bool:
     for call, values in call_values.items():
         # Fill in any missing setter parameters using corresponding getter values
         for n, attrdef in attrdefs.items():
-            getter = attrdef["getter"]
-            setter = attrdef.get("setter")
+            getter = attrdef["_getter"]
+            setter = attrdef.get("_setter")
             if not isinstance(getter, dict) or not isinstance(setter, dict) or setter["call"] is not call:
                 continue
             call_result = getter_call_results.get(getter["call"])
@@ -893,28 +858,9 @@ async def to_json() -> GenericJSONDict:
     global _to_json_attrdefs_cache
 
     if _to_json_attrdefs_cache is None:
-        attrdefs: AttributeDefinitions = copy.deepcopy(get_attrdefs())
-        filtered_attrdefs: AttributeDefinitions = {}
-        for attr_name, attrdef in attrdefs.items():
-            if attrdef.pop("standard", False):
-                continue
-
-            # Remove unwanted fields from attribute definition
-            for field in ("persisted", "setter", "getter"):
-                attrdef.pop(field, None)
-
-            # Remove optional boolean fields that are false
-            for field in ("integer", "reconnect"):
-                if not attrdef.get(field):
-                    attrdef.pop(field, None)
-
-            for key in list(attrdef):
-                if key.startswith("_"):
-                    attrdef.pop(key)
-
-            filtered_attrdefs[attr_name] = attrdef
-
-        _to_json_attrdefs_cache = filtered_attrdefs
+        _to_json_attrdefs_cache = {
+            n: core_attrdefs.to_json(d) for n, d in (await get_attrdefs()).items() if not d.get("_standard")
+        }
 
     result: dict[str, Any] = await get_attrs()
     result["definitions"] = _to_json_attrdefs_cache

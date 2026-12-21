@@ -233,7 +233,7 @@ class TestAttrDefDriver:
         mocker.patch.object(attrdef_driver, "_setter")
 
         assert attrdef_driver.to_attrdef() == {
-            "enabled": attrdef_driver.is_enabled,
+            "_enabled": attrdef_driver.is_enabled,
             "display_name": "dummy_display_name",
             "description": "dummy_description",
             "type": "string",
@@ -248,9 +248,9 @@ class TestAttrDefDriver:
             "reconnect": True,
             "group": "Network",
             "order": 450,
-            "persisted": True,
-            "getter": attrdef_driver._getter,
-            "setter": attrdef_driver._setter,
+            "_persisted": True,
+            "_getter": attrdef_driver._getter,
+            "_setter": attrdef_driver._setter,
         }
 
         attrdef_driver.is_enabled.assert_not_called()
@@ -279,11 +279,11 @@ class TestAttrDefDriver:
         attrdef_driver = MockAttrDefDriver()
 
         assert attrdef_driver.to_attrdef() == {
-            "enabled": attrdef_driver.is_enabled,
+            "_enabled": attrdef_driver.is_enabled,
             "type": "boolean",
             "modifiable": False,
-            "getter": attrdef_driver._getter,
-            "setter": attrdef_driver._setter,
+            "_getter": attrdef_driver._getter,
+            "_setter": attrdef_driver._setter,
         }
 
 
@@ -344,8 +344,8 @@ class TestTickIntervalAttr:
         assert attrdef["type"] == "number"
         assert attrdef["modifiable"] is True
         assert attrdef["integer"] is True
-        assert attrdef["standard"] is False
-        assert attrdef["persisted"] is True
+        assert attrdef["_standard"] is False
+        assert attrdef["_persisted"] is True
         assert attrdef["min"] == 1
         assert attrdef["group"] == "Advanced"
         assert attrdef["order"] == 730
@@ -356,14 +356,14 @@ class TestTickIntervalAttr:
         """Getter should return the current `settings.core.tick_interval` value."""
 
         mocker.patch("qtoggleserver.conf.settings.core.tick_interval", 123)
-        getter = device_attrs.ATTRDEFS["tick_interval"]["getter"]
+        getter = device_attrs.ATTRDEFS["tick_interval"]["_getter"]
         assert getter() == 123
 
     def test_setter(self, mocker):
         """Setter should update `settings.core.tick_interval`."""
 
         mocker.patch("qtoggleserver.conf.settings.core.tick_interval", 50)
-        setter = device_attrs.ATTRDEFS["tick_interval"]["setter"]
+        setter = device_attrs.ATTRDEFS["tick_interval"]["_setter"]
         setter(200)
         assert settings.core.tick_interval == 200
 
@@ -371,8 +371,8 @@ class TestTickIntervalAttr:
         """Getter should return the value previously set by the setter."""
 
         mocker.patch("qtoggleserver.conf.settings.core.tick_interval", 50)
-        getter = device_attrs.ATTRDEFS["tick_interval"]["getter"]
-        setter = device_attrs.ATTRDEFS["tick_interval"]["setter"]
+        getter = device_attrs.ATTRDEFS["tick_interval"]["_getter"]
+        setter = device_attrs.ATTRDEFS["tick_interval"]["_setter"]
         setter(75)
         assert getter() == 75
 
@@ -384,8 +384,8 @@ class TestLogLevelAttr:
         attrdef = device_attrs.ATTRDEFS["log_level"]
         assert attrdef["type"] == "string"
         assert attrdef["modifiable"] is True
-        assert attrdef["standard"] is False
-        assert attrdef["persisted"] is True
+        assert attrdef["_standard"] is False
+        assert attrdef["_persisted"] is True
         assert attrdef["group"] == "Advanced"
         assert attrdef["order"] == 740
         assert attrdef["display_name"] == "Log Level"
@@ -396,7 +396,7 @@ class TestLogLevelAttr:
         """Getter should return the current root logger level name."""
 
         mocker.patch("logging.getLogger").return_value.level = logging.WARNING
-        getter = device_attrs.ATTRDEFS["log_level"]["getter"]
+        getter = device_attrs.ATTRDEFS["log_level"]["_getter"]
         assert getter() == "WARNING"
 
     def test_setter(self, mocker):
@@ -404,7 +404,7 @@ class TestLogLevelAttr:
 
         mock_root_logger = mocker.patch("logging.getLogger").return_value
         mocker.patch.dict(settings.logging, {"root": {"level": "DEBUG"}})
-        setter = device_attrs.ATTRDEFS["log_level"]["setter"]
+        setter = device_attrs.ATTRDEFS["log_level"]["_setter"]
         setter("ERROR")
         mock_root_logger.setLevel.assert_called_once_with("ERROR")
         assert settings.logging["root"]["level"] == "ERROR"
@@ -417,8 +417,8 @@ class TestLogLevelAttr:
         mocker.patch("logging.getLogger", return_value=mock_root_logger)
         mocker.patch.dict(settings.logging, {"root": {"level": "DEBUG"}})
 
-        getter = device_attrs.ATTRDEFS["log_level"]["getter"]
-        setter = device_attrs.ATTRDEFS["log_level"]["setter"]
+        getter = device_attrs.ATTRDEFS["log_level"]["_getter"]
+        setter = device_attrs.ATTRDEFS["log_level"]["_setter"]
 
         def update_level(value):
             mock_root_logger.level = getattr(logging, value)
@@ -531,35 +531,35 @@ class TestPasswordAttrs:
 
 
 class TestGetAttrdefs:
-    def test_get_attrdefs_first_call(self, mocker):
+    async def test_get_attrdefs_first_call(self, mocker):
         """Should initialize attrdefs, calling callable fields, filtering out disabled attributes and returning the
         resulting dictionary."""
 
         mocker.patch.object(device_attrs, "_attrdefs_cache", None)
-        attrdefs = device_attrs.get_attrdefs()
+        attrdefs = await device_attrs.get_attrdefs()
         assert attrdefs is not None
         assert isinstance(attrdefs, dict)
 
         for attrdef in attrdefs.values():
-            # 'enabled' should not be returned, but rather corresponding attrdefs should be filtered out
-            assert "enabled" not in attrdef
+            # '_enabled' should not be returned, but rather corresponding attrdefs should be filtered out
+            assert "_enabled" not in attrdef
             assert not callable(attrdef.get("modifiable"))
             assert not callable(attrdef.get("min"))
             assert not callable(attrdef.get("max"))
 
-    def test_get_subsequent_call(self, mocker):
+    async def test_get_subsequent_call(self, mocker):
         """Should return cached _attrdefs module member, without initializing attrdefs again."""
 
         attrdefs_mock = mocker.patch.object(device_attrs, "_attrdefs_cache")
-        assert device_attrs.get_attrdefs() is attrdefs_mock
+        assert await device_attrs.get_attrdefs() is attrdefs_mock
 
 
 class TestGetSchema:
-    def test_get_first_call(self):
+    async def test_get_first_call(self):
         """Should initialize a JSON schema corresponding to device attribute definitions and return it. The schema
         should not contain attribute definition metadata."""
 
-        schema = device_attrs.get_schema()
+        schema = await device_attrs.get_schema()
         assert isinstance(schema, dict)
         assert schema["type"] == "object"
         assert schema["additionalProperties"] is False
@@ -575,28 +575,28 @@ class TestGetSchema:
                 "choices",
                 "step",
                 "modifiable",
-                "standard",
-                "getter",
-                "setter",
+                "_standard",
+                "_getter",
+                "_setter",
                 "reconnect",
                 "group",
                 "order",
             ]:
                 assert attr not in prop
 
-    def test_get_subsequent_call(self, mocker):
+    async def test_get_subsequent_call(self, mocker):
         """Should return cached _schema module member, without initializing schema again."""
 
         schema_mock = mocker.patch.object(device_attrs, "_schema")
-        assert device_attrs.get_schema() is schema_mock
+        assert await device_attrs.get_schema() is schema_mock
 
-    def test_get_loose(self, mocker):
+    async def test_get_loose(self, mocker):
         """Should return device attribute definitions JSON schema with additional properties allowed. Should not use or
         update cached schema."""
 
         cached_schema = device_attrs._schema
         schema_mock = mocker.patch.object(device_attrs, "_schema")
-        schema = device_attrs.get_schema(loose=True)
+        schema = await device_attrs.get_schema(loose=True)
         assert schema is not schema_mock
         assert schema is not cached_schema
 
@@ -628,25 +628,25 @@ class TestGetAttrs:
             return_value={
                 "name1": {
                     "type": "string",
-                    "getter": lambda: "dummy1",
+                    "_getter": lambda: "dummy1",
                 },
                 "name2": {
                     "type": "string",
-                    "getter": {
+                    "_getter": {
                         "call": lambda: "dummy2",
                         "transform": lambda v: v + " transformed",
                     },
                 },
                 "name3": {
                     "type": "string",
-                    "getter": {
+                    "_getter": {
                         "call": call34,
                         "key": "key3",
                     },
                 },
                 "name4": {
                     "type": "string",
-                    "getter": {
+                    "_getter": {
                         "call": call34,
                         "key": "key4",
                         "transform": lambda v: v + " transformed",
@@ -654,7 +654,7 @@ class TestGetAttrs:
                 },
                 "name5": {
                     "type": "string",
-                    "getter": call5,
+                    "_getter": call5,
                 },
             },
         )
@@ -679,7 +679,7 @@ class TestGetAttrs:
             return_value={
                 "name1": {
                     "type": "string",
-                    "getter": getter,
+                    "_getter": getter,
                 },
             },
         )
@@ -700,7 +700,7 @@ class TestGetAttrs:
             return_value={
                 "name1": {
                     "type": "string",
-                    "getter": lambda: "original",
+                    "_getter": lambda: "original",
                 },
             },
         )
@@ -735,7 +735,7 @@ class TestGetAttrs:
             return_value={
                 "name1": {
                     "type": "string",
-                    "getter": getter,
+                    "_getter": getter,
                 },
             },
         )
@@ -759,8 +759,8 @@ class TestGetAttrs:
                 "name1": {
                     "type": "string",
                     "modifiable": True,
-                    "getter": mock.MagicMock(return_value="value1"),
-                    "setter": mock.MagicMock(),
+                    "_getter": mock.MagicMock(return_value="value1"),
+                    "_setter": mock.MagicMock(),
                 },
             },
         )
@@ -802,14 +802,14 @@ class TestSetAttrs:
                 "name1": {
                     "type": "string",
                     "modifiable": True,
-                    "getter": mock.MagicMock(),
-                    "setter": call1,
+                    "_getter": mock.MagicMock(),
+                    "_setter": call1,
                 },
                 "name2": {
                     "type": "string",
                     "modifiable": True,
-                    "getter": mock.MagicMock(),
-                    "setter": {
+                    "_getter": mock.MagicMock(),
+                    "_setter": {
                         "call": call2,
                         "transform": lambda v: v + " transformed",
                     },
@@ -817,8 +817,8 @@ class TestSetAttrs:
                 "name3": {
                     "type": "string",
                     "modifiable": True,
-                    "getter": mock.MagicMock(),
-                    "setter": {
+                    "_getter": mock.MagicMock(),
+                    "_setter": {
                         "call": call34,
                         "key": "key3",
                     },
@@ -826,8 +826,8 @@ class TestSetAttrs:
                 "name4": {
                     "type": "string",
                     "modifiable": True,
-                    "getter": mock.MagicMock(),
-                    "setter": {
+                    "_getter": mock.MagicMock(),
+                    "_setter": {
                         "call": call34,
                         "key": "key4",
                         "transform": lambda v: v + " transformed",
@@ -836,8 +836,8 @@ class TestSetAttrs:
                 "name5": {
                     "type": "string",
                     "modifiable": True,
-                    "getter": mock.MagicMock(),
-                    "setter": call5,
+                    "_getter": mock.MagicMock(),
+                    "_setter": call5,
                 },
             },
         )
@@ -868,15 +868,15 @@ class TestSetAttrs:
                 "name1": {
                     "type": "string",
                     "modifiable": True,
-                    "getter": mock.MagicMock(),
-                    "setter": mock.MagicMock(),
+                    "_getter": mock.MagicMock(),
+                    "_setter": mock.MagicMock(),
                 },
                 "name2": {
                     "type": "string",
                     "modifiable": True,
                     "reconnect": True,
-                    "getter": mock.MagicMock(),
-                    "setter": mock.MagicMock(),
+                    "_getter": mock.MagicMock(),
+                    "_setter": mock.MagicMock(),
                 },
             },
         )
@@ -900,15 +900,15 @@ class TestSetAttrs:
                 "name1": {
                     "type": "string",
                     "modifiable": True,
-                    "getter": mock.MagicMock(),
-                    "setter": mock.MagicMock(),
+                    "_getter": mock.MagicMock(),
+                    "_setter": mock.MagicMock(),
                 },
                 "name2": {
                     "type": "string",
                     "modifiable": True,
                     "reconnect": True,
-                    "getter": mock.MagicMock(),
-                    "setter": mock.MagicMock(),
+                    "_getter": mock.MagicMock(),
+                    "_setter": mock.MagicMock(),
                 },
             },
         )
@@ -942,14 +942,14 @@ class TestSetAttrs:
                 "name1": {
                     "type": "string",
                     "modifiable": True,
-                    "getter": mock.MagicMock(),
-                    "setter": mock.MagicMock(),
+                    "_getter": mock.MagicMock(),
+                    "_setter": mock.MagicMock(),
                 },
                 "name2": {
                     "type": "string",
                     "modifiable": False,
-                    "getter": mock.MagicMock(),
-                    "setter": mock.MagicMock(),
+                    "_getter": mock.MagicMock(),
+                    "_setter": mock.MagicMock(),
                 },
             },
         )
@@ -980,8 +980,8 @@ class TestToJSON:
                     "modifiable": True,
                     "pattern": "^.*$",
                     "reconnect": False,
-                    "getter": lambda: "dummy1",
-                    "standard": False,
+                    "_getter": lambda: "dummy1",
+                    "_standard": False,
                     "choices": [
                         {"display_name": "Choice 1", "value": "choice1"},
                         {"display_name": "Choice 2", "value": "choice2"},
@@ -992,16 +992,16 @@ class TestToJSON:
                     "pattern": "^.*$",
                     "reconnect": False,
                     "modifiable": False,
-                    "getter": lambda: 2,
-                    "standard": True,
+                    "_getter": lambda: 2,
+                    "_standard": True,
                 },
                 "name3": {
                     "type": "boolean",
                     "pattern": "^.*$",
                     "reconnect": False,
                     "modifiable": False,
-                    "getter": lambda: True,
-                    "standard": False,
+                    "_getter": lambda: True,
+                    "_standard": False,
                 },
             },
         )
@@ -1042,8 +1042,8 @@ class TestToJSON:
                     "modifiable": True,
                     "pattern": "^.*$",
                     "reconnect": False,
-                    "getter": lambda: "dummy1",
-                    "standard": False,
+                    "_getter": lambda: "dummy1",
+                    "_standard": False,
                 },
             },
         )
@@ -1063,8 +1063,8 @@ class TestLoadDynamicAttrDef:
         mock_attrdef = {
             "type": "string",
             "modifiable": True,
-            "getter": mocker.Mock(),
-            "setter": mocker.Mock(),
+            "_getter": mocker.Mock(),
+            "_setter": mocker.Mock(),
         }
         mock_driver_instance.to_attrdef.return_value = mock_attrdef
 
@@ -1086,7 +1086,7 @@ class TestLoadDynamicAttrDef:
         """Should successfully load a dynamic attribute definition without additional parameters."""
 
         mock_driver_instance = mocker.Mock(spec=device_attrs.AttrDefDriver)
-        mock_attrdef = {"type": "boolean", "getter": mocker.Mock()}
+        mock_attrdef = {"type": "boolean", "_getter": mocker.Mock()}
         mock_driver_instance.to_attrdef.return_value = mock_attrdef
 
         mock_driver_class = mocker.Mock(return_value=mock_driver_instance)
@@ -1168,11 +1168,11 @@ class TestLoadDynamicAttrDefs:
         """Should successfully load multiple dynamic attribute definitions from configuration."""
 
         mock_driver_instance1 = mocker.Mock(spec=device_attrs.AttrDefDriver)
-        mock_attrdef1 = {"type": "string", "getter": mocker.Mock()}
+        mock_attrdef1 = {"type": "string", "_getter": mocker.Mock()}
         mock_driver_instance1.to_attrdef.return_value = mock_attrdef1
 
         mock_driver_instance2 = mocker.Mock(spec=device_attrs.AttrDefDriver)
-        mock_attrdef2 = {"type": "number", "getter": mocker.Mock()}
+        mock_attrdef2 = {"type": "number", "_getter": mocker.Mock()}
         mock_driver_instance2.to_attrdef.return_value = mock_attrdef2
 
         mock_driver_class1 = mocker.Mock(return_value=mock_driver_instance1)
@@ -1224,7 +1224,7 @@ class TestLoadDynamicAttrDefs:
         """Should log error and skip attributes that fail to load, but continue loading others."""
 
         mock_driver_instance = mocker.Mock(spec=device_attrs.AttrDefDriver)
-        mock_attrdef = {"type": "boolean", "getter": mocker.Mock()}
+        mock_attrdef = {"type": "boolean", "_getter": mocker.Mock()}
         mock_driver_instance.to_attrdef.return_value = mock_attrdef
         mock_driver_class = mocker.Mock(return_value=mock_driver_instance)
 
