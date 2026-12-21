@@ -1,4 +1,8 @@
+import pytest
+
+from qtoggleserver.core import api as core_api
 from qtoggleserver.core import attrdefs as core_attrdefs
+from qtoggleserver.core.api import schema as core_api_schema
 
 
 class TestResolve:
@@ -49,6 +53,110 @@ class TestToSchema:
 
     def test_boolean(self):
         assert core_attrdefs.to_schema({"type": "boolean", "modifiable": True}) == {"type": "boolean"}
+
+    def test_list(self):
+        attrdef = {"type": "list", "items": {"type": "string", "max": 8}, "min": 1, "max": 4, "unique": True}
+        assert core_attrdefs.to_schema(attrdef) == {
+            "type": "array",
+            "items": {"type": "string", "maxLength": 8},
+            "minItems": 1,
+            "maxItems": 4,
+            "uniqueItems": True,
+        }
+
+    def test_object_with_properties(self):
+        attrdef = {
+            "type": "object",
+            "properties": {
+                "value": {"type": "number", "required": True},
+                "display_name": {"type": "string", "max": 64},
+            },
+        }
+        assert core_attrdefs.to_schema(attrdef) == {
+            "type": "object",
+            "properties": {"value": {"type": "number"}, "display_name": {"type": "string", "maxLength": 64}},
+            "required": ["value"],
+            "additionalProperties": False,
+        }
+
+    def test_object_without_required_properties(self):
+        attrdef = {"type": "object", "properties": {"a": {"type": "boolean"}}}
+        assert "required" not in core_attrdefs.to_schema(attrdef)
+
+    def test_map(self):
+        attrdef = {"type": "object", "values": {"type": "number", "integer": True}, "min": 1, "max": 8}
+        assert core_attrdefs.to_schema(attrdef) == {
+            "type": "object",
+            "additionalProperties": {"type": "integer"},
+            "propertyNames": {"pattern": r"^[_a-zA-Z][a-zA-Z0-9_.-]{0,255}$"},
+            "minProperties": 1,
+            "maxProperties": 8,
+        }
+
+    def test_map_keys(self):
+        attrdef = {"type": "object", "values": {"type": "boolean"}, "keys": {"type": "string", "max": 4}}
+        assert core_attrdefs.to_schema(attrdef)["propertyNames"] == {
+            "allOf": [{"pattern": r"^[_a-zA-Z][a-zA-Z0-9_.-]{0,255}$"}, {"type": "string", "maxLength": 4}]
+        }
+
+
+class TestNestedValues:
+    """Check values against the schemas of nested definitions."""
+
+    CHOICES = {
+        "type": "list",
+        "items": {
+            "type": "object",
+            "properties": {"value": {"type": "number", "required": True}, "display_name": {"type": "string"}},
+        },
+        "min": 2,
+    }
+    MAP = {
+        "type": "object",
+        "values": {"type": "list", "items": {"type": "number"}},
+        "keys": {"type": "string", "max": 8},
+    }
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            [{"value": 1}, {"value": 2, "display_name": "Two"}],
+            [{"value": 1.5}, {"value": 1.5}],
+        ],
+    )
+    def test_list_of_objects_valid(self, value):
+        core_api_schema.validate(value, core_attrdefs.to_schema(self.CHOICES))
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            [{"value": 1}],  # too short
+            [{"value": 1}, {"display_name": "Two"}],  # missing required property
+            [{"value": 1}, {"value": 2, "other": 3}],  # unknown property
+            [{"value": 1}, {"value": "2"}],  # wrong type
+            {"value": 1},  # not a list
+        ],
+    )
+    def test_list_of_objects_invalid(self, value):
+        with pytest.raises(core_api.APIError):
+            core_api_schema.validate(value, core_attrdefs.to_schema(self.CHOICES))
+
+    @pytest.mark.parametrize("value", [{}, {"a": [1, 2]}, {"port_1.x": []}])
+    def test_map_valid(self, value):
+        core_api_schema.validate(value, core_attrdefs.to_schema(self.MAP))
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            {"a": [1, "b"]},  # wrong value
+            {"1a": [1]},  # key against the spec's rule
+            {"toolong123": [1]},  # key against `keys`
+            {"a": 1},  # value not a list
+        ],
+    )
+    def test_map_invalid(self, value):
+        with pytest.raises(core_api.APIError):
+            core_api_schema.validate(value, core_attrdefs.to_schema(self.MAP))
 
 
 class TestToJSON:

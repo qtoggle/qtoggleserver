@@ -134,8 +134,8 @@ def _validate_schema(json: Any, schema: GenericJSONDict) -> tuple[str, str | Non
         return None
     except jsonschema.ValidationError as e:
         if e.path:
-            # Report the field, not the index of a bad list item inside it
-            field = next((p for p in reversed(e.path) if isinstance(p, str)), None)
+            # Report the top-level field (such as the attribute), not a key or index inside its value
+            field = next((p for p in e.path if isinstance(p, str)), None)
             return "invalid", field
         else:
             try:

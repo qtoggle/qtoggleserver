@@ -151,6 +151,31 @@ class TestPatchPort:
 
         assert await mock_num_port1.get_attr("expression") == sexpression
 
+    async def test_nested_attribute(self, mock_api_request_maker, mock_num_port1, mock_persist_driver, mocker):
+        """Should check nested attribute values, and name the attribute in errors about what's inside."""
+
+        attrdef = {
+            "type": "object",
+            "modifiable": True,
+            "properties": {
+                "host": {"type": "string", "required": True},
+                "ports": {"type": "list", "items": {"type": "number"}},
+            },
+        }
+        mocker.patch.object(mock_num_port1, "get_additional_attrdefs", return_value={"conf": attrdef})
+        mock_num_port1.invalidate_attrdefs()
+        mock_num_port1._conf = {"host": "a"}
+        request = mock_api_request_maker("PATCH", "/ports/nid1", access_level=core_api.ACCESS_LEVEL_ADMIN)
+
+        await ports_api_funcs.patch_port(request, "nid1", {"conf": {"host": "b", "ports": [1, 2]}})
+        assert await mock_num_port1.get_attr("conf") == {"host": "b", "ports": [1, 2]}
+
+        for bad in [{"host": "c", "ports": ["x"]}, {"ports": [1]}, {"host": "c", "other": 1}]:
+            with pytest.raises(core_api.APIError) as exc_info:
+                await ports_api_funcs.patch_port(request, "nid1", {"conf": bad})
+            assert exc_info.value.code == "invalid-field"
+            assert exc_info.value.params == {"field": "conf"}
+
 
 class TestGetPort:
     async def test_same_as_in_list(self, mock_api_request_maker, mock_num_port1, mock_num_port2) -> None:
