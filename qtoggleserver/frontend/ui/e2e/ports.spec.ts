@@ -91,6 +91,11 @@ test('keeps the search after opening a port and going back', async ({page}) => {
 })
 
 test('brings back the scroll position when going back, and opens new pages at the top', async ({page}) => {
+    // In the small window, the missing admin password toast covers the last row. Playwright then scrolls the row
+    // again before each try, so the page is no longer at the offset read below when it leaves.
+    const warning = page.getByRole('region', {name: 'Notifications (F8)'}).locator('li', {hasText: 'administrator'})
+    await warning.getByRole('button', {name: 'Close'}).click()
+    await expect(warning).toHaveCount(0)
     await page.setViewportSize({width: 800, height: 220})
     const scroller = page.locator('.app-scroll')
     await expect.poll(() => scroller.evaluate(e => e.scrollHeight - e.clientHeight)).toBeGreaterThan(20)
