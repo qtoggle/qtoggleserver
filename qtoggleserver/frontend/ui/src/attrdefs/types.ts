@@ -12,12 +12,13 @@ export interface TickMark {
     label: string
 }
 
-/** A definition as the API sends it, in the `definitions` of a device or port. */
-export interface ApiAttrdef {
+/** What the API sends in `definitions`, what the standard definitions use, and a few UI-only extras. */
+export interface Attrdef {
     display_name?: string
     description?: string
-    type?: string
+    type?: AttrType
     modifiable?: boolean
+    required?: boolean
     unit?: string
     /** The name of the group the field shows in, such as "Network"; names match without regard to case. */
     group?: string
@@ -27,16 +28,6 @@ export interface ApiAttrdef {
     integer?: boolean
     step?: number
     choices?: AttrChoice[]
-    pattern?: string
-    /** Changing the attribute makes the device reconnect, so the user must confirm it. */
-    reconnect?: boolean
-}
-
-/** A definition as the UI uses it: the API fields, with a parsed `pattern`, plus UI-only extras. */
-export interface Attrdef extends Omit<ApiAttrdef, 'type' | 'pattern'> {
-    type?: AttrType
-    pattern?: RegExp
-    required?: boolean
     /** With `choices`, also allows typing a value that is not among them. */
     allowCustom?: boolean
     standard?: boolean
@@ -54,7 +45,11 @@ export interface Attrdef extends Omit<ApiAttrdef, 'type' | 'pattern'> {
     ticks?: TickMark[]
     /** Shows a read-only number as a meter, a dot or a signal glyph, depending on the value. */
     meter?: MeterKind
+    /** A regular expression the text must match; anchor it with ^ and $ to match the whole text. */
+    pattern?: string
     placeholder?: string
+    /** Changing the attribute makes the device reconnect, so the user must confirm it. */
+    reconnect?: boolean
     maxLength?: number
     valueToUI?: (value: unknown) => unknown
     valueFromUI?: (value: unknown) => unknown

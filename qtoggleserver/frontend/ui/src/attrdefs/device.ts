@@ -17,8 +17,8 @@ import type {Attrdef, Attrdefs} from './types'
 
 const d = strings.attrdefs.device
 
-const IP_ADDRESS_PATTERN = /^([0-9]{1,3}\.){3}[0-9]{1,3}$/
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/
+const IP_ADDRESS_PATTERN = '^([0-9]{1,3}\\.){3}[0-9]{1,3}$'
+const DATE_PATTERN = '^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$'
 
 /** Attributes that change often and don't normally come with events; a change to them is not news. */
 export const NO_EVENT_DEVICE_ATTRS = ['uptime', 'date']
@@ -64,7 +64,7 @@ const STD_DEFS: Attrdefs = {
         standard: true,
         order: 100,
         maxLength: 32,
-        pattern: /^[_a-zA-Z][_a-zA-Z0-9-]*$/
+        pattern: '^[_a-zA-Z][_a-zA-Z0-9-]*$'
     },
     display_name: {
         group: 'General',
@@ -179,7 +179,7 @@ const STD_DEFS: Attrdefs = {
         standard: true,
         order: 500,
         placeholder: 'AA:BB:CC:DD:EE:FF',
-        pattern: BSSID_PATTERN
+        pattern: BSSID_PATTERN.source
     },
     wifi_bssid_current: {
         group: 'Network',
