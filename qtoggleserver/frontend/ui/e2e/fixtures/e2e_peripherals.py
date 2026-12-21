@@ -16,7 +16,7 @@ class E2EPort(PeripheralPort):
 
 
 class E2EInputPort(E2EPort):
-    """A port with an attribute in a group of its own, placed between the General and Details groups."""
+    """A port with a group of its own, placed between the General and Details groups, and an attribute with a list."""
 
     ADDITIONAL_ATTRDEFS = {
         "pull_up": {
@@ -25,10 +25,19 @@ class E2EInputPort(E2EPort):
             "modifiable": True,
             "group": "input pins",
             "order": 150,
-        }
+        },
+        "gestures": {
+            "display_name": "Gestures",
+            "type": "list",
+            "items": {"type": "object", "properties": {"presses": {"type": "number", "required": True}}},
+            "modifiable": True,
+            "group": "input pins",
+            "order": 160,
+        },
     }
 
     _pull_up = False
+    _gestures = [{"presses": 2}]
 
     async def attr_is_pull_up(self) -> bool:
         return self._pull_up

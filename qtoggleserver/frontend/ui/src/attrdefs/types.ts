@@ -1,6 +1,7 @@
 import type {MeterKind} from '@/devices/stats'
 
-export type AttrType = 'boolean' | 'number' | 'string' | 'flags'
+/** `flags` exists only in the UI; the API has the others. */
+export type AttrType = 'boolean' | 'number' | 'string' | 'list' | 'object' | 'flags'
 
 export interface AttrChoice {
     value: number | string
@@ -18,6 +19,7 @@ export interface Attrdef {
     description?: string
     type?: AttrType
     modifiable?: boolean
+    /** For object properties: the key must be there. */
     required?: boolean
     unit?: string
     /** The name of the group the field shows in, such as "Network"; names match without regard to case. */
@@ -28,6 +30,16 @@ export interface Attrdef {
     integer?: boolean
     step?: number
     choices?: AttrChoice[]
+    /** What each item of a list must match. */
+    items?: Attrdef
+    /** No two items of a list may be equal. */
+    unique?: boolean
+    /** The keys of an object with fixed keys. */
+    properties?: Attrdefs
+    /** What each value of an object with free keys must match. */
+    values?: Attrdef
+    /** With `values`, what each key must match. */
+    keys?: Attrdef
     /** With `choices`, also allows typing a value that is not among them. */
     allowCustom?: boolean
     standard?: boolean

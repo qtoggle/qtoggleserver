@@ -1,11 +1,12 @@
 import {strings} from '@/strings'
+import {deepEqual} from '@/utils/deep-equal'
 import {capitalizeWords, formatText} from '@/utils/format'
 
 import type {Attrdef, Attrdefs, OrderedAttrdef, TickMark} from './types'
 
 export type FieldKind =
     'select' | 'combo' | 'checkbox' | 'buttons' | 'slider' | 'meter' | 'number' | 'text' | 'textarea' | 'password'
-    | 'flags' | 'network' | 'wifi'
+    | 'flags' | 'json' | 'network' | 'wifi'
 
 /** Sliders only make sense for a few steps. */
 const MAX_SLIDER_STEPS = 101
@@ -25,13 +26,41 @@ export function combineAttrdefs(defs1: Attrdefs, defs2: Attrdefs): Attrdefs {
     return combined
 }
 
-/** The `definitions` a device or port sends, leaving out entries that are not objects. */
+/** Whether the UI knows the type of a definition, and of all the definitions inside it. */
+function isSupported(def: unknown): boolean {
+    if (!def || typeof def !== 'object') {
+        return false
+    }
+
+    const {type, items, properties, values, keys} = def as Attrdef
+    switch (type) {
+        case 'boolean':
+        case 'number':
+        case 'string':
+            return true
+        case 'list':
+            return isSupported(items)
+        case 'object':
+            return properties
+                ? Object.values(properties).every(isSupported)
+                : isSupported(values) && (!keys || isSupported(keys))
+        default:
+            return false
+    }
+}
+
+/**
+ * The `definitions` a device or port sends, without those of a type the UI does not know. A definition without a type
+ * stays, since it may change only some fields of a standard one.
+ */
 export function ownAttrdefs(defs: unknown): Attrdefs {
     if (!defs || typeof defs !== 'object') {
         return {}
     }
 
-    return Object.fromEntries(Object.entries(defs).filter(([, def]) => def && typeof def === 'object'))
+    return Object.fromEntries(Object.entries(defs).filter(([, def]) => (
+        def && typeof def === 'object' && (def.type === undefined || isSupported(def))
+    )))
 }
 
 /** Group names match without regard to case. */
@@ -144,6 +173,9 @@ export function fieldKind(def: Attrdef): FieldKind {
         }
         case 'flags':
             return 'flags'
+        case 'list':
+        case 'object':
+            return 'json'
         default:
             return 'text'
     }
@@ -261,9 +293,14 @@ function matchesPattern(pattern: string, text: string): boolean {
     }
 }
 
+/** Whether a text can't be empty. */
+export function needsText(def: Attrdef): boolean {
+    return def.type === 'string' && !!def.min
+}
+
 function validateText(def: Attrdef, value: unknown): string | null {
     const text = String(value ?? '')
-    if (def.required && !text) {
+    if (!text && needsText(def)) {
         return strings.attrdefs.validation.required
     }
     if (def.min != null && text.length < def.min) {
@@ -279,6 +316,146 @@ function validateText(def: Attrdef, value: unknown): string | null {
     return null
 }
 
+/** What is wrong with a value, and the labels that lead to it inside a list or an object. */
+interface Problem {
+    path: string[]
+    message: string
+}
+
+/** The keys of an object with free keys follow the same rule as port ids. */
+const MAP_KEY_PATTERN = '^[_a-zA-Z][a-zA-Z0-9_.-]{0,255}$'
+
+function problem(message: string | null): Problem | null {
+    return message == null ? null : {path: [], message}
+}
+
+/** Check a value found at `label` inside a list or an object. */
+function validateInside(label: string, def: Attrdef, value: unknown): Problem | null {
+    const inner = validateJSON(def, value)
+
+    return inner && {...inner, path: [label, ...inner.path]}
+}
+
+function validateCount(def: Attrdef, count: number): Problem | null {
+    if (def.min != null && count < def.min) {
+        return problem(formatText(strings.attrdefs.validation.minItems, {count: def.min}))
+    }
+    if (def.max != null && count > def.max) {
+        return problem(formatText(strings.attrdefs.validation.maxItems, {count: def.max}))
+    }
+
+    return null
+}
+
+function validateList(def: Attrdef, list: unknown[]): Problem | null {
+    const error = validateCount(def, list.length)
+    if (error) {
+        return error
+    }
+
+    for (const [i, value] of list.entries()) {
+        const label = formatText(strings.attrdefs.validation.item, {number: i + 1})
+        const inner = validateInside(label, def.items ?? {}, value)
+        if (inner) {
+            return inner
+        }
+        const first = def.unique ? list.findIndex(other => deepEqual(other, value)) : i
+        if (first < i) {
+            return {path: [label], message: formatText(strings.attrdefs.validation.duplicate, {number: first + 1})}
+        }
+    }
+
+    return null
+}
+
+function validateProperties(properties: Attrdefs, object: Record<string, unknown>): Problem | null {
+    const unknown = Object.keys(object).find(key => !Object.hasOwn(properties, key))
+    if (unknown != null) {
+        return {path: [unknown], message: strings.attrdefs.validation.unknownKey}
+    }
+
+    for (const [key, def] of Object.entries(properties)) {
+        const label = attrLabel(key, def)
+        if (Object.hasOwn(object, key)) {
+            const inner = validateInside(label, def, object[key])
+            if (inner) {
+                return inner
+            }
+        }
+        else if (def.required) {
+            return {path: [label], message: strings.attrdefs.validation.required}
+        }
+    }
+
+    return null
+}
+
+function validateMap(def: Attrdef, object: Record<string, unknown>): Problem | null {
+    const error = validateCount(def, Object.keys(object).length)
+    if (error) {
+        return error
+    }
+
+    for (const [key, value] of Object.entries(object)) {
+        if (!matchesPattern(MAP_KEY_PATTERN, key)) {
+            return {path: [key], message: strings.attrdefs.validation.invalidKey}
+        }
+        const inner = (def.keys && validateInside(key, def.keys, key)) ?? validateInside(key, def.values ?? {}, value)
+        if (inner) {
+            return inner
+        }
+    }
+
+    return null
+}
+
+/** Check a value as the API takes it, by the same rules as the server. */
+function validateJSON(def: Attrdef, value: unknown): Problem | null {
+    const messages = strings.attrdefs.validation
+    let error: string | null = null
+    switch (def.type) {
+        case 'boolean':
+            error = typeof value === 'boolean' ? null : messages.boolean
+            break
+        case 'number':
+            if (typeof value === 'number') {
+                error = validateNumber(def, value)
+            }
+            else {
+                error = def.integer ? messages.integer : messages.real
+            }
+            break
+        case 'string':
+            if (typeof value !== 'string') {
+                error = messages.text
+            }
+            else {
+                error = validateText(def, value)
+                // A text field may be left empty, whatever its pattern; the server is stricter.
+                if (!error && !value && def.pattern && !matchesPattern(def.pattern, value)) {
+                    error = messages.pattern
+                }
+            }
+            break
+        case 'list':
+            return Array.isArray(value) ? validateList(def, value) : problem(messages.list)
+        case 'object': {
+            if (!value || typeof value !== 'object' || Array.isArray(value)) {
+                return problem(messages.object)
+            }
+            const object = value as Record<string, unknown>
+
+            return def.properties ? validateProperties(def.properties, object) : validateMap(def, object)
+        }
+    }
+
+    if (!error && def.choices && !choiceItems(def).some(item => item.value === value)) {
+        error = messages.choice
+    }
+
+    return problem(error)
+}
+
 /** The error message for a value as the field holds it, or null when it is valid. */
 export function validateAttr(def: Attrdef, value: unknown, values: Record<string, unknown> = {}): string | null {
     const kind = fieldKind(def)
@@ -288,6 +465,12 @@ export function validateAttr(def: Attrdef, value: unknown, values: Record<string
     }
     else if (kind === 'text' || kind === 'textarea' || kind === 'password') {
         error = validateText(def, value)
+    }
+    else if (kind === 'json') {
+        const found = validateJSON(def, value)
+        error = found && (found.path.length
+            ? formatText(strings.attrdefs.validation.at, {path: found.path.join(', '), message: found.message})
+            : found.message)
     }
 
     return error ?? def.validate?.(value, values) ?? null
