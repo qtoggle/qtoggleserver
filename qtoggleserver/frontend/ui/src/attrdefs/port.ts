@@ -88,7 +88,6 @@ const STD_DEFS: Attrdefs = {
         type: 'boolean',
         modifiable: false,
         standard: true,
-        optional: true,
         order: 120
     },
     last_read: {
@@ -98,7 +97,6 @@ const STD_DEFS: Attrdefs = {
         type: 'string',
         modifiable: false,
         standard: true,
-        optional: true,
         valueToUI: value => formatTimeAgo(value as number | null),
         order: 130
     },
@@ -110,7 +108,6 @@ const STD_DEFS: Attrdefs = {
         type: 'number',
         modifiable: true,
         standard: true,
-        optional: true,
         min: 0,
         max: 2147483647,
         integer: true,
@@ -147,7 +144,6 @@ const STD_DEFS: Attrdefs = {
         max: 64,
         modifiable: true,
         standard: true,
-        optional: true,
         order: 220
     },
     writable: {
@@ -167,7 +163,6 @@ const STD_DEFS: Attrdefs = {
         type: 'boolean',
         modifiable: true,
         standard: true,
-        optional: true,
         order: 270
     },
     internal: {
@@ -177,7 +172,6 @@ const STD_DEFS: Attrdefs = {
         type: 'boolean',
         modifiable: true,
         standard: true,
-        optional: true,
         order: 260
     },
     min: {
@@ -187,7 +181,6 @@ const STD_DEFS: Attrdefs = {
         type: 'number',
         modifiable: false,
         standard: true,
-        optional: true,
         order: 300
     },
     max: {
@@ -197,7 +190,6 @@ const STD_DEFS: Attrdefs = {
         type: 'number',
         modifiable: false,
         standard: true,
-        optional: true,
         order: 310
     },
     integer: {
@@ -207,7 +199,6 @@ const STD_DEFS: Attrdefs = {
         type: 'boolean',
         modifiable: false,
         standard: true,
-        optional: true,
         order: 320
     },
     step: {
@@ -217,7 +208,6 @@ const STD_DEFS: Attrdefs = {
         type: 'number',
         modifiable: false,
         standard: true,
-        optional: true,
         order: 330
     },
     virtual: {
@@ -227,7 +217,6 @@ const STD_DEFS: Attrdefs = {
         type: 'boolean',
         modifiable: false,
         standard: true,
-        optional: true,
         order: 250
     },
     expression: {
@@ -237,7 +226,6 @@ const STD_DEFS: Attrdefs = {
         type: 'string',
         modifiable: true,
         standard: true,
-        optional: true,
         order: 400,
         widget: 'textarea'
     },
@@ -248,7 +236,6 @@ const STD_DEFS: Attrdefs = {
         type: 'string',
         modifiable: true,
         standard: true,
-        optional: true,
         order: 410
     },
     transform_read: {
@@ -258,7 +245,6 @@ const STD_DEFS: Attrdefs = {
         type: 'string',
         modifiable: true,
         standard: true,
-        optional: true,
         order: 420
     },
     write_retry_count: {
@@ -270,7 +256,6 @@ const STD_DEFS: Attrdefs = {
         ticks: WRITE_RETRY_COUNT_TICKS,
         modifiable: true,
         standard: true,
-        optional: true,
         order: 500
     },
     write_retry_interval: {
@@ -281,7 +266,6 @@ const STD_DEFS: Attrdefs = {
         choices: WRITE_RETRY_INTERVAL_CHOICES,
         modifiable: true,
         standard: true,
-        optional: true,
         order: 510
     },
     enforce_value: {
@@ -291,7 +275,6 @@ const STD_DEFS: Attrdefs = {
         type: 'boolean',
         modifiable: true,
         standard: true,
-        optional: true,
         order: 520
     },
     history_interval: {
@@ -302,7 +285,6 @@ const STD_DEFS: Attrdefs = {
         choices: HISTORY_INTERVAL_CHOICES,
         modifiable: true,
         standard: true,
-        optional: true,
         order: 600
     },
     history_retention: {
@@ -313,7 +295,6 @@ const STD_DEFS: Attrdefs = {
         choices: HISTORY_RETENTION_CHOICES,
         modifiable: true,
         standard: true,
-        optional: true,
         order: 610
     }
 }
