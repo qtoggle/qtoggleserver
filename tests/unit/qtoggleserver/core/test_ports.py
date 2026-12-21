@@ -1354,33 +1354,46 @@ class TestPortSetAttr:
 
 
 class TestPortToJSON:
-    async def test_definitions_filtered(self, mock_num_port1, mocker):
-        """Should strip private (`_`-prefixed) fields from additional attrdefs in the result, and keep `pattern`."""
+    async def test_definitions_keep_spec_fields(self, mock_num_port1, mocker):
+        """Should keep every spec field of additional attrdefs, and leave out the server-only ones."""
 
+        number_attrdef = {
+            "display_name": "Number",
+            "description": "A number attribute",
+            "type": "number",
+            "modifiable": True,
+            "unit": "s",
+            "min": 1,
+            "max": 100,
+            "integer": True,
+            "step": 2,
+            "choices": [{"value": 2, "display_name": "Two"}],
+            "reconnect": True,
+            "group": "Settings",
+            "order": 5,
+        }
+        string_attrdef = {
+            "display_name": "String",
+            "description": "A string attribute",
+            "type": "string",
+            "modifiable": True,
+            "min": 1,
+            "max": 10,
+            "pattern": "^[a-z]+$",
+        }
         mocker.patch.object(
             mock_num_port1,
             "get_additional_attrdefs",
             return_value={
-                "extra_attr": {
-                    "type": "string",
-                    "modifiable": True,
-                    "pattern": "^.*$",
-                    "_internal": "should_be_removed",
-                },
+                "number_attr": dict(number_attrdef, _persisted=False),
+                "string_attr": dict(string_attrdef, _internal="should_be_removed"),
             },
         )
         mock_num_port1._to_json_attrdefs_cache = None
 
         result = await mock_num_port1.to_json()
 
-        assert "definitions" in result
-        assert result["definitions"] == {
-            "extra_attr": {
-                "type": "string",
-                "modifiable": True,
-                "pattern": "^.*$",
-            },
-        }
+        assert result["definitions"] == {"number_attr": number_attrdef, "string_attr": string_attrdef}
 
     async def test_additional_attrdefs_cached(self, mock_num_port1, mocker):
         """Should compute filtered additional attrdefs only once; subsequent calls reuse the cached object."""
