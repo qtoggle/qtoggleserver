@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 
-import {attrLabel, choiceItems, fieldKind, sliderTicks} from '@/attrdefs/build'
+import {attrLabel, choiceItems, fieldKind, needsText, sliderTicks} from '@/attrdefs/build'
 import type {Attrdef} from '@/attrdefs/types'
 import OptionalNumberField from '@/dashboard/widgets/forms/OptionalNumberField.vue'
 import type {DotTone, Tone} from '@/devices/stats'
@@ -26,9 +26,12 @@ const props = defineProps<{
 const model = defineModel<unknown>({required: true})
 
 const kind = computed(() => fieldKind(props.def))
-const readonly = computed(() => !props.def.modifiable)
+// Lists and objects have no field to edit them yet.
+const readonly = computed(() => !props.def.modifiable || kind.value === 'json')
 // Short values sit beside their label, which keeps long forms short.
-const compact = computed(() => (readonly.value && kind.value !== 'flags') || kind.value === 'checkbox')
+const compact = computed(() => (
+    (readonly.value && !['flags', 'json'].includes(kind.value)) || kind.value === 'checkbox'
+))
 const items = computed(() => choiceItems(props.def))
 const ticks = computed(() => sliderTicks(props.def))
 
@@ -145,6 +148,9 @@ const staticText = computed(() => {
     if (kind.value === 'checkbox') {
         return value ? strings.attrdefs.yes : strings.attrdefs.no
     }
+    if (kind.value === 'json') {
+        return JSON.stringify(value, null, 2)
+    }
 
     return String(value)
 })
@@ -156,7 +162,7 @@ const staticText = computed(() => {
         :description="def.description"
         :hint="readonly || kind === 'meter' ? undefined : def.unit"
         :error="error || undefined"
-        :required="def.required && !readonly"
+        :required="needsText(def) && !readonly"
         :orientation="compact ? 'horizontal' : 'vertical'"
         :ui="formFieldUi"
         :data-testid="`attr-${name}`"

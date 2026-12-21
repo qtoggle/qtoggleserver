@@ -263,6 +263,21 @@ test('places a group that the port brings by its order, with its name capitalize
     }
 })
 
+test('shows an attribute that holds a list as read-only JSON', async ({page, request}) => {
+    const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_pins', params: {input_ids: ['button']}}
+    await api(request, 'POST', '/peripherals', data)
+    try {
+        await api(request, 'PATCH', '/ports/e2e_pins.button', {enabled: true})
+        await openPort(page, request, 'e2e_pins.button')
+        const field = page.getByTestId('attr-gestures')
+        await expect(field.locator('[data-static]')).toHaveText('[ { "presses": 2 } ]')
+        await expect(field.locator('input, textarea')).toHaveCount(0)
+    }
+    finally {
+        await request.delete('/api/peripherals/e2e_pins')
+    }
+})
+
 test('links a peripheral\'s port to its peripheral, following changes made elsewhere', async ({page, request}) => {
     const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_lamp', display_name: 'Lamp',
         params: {port_ids: ['relay']}}
