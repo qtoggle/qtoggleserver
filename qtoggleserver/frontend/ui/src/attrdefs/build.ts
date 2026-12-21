@@ -238,6 +238,12 @@ function validateNumber(def: Attrdef, value: unknown): string | null {
         num = Number(text)
     }
 
+    if (def.min != null && num < def.min) {
+        return formatText(strings.attrdefs.validation.minValue, {min: def.min})
+    }
+    if (def.max != null && num > def.max) {
+        return formatText(strings.attrdefs.validation.maxValue, {max: def.max})
+    }
     if (def.min != null && def.step && !isMultiple(num - def.min, def.step)) {
         return formatText(strings.attrdefs.validation.multiple, {min: def.min, step: def.step})
     }

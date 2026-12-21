@@ -190,6 +190,8 @@ export const strings = {
         validation: {
             integer: 'Value must be a valid integer number.',
             real: 'Value must be a valid real number.',
+            minValue: 'Value must be at least %(min)s.',
+            maxValue: 'Value must be at most %(max)s.',
             multiple: 'Value must be %(min)s + a multiple of %(step)s.',
             minLength: 'Enter a text of at least %(count)s characters.',
             maxLength: 'Enter a text of at most %(count)s characters.',
