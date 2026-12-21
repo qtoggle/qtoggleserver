@@ -65,3 +65,44 @@ class TestSessionId:
     @pytest.mark.parametrize("session_id", ["abc!!!", "my_hub-1234", "a" * 65])
     def test_invalid(self, session_id) -> None:
         assert not SESSION_ID_RE.fullmatch(session_id)
+
+
+class TestErrors:
+    SCHEMA = {
+        "type": "object",
+        "properties": {
+            "count": {"type": "integer"},
+            "level": {"type": "number"},
+            "items": {"type": "array", "items": {"type": "object", "properties": {"x": {"type": "integer"}}}},
+        },
+        "additionalProperties": False,
+        "required": ["count"],
+    }
+
+    def test_missing(self) -> None:
+        with pytest.raises(core_api.APIError, match="missing-field") as e:
+            core_api_schema.validate({}, self.SCHEMA)
+        assert e.value.params == {"field": "count"}
+
+    def test_unexpected(self) -> None:
+        with pytest.raises(core_api.APIError, match="invalid-request") as e:
+            core_api_schema.validate({"count": 1, "other": 1}, self.SCHEMA)
+        assert e.value.params == {"field": "other"}
+
+    def test_invalid_in_list_item(self) -> None:
+        assert_invalid({"count": 1, "items": [{"x": 1}, {"x": "a"}]}, self.SCHEMA, "x")
+
+    def test_invalid_without_field(self) -> None:
+        with pytest.raises(core_api.APIError, match="invalid-request") as e:
+            core_api_schema.validate([], self.SCHEMA)
+        assert e.value.params == {}
+
+    @pytest.mark.parametrize("value", [1.0, True, "1"])
+    def test_integer_is_strict(self, value) -> None:
+        assert_invalid({"count": value}, self.SCHEMA, "count")
+
+    def test_number_refuses_boolean(self) -> None:
+        assert_invalid({"count": 1, "level": True}, self.SCHEMA, "level")
+
+    def test_valid(self) -> None:
+        core_api_schema.validate({"count": 1, "level": 1.5, "items": [{"x": 2}]}, self.SCHEMA)
