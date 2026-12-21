@@ -612,7 +612,7 @@ requires-dist = [
     { name = "dbus-next", specifier = ">=0.2,<1" },
     { name = "jinja2", specifier = ">=3,<4" },
     { name = "jsonpointer", specifier = ">=2.0,<3" },
-    { name = "jsonschema", specifier = ">=2.5,<5" },
+    { name = "jsonschema", specifier = ">=4.0,<5" },
     { name = "psutil", specifier = ">=5.5,<6" },
     { name = "pyhocon", specifier = ">=0.3.50,<1" },
     { name = "pyjwt", specifier = ">=2,<3" },
