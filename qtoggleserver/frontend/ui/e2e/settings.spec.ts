@@ -62,12 +62,28 @@ test('changes the display name', async ({page, request}) => {
 
 test('shows what the server refused next to the field', async ({page, request}) => {
     await openSettings(page)
-    await input(page, 'tick_interval').fill('0')
+    // The UI checks the range itself, so the server's refusal of an accepted value is faked.
+    await page.route(/\/device(\?|$)/, route => route.request().method() === 'PATCH'
+        ? route.fulfill({status: 400, json: {error: 'invalid-field', field: 'tick_interval'}})
+        : route.fallback())
+    await input(page, 'tick_interval').fill('5')
     await input(page, 'tick_interval').press('Tab')
     await page.getByTestId('device-apply').click()
     await expect(field(page, 'tick_interval')).toContainText('Invalid value.')
-    expect((await device(request)).tick_interval).not.toBe(0)
+    expect((await device(request)).tick_interval).not.toBe(5)
     await expect(page.getByTestId('device-apply')).toBeEnabled()
+})
+
+test('checks the range of numbers before sending them', async ({page}) => {
+    await openSettings(page)
+    const patches: unknown[] = []
+    page.on('request', r => r.method() === 'PATCH' && patches.push(r.url()))
+    await input(page, 'tick_interval').fill('0')
+    await input(page, 'tick_interval').press('Tab')
+    await expect(field(page, 'tick_interval')).toContainText('Value must be at least 1.')
+    await page.getByTestId('device-apply').click()
+    await expect(field(page, 'tick_interval')).toContainText('Value must be at least 1.')
+    expect(patches).toEqual([])
 })
 
 test('checks values before sending them', async ({page}) => {
