@@ -21,7 +21,17 @@ describe('combineAttrdefs', () => {
 describe('ownAttrdefs', () => {
     it('gives the definitions the device sends', () => {
         const defs = {a: {display_name: 'A', group: 'Details', order: 280}}
-        expect(ownAttrdefs(defs)).toBe(defs)
+        expect(ownAttrdefs(defs)).toEqual(defs)
+    })
+
+    it('keeps a pattern the device sends, which validation then uses', () => {
+        const def = ownAttrdefs({a: {type: 'string', modifiable: true, pattern: '^[a-z]+$'}}).a!
+        expect(validateAttr(def, 'abc')).toBeNull()
+        expect(validateAttr(def, 'ABC')).not.toBeNull()
+    })
+
+    it('skips definitions that are not objects', () => {
+        expect(ownAttrdefs({a: null, b: 'x', c: {type: 'boolean'}})).toEqual({c: {type: 'boolean'}})
     })
 
     it('gives no definitions for a missing or bad value', () => {
@@ -178,9 +188,13 @@ describe('validateAttr', () => {
         expect(validateAttr(def, 'abcd')).toBe('Enter a text of at most 3 characters.')
     })
 
+    it('lets any text through a pattern that is not a valid regular expression', () => {
+        expect(validateAttr({type: 'string', pattern: '(['}, 'b')).toBeNull()
+    })
+
     it('checks the pattern and the custom validator', () => {
-        expect(validateAttr({type: 'string', pattern: /^a+$/}, 'b')).toBe('Value has an invalid format.')
-        expect(validateAttr({type: 'string', pattern: /^a+$/}, '')).toBeNull()
+        expect(validateAttr({type: 'string', pattern: '^a+$'}, 'b')).toBe('Value has an invalid format.')
+        expect(validateAttr({type: 'string', pattern: '^a+$'}, '')).toBeNull()
         const def: Attrdef = {type: 'string', validate: (v, all) => (v === all.other ? 'same' : null)}
         expect(validateAttr(def, 'x', {other: 'x'})).toBe('same')
         expect(validateAttr(def, 'y', {other: 'x'})).toBeNull()

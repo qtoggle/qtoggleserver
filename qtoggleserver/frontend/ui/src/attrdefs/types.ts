@@ -45,7 +45,8 @@ export interface Attrdef {
     ticks?: TickMark[]
     /** Shows a read-only number as a meter, a dot or a signal glyph, depending on the value. */
     meter?: MeterKind
-    pattern?: RegExp
+    /** A regular expression the text must match; anchor it with ^ and $ to match the whole text. */
+    pattern?: string
     placeholder?: string
     /** Changing the attribute makes the device reconnect, so the user must confirm it. */
     reconnect?: boolean
