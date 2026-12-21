@@ -363,12 +363,14 @@ ATTRDEFS = {
     },
     "virtual_ports": {
         "type": "number",
+        "integer": True,
         "_standard": True,
         "_enabled": lambda: bool(settings.core.virtual_ports),
         "_getter": lambda: settings.core.virtual_ports,
     },
     "uptime": {
         "type": "number",
+        "integer": True,
         "_standard": True,
         "_getter": system.uptime,
     },
