@@ -48,7 +48,7 @@ export interface Attrdef {
     showAnyway?: boolean | ((attrs: Record<string, unknown>, defs: Attrdefs) => boolean)
 
     /** The field kind: `buttons` is an Off/On pair for a boolean; `network` and `wifi` edit those settings. */
-    widget?: 'text' | 'textarea' | 'password' | 'slider' | 'buttons' | 'network' | 'wifi'
+    widget?: 'text' | 'textarea' | 'password' | 'number' | 'slider' | 'buttons' | 'network' | 'wifi'
     /** A field that edits these attributes together: its `valueFromUI` gives them as an object, sent as they are. */
     covers?: string[]
     /** Read-only data a field shows beside its value, such as the network settings in use. */
@@ -77,4 +77,10 @@ export type Attrdefs = Record<string, Attrdef>
 export interface OrderedAttrdef {
     name: string
     def: Attrdef
+}
+
+/** What is wrong with a value: its own error, and those of what it holds, by property name or index. */
+export interface FieldErrors {
+    message?: string
+    inside?: Record<string, FieldErrors>
 }

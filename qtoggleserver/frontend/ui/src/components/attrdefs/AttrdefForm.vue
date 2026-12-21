@@ -2,9 +2,9 @@
 import {computed, reactive, ref, watch} from 'vue'
 
 import {
-    OTHER_GROUP, groupDescription, groupKey, groupTitle, validateAttr, valueFromUI, valueToUI
+    attrdefSections, fieldErrors, groupDescription, groupTitle, valueFromUI, valueToUI
 } from '@/attrdefs/build'
-import type {OrderedAttrdef} from '@/attrdefs/types'
+import type {FieldErrors, OrderedAttrdef} from '@/attrdefs/types'
 import type {NetworkValue} from '@/devices/network'
 import type {WifiValue} from '@/devices/wifi'
 import FormSection from '@/components/FormSection.vue'
@@ -83,9 +83,9 @@ const editedEntries = computed(() => props.defs.filter(({name, def}) => (
 const dirty = computed(() => editedEntries.value.length > 0)
 
 const validationErrors = computed(() => {
-    const errors: Record<string, string> = {}
+    const errors: Record<string, FieldErrors> = {}
     for (const {name, def} of editedEntries.value) {
-        const error = validateAttr(def, values[name], values)
+        const error = fieldErrors(def, values[name], values)
         if (error) {
             errors[name] = error
         }
@@ -153,23 +153,7 @@ function markApplied(names: string[]): void {
     }
 }
 
-/** Runs of consecutive fields of the same group, in display order. */
-const groups = computed(() => {
-    const result: {key: string, name: string, entries: OrderedAttrdef[]}[] = []
-    for (const entry of props.defs) {
-        const name = entry.def.group ?? OTHER_GROUP
-        const key = groupKey(name)
-        const last = result.at(-1)
-        if (last?.key === key) {
-            last.entries.push(entry)
-        }
-        else {
-            result.push({key, name, entries: [entry]})
-        }
-    }
-
-    return result
-})
+const groups = computed(() => attrdefSections(props.defs))
 
 const emit = defineEmits<{submit: []}>()
 const NOT_TEXT = ['checkbox', 'radio', 'button']
@@ -209,7 +193,7 @@ defineExpose({dirty, changes, validate, setError, markApplied, reset})
                     v-if="entry.def.widget === 'network'"
                     :def="entry.def"
                     :model-value="values[entry.name] as NetworkValue"
-                    :error="serverErrors[entry.name] ?? validationErrors[entry.name]"
+                    :error="serverErrors[entry.name] ?? validationErrors[entry.name]?.message"
                     :warning="warningFor(entry)"
                     @update:model-value="onUpdate(entry.name, $event)"
                 />
@@ -217,7 +201,7 @@ defineExpose({dirty, changes, validate, setError, markApplied, reset})
                     v-else-if="entry.def.widget === 'wifi'"
                     :def="entry.def"
                     :model-value="values[entry.name] as WifiValue"
-                    :error="serverErrors[entry.name] ?? validationErrors[entry.name]"
+                    :error="serverErrors[entry.name] ?? validationErrors[entry.name]?.message"
                     :warning="warningFor(entry)"
                     @update:model-value="onUpdate(entry.name, $event)"
                 />
@@ -226,7 +210,8 @@ defineExpose({dirty, changes, validate, setError, markApplied, reset})
                     :name="entry.name"
                     :def="entry.def"
                     :model-value="values[entry.name]"
-                    :error="serverErrors[entry.name] ?? validationErrors[entry.name]"
+                    :error="serverErrors[entry.name] ?? validationErrors[entry.name]?.message"
+                    :inside="validationErrors[entry.name]?.inside"
                     :warning="warningFor(entry)"
                     @update:model-value="onUpdate(entry.name, $event)"
                 />

@@ -278,6 +278,80 @@ test('shows an attribute that holds a list as read-only JSON', async ({page, req
     }
 })
 
+test('edits an attribute that holds an object, with widgets at every level', async ({page, request}) => {
+    const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_pins', params: {input_ids: ['button']}}
+    await api(request, 'POST', '/peripherals', data)
+    try {
+        await api(request, 'PATCH', '/ports/e2e_pins.button', {enabled: true})
+        await openPort(page, request, 'e2e_pins.button')
+        const root = field(page, 'request')
+        const inner = (name: string) => root.getByTestId(`attr-${name}`)
+        const choose = async (name: string, option: string) => {
+            await inner(name).getByRole('combobox').click()
+            await page.getByRole('option', {name: option, exact: true}).click()
+        }
+        await expect(inner('url').locator('input')).toHaveValue('http://a')
+        await expect(inner('method')).toContainText('Not Set')
+        // Fields keep the order of their definitions.
+        const names = await root.locator('[data-testid^="attr-"]').evaluateAll(els => els.map(el => el.dataset.testid))
+        expect(names.slice(0, 3)).toEqual(['attr-url', 'attr-method', 'attr-timeout'])
+        await expect(page.getByTestId('port-apply')).toBeHidden()
+
+        await choose('method', 'POST')
+        await choose('verify', 'No')
+        await inner('timeout').locator('input').fill('5')
+        await inner('timeout').locator('input').blur()
+
+        await inner('headers').getByTestId('attr-headers-add').click()
+        const header = inner('headers').getByTestId('nested-row').nth(1)
+        await expect(header).toContainText('This field is required.')
+        await header.getByTestId('nested-key').locator('input').fill('Accept')
+        await expect(header).toContainText('This name is already used.')
+        await header.getByTestId('nested-key').locator('input').fill('X-Token')
+        await header.getByTestId('nested-value').locator('input').fill('abc')
+        await expect(header.getByTestId('nested-error')).toBeHidden()
+
+        for (const [i, code] of ['200', '200'].entries()) {
+            await inner('codes').getByTestId('attr-codes-add').click()
+            await inner('codes').getByTestId('nested-row').nth(i).locator('input').fill(code)
+            await inner('codes').getByTestId('nested-row').nth(i).locator('input').blur()
+        }
+        await expect(inner('codes').getByTestId('nested-row').nth(1)).toContainText('Same as item 1.')
+        await inner('codes').getByTestId('nested-row-remove').nth(1).click()
+
+        await inner('events').getByRole('button').click()
+        await page.getByRole('option', {name: 'B', exact: true}).click()
+        await page.keyboard.press('Escape')
+
+        // An invalid value deep inside keeps the form from being sent.
+        await inner('auth-add').click()
+        await expect(inner('username')).toContainText('This field is required.')
+        await page.getByTestId('port-apply').click()
+        await inner('username').locator('input').fill('me')
+        await page.getByTestId('port-apply').click()
+        await expect(page.getByText('Port has been updated.').first()).toBeVisible()
+        expect((await port(request, 'e2e_pins.button')).request).toEqual({
+            url: 'http://a', method: 'POST', verify: false, timeout: 5,
+            headers: {'Accept': 'text/plain', 'X-Token': 'abc'}, codes: [200], events: ['b'],
+            auth: {username: 'me', basic: false}
+        })
+        await expect(page.getByTestId('port-apply')).toBeHidden()
+
+        // Optional values that are cleared or removed are left out.
+        await inner('auth-remove').click()
+        await choose('method', 'Not Set')
+        await inner('codes').getByTestId('nested-row-remove').click()
+        await page.getByTestId('port-apply').click()
+        await expect.poll(async () => (await port(request, 'e2e_pins.button')).request).toEqual({
+            url: 'http://a', verify: false, timeout: 5, headers: {'Accept': 'text/plain', 'X-Token': 'abc'},
+            events: ['b']
+        })
+    }
+    finally {
+        await request.delete('/api/peripherals/e2e_pins')
+    }
+})
+
 test('links a peripheral\'s port to its peripheral, following changes made elsewhere', async ({page, request}) => {
     const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_lamp', display_name: 'Lamp',
         params: {port_ids: ['relay']}}
