@@ -15,7 +15,7 @@ async def get_device(request: core_api.APIRequest) -> Attributes:
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
 async def put_device(request: core_api.APIRequest, params: Attributes) -> None:
-    core_api_schema.validate(params, core_device_attrs.get_schema(loose=True))
+    core_api_schema.validate(params, await core_device_attrs.get_schema(loose=True))
 
     # Password fields must explicitly be ignored, so we pop them from supplied data
     for f in ("admin", "normal", "viewonly"):
@@ -41,15 +41,17 @@ async def put_device(request: core_api.APIRequest, params: Attributes) -> None:
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
 async def patch_device(request: core_api.APIRequest, params: Attributes) -> None:
+    attrdefs = await core_device_attrs.get_attrdefs()
+
     def unexpected_field_code(field: str) -> str:
-        if field in core_device_attrs.get_attrdefs():
+        if field in attrdefs:
             return "attribute-not-modifiable"
         else:
             return "no-such-attribute"
 
     core_api_schema.validate(
         params,
-        core_device_attrs.get_schema(),
+        await core_device_attrs.get_schema(),
         unexpected_field_code=unexpected_field_code,
         unexpected_field_name="attribute",
     )
