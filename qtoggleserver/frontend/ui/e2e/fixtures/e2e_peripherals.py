@@ -16,7 +16,7 @@ class E2EPort(PeripheralPort):
 
 
 class E2EInputPort(E2EPort):
-    """A port with a group of its own, placed between the General and Details groups, and an attribute with a list."""
+    """A port with a group of its own, placed between the General and Details groups, and nested attributes."""
 
     ADDITIONAL_ATTRDEFS = {
         "pull_up": {
@@ -34,16 +34,43 @@ class E2EInputPort(E2EPort):
             "group": "input pins",
             "order": 160,
         },
+        "request": {
+            "display_name": "Request",
+            "type": "object",
+            "properties": {
+                "url": {"type": "string", "display_name": "URL", "required": True, "min": 1},
+                "method": {"type": "string", "choices": [{"value": "GET"}, {"value": "POST"}]},
+                "timeout": {"type": "number", "integer": True, "min": 1, "max": 60},
+                "verify": {"type": "boolean"},
+                "headers": {"type": "object", "values": {"type": "string"}, "keys": {"type": "string", "max": 16}},
+                "codes": {"type": "list", "items": {"type": "number", "integer": True}, "unique": True},
+                "events": {"type": "list", "items": {"type": "string", "choices": [{"value": "a"}, {"value": "b"}]}},
+                "auth": {
+                    "type": "object",
+                    "properties": {
+                        "username": {"type": "string", "required": True, "min": 1},
+                        "basic": {"type": "boolean", "required": True},
+                    },
+                },
+            },
+            "modifiable": True,
+            "group": "input pins",
+            "order": 170,
+        },
     }
 
     _pull_up = False
     _gestures = [{"presses": 2}]
+    _request = {"url": "http://a", "headers": {"Accept": "text/plain"}}
 
     async def attr_is_pull_up(self) -> bool:
         return self._pull_up
 
     async def attr_set_pull_up(self, value: bool) -> None:
         self._pull_up = value
+
+    async def attr_set_request(self, value: dict[str, Any]) -> None:
+        self._request = value
 
 
 class E2EPeripheral(Peripheral):
