@@ -31,6 +31,8 @@ declare module 'vue' {
     DeviceTable: typeof import('./src/components/devices/DeviceTable.vue')['default']
     DeviceTools: typeof import('./src/components/devices/DeviceTools.vue')['default']
     EndpointList: typeof import('./src/components/devices/tools/EndpointList.vue')['default']
+    EntryPanel: typeof import('./src/components/attrdefs/EntryPanel.vue')['default']
+    EntryRows: typeof import('./src/components/attrdefs/EntryRows.vue')['default']
     FirmwareModal: typeof import('./src/components/devices/tools/FirmwareModal.vue')['default']
     FormActionBar: typeof import('./src/components/FormActionBar.vue')['default']
     FormGroup: typeof import('./src/components/FormGroup.vue')['default']
