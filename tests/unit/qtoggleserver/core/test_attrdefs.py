@@ -88,7 +88,7 @@ class TestToSchema:
         assert core_attrdefs.to_schema(attrdef) == {
             "type": "object",
             "additionalProperties": {"type": "integer"},
-            "propertyNames": {"pattern": r"^[_a-zA-Z][a-zA-Z0-9_.-]{0,255}$"},
+            "propertyNames": {"minLength": 1, "maxLength": 256},
             "minProperties": 1,
             "maxProperties": 8,
         }
@@ -96,7 +96,7 @@ class TestToSchema:
     def test_map_keys(self):
         attrdef = {"type": "object", "values": {"type": "boolean"}, "keys": {"type": "string", "max": 4}}
         assert core_attrdefs.to_schema(attrdef)["propertyNames"] == {
-            "allOf": [{"pattern": r"^[_a-zA-Z][a-zA-Z0-9_.-]{0,255}$"}, {"type": "string", "maxLength": 4}]
+            "allOf": [{"minLength": 1, "maxLength": 256}, {"type": "string", "maxLength": 4}]
         }
 
 
@@ -141,7 +141,7 @@ class TestNestedValues:
         with pytest.raises(core_api.APIError):
             core_api_schema.validate(value, core_attrdefs.to_schema(self.CHOICES))
 
-    @pytest.mark.parametrize("value", [{}, {"a": [1, 2]}, {"port_1.x": []}])
+    @pytest.mark.parametrize("value", [{}, {"a": [1, 2]}, {"port_1.x": []}, {"1": [1]}, {"0x* lamp": []}])
     def test_map_valid(self, value):
         core_api_schema.validate(value, core_attrdefs.to_schema(self.MAP))
 
@@ -149,7 +149,7 @@ class TestNestedValues:
         "value",
         [
             {"a": [1, "b"]},  # wrong value
-            {"1a": [1]},  # key against the spec's rule
+            {"": [1]},  # empty key
             {"toolong123": [1]},  # key against `keys`
             {"a": 1},  # value not a list
         ],

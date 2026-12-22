@@ -362,8 +362,8 @@ function validateText(def: Attrdef, value: unknown): string | null {
     return null
 }
 
-/** The keys of an object with free keys follow the same rule as port ids. */
-const MAP_KEY_PATTERN = '^[_a-zA-Z][a-zA-Z0-9_.-]{0,255}$'
+/** The keys of any object with free keys. */
+const MAP_KEY_DEF: Attrdef = {type: 'string', min: 1, max: 256}
 
 /** Check a simple value inside a list or an object, by the same rules as the server. */
 function validateSimple(def: Attrdef, value: unknown): string | null {
@@ -413,19 +413,11 @@ function listErrors(def: Attrdef, list: unknown[]): Record<string, FieldErrors |
 }
 
 function mapErrors(def: Attrdef, entries: MapEntry[]): Record<string, FieldErrors | null> {
-    const messages = strings.attrdefs.validation
     const keyError = (key: string, i: number): string | null => {
-        if (!key) {
-            return messages.required
-        }
-        if (!matchesPattern(MAP_KEY_PATTERN, key)) {
-            return messages.invalidKey
-        }
-        if (entries.findIndex(entry => entry.key === key) < i) {
-            return messages.duplicateKey
-        }
+        const error = validateSimple(MAP_KEY_DEF, key) ?? (def.keys ? validateSimple(def.keys, key) : null)
+        const repeated = entries.findIndex(entry => entry.key === key) < i
 
-        return def.keys ? validateSimple(def.keys, key) : null
+        return error ?? (repeated ? strings.attrdefs.validation.duplicateKey : null)
     }
 
     return Object.fromEntries(entries.map(({key, value}, i) => {

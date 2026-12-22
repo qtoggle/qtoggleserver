@@ -201,7 +201,6 @@ export const strings = {
             minItems: 'Number of items must be at least %(count)s.',
             maxItems: 'Number of items must be at most %(count)s.',
             duplicate: 'Same as item %(number)s.',
-            invalidKey: 'Use letters, digits, dots, dashes and underscores, and start with a letter or underscore.',
             duplicateKey: 'This name is already used.'
         },
         nested: {
