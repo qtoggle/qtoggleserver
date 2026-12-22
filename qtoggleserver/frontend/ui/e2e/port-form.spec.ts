@@ -263,15 +263,17 @@ test('places a group that the port brings by its order, with its name capitalize
     }
 })
 
-test('shows an attribute that holds a list as read-only JSON', async ({page, request}) => {
+test('shows the entries of a read-only list in the side panel', async ({page, request}) => {
     const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_pins', params: {input_ids: ['button']}}
     await api(request, 'POST', '/peripherals', data)
     try {
         await api(request, 'PATCH', '/ports/e2e_pins.button', {enabled: true})
         await openPort(page, request, 'e2e_pins.button')
-        const field = page.getByTestId('attr-gestures')
-        await expect(field.locator('[data-static]')).toHaveText('[ { "presses": 2 } ]')
-        await expect(field.locator('input, textarea')).toHaveCount(0)
+        const gestures = field(page, 'gestures')
+        await expect(gestures.getByRole('button')).toHaveText(['2'])
+        await gestures.getByTestId('nested-open').click()
+        await expect(page.getByTestId('entry-panel').locator('[data-static]')).toHaveText('2')
+        await expect(page.getByTestId('entry-panel').locator('input, button')).toHaveCount(0)
     }
     finally {
         await request.delete('/api/peripherals/e2e_pins')
@@ -346,6 +348,102 @@ test('edits an attribute that holds an object, with widgets at every level', asy
             url: 'http://a', verify: false, timeout: 5, headers: {'Accept': 'text/plain', 'X-Token': 'abc'},
             events: ['b']
         })
+    }
+    finally {
+        await request.delete('/api/peripherals/e2e_pins')
+    }
+})
+
+test('edits the entries of an attribute in a side panel, at any depth', async ({page, request}) => {
+    const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_pins', params: {input_ids: ['button']}}
+    await api(request, 'POST', '/peripherals', data)
+    try {
+        await api(request, 'PATCH', '/ports/e2e_pins.button', {enabled: true})
+        await openPort(page, request, 'e2e_pins.button')
+        const root = field(page, 'endpoints')
+        const panel = page.getByTestId('entry-panel')
+        const path = page.getByTestId('entry-path')
+        const inner = (name: string) => panel.getByTestId(`attr-${name}`)
+        const closePanel = async () => {
+            await page.getByRole('dialog').getByRole('button', {name: 'Close'}).click()
+            await expect(panel).toBeHidden()
+        }
+        await expect(root.getByTestId('nested-open')).toHaveText(['power', 'level'])
+
+        // A new entry opens at once, and shows what it needs.
+        await root.getByTestId('attr-endpoints-add').click()
+        await expect(path).toHaveText(/Endpoints\s*Item 3/)
+        const key = page.getByTestId('entry-key')
+        await expect(key).toContainText('This field is required.')
+        await key.locator('input').fill('power')
+        await expect(key).toContainText('This name is already used.')
+        await key.locator('input').fill('state')
+        await expect(path).toHaveText(/Endpoints\s*state/)
+
+        // The row that leads to an error tells about it, and the form is not sent.
+        await closePanel()
+        const row = root.getByTestId('nested-row').nth(2)
+        await expect(row).toContainText('Some fields inside are not valid.')
+        await page.getByTestId('port-apply').click()
+        expect(Object.keys((await port(request, 'e2e_pins.button')).endpoints as object)).toEqual(['power', 'level'])
+
+        await row.getByTestId('nested-open').click()
+        await inner('type').getByRole('combobox').click()
+        await page.getByRole('option', {name: 'Number', exact: true}).click()
+        await panel.getByTestId('attr-read-add').click()
+        await inner('url').locator('input').fill('http://c')
+        await panel.getByTestId('attr-headers-add').click()
+        await inner('headers').getByTestId('nested-key').locator('input').fill('Accept')
+        await inner('headers').getByTestId('nested-value').locator('input').fill('text/plain')
+
+        // An entry inside the entry takes over the panel, and the path leads back.
+        await panel.getByTestId('attr-steps-add').click()
+        await expect(path).toHaveText(/Endpoints\s*state\s*Read\s*Steps\s*Item 1/)
+        await inner('path').locator('input').fill('/a')
+        await expect(path).toHaveText(/Steps\s*\/a/)
+        await panel.getByTestId('attr-codes-add').click()
+        await inner('codes').locator('input').fill('200')
+        await inner('codes').locator('input').blur()
+        await path.getByRole('button', {name: 'state'}).click()
+        await expect(inner('steps').getByTestId('nested-open')).toHaveText(['/a'])
+        await expect(inner('url').locator('input')).toHaveValue('http://c')
+        await closePanel()
+        await expect(row.getByTestId('nested-error')).toBeHidden()
+
+        // Renaming keeps the rest of the entry.
+        await root.getByTestId('nested-open').nth(1).click()
+        await key.locator('input').fill('brightness')
+        await page.keyboard.press('Escape')
+        await expect(panel).toBeHidden()
+        await root.getByTestId('nested-row-remove').first().click()
+        await expect(root.getByTestId('nested-open')).toHaveText(['brightness', 'state'])
+
+        await page.getByTestId('port-apply').click()
+        await expect(page.getByText('Port has been updated.').first()).toBeVisible()
+        expect((await port(request, 'e2e_pins.button')).endpoints).toEqual({
+            brightness: {type: 'number', read: {url: 'http://b'}},
+            state: {type: 'number', read: {
+                url: 'http://c', headers: {Accept: 'text/plain'}, steps: [{path: '/a', codes: [200]}]
+            }}
+        })
+        await expect(page.getByTestId('port-apply')).toBeHidden()
+
+        // The panel closes when its entry goes away on the server, and stays closed when the entry comes back.
+        const {endpoints} = await port(request, 'e2e_pins.button')
+        await root.getByTestId('nested-open').nth(1).click()
+        await expect(panel).toBeVisible()
+        await api(request, 'PATCH', '/ports/e2e_pins.button', {endpoints: {brightness: {type: 'number'}}})
+        await expect(panel).toBeHidden()
+        await api(request, 'PATCH', '/ports/e2e_pins.button', {endpoints})
+        await expect(root.getByTestId('nested-open')).toHaveCount(2)
+        await expect(panel).toBeHidden()
+
+        // Discard also undoes what was edited in the panel.
+        await root.getByTestId('nested-open').first().click()
+        await key.locator('input').fill('other')
+        await closePanel()
+        await page.getByTestId('port-discard').click()
+        await expect(root.getByTestId('nested-open')).toHaveText(['brightness', 'state'])
     }
     finally {
         await request.delete('/api/peripherals/e2e_pins')

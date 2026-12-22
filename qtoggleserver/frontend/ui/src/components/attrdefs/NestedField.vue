@@ -2,11 +2,13 @@
 import {computed, useId} from 'vue'
 
 import {choiceItems, fieldKind} from '@/attrdefs/build'
+import type {EntryPath} from '@/attrdefs/entries'
 import type {MapEntry} from '@/attrdefs/nested'
-import {nestedFromUI, newUIValue} from '@/attrdefs/nested'
+import {newUIValue} from '@/attrdefs/nested'
 import type {Attrdef, FieldErrors} from '@/attrdefs/types'
 import {strings} from '@/strings'
 
+import EntryRows from './EntryRows.vue'
 import ListRows from './ListRows.vue'
 import MapRows from './MapRows.vue'
 import PropertyFields from './PropertyFields.vue'
@@ -15,6 +17,7 @@ import PropertyFields from './PropertyFields.vue'
 const props = defineProps<{
     name: string
     def: Attrdef
+    path: EntryPath
     label: string
     error?: string | null
     inside?: Record<string, FieldErrors>
@@ -28,8 +31,7 @@ const labelId = useId()
 const n = strings.attrdefs.nested
 
 const kind = computed(() => fieldKind(props.def))
-// Lists and objects that hold bigger things have no field to edit them yet.
-const readonly = computed(() => !props.def.modifiable || kind.value === 'json')
+const readonly = computed(() => !props.def.modifiable)
 const list = computed(() => (Array.isArray(model.value) ? model.value as unknown[] : []))
 const object = computed(() => model.value as Record<string, unknown> | undefined)
 const missing = computed(() => model.value == null)
@@ -50,7 +52,6 @@ const choiceError = computed(() => (
 const badges = computed(() => list.value.map(value => (
     choices.value.find(item => item.value === value)?.label ?? String(value)
 )))
-const json = computed(() => JSON.stringify(nestedFromUI(props.def, model.value), null, 2))
 </script>
 
 <template>
@@ -97,17 +98,26 @@ const json = computed(() => JSON.stringify(nestedFromUI(props.def, model.value),
             />
             <PropertyFields
                 v-else-if="kind === 'group' && object && !(readonly && empty)"
+                class="border-s-2 border-default ps-4"
                 :def="def"
+                :path="path"
                 :model-value="object"
                 :errors="inside"
                 @update:model-value="model = $event"
             />
-            <p v-else-if="kind === 'json' && !empty" class="whitespace-pre-wrap wrap-break-word" data-static>
-                {{ json }}
-            </p>
             <p v-else-if="readonly && empty" class="text-muted" data-static>
                 {{ strings.attrdefs.none }}
             </p>
+            <EntryRows
+                v-else-if="kind === 'entries'"
+                :name="name"
+                :def="def"
+                :label="label"
+                :path="path"
+                :model-value="list"
+                :errors="inside"
+                @update:model-value="model = $event"
+            />
             <dl v-else-if="readonly && kind === 'map'" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1" data-static>
                 <template v-for="entry in list as MapEntry[]" :key="entry.key">
                     <dt class="text-muted">

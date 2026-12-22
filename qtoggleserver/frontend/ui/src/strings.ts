@@ -208,7 +208,9 @@ export const strings = {
             remove: 'Remove',
             key: 'Name',
             value: 'Value',
-            notSet: 'Not Set'
+            notSet: 'Not Set',
+            entry: 'Item %(number)s',
+            invalid: 'Some fields inside are not valid.'
         },
         network: {
             ipMode: {name: 'Configure IP', description: "Automatic takes the address from the network's DHCP server."},

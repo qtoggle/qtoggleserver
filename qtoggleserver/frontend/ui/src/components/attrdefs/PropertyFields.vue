@@ -2,6 +2,7 @@
 import {computed} from 'vue'
 
 import {OTHER_GROUP, attrdefSections, groupKey, groupTitle, innerDef, orderedAttrdefs} from '@/attrdefs/build'
+import type {EntryPath} from '@/attrdefs/entries'
 import type {Attrdef, FieldErrors} from '@/attrdefs/types'
 import FormGroup from '@/components/FormGroup.vue'
 
@@ -10,6 +11,7 @@ import AttrdefField from './AttrdefField.vue'
 /** The fields of an object with fixed keys. */
 const props = defineProps<{
     def: Attrdef
+    path: EntryPath
     errors?: Record<string, FieldErrors>
 }>()
 const model = defineModel<Record<string, unknown>>({required: true})
@@ -39,7 +41,7 @@ function set(name: string, def: Attrdef, value: unknown): void {
 </script>
 
 <template>
-    <div class="flex flex-col gap-4 border-s-2 border-default ps-4">
+    <div class="flex flex-col gap-4">
         <component
             :is="titled ? FormGroup : 'div'"
             v-for="section in sections"
@@ -52,6 +54,7 @@ function set(name: string, def: Attrdef, value: unknown): void {
                 :key="entry.name"
                 :name="entry.name"
                 :def="entry.def"
+                :path="[...path, entry.name]"
                 :model-value="model[entry.name]"
                 :error="errors?.[entry.name]?.message"
                 :inside="errors?.[entry.name]?.inside"
