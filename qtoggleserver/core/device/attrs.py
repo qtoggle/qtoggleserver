@@ -301,6 +301,7 @@ ATTRDEFS = {
         "min": 1,
         "max": 32,
         "pattern": r"^[_a-zA-Z][_a-zA-Z0-9-]{0,31}$",
+        "exclude": core_attrdefs.RESERVED_NAMES,
         "_standard": True,
         "_persisted": True,
         "_getter": attr_get_name,

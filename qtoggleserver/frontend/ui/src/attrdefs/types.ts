@@ -36,6 +36,8 @@ export interface Attrdef {
     integer?: boolean
     step?: number
     choices?: AttrChoice[]
+    /** Values that are not accepted. */
+    exclude?: (number | string)[]
     /** What each item of a list must match. */
     items?: Attrdef
     /** No two items of a list may be equal. */

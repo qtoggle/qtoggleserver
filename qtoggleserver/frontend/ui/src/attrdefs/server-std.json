@@ -87,6 +87,22 @@
             "type": "number"
         },
         "name": {
+            "exclude": [
+                "add",
+                "definitions",
+                "delete",
+                "remove",
+                "reverse",
+                "scan",
+                "value",
+                "pending_value",
+                "webhooks",
+                "provisioning",
+                "last_value",
+                "last_read_value",
+                "last_written_value",
+                "__proto__"
+            ],
             "max": 32,
             "min": 1,
             "modifiable": true,

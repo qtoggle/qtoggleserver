@@ -374,6 +374,10 @@ function matchesPattern(pattern: string, text: string): boolean {
     }
 }
 
+function validateExcluded(def: Attrdef, value: unknown): string | null {
+    return def.exclude?.includes(value as number | string) ? strings.attrdefs.validation.exclude : null
+}
+
 /** Whether a text can't be empty. */
 export function needsText(def: Attrdef): boolean {
     return def.type === 'string' && !!def.min
@@ -422,7 +426,7 @@ function validateSimple(def: Attrdef, value: unknown): string | null {
         error = messages.choice
     }
 
-    return error
+    return error ?? validateExcluded(def, value)
 }
 
 function validateCount(def: Attrdef, count: number): string | null {
@@ -519,7 +523,7 @@ export function validateAttr(def: Attrdef, value: unknown, values: Record<string
         error = validateText(def, value)
     }
 
-    return error ?? def.validate?.(value, values) ?? null
+    return error ?? validateExcluded(def, value) ?? def.validate?.(value, values) ?? null
 }
 
 /** What is wrong with the value of a field and with what it holds, or null when all is valid. */
