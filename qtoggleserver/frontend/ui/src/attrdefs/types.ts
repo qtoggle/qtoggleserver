@@ -21,6 +21,8 @@ export interface Attrdef {
     modifiable?: boolean
     /** The value may be null, which means that there is none. */
     nullable?: boolean
+    /** The server tells only whether the value is set, and never what it is. */
+    sensitive?: boolean
     /** For object properties: the key must be there. */
     required?: boolean
     /** For object properties: what the server uses when the key is missing. */

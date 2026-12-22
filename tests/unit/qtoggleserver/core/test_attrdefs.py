@@ -197,3 +197,50 @@ class TestToJSON:
         result = core_attrdefs.to_json(attrdef)
         result["choices"].append({"value": "b"})
         assert attrdef["choices"] == [{"value": "a"}]
+
+
+class TestSensitive:
+    ATTRDEFS = {
+        "key": {"type": "string", "sensitive": True},
+        "pin": {"type": "number", "sensitive": True},
+        "name": {"type": "string"},
+        "auth": {
+            "type": "object",
+            "properties": {"user": {"type": "string"}, "password": {"type": "string", "sensitive": True}},
+        },
+        "tokens": {"type": "object", "values": {"type": "string", "sensitive": True}},
+        "codes": {"type": "list", "items": {"type": "string", "sensitive": True}},
+    }
+
+    def test_hide(self):
+        """Should tell only whether sensitive strings are set, at any depth, and leave the input alone."""
+
+        attrs = {
+            "key": "k",
+            "pin": 5,
+            "name": "n",
+            "auth": {"user": "u", "password": "p"},
+            "tokens": {"a": "x", "b": ""},
+            "codes": ["1", ""],
+            "unknown": "v",
+        }
+        assert core_attrdefs.hide_sensitive(self.ATTRDEFS, attrs) == {
+            "key": "set",
+            "pin": None,
+            "name": "n",
+            "auth": {"user": "u", "password": "set"},
+            "tokens": {"a": "set", "b": ""},
+            "codes": ["set", ""],
+            "unknown": "v",
+        }
+        assert attrs["auth"]["password"] == "p"
+        assert core_attrdefs.hide_sensitive(self.ATTRDEFS, {"key": "", "auth": None}) == {"key": "", "auth": None}
+
+    def test_drop_hidden(self):
+        """Should leave out only the sensitive values that were hidden."""
+
+        attrs = {"key": "set", "pin": None, "name": "set", "unknown": "set"}
+        assert core_attrdefs.drop_hidden(self.ATTRDEFS, attrs) == {"name": "set", "unknown": "set"}
+        attrs = {"key": "", "pin": 5}
+        assert core_attrdefs.drop_hidden(self.ATTRDEFS, attrs) == attrs
+        assert core_attrdefs.drop_hidden(self.ATTRDEFS, {"key": "k"}) == {"key": "k"}

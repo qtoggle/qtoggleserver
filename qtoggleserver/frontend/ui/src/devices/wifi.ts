@@ -1,3 +1,4 @@
+import {PASSWORD_MASK} from '@/attrdefs/nested'
 import {strings} from '@/strings'
 
 const t = strings.attrdefs.wifi
@@ -13,6 +14,7 @@ export const BSSID_PATTERN = /^[a-fA-F0-9]{2}(:[a-fA-F0-9]{2}){5}$/
 export interface WifiValue {
     on: boolean
     ssid: string
+    /** A mask while the key that is set stays the same. */
     key: string
     anyAp: boolean
     bssid: string
@@ -32,7 +34,7 @@ export function wifiFromAttrs(attrs: Record<string, unknown>): WifiValue {
     const ssid = text(attrs.wifi_ssid)
     const bssid = text(attrs.wifi_bssid)
 
-    return {on: !!ssid, ssid, key: text(attrs.wifi_key), anyAp: !bssid, bssid}
+    return {on: !!ssid, ssid, key: attrs.wifi_key ? PASSWORD_MASK : '', anyAp: !bssid, bssid}
 }
 
 export function currentWifi(attrs: Record<string, unknown>): WifiCurrent {
@@ -46,12 +48,17 @@ export function isConnected(current: WifiCurrent): boolean {
     return !!current.bssid && current.strength !== -1
 }
 
+/** The key is left out while it stays the same, and the device keeps the one it has. */
 export function wifiToAttrs(value: WifiValue): Record<string, unknown> {
     if (!value.on) {
         return {wifi_ssid: '', wifi_key: '', wifi_bssid: ''}
     }
 
-    return {wifi_ssid: value.ssid, wifi_key: value.key, wifi_bssid: value.anyAp ? '' : value.bssid}
+    return {
+        wifi_ssid: value.ssid,
+        ...(value.key !== PASSWORD_MASK && {wifi_key: value.key}),
+        wifi_bssid: value.anyAp ? '' : value.bssid
+    }
 }
 
 /** Any access point or a specific one. A specific one starts from the one in use, so it is easy to keep. */

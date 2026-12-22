@@ -366,16 +366,21 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
         return {n for (n, v) in attrdefs.items() if v.get("modifiable")}
 
     async def get_attrs(self) -> Attributes:
+        """Return the attributes of the port, with the sensitive ones hidden; `get_attr()` gives the actual values."""
+
         if self._get_attrs_cache is not None:
             return self._get_attrs_cache.copy()
 
-        self._get_attrs_cache = {}
-        for name in await self.get_attrdefs():
+        attrs = {}
+        attrdefs = await self.get_attrdefs()
+        for name in attrdefs:
             v = await self.get_attr(name)
             if v is None:
                 continue
 
-            self._get_attrs_cache[name] = v
+            attrs[name] = v
+
+        self._get_attrs_cache = core_attrdefs.hide_sensitive(attrdefs, attrs)
 
         return self._get_attrs_cache.copy()
 
@@ -433,7 +438,7 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
                 if inspect.isawaitable(result):
                     await result
             except Exception:
-                self.error("failed to set attribute %s = %s", name, json_utils.dumps(value), exc_info=True)
+                self.error("failed to set attribute %s", name, exc_info=True)
 
                 raise
         elif hasattr(self, "_" + name):

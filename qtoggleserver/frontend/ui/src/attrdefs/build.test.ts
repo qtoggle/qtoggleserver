@@ -365,6 +365,16 @@ describe('valueToUI', () => {
     })
 })
 
+describe('sensitive', () => {
+    it('accepts a mask, which stands for a value that is already set', () => {
+        const def: Attrdef = {type: 'string', min: 8, sensitive: true}
+        expect(fieldErrors(def, '*****')).toBeNull()
+        expect(fieldErrors(def, 'short')).not.toBeNull()
+        expect(fieldErrors({type: 'object', properties: {key: def}}, {key: '*****'})).toBeNull()
+        expect(fieldErrors({...def, sensitive: false}, '*****')).not.toBeNull()
+    })
+})
+
 describe('nullable and default', () => {
     it('accept null instead of any other rule, only where it is allowed', () => {
         const number: Attrdef = {type: 'number', min: 1}

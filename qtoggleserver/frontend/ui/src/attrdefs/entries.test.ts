@@ -29,6 +29,14 @@ describe('entryTitle', () => {
         expect(items.map((_, i) => entryTitle(STEPS, items, i))).toEqual(['Mode X', '0', 'Item 3'])
     })
 
+    it('never shows a sensitive value', () => {
+        const def: Attrdef = {type: 'list', items: {type: 'object', properties: {
+            token: {type: 'string', sensitive: true}, name: {type: 'string'}
+        }}}
+        expect(entryTitle(def, [{token: 'typed', name: 'hub'}], 0)).toBe('hub')
+        expect(entryTitle(def, [{token: 'typed'}], 0)).toBe('Item 1')
+    })
+
     it('is the key of a map entry', () => {
         const entries = [{key: 'a', value: {}}, {key: '', value: {}}]
         expect(entries.map((_, i) => entryTitle(PORTS, entries, i))).toEqual(['a', 'Item 2'])

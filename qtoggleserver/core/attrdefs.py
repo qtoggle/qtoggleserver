@@ -3,7 +3,9 @@
 import copy
 import inspect
 
-from qtoggleserver.core.typing import AttributeDefinition, AttributeDefinitions, GenericJSONDict
+from typing import Any
+
+from qtoggleserver.core.typing import AttributeDefinition, AttributeDefinitions, Attributes, GenericJSONDict
 
 
 # Fields that may hold a callable, called when definitions are resolved
@@ -19,6 +21,9 @@ _LIMIT_KEYWORDS = {
     "list": ("minItems", "maxItems"),
     "object": ("minProperties", "maxProperties"),
 }
+
+# What reading a sensitive string gives when it is not empty
+HIDDEN_VALUE = "set"
 
 # The spec's rule for the keys of maps (objects with free keys)
 _MAP_KEY_SCHEMA = {"minLength": 1, "maxLength": 256}
@@ -97,3 +102,31 @@ def to_json(attrdef: AttributeDefinition) -> AttributeDefinition:
     return copy.deepcopy(
         {k: v for k, v in attrdef.items() if not k.startswith("_") and (v or k not in _FALSE_BY_DEFAULT_FIELDS)}
     )
+
+
+def _hide(attrdef: AttributeDefinition, value: Any) -> Any:
+    if attrdef.get("sensitive"):
+        if isinstance(value, str):
+            return HIDDEN_VALUE if value else ""
+        return None
+
+    if isinstance(value, list) and "items" in attrdef:
+        return [_hide(attrdef["items"], v) for v in value]
+    if isinstance(value, dict) and "properties" in attrdef:
+        return hide_sensitive(attrdef["properties"], value)
+    if isinstance(value, dict) and "values" in attrdef:
+        return {k: _hide(attrdef["values"], v) for k, v in value.items()}
+
+    return value
+
+
+def hide_sensitive(attrdefs: AttributeDefinitions, attrs: Attributes) -> Attributes:
+    """Return a copy of `attrs` as anyone may see them, telling only whether sensitive values are set."""
+
+    return {n: _hide(attrdefs[n], v) if n in attrdefs else v for n, v in attrs.items()}
+
+
+def drop_hidden(attrdefs: AttributeDefinitions, attrs: Attributes) -> Attributes:
+    """Return a copy of `attrs` without the hidden values. Backups hold these, and restoring them would set them."""
+
+    return {n: v for n, v in attrs.items() if not (attrdefs.get(n, {}).get("sensitive") and v in (HIDDEN_VALUE, None))}

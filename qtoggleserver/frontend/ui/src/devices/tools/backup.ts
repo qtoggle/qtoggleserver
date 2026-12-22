@@ -1,5 +1,7 @@
 import type {Method} from '@/api/client'
 import type {BackupEndpointInfo} from '@/api/types'
+import {ownAttrdefs} from '@/attrdefs/build'
+import {STD_DEVICE_ATTRDEFS} from '@/attrdefs/device'
 import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
 
@@ -84,9 +86,20 @@ function filtered(endpoint: BackupEndpoint, data: unknown): unknown {
 /** What goes into the backup file for what the device answered. */
 export const prepareBackupData = filtered
 
+/** The device tells only that a password is set, with this text; restoring it would make it the password. */
+const HIDDEN_VALUE = 'set'
+
 /** What to send to the device for an endpoint's part of the backup file. */
 export function prepareRestoreData(endpoint: BackupEndpoint, content: Record<string, unknown>): unknown {
-    return filtered(endpoint, content[endpointName(endpoint.path)])
+    const data = filtered(endpoint, content[endpointName(endpoint.path)])
+    if (endpoint.path !== '/device' || !isObject(data)) {
+        return data
+    }
+
+    const defs = {...STD_DEVICE_ATTRDEFS, ...ownAttrdefs(data.definitions)}
+
+    return Object.fromEntries(Object.entries(data)
+        .filter(([name, value]) => !(defs[name]?.sensitive && value === HIDDEN_VALUE)))
 }
 
 /** The text of a backup file, as the old UI wrote it: an object of endpoint data, indented by 4. */

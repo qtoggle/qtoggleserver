@@ -5,8 +5,8 @@ import {STD_PORT_ATTRDEFS} from './port'
 import serverStd from './server-std.json'
 import type {Attrdefs} from './types'
 
-// Fields that limit values; the UI must set each one the server sets, to the same value
-const CHECKED_FIELDS = ['type', 'min', 'max', 'integer', 'step', 'pattern', 'choices'] as const
+// Fields that limit or hide values; the UI must set each one the server sets, to the same value
+const CHECKED_FIELDS = ['type', 'min', 'max', 'integer', 'step', 'pattern', 'choices', 'sensitive'] as const
 
 // Fields the UI sets differently on purpose, with the reason
 const KNOWN_DIFFERENCES: Record<string, string> = {

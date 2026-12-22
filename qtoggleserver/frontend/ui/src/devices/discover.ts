@@ -61,18 +61,24 @@ export interface AdoptSettings {
     customPassword: string
 }
 
-export type AdoptError = 'ssid' | 'customPassword' | 'adminPassword'
+export type AdoptError = 'ssid' | 'key' | 'customPassword' | 'adminPassword'
 
-/** What stops adopting. Without an admin password on the hub, the devices would get a password nobody can set. */
-export function adoptErrors(settings: AdoptSettings, hubHasAdminPassword: boolean): AdoptError[] {
+/**
+ * What stops adopting, given the attributes of the hub. Without an admin password on the hub, the devices would get a
+ * password nobody can set. The hub's own network needs its key, which the hub doesn't tell.
+ */
+export function adoptErrors(settings: AdoptSettings, hub: Record<string, unknown>): AdoptError[] {
     const errors: AdoptError[] = []
     if (!settings.ssid.trim()) {
         errors.push('ssid')
     }
+    else if (!settings.key && hub.wifi_key && settings.ssid === hub.wifi_ssid) {
+        errors.push('key')
+    }
     if (settings.useCustomPassword && !settings.customPassword) {
         errors.push('customPassword')
     }
-    if (!hubHasAdminPassword && !settings.useCustomPassword) {
+    if (!hub.admin_password && !settings.useCustomPassword) {
         errors.push('adminPassword')
     }
 

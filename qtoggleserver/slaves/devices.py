@@ -14,6 +14,7 @@ from tornado.httpclient import AsyncHTTPClient, HTTPRequest
 from qtoggleserver import peripherals, persist
 from qtoggleserver.conf import settings
 from qtoggleserver.core import api as core_api
+from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core import responses as core_responses
@@ -204,7 +205,12 @@ class Slave(logging_utils.LoggableMixin):
         return self._cached_attrs.get(name)
 
     def get_cached_attrs(self) -> Attributes:
-        return self._cached_attrs.copy()
+        """Return the attributes of the slave, with the sensitive ones hidden. Older slaves don't hide their Wi-Fi key,
+        and the master keeps the actual values that it still has to provision."""
+
+        attrdefs = core_device_attrs.ATTRDEFS | self._cached_attrs.get("definitions", {})
+
+        return core_attrdefs.hide_sensitive(attrdefs, self._cached_attrs)
 
     async def update_cached_attrs(self, attrs: Attributes, partial: bool = False) -> None:
         # If the name has changed remove the device and re-add the device from scratch
@@ -1489,7 +1495,7 @@ class Slave(logging_utils.LoggableMixin):
                 if path == "/device":
                     # In theory, cached attributes should always be available, while device is online
                     if self._cached_attrs:
-                        return True, self._cached_attrs
+                        return True, self.get_cached_attrs()
                 elif path == "/webhooks":
                     if self._cached_webhooks:
                         return True, self._cached_webhooks

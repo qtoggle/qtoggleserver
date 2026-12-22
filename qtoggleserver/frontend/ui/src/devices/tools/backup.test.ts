@@ -67,6 +67,16 @@ describe('backup data', () => {
         const patch = standardEndpoints([])[0]!
         expect(prepareBackupData(patch, {wifi_ssid: 'x'})).toEqual({wifi_ssid: 'x'})
     })
+
+    it('does not restore hidden values', () => {
+        const patch = standardEndpoints([])[0]!
+        const definitions = {token: {type: 'string', sensitive: true}}
+        expect(prepareRestoreData(patch, {device: {
+            name: 'set', admin_password: 'set', normal_password: '', wifi_key: 'set', token: 'set', definitions
+        }})).toEqual({name: 'set', normal_password: '', definitions})
+        expect(prepareRestoreData(patch, {device: {wifi_key: 'from an old backup'}}))
+            .toEqual({wifi_key: 'from an old backup'})
+    })
 })
 
 describe('backup file', () => {

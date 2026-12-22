@@ -957,3 +957,28 @@ class TestHandlePortRemove:
         await slave.handle_event({"type": "port-remove", "params": params}, 1000)
 
         spy_remove.assert_called_once_with(persisted_data=persisted_data)
+
+
+class TestSensitiveAttrs:
+    async def test_hidden(self, slave):
+        """Should hide the sensitive attributes that older slaves show, and the additional ones."""
+
+        slave._cached_attrs = {
+            "name": "slave1",
+            "wifi_key": "secret",
+            "token": "secret",
+            "definitions": {"token": {"type": "string", "sensitive": True}},
+        }
+        expected = slave._cached_attrs | {"wifi_key": "set", "token": "set"}
+        assert slave.get_cached_attrs() == expected
+        assert slave.to_json()["attrs"] == expected
+        assert slave.prepare_for_save()["attrs"]["wifi_key"] == "secret"
+
+    async def test_offline(self, slave, mocker):
+        """Should hide a value that waits for the slave to come back, but still provision the actual one."""
+
+        mocker.patch.object(slave, "trigger_update")
+        mocker.patch.object(slave, "save")
+        await slave.intercept_request("PATCH", "/device", {"wifi_key": "secret"}, None)
+        assert await slave.intercept_request("GET", "/device", None, None) == (True, {"wifi_key": "set"})
+        assert slave.get_provisioning_attrs() == {"wifi_key": "secret"}

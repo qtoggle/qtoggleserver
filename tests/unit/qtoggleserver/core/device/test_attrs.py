@@ -96,6 +96,14 @@ class TestAttrDefDriver:
         attrdef_driver.PATTERN = "^a-z$"
         assert attrdef_driver.get_pattern() == "^a-z$"
 
+    def test_is_sensitive(self):
+        """Should return the `SENSITIVE` class attribute."""
+
+        attrdef_driver = MockAttrDefDriver()
+        assert not attrdef_driver.is_sensitive()
+        attrdef_driver.SENSITIVE = True
+        assert attrdef_driver.is_sensitive()
+
     def test_needs_reconnect(self):
         """Should return the `RECONNECT` class attribute."""
 
@@ -225,6 +233,7 @@ class TestAttrDefDriver:
         mocker.patch.object(attrdef_driver, "get_step", return_value=100)
         mocker.patch.object(attrdef_driver, "get_choices", return_value=choices)
         mocker.patch.object(attrdef_driver, "get_pattern", return_value="^a-z$")
+        mocker.patch.object(attrdef_driver, "is_sensitive", return_value=True)
         mocker.patch.object(attrdef_driver, "needs_reconnect", return_value=True)
         mocker.patch.object(attrdef_driver, "get_group", return_value="Network")
         mocker.patch.object(attrdef_driver, "get_order", return_value=450)
@@ -245,6 +254,7 @@ class TestAttrDefDriver:
             "step": 100,
             "choices": choices,
             "pattern": "^a-z$",
+            "sensitive": True,
             "reconnect": True,
             "group": "Network",
             "order": 450,
@@ -265,6 +275,7 @@ class TestAttrDefDriver:
         attrdef_driver.get_step.assert_called_once_with()
         attrdef_driver.get_choices.assert_called_once_with()
         attrdef_driver.get_pattern.assert_called_once_with()
+        attrdef_driver.is_sensitive.assert_called_once_with()
         attrdef_driver.needs_reconnect.assert_called_once_with()
         attrdef_driver.get_group.assert_called_once_with()
         attrdef_driver.get_order.assert_called_once_with()

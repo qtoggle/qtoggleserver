@@ -9,6 +9,7 @@ from typing import Any, cast
 from qtoggleserver import slaves
 from qtoggleserver.conf import settings
 from qtoggleserver.core import api as core_api
+from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import history as core_history
 from qtoggleserver.core import main as core_main
@@ -96,7 +97,9 @@ async def set_port_attrs(port: core_ports.BasePort, attrs: GenericJSONDict, igno
             return "no-such-attribute"
 
     schema = await port.get_schema()
-    if ignore_extra_attrs:
+    attrdefs = await port.get_attrdefs()
+    if ignore_extra_attrs:  # restoring a backup
+        attrs = core_attrdefs.drop_hidden(attrdefs, attrs)
         schema = dict(schema)
         schema["additionalProperties"] = True  # ignore non-existent and non-modifiable attributes
 
@@ -105,7 +108,6 @@ async def set_port_attrs(port: core_ports.BasePort, attrs: GenericJSONDict, igno
     )
 
     # Step validation
-    attrdefs = await port.get_attrdefs()
     for name, value in attrs.items():
         attrdef = attrdefs.get(name)
         if attrdef is None:
@@ -119,7 +121,8 @@ async def set_port_attrs(port: core_ports.BasePort, attrs: GenericJSONDict, igno
     errors_by_name = {}
 
     async def set_attr(attr_name: str, attr_value: Attribute) -> None:
-        core_api.logger.debug("setting attribute %s = %s on %s", attr_name, json_utils.dumps(attr_value), port)
+        shown_value = core_attrdefs.hide_sensitive(attrdefs, {attr_name: attr_value})[attr_name]
+        core_api.logger.debug("setting attribute %s = %s on %s", attr_name, json_utils.dumps(shown_value), port)
 
         try:
             await port.set_attr(attr_name, attr_value)
