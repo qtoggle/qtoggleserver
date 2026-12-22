@@ -64,4 +64,11 @@ if [[ -f ${DATA_DIR}/requirements.txt ]]; then
     rm -f ${DATA_DIR}/requirements.txt
 fi
 
+# Ensure the installed add-ons are new enough for this version of qToggleServer
+OUTDATED_ADDONS=$(python -m qtoggleserver.utils.addons || true)
+if [[ -n "${OUTDATED_ADDONS}" ]]; then
+    echo "Upgrading add-ons that are too old for this version:" ${OUTDATED_ADDONS}
+    uv pip install ${OUTDATED_ADDONS} || echo "Failed to upgrade add-ons; the ones that are too old will not be loaded"
+fi
+
 exec "${@}"
