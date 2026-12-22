@@ -17,6 +17,12 @@ describe('validateId', () => {
         }
     })
 
+    it('refuses reserved ids', () => {
+        expect(validateId('value', true, {})).toBe('This identifier is reserved.')
+        expect(validateId('add', false, {})).toBe('This identifier is reserved.')
+        expect(validateId('lamp.value', true, {})).toBeNull()
+    })
+
     it('reserves a slave\'s prefix on the main device only', () => {
         expect(validateId('s1.x', true, SLAVES)).toBe('This identifier is reserved for the ports of device "s1".')
         expect(validateId('s1.x', false, SLAVES)).toBeNull()
