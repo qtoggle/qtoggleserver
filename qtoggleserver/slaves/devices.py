@@ -28,6 +28,7 @@ from qtoggleserver.utils import logging as logging_utils
 from qtoggleserver.utils.parallel_caller import ParallelCaller
 
 from . import events, exceptions
+from . import utils as slaves_utils
 from .ports import SlavePort
 
 
@@ -205,12 +206,18 @@ class Slave(logging_utils.LoggableMixin):
         return self._cached_attrs.get(name)
 
     def get_cached_attrs(self) -> Attributes:
-        """Return the attributes of the slave, with the sensitive ones hidden. Older slaves don't hide their Wi-Fi key,
-        and the master keeps the actual values that it still has to provision."""
+        """Return the attributes of the slave, with the sensitive ones hidden. The master keeps the actual values that
+        older slaves show, and those that it still has to provision."""
 
-        attrdefs = core_device_attrs.ATTRDEFS | self._cached_attrs.get("definitions", {})
+        return slaves_utils.hide_sensitive(self._cached_attrs)
 
-        return core_attrdefs.hide_sensitive(attrdefs, self._cached_attrs)
+    def drop_hidden_by_master(self, attrs: Attributes) -> Attributes:
+        """Return a copy of `attrs` without the values that only the master hides. A client that restores the slave
+        sends them back, and they would replace the actual ones."""
+
+        hidden_names = {n for n, v in self.get_cached_attrs().items() if v != self._cached_attrs[n]}
+
+        return {n: v for n, v in attrs.items() if n not in hidden_names or v != core_attrdefs.HIDDEN_VALUE}
 
     async def update_cached_attrs(self, attrs: Attributes, partial: bool = False) -> None:
         # If the name has changed remove the device and re-add the device from scratch
@@ -982,8 +989,11 @@ class Slave(logging_utils.LoggableMixin):
         removed_names = [n for n in self._cached_attrs if n not in attrs]
         changed_names = [n for n in self._cached_attrs if (n in attrs) and (attrs[n] != self._cached_attrs[n])]
 
+        shown_attrs = slaves_utils.hide_sensitive(attrs)
+        shown_cached_attrs = self.get_cached_attrs()
+
         for name in added_names:
-            self.debug("detected new attribute: %s = %s", name, json_utils.dumps(attrs[name]))
+            self.debug("detected new attribute: %s = %s", name, json_utils.dumps(shown_attrs[name]))
 
         for name in removed_names:
             self.debug("detected removed attribute: %s", name)
@@ -995,8 +1005,8 @@ class Slave(logging_utils.LoggableMixin):
                 self.debug(
                     "detected attribute change: %s = %s -> %s",
                     name,
-                    json_utils.dumps(self._cached_attrs[name]),
-                    json_utils.dumps(attrs[name]),
+                    json_utils.dumps(shown_cached_attrs[name]),
+                    json_utils.dumps(shown_attrs[name]),
                 )
 
         if removed_names or added_names or changed_names:

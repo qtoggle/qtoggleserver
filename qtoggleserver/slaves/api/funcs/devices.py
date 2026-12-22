@@ -16,6 +16,7 @@ from qtoggleserver.core.api import schema as core_api_schema
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
 from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.slaves import exceptions as slaves_exceptions
+from qtoggleserver.slaves import utils as slaves_utils
 
 from .. import schema as api_schema
 
@@ -260,6 +261,10 @@ async def slave_device_forward(
         if path.startswith("/listen"):
             raise core_api.APIError(404, "no-such-function")
 
+    is_device_path = path.removesuffix("/") == "/device"
+    if is_device_path and request.method == "PATCH" and isinstance(params, dict):
+        params = slave.drop_hidden_by_master(params)
+
     intercepted, response = await slave.intercept_request(request.method, path, params, request)
     if intercepted:
         return response
@@ -290,6 +295,9 @@ async def slave_device_forward(
         response = await slave.api_call(request.method, path, params, timeout=timeout, retry_counter=None)
     except Exception as e:
         raise slaves_exceptions.adapt_api_error(e) from e
+
+    if is_device_path and request.method == "GET":
+        response = slaves_utils.hide_sensitive(response)
 
     return response
 
