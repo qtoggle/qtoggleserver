@@ -19,8 +19,7 @@ class DriverParamsMixin:
 
     @classmethod
     def split_args(cls, args: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
-        """Split `args` into instance fields and params. Params are in a `params` dict, or next to the fields, as in the
-        config file."""
+        """Split `args` into instance fields and params. Params may be in `params`, next to the fields, or both."""
 
         fields = {k: v for k, v in args.items() if k in cls.INSTANCE_FIELDS}
         params = {k: v for k, v in args.items() if k not in (*cls.INSTANCE_FIELDS, "id", "driver", "params")}
