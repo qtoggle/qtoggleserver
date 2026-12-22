@@ -333,3 +333,31 @@ class TestSensitive:
         attrs = {"key": "", "pin": 5}
         assert core_attrdefs.drop_hidden(self.ATTRDEFS, attrs) == attrs
         assert core_attrdefs.drop_hidden(self.ATTRDEFS, {"key": "k"}) == {"key": "k"}
+
+    @pytest.mark.parametrize(
+        ("name", "value"),
+        [
+            ("auth", {"user": "u", "password": "p"}),
+            ("tokens", {"a": "", "b": "t"}),
+            ("codes", ["", "c"]),
+            ("choice", "s"),
+            ("choice", {"token": "t"}),
+        ],
+    )
+    def test_drop_hidden_nested(self, name, value):
+        """Should leave out an attribute that holds a hidden value inside, but keep one with the actual value."""
+
+        variants = [
+            {"type": "string", "sensitive": True},
+            {"type": "object", "properties": {"token": {"type": "string", "sensitive": True}}},
+        ]
+        attrdefs = self.ATTRDEFS | {"choice": {"type": "union", "variants": variants}}
+        backup = core_attrdefs.hide_sensitive(attrdefs, {name: value, "name": "n"})
+        assert core_attrdefs.drop_hidden(attrdefs, backup) == {"name": "n"}
+        assert core_attrdefs.drop_hidden(attrdefs, {name: value}) == {name: value}
+
+    def test_drop_hidden_nested_empty(self):
+        """Should keep an attribute whose sensitive values inside are missing or empty."""
+
+        for auth in ({"user": "u"}, {"user": "set", "password": ""}, None):
+            assert core_attrdefs.drop_hidden(self.ATTRDEFS, {"auth": auth}) == {"auth": auth}
