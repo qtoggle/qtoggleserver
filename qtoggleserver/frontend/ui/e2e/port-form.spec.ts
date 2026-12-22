@@ -592,6 +592,41 @@ test('edits the entries of an attribute in a side panel, at any depth', async ({
     }
 })
 
+test('closes the side panel with Back, and stays on the page', async ({page, request}) => {
+    const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_pins', params: {input_ids: ['button']}}
+    await api(request, 'POST', '/peripherals', data)
+    try {
+        await api(request, 'PATCH', '/ports/e2e_pins.button', {enabled: true})
+        await page.goto(`/ui/ports/${await deviceName(request)}?group=e2e_pins`)
+        // The middle of the row holds a link to the peripheral.
+        await page.locator('[data-port="e2e_pins.button"]').click({position: {x: 10, y: 10}})
+        await expect(page.getByTestId('port-form')).toBeVisible()
+        const url = page.url()
+        const root = field(page, 'endpoints')
+        const panel = page.getByTestId('entry-panel')
+
+        await root.getByTestId('nested-open').first().click()
+        await page.getByTestId('entry-key').locator('input').fill('renamed')
+        await page.goBack()
+        await expect(panel).toBeHidden()
+        expect(page.url()).toBe(url)
+        await expect(root.getByTestId('nested-open').first()).toHaveText('renamed')
+
+        // Closing it in another way leaves nothing behind, so Back leaves the page again, once the edit is undone.
+        await root.getByTestId('nested-open').first().click()
+        await expect(panel).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(panel).toBeHidden()
+        await page.getByTestId('port-discard').click()
+        await page.goBack()
+        await expect(page.getByTestId('port-form')).toBeHidden()
+        await expect(page).toHaveURL(/\?group=e2e_pins$/)
+    }
+    finally {
+        await request.delete('/api/peripherals/e2e_pins')
+    }
+})
+
 test('links a peripheral\'s port to its peripheral, following changes made elsewhere', async ({page, request}) => {
     const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_lamp', display_name: 'Lamp',
         params: {port_ids: ['relay']}}
