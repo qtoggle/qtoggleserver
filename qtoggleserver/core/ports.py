@@ -1237,11 +1237,12 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
             if attrdef.get("_persisted") is False:
                 continue  # don't load attributes marked as non-persisted
 
+            shown_value = json_utils.dumps(core_attrdefs.hide_sensitive({name: attrdef}, {name: value})[name])
             try:
-                self.debug("loading %s = %s", name, json_utils.dumps(value))
+                self.debug("loading %s = %s", name, shown_value)
                 await self.set_attr(name, value)
             except Exception as e:
-                self.error("failed to set attribute %s = %s: %s", name, json_utils.dumps(value), e)
+                self.error("failed to set attribute %s = %s: %s", name, shown_value, e)
 
         # state values; a missing timestamp makes the value older than any other, as it can't count as a new one
         if data.get("last_read_value") is not None:
