@@ -974,6 +974,16 @@ class TestSensitiveAttrs:
         assert slave.to_json()["attrs"] == expected
         assert slave.prepare_for_save()["attrs"]["wifi_key"] == "secret"
 
+    async def test_overridden(self, slave):
+        """Should hide a standard sensitive attribute whose definition the slave overrides without saying so again."""
+
+        definition = {"type": "string", "description": "Key", "modifiable": True, "group": "Radio"}
+        slave._cached_attrs = {"wifi_key": "secret", "definitions": {"wifi_key": definition}}
+        assert slave.get_cached_attrs()["wifi_key"] == "set"
+
+        slave._cached_attrs["definitions"]["wifi_key"] = definition | {"sensitive": False}
+        assert slave.get_cached_attrs()["wifi_key"] == "secret"
+
     async def test_offline(self, slave, mocker):
         """Should hide a value that waits for the slave to come back, but still provision the actual one."""
 
