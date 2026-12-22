@@ -32,9 +32,10 @@ const sections = computed(() => {
 })
 const titled = computed(() => sections.value.some(section => section.key !== groupKey(OTHER_GROUP)))
 
-/** An optional property left empty is left out of the object. */
+/** An optional property left empty is left out of the object. Null stays where it is a value of its own. */
 function set(name: string, def: Attrdef, value: unknown): void {
-    const empty = value == null || (!def.required && (value === '' || (Array.isArray(value) && !value.length)))
+    const empty = value === undefined || (value === null && !def.nullable) ||
+        (!def.required && (value === '' || (Array.isArray(value) && !value.length)))
     const others = Object.fromEntries(Object.entries(model.value).filter(([key]) => key !== name))
     model.value = empty ? others : {...others, [name]: value}
 }

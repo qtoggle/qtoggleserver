@@ -354,6 +354,69 @@ test('edits an attribute that holds an object, with widgets at every level', asy
     }
 })
 
+test('tells null, a default and a value apart', async ({page, request}) => {
+    const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_pins', params: {input_ids: ['button']}}
+    await api(request, 'POST', '/peripherals', data)
+    try {
+        await api(request, 'PATCH', '/ports/e2e_pins.button', {enabled: true})
+        await openPort(page, request, 'e2e_pins.button')
+        const root = field(page, 'limits')
+        const inner = (name: string) => root.getByTestId(`attr-${name}`)
+        const limits = async () => (await port(request, 'e2e_pins.button')).limits
+        const choose = async (name: string, option: string) => {
+            await inner(name).getByRole('combobox').click()
+            await page.getByRole('option', {name: option, exact: true}).click()
+        }
+        const apply = async () => {
+            await page.getByTestId('port-apply').click()
+            await expect(page.getByTestId('port-apply')).toBeHidden()
+        }
+        const [proxy, timeout] = [inner('proxy').locator('input'), inner('timeout').locator('input')]
+
+        await expect(proxy).toHaveAttribute('placeholder', 'None')
+        await expect(timeout).toHaveAttribute('placeholder', 'Default (10)')
+        await expect(inner('method')).toContainText('Default (Get)')
+        await expect(inner('verify')).toContainText('Default (Yes)')
+        await expect(inner('codes').getByTestId('nested-hint')).toHaveText('Default (200, 204)')
+        // An optional value whose default is null needs no choice for it.
+        await expect(inner('delay').getByTestId('none-button')).toHaveCount(0)
+
+        // Null, where it is not the default
+        await inner('timeout').getByTestId('none-button').click()
+        await expect(timeout).toHaveAttribute('placeholder', 'None')
+        await inner('codes').getByTestId('none-button').click()
+        await choose('method', 'None')
+        await apply()
+        expect(await limits()).toEqual({proxy: null, timeout: null, method: null, codes: null, auth: null})
+
+        // Values
+        await proxy.fill('host')
+        await timeout.fill('5')
+        await timeout.blur()
+        await choose('method', 'POST')
+        await inner('auth').getByTestId('attr-auth-add').click()
+        await inner('username').locator('input').fill('me')
+        await apply()
+        expect(await limits()).toEqual({
+            proxy: 'host', timeout: 5, method: 'POST', codes: null, auth: {username: 'me'}
+        })
+
+        // Back to the defaults, and to null where the key must be there
+        await proxy.fill('')
+        await timeout.fill('')
+        await timeout.blur()
+        await expect(timeout).toHaveAttribute('placeholder', 'Default (10)')
+        await choose('method', 'Default (Get)')
+        await inner('codes').getByTestId('none-button').click()
+        await inner('auth').getByTestId('attr-auth-remove').click()
+        await apply()
+        expect(await limits()).toEqual({proxy: null, auth: null})
+    }
+    finally {
+        await request.delete('/api/peripherals/e2e_pins')
+    }
+})
+
 test('edits the entries of an attribute in a side panel, at any depth', async ({page, request}) => {
     const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_pins', params: {input_ids: ['button']}}
     await api(request, 'POST', '/peripherals', data)

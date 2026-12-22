@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 
-import {attrLabel, choiceItems, fieldKind, needsText} from '@/attrdefs/build'
+import {attrLabel, choiceItems, fieldKind, hasOwnNull, needsText} from '@/attrdefs/build'
 import type {EntryPath} from '@/attrdefs/entries'
 import {isNested} from '@/attrdefs/nested'
 import type {Attrdef, FieldErrors} from '@/attrdefs/types'
@@ -13,6 +13,7 @@ import {strings} from '@/strings'
 
 import AttrdefInput from './AttrdefInput.vue'
 import NestedField from './NestedField.vue'
+import NoneButton from './NoneButton.vue'
 
 const props = defineProps<{
     name: string
@@ -34,9 +35,13 @@ const kind = computed(() => fieldKind(props.def))
 const readonly = computed(() => !props.def.modifiable)
 // Short values sit beside their label, which keeps long forms short.
 const compact = computed(() => (
-    (readonly.value && kind.value !== 'flags') || (kind.value === 'checkbox' && !props.clearable)
+    (readonly.value && kind.value !== 'flags') || (kind.value === 'checkbox' && !props.clearable && !props.def.nullable)
 ))
-const mandatory = computed(() => props.def.required ?? needsText(props.def))
+const mandatory = computed(() => !props.def.nullable && (props.def.required ?? needsText(props.def)))
+/** Selects offer null among their choices. */
+const noneButton = computed(() => (
+    hasOwnNull(props.def, props.clearable) && kind.value !== 'select' && kind.value !== 'checkbox'
+))
 const items = computed(() => choiceItems(props.def))
 
 // Full class names, so Tailwind can find them.
@@ -181,6 +186,16 @@ const staticText = computed(() => {
                 {{ staticText }}
             </template>
         </p>
+        <div v-else-if="noneButton" class="flex items-center gap-2">
+            <AttrdefInput
+                v-model="model"
+                :name="name"
+                :def="def"
+                :label="label ?? attrLabel(name, def)"
+                clearable
+            />
+            <NoneButton v-model="model" :field="label ?? attrLabel(name, def)" />
+        </div>
         <AttrdefInput
             v-else
             v-model="model"

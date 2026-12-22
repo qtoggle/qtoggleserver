@@ -195,7 +195,8 @@ export function fieldKind(def: Attrdef): FieldKind {
         case 'boolean':
             return 'checkbox'
         case 'number': {
-            const count = stepCount(def)
+            // A slider can't show null.
+            const count = def.nullable ? null : stepCount(def)
             return def.modifiable && count != null && count <= MAX_SLIDER_STEPS + 1e-9 ? 'slider' : 'number'
         }
         case 'flags':
@@ -245,6 +246,35 @@ export function choiceItems(def: Attrdef): ChoiceItem[] {
     })
 }
 
+/** The default of a value that may be missing, as text; objects have none. */
+function defaultText(def: Attrdef): string {
+    const simple = (inner: Attrdef, value: unknown): string => (
+        typeof value === 'boolean'
+            ? value ? strings.attrdefs.yes : strings.attrdefs.no
+            : choiceItems(inner).find(item => item.value === value)?.label ?? String(value)
+    )
+    const value = def.default
+    if (Array.isArray(value)) {
+        return value.some(item => item && typeof item === 'object')
+            ? ''
+            : value.map(item => simple(def.items ?? {}, item)).join(', ')
+    }
+
+    return value == null || typeof value === 'object' ? '' : simple(def, value)
+}
+
+/** What a field that may be left empty says when it is, such as "Default (10)". */
+export function notSetLabel(def: Attrdef): string {
+    const value = defaultText(def)
+
+    return value ? formatText(strings.attrdefs.nested.default, {value}) : strings.attrdefs.nested.notSet
+}
+
+/** Whether an empty field stands for a default other than null, so that null needs a choice of its own. */
+export function hasOwnNull(def: Attrdef, clearable?: boolean): boolean {
+    return !!def.nullable && !!clearable && def.default != null
+}
+
 /** What a field shows when there is no value. */
 export function emptyValue(kind: FieldKind): unknown {
     switch (kind) {
@@ -265,6 +295,9 @@ export function emptyValue(kind: FieldKind): unknown {
 export function valueToUI(def: Attrdef, value: unknown): unknown {
     if (isNested(def)) {
         return nestedToUI(def, value)
+    }
+    if (def.nullable && value == null) {
+        return null
     }
 
     let ui = value
@@ -449,6 +482,9 @@ function collect(message: string | null, inside: Record<string, FieldErrors | nu
 
 /** What is wrong with a value as its field holds it, at any depth. */
 function nestedErrors(def: Attrdef, value: unknown): FieldErrors | null {
+    if (def.nullable && value === null) {
+        return null
+    }
     if (def.type === 'list') {
         const list = value as unknown[]
 
@@ -468,6 +504,10 @@ function nestedErrors(def: Attrdef, value: unknown): FieldErrors | null {
 
 /** The error message for a simple value as the field holds it, or null when it is valid. */
 export function validateAttr(def: Attrdef, value: unknown, values: Record<string, unknown> = {}): string | null {
+    if (def.nullable && value === null) {
+        return null
+    }
+
     const kind = fieldKind(def)
     let error: string | null = null
     if (kind === 'number') {

@@ -51,6 +51,16 @@ class TestToSchema:
         attrdef = {"type": "string", "choices": [{"value": "a"}, {"value": "b", "display_name": "B"}]}
         assert core_attrdefs.to_schema(attrdef) == {"type": "string", "enum": ["a", "b"]}
 
+    def test_nullable(self):
+        """Should accept null next to the values that match the other rules."""
+
+        attrdef = {"type": "number", "integer": True, "min": 1, "nullable": True}
+        assert core_attrdefs.to_schema(attrdef) == {"type": ["integer", "null"], "minimum": 1}
+
+        attrdef = {"type": "string", "choices": [{"value": "a"}], "nullable": True}
+        assert core_attrdefs.to_schema(attrdef) == {"type": ["string", "null"], "enum": ["a", None]}
+        assert attrdef["choices"] == [{"value": "a"}]
+
     def test_server_only_rules(self):
         """Should add the rules of the `_schema` field, which clients don't see."""
 
