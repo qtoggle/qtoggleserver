@@ -6,6 +6,7 @@ import type {EntryPath, PathStep} from '@/attrdefs/entries'
 import {keyDef} from '@/attrdefs/entries'
 import type {MapEntry} from '@/attrdefs/nested'
 import {strings} from '@/strings'
+import {useDialogHistory} from '@/utils/dialog-history'
 
 import AttrdefField from './AttrdefField.vue'
 import PropertyFields from './PropertyFields.vue'
@@ -34,6 +35,10 @@ const content = useTemplateRef('content')
 
 // Without this, another entry would show scrolled as far as the one before it.
 watch(pathKey, () => content.value?.parentElement?.scrollTo({top: 0}), {flush: 'post'})
+
+useDialogHistory(() => open.value, () => {
+    open.value = false
+})
 
 // The entry may go away on the server.
 watch(step, () => {
