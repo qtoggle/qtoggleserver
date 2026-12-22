@@ -9,7 +9,7 @@ from qtoggleserver.core.typing import AttributeDefinition, AttributeDefinitions,
 
 
 # Fields that may hold a callable, called when definitions are resolved
-CALLABLE_FIELDS = ("_enabled", "modifiable", "min", "max")
+CALLABLE_FIELDS = ("_enabled", "_standard", "modifiable", "min", "max")
 
 # Boolean fields that clients take as false when missing
 _FALSE_BY_DEFAULT_FIELDS = ("integer", "reconnect")
