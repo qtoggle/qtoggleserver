@@ -24,6 +24,11 @@ class TestPeripheralID:
 
         assert p.get_id() == p.get_name() == p.to_json()["id"] == "device"
 
+    def test_name_wins_over_given_id(self):
+        p = MockPeripheral.create("some.Driver", {"name": "device"}, {"dummy_param": "v"}, id_="peripheral_1")
+
+        assert p.get_id() == "device"
+
     @pytest.mark.parametrize("name", [None, ""])
     def test_no_name(self, name):
         p = make_mock_peripheral(name=name)

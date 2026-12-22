@@ -10,9 +10,9 @@ class ReservedParamError(Exception):
 
 
 class DriverMixin:
-    """What all configurable drivers share: a name, an id, and the driver path and params they were created with."""
+    """What all configurable drivers share: an id, and the driver path and params they were created with."""
 
-    # Starts the ids of instances without a name
+    # Starts the random ids
     ID_PREFIX = "driver"
 
     # What the base class itself takes, such as a name; everything else is a param of the driver
@@ -23,9 +23,8 @@ class DriverMixin:
     _driver: str | None = None
     _params: dict[str, Any] | None = None
 
-    def __init__(self, name: str | None = None) -> None:
-        self._name: str | None = name
-        self._id = name or self._id or f"{self.ID_PREFIX}_{secrets.token_hex(4)}"
+    def __init__(self) -> None:
+        self._id = self._id or f"{self.ID_PREFIX}_{secrets.token_hex(4)}"
 
     @classmethod
     def split_args(cls, args: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -38,7 +37,7 @@ class DriverMixin:
 
     @classmethod
     def create(cls, driver: str, fields: dict[str, Any], params: dict[str, Any], id_: str | None = None) -> Self:
-        """Create an instance that knows its driver path and params. Without a name, it gets `id_` or a random id."""
+        """Create an instance that knows its driver path and params. Without an `id_`, it gets a random one."""
 
         reserved = params.keys() & {"id", "driver", *cls.BASE_FIELDS, *fields}
         if reserved:
@@ -55,9 +54,6 @@ class DriverMixin:
 
     def get_id(self) -> str:
         return self._id
-
-    def get_name(self) -> str | None:
-        return self._name
 
     def get_driver(self) -> str:
         return self._driver or f"{self.__class__.__module__}.{self.__class__.__name__}"

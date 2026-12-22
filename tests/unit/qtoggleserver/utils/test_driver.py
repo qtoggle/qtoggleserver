@@ -12,7 +12,8 @@ class Root(DriverMixin):
     BASE_FIELDS = ("name", "label")
 
     def __init__(self, *, name: str | None = None, label: str = "", **kwargs: Any) -> None:
-        super().__init__(name)
+        super().__init__()
+        self.name = name
         self.label = label
 
 
@@ -54,7 +55,7 @@ class TestSplitArgs:
 class TestCreate:
     def test_records_driver_and_params(self):
         d = Driver.create("alias.Driver", {"name": "n"}, {"host": "h"})
-        assert (d.get_name(), d.host) == ("n", "h")
+        assert (d.name, d.host) == ("n", "h")
         assert d.get_driver() == "alias.Driver"
         assert d.get_params() == {"host": "h"}
 
@@ -71,7 +72,7 @@ class TestCreate:
 
     def test_closed_signature(self):
         d = ClosedDriver.create("some.ClosedDriver", {"name": "n"}, {"host": "h"})
-        assert (d.get_name(), d.get_params()) == ("n", {"host": "h"})
+        assert (d.name, d.get_params()) == ("n", {"host": "h"})
 
     def test_driver_changing_its_params_changes_nothing_else(self):
         params = {"host": "h", "options": {"a": [1]}}
@@ -86,12 +87,6 @@ class TestCreate:
 
 
 class TestID:
-    def test_name(self):
-        assert Driver.create("some.Driver", {"name": "n"}, {"host": "h"}).get_id() == "n"
-
-    def test_name_wins_over_given_id(self):
-        assert Driver.create("some.Driver", {"name": "n"}, {"host": "h"}, id_="root_1").get_id() == "n"
-
     def test_given_id(self):
         assert Driver.create("some.Driver", {}, {"host": "h"}, id_="root_1").get_id() == "root_1"
 

@@ -44,8 +44,9 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
         static: bool = False,
         **kwargs,
     ) -> None:
-        DriverMixin.__init__(self, name)
+        DriverMixin.__init__(self)
 
+        self._name: str | None = name
         self._display_name: str = display_name or ""
         self._force_enabled: bool | None = force_enabled
         self._static: bool = static
@@ -61,6 +62,12 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
 
     def __str__(self) -> str:
         return f"peripheral {self.get_id()}"
+
+    def get_id(self) -> str:
+        return self._name or super().get_id()
+
+    def get_name(self) -> str | None:
+        return self._name
 
     def get_display_name(self) -> str:
         return self._display_name

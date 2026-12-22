@@ -33,7 +33,7 @@ def get(peripheral_id: str) -> Peripheral | None:
 
 
 def _make_static_id(peripheral_class: type[Peripheral], params: dict[str, Any]) -> str:
-    """Derive an id from the params. Static peripherals aren't saved, so a random one would change at each start."""
+    """Derive an id from the params. Peripherals from the config file aren't saved, so a random id wouldn't last."""
 
     def reorder(d: dict) -> tuple:
         return tuple((k, reorder(v)) if isinstance(v, dict) else v for k, v in sorted(d.items()))
