@@ -1172,8 +1172,10 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
         attrs["value"] = self.get_last_read_value() if self._enabled else None
 
         if self._to_json_attrdefs_cache is None:
-            attrdefs = await self.get_additional_attrdefs()
-            self._to_json_attrdefs_cache = {n: core_attrdefs.to_json(d) for n, d in attrdefs.items()}
+            await self.get_attrdefs()  # fills the cache used below
+            self._to_json_attrdefs_cache = {
+                n: core_attrdefs.to_json(d) for n, d in self._additional_attrdefs_cache.items()
+            }
 
         attrs["definitions"] = self._to_json_attrdefs_cache
 

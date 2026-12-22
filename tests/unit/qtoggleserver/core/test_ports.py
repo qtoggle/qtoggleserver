@@ -1389,11 +1389,24 @@ class TestPortToJSON:
                 "string_attr": dict(string_attrdef, _internal="should_be_removed"),
             },
         )
-        mock_num_port1._to_json_attrdefs_cache = None
+        mock_num_port1.invalidate_attrdefs()
 
         result = await mock_num_port1.to_json()
 
         assert result["definitions"] == {"number_attr": number_attrdef, "string_attr": string_attrdef}
+
+    async def test_definitions_resolved(self, mock_num_port1, mocker):
+        """Should send definitions with the results of their callable fields, and leave out the disabled ones."""
+
+        attrdefs = {
+            "level": {"type": "number", "modifiable": lambda port: True, "min": lambda port: 3},
+            "hidden": {"type": "number", "modifiable": True, "_enabled": lambda port: False},
+        }
+        mocker.patch.object(mock_num_port1, "ADDITIONAL_ATTRDEFS", attrdefs)
+        mock_num_port1.invalidate_attrdefs()
+        assert (await mock_num_port1.to_json())["definitions"] == {
+            "level": {"type": "number", "modifiable": True, "min": 3}
+        }
 
     async def test_additional_attrdefs_cached(self, mock_num_port1, mocker):
         """Should compute filtered additional attrdefs only once; subsequent calls reuse the cached object."""
@@ -1409,7 +1422,7 @@ class TestPortToJSON:
                 },
             },
         )
-        mock_num_port1._to_json_attrdefs_cache = None
+        mock_num_port1.invalidate_attrdefs()
 
         result1 = await mock_num_port1.to_json()
         result2 = await mock_num_port1.to_json()
@@ -1433,7 +1446,7 @@ class TestPortToJSON:
             return r
 
         mocker.patch.object(mock_num_port1, "get_additional_attrdefs", side_effect=get_additional_attrdefs)
-        mock_num_port1._to_json_attrdefs_cache = None
+        mock_num_port1.invalidate_attrdefs()
 
         result1 = await mock_num_port1.to_json()
         mock_num_port1.invalidate_attrdefs()
