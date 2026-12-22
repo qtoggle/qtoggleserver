@@ -51,6 +51,28 @@ test('shows the device settings next to the browser settings, on one page', asyn
     await expect(page.getByTestId('device-apply')).toBeHidden()
 })
 
+test('changes the time zone, starting from one that the browser does not list', async ({page, request}) => {
+    try {
+        await openSettings(page)
+        const select = field(page, 'timezone').getByRole('button')
+        await expect(select).toHaveText('Etc/GMT+3')
+        await select.click()
+        await page.getByPlaceholder('Search…').fill('Buchar')
+        await page.getByRole('option', {name: 'Europe/Bucharest'}).click()
+        await page.getByTestId('device-apply').click()
+        await expect(page.getByText('Device has been updated.').first()).toBeVisible()
+        expect((await device(request)).timezone).toBe('Europe/Bucharest')
+
+        const response = await request.patch('/api/device', {data: {timezone: '../../etc/passwd'}})
+        expect(response.status()).toBe(400)
+        expect(await response.json()).toEqual({error: 'invalid-field', field: 'timezone'})
+        expect((await device(request)).timezone).toBe('Europe/Bucharest')
+    }
+    finally {
+        await request.patch('/api/device', {data: {timezone: 'Etc/GMT+3'}})
+    }
+})
+
 test('changes the display name', async ({page, request}) => {
     await openSettings(page)
     await input(page, 'display_name').fill('Hub of tests')

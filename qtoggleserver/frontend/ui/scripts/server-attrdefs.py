@@ -10,27 +10,17 @@ from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.device import attrs as device_attrs
 
 
-# The time zones come from the machine the server runs on
-SKIPPED_FIELDS = {("device", "timezone", "choices")}
-
-
-def spec_fields(kind: str, name: str, attrdef: dict) -> dict:
+def spec_fields(attrdef: dict) -> dict:
     # Callable fields are only known at runtime
-    return {
-        field: value
-        for field, value in core_attrdefs.to_json(attrdef).items()
-        if not callable(value) and (kind, name, field) not in SKIPPED_FIELDS
-    }
+    return {field: value for field, value in core_attrdefs.to_json(attrdef).items() if not callable(value)}
 
 
 def get_attrdefs() -> dict:
     return {
         "device": {
-            name: spec_fields("device", name, attrdef)
-            for name, attrdef in device_attrs.ATTRDEFS.items()
-            if attrdef.get("_standard")
+            name: spec_fields(attrdef) for name, attrdef in device_attrs.ATTRDEFS.items() if attrdef.get("_standard")
         },
-        "port": {name: spec_fields("port", name, attrdef) for name, attrdef in core_ports.STANDARD_ATTRDEFS.items()},
+        "port": {name: spec_fields(attrdef) for name, attrdef in core_ports.STANDARD_ATTRDEFS.items()},
     }
 
 

@@ -51,6 +51,13 @@ class TestToSchema:
         attrdef = {"type": "string", "choices": [{"value": "a"}, {"value": "b", "display_name": "B"}]}
         assert core_attrdefs.to_schema(attrdef) == {"type": "string", "enum": ["a", "b"]}
 
+    def test_server_only_rules(self):
+        """Should add the rules of the `_schema` field, which clients don't see."""
+
+        attrdef = {"type": "string", "_schema": {"enum": ["a"]}}
+        assert core_attrdefs.to_schema(attrdef) == {"type": "string", "enum": ["a"]}
+        assert core_attrdefs.to_json(attrdef) == {"type": "string"}
+
     def test_boolean(self):
         assert core_attrdefs.to_schema({"type": "boolean", "modifiable": True}) == {"type": "boolean"}
 

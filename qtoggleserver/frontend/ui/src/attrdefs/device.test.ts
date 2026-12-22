@@ -27,12 +27,14 @@ describe('STD_DEVICE_ATTRDEFS', () => {
         expect(def.unit).toBeUndefined()
     })
 
-    it('has a timezone choice with all the old timezones', () => {
-        const def = STD_DEVICE_ATTRDEFS.timezone!
-        expect(fieldKind(def)).toBe('select')
-        expect(def.choices).toHaveLength(439)
-        expect(def.choices).toContainEqual({display_name: 'Europe/Bucharest', value: 'Europe/Bucharest'})
-        expect(def.choices).toContainEqual({display_name: 'UTC', value: 'UTC'})
+    it('offers the time zones of the browser, UTC, and the one the device uses', () => {
+        const zones = (timezone: string) => deviceAttrdefs({timezone}).timezone!.choices!.map(choice => choice.value)
+        expect(fieldKind(STD_DEVICE_ATTRDEFS.timezone!)).toBe('select')
+        expect(zones('UTC')).toEqual(expect.arrayContaining(['Europe/Bucharest', 'UTC']))
+        expect(zones('UTC')).not.toContain('Etc/GMT+3')
+        expect(zones('Etc/GMT+3')).toHaveLength(zones('UTC').length + 1)
+        expect(zones('Etc/GMT+3')).toContain('Etc/GMT+3')
+        expect(zones('')).not.toContain('')
     })
 
     it('shows the date as text and writes it back as seconds', () => {
