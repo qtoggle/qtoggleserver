@@ -38,7 +38,7 @@ const union = computed(() => model.value as UnionValue | null | undefined)
 const readonly = computed(() => !props.def.modifiable)
 // Short values sit beside their label, which keeps long forms short.
 const compact = computed(() => (
-    (readonly.value && kind.value !== 'flags') || (kind.value === 'checkbox' && !props.clearable && !props.def.nullable)
+    readonly.value || (kind.value === 'checkbox' && !props.clearable && !props.def.nullable)
 ))
 const mandatory = computed(() => !props.def.nullable && (props.def.required ?? needsText(props.def)))
 /** Selects offer null among their choices. */
@@ -74,7 +74,6 @@ const meter = computed(() => {
         }
     }
 })
-const flags = computed(() => (Array.isArray(model.value) ? model.value.map(String) : []))
 
 /** A read-only value shows its unit after it, since a hint would float in the middle of the row. */
 const staticUnit = computed(() => (model.value == null || model.value === '' ? null : props.def.unit))
@@ -149,18 +148,8 @@ const staticText = computed(() => {
         :ui="formFieldUi"
         :data-testid="`attr-${name}`"
     >
-        <div v-if="kind === 'flags'" class="flex flex-wrap gap-1">
-            <UBadge
-                v-for="flag in flags"
-                :key="flag"
-                :label="flag"
-                color="neutral"
-                variant="subtle"
-            />
-            <span v-if="!flags.length" class="text-sm text-muted">{{ strings.attrdefs.none }}</span>
-        </div>
         <div
-            v-else-if="readonly && meter"
+            v-if="readonly && meter"
             class="flex items-center justify-end gap-2 text-sm"
             data-static
         >

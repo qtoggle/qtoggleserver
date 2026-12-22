@@ -1,7 +1,6 @@
 import type {MeterKind} from '@/devices/stats'
 
-/** `flags` exists only in the UI; the API has the others. */
-export type AttrType = 'boolean' | 'number' | 'string' | 'list' | 'object' | 'union' | 'flags'
+export type AttrType = 'boolean' | 'number' | 'string' | 'list' | 'object' | 'union'
 
 export interface AttrChoice {
     value: number | string

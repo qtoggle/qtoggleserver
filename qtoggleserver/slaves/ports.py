@@ -96,7 +96,7 @@ class SlavePort(core_ports.BasePort):
         },
     }
 
-    _PROVISIONING_ATTRDEF = {"type": ["string"], "modifiable": False}
+    _PROVISIONING_ATTRDEF = {"type": "list", "items": {"type": "string"}, "unique": True, "modifiable": False}
 
     _PERSISTED_ATTRDEF = {
         "display_name": "Persist Value",

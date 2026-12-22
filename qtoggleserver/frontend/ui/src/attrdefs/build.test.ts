@@ -135,7 +135,6 @@ describe('fieldKind', () => {
         expect(fieldKind({type: 'boolean'})).toBe('checkbox')
         expect(fieldKind({type: 'string'})).toBe('text')
         expect(fieldKind({type: 'string', choices: [{value: 'a'}]})).toBe('select')
-        expect(fieldKind({type: 'flags'})).toBe('flags')
     })
 
     it('picks the kind of lists and objects from what they hold', () => {
@@ -348,7 +347,6 @@ describe('valueToUI', () => {
         expect(valueToUI({type: 'boolean'}, undefined)).toBe(false)
         expect(valueToUI({type: 'string'}, undefined)).toBe('')
         expect(valueToUI({type: 'number'}, undefined)).toBeNull()
-        expect(valueToUI({type: 'flags'}, undefined)).toEqual([])
     })
 
     it('uses valueToUI, and null when it throws', () => {

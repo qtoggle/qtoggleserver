@@ -360,7 +360,9 @@ const STD_DEFS: Attrdefs = {
         group: 'Advanced',
         display_name: d.flags.name,
         description: d.flags.description,
-        type: 'flags',
+        type: 'list',
+        items: {type: 'string'},
+        unique: true,
         standard: true,
         order: 700
     },

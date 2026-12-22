@@ -2,7 +2,10 @@ import pytest
 
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import attrdefs as core_attrdefs
+from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.api import schema as core_api_schema
+from qtoggleserver.core.device import attrs as device_attrs
+from qtoggleserver.slaves.ports import SlavePort
 
 
 class TestResolve:
@@ -153,6 +156,31 @@ class TestToSchema:
         assert core_attrdefs.to_schema(attrdef)["propertyNames"] == {
             "allOf": [{"minLength": 1, "maxLength": 256}, {"type": "string", "maxLength": 4}]
         }
+
+
+class TestStandardLists:
+    """The standard attributes that hold lists must accept the values that the server gives."""
+
+    @pytest.mark.parametrize(
+        ("attrdef", "valid", "invalid"),
+        [
+            (device_attrs.ATTRDEFS["flags"], [[], ["listen", "tls"]], [["tls", "tls"], [1], "tls"]),
+            (SlavePort._PROVISIONING_ATTRDEF, [["tag", "value"]], [["tag", "tag"]]),
+            (
+                core_ports.STANDARD_ATTRDEFS["choices"],
+                [[{"value": 1}, {"value": 2.5, "display_name": "Two"}]],
+                [[{"display_name": "One"}], [{"value": "1"}], [1]],
+            ),
+        ],
+        ids=["flags", "provisioning", "choices"],
+    )
+    def test_values(self, attrdef, valid, invalid):
+        schema = core_attrdefs.to_schema(attrdef)
+        for value in valid:
+            core_api_schema.validate(value, schema)
+        for value in invalid:
+            with pytest.raises(core_api.APIError):
+                core_api_schema.validate(value, schema)
 
 
 class TestNestedValues:
