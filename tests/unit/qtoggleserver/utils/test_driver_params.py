@@ -1,117 +1,89 @@
-"""Test case for Bug #3 - DriverParamsMixin should consume kwargs in __init__.
-
-Bug #3 has been FIXED by adding __init__ to DriverParamsMixin.
-These tests serve as permanent regression tests to ensure the fix continues working.
-"""
-
 from typing import Any
 
-from qtoggleserver.utils.driver_params import DriverParamsMixin
+import pytest
+
+from qtoggleserver.utils.driver_params import DriverParamsMixin, ReservedParamError
 
 
-class TestDriverParamsMixinInit:
-    """Test that DriverParamsMixin properly handles kwargs in __init__."""
+class Root(DriverParamsMixin):
+    BASE_FIELDS = ("name", "label")
 
-    def test_base_class_accepts_driver_kwarg(self) -> None:
-        """Test that 'driver' kwarg can be passed to base class.
+    def __init__(self, *, name: str | None = None, label: str = "", **kwargs: Any) -> None:
+        self.name = name
+        self.label = label
 
-        The mixin should consume kwargs to prevent them reaching object.__init__().
-        """
 
-        class MyDriver(DriverParamsMixin):
-            def __init__(self, **kwargs: Any) -> None:
-                super().__init__(**kwargs)
+class Driver(Root):
+    def __init__(self, *, host: str, options: dict[str, Any] | None = None, **kwargs: Any) -> None:
+        self.params_in_init = self.get_params()
+        self.driver_in_init = self.get_driver()
+        self.host = host
+        self.options = options
+        super().__init__(**kwargs)
 
-        # Should work - DriverParamsMixin.__init__ should consume kwargs
-        driver = MyDriver(driver="custom.driver.Name")
-        assert driver.get_driver() == "custom.driver.Name"
 
-    def test_base_class_accepts_extra_kwargs(self) -> None:
-        """Test that extra kwargs can be passed through the mixin."""
+class ClosedDriver(Root):
+    """Takes nothing else, so an unexpected argument fails."""
 
-        class ConfigurableDriver(DriverParamsMixin):
-            def __init__(self, setting: str = "default", **kwargs: Any) -> None:
-                super().__init__(**kwargs)
-                self.setting = setting
+    def __init__(self, *, name: str | None = None, host: str) -> None:
+        self.host = host
+        super().__init__(name=name)
 
-        # Should work - extra kwargs consumed by mixin's __init__
-        driver = ConfigurableDriver(setting="value", timeout=30)
-        assert driver.setting == "value"
-        # ConfigurableDriver is the direct child of DriverParamsMixin,
-        # so no params are captured (only child classes capture params)
-        assert driver.get_params() == {}
 
-    def test_base_class_with_no_kwargs(self) -> None:
-        """Test that base classes work with no kwargs."""
+class TestSplitArgs:
+    def test_params_dict(self):
+        args = {"id": "x", "driver": "some.Driver", "name": "n", "params": {"host": "h"}}
+        assert Driver.split_args(args) == ({"name": "n"}, {"host": "h"})
 
-        class SimpleDriver(DriverParamsMixin):
-            def __init__(self, **kwargs: Any) -> None:
-                super().__init__(**kwargs)
+    def test_flat(self):
+        args = {"driver": "some.Driver", "name": "n", "label": "l", "host": "h", "unknown": 1}
+        assert Driver.split_args(args) == ({"name": "n", "label": "l"}, {"host": "h", "unknown": 1})
 
-        driver = SimpleDriver()
-        assert driver.get_params() == {}
-        # Default driver name is module.ClassName
-        assert "SimpleDriver" in driver.get_driver()
+    def test_params_dict_wins_over_flat(self):
+        assert Driver.split_args({"host": "flat", "port": 1, "params": {"host": "h"}}) == ({}, {"host": "h", "port": 1})
 
-    def test_child_class_with_driver_kwarg(self) -> None:
-        """Test child classes can pass driver kwarg through parent chain."""
+    def test_leaves_args_unchanged(self):
+        args = {"driver": "some.Driver", "host": "flat", "params": {"port": 1}}
+        Driver.split_args(args)
+        assert args == {"driver": "some.Driver", "host": "flat", "params": {"port": 1}}
 
-        class Base(DriverParamsMixin):
-            def __init__(self, b1: str, **kwargs: Any) -> None:
-                super().__init__(**kwargs)
-                self.b1 = b1
 
-        class Child(Base):
-            def __init__(self, b1: str, c1: str, **kwargs: Any) -> None:
-                super().__init__(b1=b1, **kwargs)
-                self.c1 = c1
+class TestCreate:
+    def test_records_driver_and_params(self):
+        d = Driver.create("alias.Driver", {"name": "n"}, {"host": "h"})
+        assert (d.name, d.host) == ("n", "h")
+        assert d.get_driver() == "alias.Driver"
+        assert d.get_params() == {"host": "h"}
 
-        # Should work - driver kwarg passes through the chain
-        child = Child(b1="base", c1="child", driver="custom.Driver")
-        assert child.b1 == "base"
-        assert child.c1 == "child"
-        assert child.get_driver() == "custom.Driver"
-        assert child.get_params() == {"b1": "base", "c1": "child"}
+    def test_records_params_that_no_signature_names(self):
+        assert Driver.create("some.Driver", {}, {"host": "h", "hots": "typo"}).get_params() == {
+            "host": "h",
+            "hots": "typo",
+        }
 
-    def test_multiple_inheritance_with_kwargs(self) -> None:
-        """Test that multiple inheritance works with kwargs."""
+    def test_available_during_init(self):
+        d = Driver.create("alias.Driver", {}, {"host": "h"})
+        assert d.params_in_init == {"host": "h"}
+        assert d.driver_in_init == "alias.Driver"
 
-        class OtherMixin:
-            def __init__(self, other_param: str = "default", **kwargs: Any) -> None:
-                super().__init__(**kwargs)
-                self.other_param = other_param
+    def test_closed_signature(self):
+        d = ClosedDriver.create("some.ClosedDriver", {"name": "n"}, {"host": "h"})
+        assert (d.name, d.get_params()) == ("n", {"host": "h"})
 
-        class Combined(DriverParamsMixin, OtherMixin):
-            def __init__(self, my_param: str, **kwargs: Any) -> None:
-                super().__init__(**kwargs)
-                self.my_param = my_param
+    def test_driver_changing_its_params_changes_nothing_else(self):
+        params = {"host": "h", "options": {"a": [1]}}
+        d = Driver.create("some.Driver", {}, params)
+        d.options["a"].append(2)
+        assert d.get_params() == params == {"host": "h", "options": {"a": [1]}}
 
-        # MRO: Combined -> DriverParamsMixin -> OtherMixin -> object
-        # super().__init__(**kwargs) from Combined calls DriverParamsMixin.__init__
-        # which consumes kwargs, so OtherMixin.__init__ never runs
-        combined = Combined(my_param="mine", other_param="theirs")
-        assert combined.my_param == "mine"
-        # other_param never reaches OtherMixin because DriverParamsMixin consumes it
-        assert not hasattr(combined, "other_param")
-        # No params captured for direct children of DriverParamsMixin
-        assert combined.get_params() == {}
+    @pytest.mark.parametrize("name", ["id", "driver", "name", "label", "extra_field"])
+    def test_reserved_param(self, name):
+        with pytest.raises(ReservedParamError, match=name):
+            Driver.create("some.Driver", {"extra_field": 1}, {"host": "h", name: "x"})
 
-    def test_driver_kwarg_removed_from_params_after_consumption(self) -> None:
-        """Test that 'driver' kwarg is consumed and not passed to parent classes."""
 
-        class TrackedDriver(DriverParamsMixin):
-            def __init__(self, **kwargs: Any) -> None:
-                # Track what kwargs reach here after mixin processes them
-                self.received_kwargs = kwargs.copy()
-                super().__init__(**kwargs)
-
-        # Pass driver kwarg
-        driver = TrackedDriver(driver="my.custom.Driver")
-
-        # Driver should be set
-        assert driver.get_driver() == "my.custom.Driver"
-
-        # The 'driver' kwarg should ideally be filtered out from _params
-        # (since it's a special kwarg for the mixin itself, not a driver param)
-        # But current implementation includes it - this documents the behavior
-        assert "driver" not in driver.get_params()
+class TestDirectInstance:
+    def test_defaults(self):
+        d = Driver(host="h")
+        assert d.get_driver() == f"{__name__}.Driver"
+        assert d.get_params() == {}

@@ -7,7 +7,7 @@ from qtoggleserver.core.ports import BasePort
 from qtoggleserver.peripherals.api import funcs as peripherals_api_funcs
 from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.slaves.devices import Slave
-from tests.unit.qtoggleserver.mock.peripherals import MockPeripheral
+from tests.unit.qtoggleserver.mock.peripherals import MockPeripheral, make_mock_peripheral
 
 
 MOCK_PERIPHERAL1_DATA = {
@@ -82,9 +82,9 @@ class TestGetPeripherals:
 
 class TestPostPeripherals:
     async def test_ok_with_name(self, mock_api_request_maker, mock_peripheral1, mocker):
-        mock_peripheral2 = MockPeripheral(
+        mock_peripheral2 = make_mock_peripheral(
             name=MOCK_PERIPHERAL2_DATA["name"],
-            dummy_param=MOCK_PERIPHERAL2_DATA["params"]["dummy_param"],
+            params=MOCK_PERIPHERAL2_DATA["params"],
         )
 
         payload = MOCK_PERIPHERAL2_DATA.copy()
@@ -102,7 +102,7 @@ class TestPostPeripherals:
         assert result == MOCK_PERIPHERAL2_DATA
 
     async def test_ok_no_name(self, mock_api_request_maker, mock_peripheral1, mocker):
-        mock_peripheral2 = MockPeripheral(dummy_param=MOCK_PERIPHERAL2_DATA["params"]["dummy_param"])
+        mock_peripheral2 = make_mock_peripheral(params=MOCK_PERIPHERAL2_DATA["params"])
 
         payload = MOCK_PERIPHERAL2_DATA.copy()
         payload.pop("static")
@@ -129,6 +129,15 @@ class TestPostPeripherals:
         with pytest.raises(core_api.APIError, match="no-such-driver") as e:
             await peripherals_api_funcs.post_peripherals(request, payload)
         assert e.value.status == 404
+
+    async def test_reserved_param(self, mock_api_request_maker, mock_persist_driver):
+        payload = {"driver": MOCK_PERIPHERAL2_DATA["driver"], "params": {"dummy_param": "v", "name": "x"}}
+        request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
+
+        with pytest.raises(core_api.APIError, match="invalid-field") as e:
+            await peripherals_api_funcs.post_peripherals(request, payload)
+        assert e.value.status == 400
+        assert e.value.params == {"field": "params"}
 
     async def test_duplicate_peripheral(self, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL1_DATA.copy()
@@ -163,9 +172,9 @@ class TestPostPeripherals:
     async def test_init_ports_failure_removes_peripheral_and_triggers_remove_event(
         self, mock_api_request_maker, mock_peripheral1, mocker
     ):
-        mock_peripheral2 = MockPeripheral(
+        mock_peripheral2 = make_mock_peripheral(
             name=MOCK_PERIPHERAL2_DATA["name"],
-            dummy_param=MOCK_PERIPHERAL2_DATA["params"]["dummy_param"],
+            params=MOCK_PERIPHERAL2_DATA["params"],
         )
         payload = MOCK_PERIPHERAL2_DATA.copy()
         payload.pop("static")
@@ -186,9 +195,9 @@ class TestPostPeripherals:
         spy_trigger_remove.assert_called_once_with()
 
     async def test_update_after_ports_init(self, mock_api_request_maker, mock_peripheral1, mocker):
-        mock_peripheral2 = MockPeripheral(
+        mock_peripheral2 = make_mock_peripheral(
             name=MOCK_PERIPHERAL2_DATA["name"],
-            dummy_param=MOCK_PERIPHERAL2_DATA["params"]["dummy_param"],
+            params=MOCK_PERIPHERAL2_DATA["params"],
         )
         payload = {"driver": MOCK_PERIPHERAL2_DATA["driver"], "name": "peripheral2", "params": {"dummy_param": "v"}}
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
@@ -204,10 +213,10 @@ class TestPostPeripherals:
         assert manager.mock_calls == [mocker.call.trigger_add(), mocker.call.init_ports(), mocker.call.trigger_update()]
 
     async def test_ok_with_display_name(self, mock_api_request_maker, mock_peripheral1, mocker):
-        mock_peripheral2 = MockPeripheral(
+        mock_peripheral2 = make_mock_peripheral(
             name=MOCK_PERIPHERAL2_DATA["name"],
             display_name="Peripheral Two",
-            dummy_param=MOCK_PERIPHERAL2_DATA["params"]["dummy_param"],
+            params=MOCK_PERIPHERAL2_DATA["params"],
         )
         payload = {
             **MOCK_PERIPHERAL2_DATA,
@@ -300,9 +309,9 @@ async def migrate(p: MockPeripheral, new_driver: str, new_name: str | None, new_
 
 class TestPatchPeripheral:
     async def test_ok(self, mock_api_request_maker, mock_peripheral1, mocker):
-        mock_peripheral2 = MockPeripheral(
+        mock_peripheral2 = make_mock_peripheral(
             name=MOCK_PERIPHERAL2_DATA["name"],
-            dummy_param=MOCK_PERIPHERAL2_DATA["params"]["dummy_param"],
+            params=MOCK_PERIPHERAL2_DATA["params"],
         )
         payload = MOCK_PERIPHERAL2_DATA.copy()
         payload.pop("static")
@@ -455,9 +464,9 @@ class TestPatchPeripheral:
         mocker.patch.object(mock_peripheral1, "cleanup_ports")
         mocker.patch("qtoggleserver.peripherals.remove")
 
-        restored_peripheral = MockPeripheral(
+        restored_peripheral = make_mock_peripheral(
             name=MOCK_PERIPHERAL1_DATA["name"],
-            dummy_param=MOCK_PERIPHERAL1_DATA["params"]["dummy_param"],
+            params=MOCK_PERIPHERAL1_DATA["params"],
         )
         # First call raises, second call (restore) succeeds
         mock_add = mocker.patch(
@@ -480,10 +489,21 @@ class TestPatchPeripheral:
         assert restore_call_args["params"] == mock_peripheral1.get_params()
         spy_init_ports.assert_called_once()
 
+    async def test_reserved_param_keeps_old_peripheral(self, mock_api_request_maker, mock_peripheral1):
+        payload = {"driver": MOCK_PERIPHERAL1_DATA["driver"], "params": {"dummy_param": "new", "name": "x"}}
+        request = mock_api_request_maker(
+            "PATCH", "/api/peripherals/peripheral1", access_level=core_api.ACCESS_LEVEL_ADMIN
+        )
+
+        with pytest.raises(core_api.APIError, match="invalid-field") as e:
+            await peripherals_api_funcs.patch_peripheral(request, "peripheral1", payload)
+        assert e.value.params == {"field": "params"}
+        assert peripherals.get("peripheral1").get_params() == MOCK_PERIPHERAL1_DATA["params"]
+
     async def test_init_ports_failure_disables_new_peripheral(self, mock_api_request_maker, mock_peripheral1, mocker):
-        mock_peripheral2 = MockPeripheral(
+        mock_peripheral2 = make_mock_peripheral(
             name=MOCK_PERIPHERAL2_DATA["name"],
-            dummy_param=MOCK_PERIPHERAL2_DATA["params"]["dummy_param"],
+            params=MOCK_PERIPHERAL2_DATA["params"],
         )
         payload = MOCK_PERIPHERAL2_DATA.copy()
         payload.pop("static")
@@ -612,8 +632,9 @@ class TestPatchPeripheral:
         from qtoggleserver import peripherals
 
         # Create an unnamed peripheral (will have auto-generated ID based on params hash)
-        unnamed_peripheral = MockPeripheral(name=None, dummy_param="value1")
-        await peripherals.add({"driver": unnamed_peripheral.get_driver(), "params": {"dummy_param": "value1"}})
+        unnamed_peripheral = await peripherals.add(
+            {"driver": MOCK_PERIPHERAL1_DATA["driver"], "params": {"dummy_param": "value1"}}
+        )
         old_id = unnamed_peripheral.get_id()
         assert old_id.startswith("peripheral_")  # Auto-generated ID
 
@@ -643,8 +664,9 @@ class TestPatchPeripheral:
         from qtoggleserver import peripherals
 
         # Create an unnamed peripheral
-        unnamed_peripheral = MockPeripheral(name=None, dummy_param="value1")
-        await peripherals.add({"driver": unnamed_peripheral.get_driver(), "params": {"dummy_param": "value1"}})
+        unnamed_peripheral = await peripherals.add(
+            {"driver": MOCK_PERIPHERAL1_DATA["driver"], "params": {"dummy_param": "value1"}}
+        )
         old_id = unnamed_peripheral.get_id()
 
         # Store persisted data
@@ -666,8 +688,9 @@ class TestPatchPeripheral:
         from qtoggleserver import peripherals
 
         # Create an unnamed peripheral
-        unnamed_peripheral = MockPeripheral(name=None, dummy_param="value1")
-        await peripherals.add({"driver": unnamed_peripheral.get_driver(), "params": {"dummy_param": "value1"}})
+        unnamed_peripheral = await peripherals.add(
+            {"driver": MOCK_PERIPHERAL1_DATA["driver"], "params": {"dummy_param": "value1"}}
+        )
         old_id = unnamed_peripheral.get_id()
         assert old_id.startswith("peripheral_")
 
@@ -740,9 +763,9 @@ class TestPatchPeripheral:
     async def test_rename_called_when_name_changes(self, mock_api_request_maker, mock_peripheral1, mocker):
         spy_prepare = mocker.patch("qtoggleserver.peripherals.prepare_migration", return_value=(True, "peripheral2"))
         spy_cleanup = mocker.patch("qtoggleserver.peripherals.cleanup_migration")
-        mock_peripheral2 = MockPeripheral(
+        mock_peripheral2 = make_mock_peripheral(
             name=MOCK_PERIPHERAL2_DATA["name"],
-            dummy_param=MOCK_PERIPHERAL2_DATA["params"]["dummy_param"],
+            params=MOCK_PERIPHERAL2_DATA["params"],
         )
         payload = MOCK_PERIPHERAL2_DATA.copy()
         payload.pop("static")
@@ -762,13 +785,13 @@ class TestPatchPeripheral:
 
 class TestPutPeripherals:
     async def test_ok(self, mock_api_request_maker, mock_peripheral1, mocker):
-        mock_peripheral2 = MockPeripheral(
+        mock_peripheral2 = make_mock_peripheral(
             name=MOCK_PERIPHERAL2_DATA["name"],
-            dummy_param=MOCK_PERIPHERAL2_DATA["params"]["dummy_param"],
+            params=MOCK_PERIPHERAL2_DATA["params"],
         )
-        mock_peripheral3 = MockPeripheral(
+        mock_peripheral3 = make_mock_peripheral(
             name=MOCK_PERIPHERAL3_DATA["name"],
-            dummy_param=MOCK_PERIPHERAL3_DATA["params"]["dummy_param"],
+            params=MOCK_PERIPHERAL3_DATA["params"],
         )
         payload2 = MOCK_PERIPHERAL2_DATA.copy()
         payload3 = MOCK_PERIPHERAL3_DATA.copy()
@@ -799,9 +822,9 @@ class TestPutPeripherals:
         assert result is None
 
     async def test_update_after_ports_init(self, mock_api_request_maker, mock_peripheral1, mocker):
-        mock_peripheral2 = MockPeripheral(
+        mock_peripheral2 = make_mock_peripheral(
             name=MOCK_PERIPHERAL2_DATA["name"],
-            dummy_param=MOCK_PERIPHERAL2_DATA["params"]["dummy_param"],
+            params=MOCK_PERIPHERAL2_DATA["params"],
         )
         payload2 = MOCK_PERIPHERAL2_DATA | {"ports": ["peripheral2.id1"]}
 
@@ -823,13 +846,13 @@ class TestPutPeripherals:
     async def test_init_ports_failure_disables_failing_peripheral(
         self, mock_api_request_maker, mock_peripheral1, mocker
     ):
-        failing_peripheral = MockPeripheral(
+        failing_peripheral = make_mock_peripheral(
             name=MOCK_PERIPHERAL2_DATA["name"],
-            dummy_param=MOCK_PERIPHERAL2_DATA["params"]["dummy_param"],
+            params=MOCK_PERIPHERAL2_DATA["params"],
         )
-        healthy_peripheral = MockPeripheral(
+        healthy_peripheral = make_mock_peripheral(
             name=MOCK_PERIPHERAL3_DATA["name"],
-            dummy_param=MOCK_PERIPHERAL3_DATA["params"]["dummy_param"],
+            params=MOCK_PERIPHERAL3_DATA["params"],
         )
         payload2 = MOCK_PERIPHERAL2_DATA.copy()
         payload3 = MOCK_PERIPHERAL3_DATA.copy()

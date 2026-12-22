@@ -33,12 +33,7 @@ def get(peripheral_id: str) -> Peripheral | None:
 
 
 async def add(peripheral_args: dict[str, Any], static: bool = False, persisted_data: bool = True) -> Peripheral:
-    peripheral_args = peripheral_args.copy()
     class_path = peripheral_args["driver"]
-
-    # Merge params into peripheral args
-    params = peripheral_args.pop("params", {})
-    peripheral_args.update(params)
 
     # Config and persisted data skip the API schema, so check the name here too
     name = peripheral_args.get("name")
@@ -51,7 +46,8 @@ async def add(peripheral_args: dict[str, Any], static: bool = False, persisted_d
     except dynload_utils.DynloadError as e:
         raise DriverLoadError(str(e)) from e
 
-    p: Peripheral = peripheral_class(static=static, **peripheral_args)
+    fields, params = peripheral_class.split_args(peripheral_args)
+    p: Peripheral = peripheral_class.create(class_path, fields | {"static": static}, params)
     if p.get_id() in _registered_peripherals:
         raise DuplicatePeripheral(f"Peripheral {p.get_id()} already exists")
 
