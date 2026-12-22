@@ -81,7 +81,8 @@ def to_schema(attrdef: AttributeDefinition) -> GenericJSONDict:
     if "choices" in attrdef:
         schema["enum"] = [c["value"] for c in attrdef["choices"]]
 
-    return schema
+    # Rules that clients aren't told about
+    return schema | attrdef.get("_schema", {})
 
 
 def to_json(attrdef: AttributeDefinition) -> AttributeDefinition:

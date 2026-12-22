@@ -12,7 +12,7 @@ import {netmaskFromLen, netmaskToLen} from '@/utils/network'
 
 import {combineAttrdefs, ownAttrdefs} from './build'
 import {configChoices, provisioningConfigs} from './provisioning'
-import {TIMEZONES} from './timezones'
+import {TIMEZONE_CHOICES, timezoneChoice} from './timezones'
 import type {Attrdef, Attrdefs} from './types'
 
 const d = strings.attrdefs.device
@@ -129,7 +129,7 @@ const STD_DEFS: Attrdefs = {
         group: 'Time',
         display_name: d.timezone.name,
         type: 'string',
-        choices: TIMEZONES.map(zone => ({display_name: zone, value: zone})),
+        choices: TIMEZONE_CHOICES,
         modifiable: true,
         standard: true,
         order: 310
@@ -450,6 +450,13 @@ export function deviceAttrdefs(attrs: Record<string, unknown>): Attrdefs {
     const configs = configChoices(attrs.vendor, provisioningConfigs.value)
     if (defs.config_name && configs.length) {
         defs.config_name = {...defs.config_name, choices: configs}
+    }
+
+    // The browser may know the device's time zone by another name, or not at all.
+    const {timezone} = attrs
+    const zones = defs.timezone?.choices
+    if (zones && timezone && typeof timezone === 'string' && !zones.some(choice => choice.value === timezone)) {
+        defs.timezone = {...defs.timezone, choices: [timezoneChoice(timezone), ...zones]}
     }
 
     const shown = Object.fromEntries(Object.entries(defs).filter(([name, def]) => {

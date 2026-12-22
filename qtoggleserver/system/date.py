@@ -1,6 +1,5 @@
 import time
 
-from collections.abc import Iterable
 from datetime import datetime
 
 import pytz
@@ -51,5 +50,6 @@ def set_timezone(timezone: str) -> None:
     run_set_cmd(settings.system.timezone.set_cmd, cmd_name="timezone", exc_class=DateError, timezone=timezone)
 
 
-def get_timezones() -> Iterable[str]:
-    return pytz.common_timezones
+def get_timezones() -> list[str]:
+    # Clients bring their own list, which may use old names such as Europe/Kiev
+    return list(pytz.all_timezones)

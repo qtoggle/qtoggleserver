@@ -386,7 +386,7 @@ ATTRDEFS = {
     "timezone": {
         "type": "string",
         "modifiable": True,
-        "choices": [{"value": zone} for zone in system.date.get_timezones()],
+        "_schema": {"enum": system.date.get_timezones()},
         "_standard": True,
         "_enabled": system.date.has_timezone_support,
         "_getter": system.date.get_timezone,
