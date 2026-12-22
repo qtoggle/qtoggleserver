@@ -17,6 +17,8 @@ def hide_sensitive(attrs: Attributes) -> Attributes:
     """Return a copy of a slave's device attributes with the sensitive ones hidden, since older slaves show their Wi-Fi
     key."""
 
-    attrdefs = core_device_attrs.ATTRDEFS | attrs.get("definitions", {})
+    # A definition that overrides a standard one keeps the standard values of the fields that it leaves out
+    std_attrdefs = core_device_attrs.ATTRDEFS
+    own_attrdefs = {n: std_attrdefs.get(n, {}) | attrdef for n, attrdef in attrs.get("definitions", {}).items()}
 
-    return core_attrdefs.hide_sensitive(attrdefs, attrs)
+    return core_attrdefs.hide_sensitive(std_attrdefs | own_attrdefs, attrs)
