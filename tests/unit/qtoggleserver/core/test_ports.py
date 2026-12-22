@@ -2527,3 +2527,24 @@ class TestRemove:
         event = spy_trigger.call_args.args[0]
         await event.init_params()
         assert event.get_params() == {"id": mock_num_port1.get_id(), "permanent": permanent}
+
+
+class TestSensitiveAttrNotLogged:
+    @pytest.mark.parametrize("fails", [False, True])
+    async def test_loading(self, fails, mock_num_port1, mocker, caplog):
+        """Should not write a sensitive attribute to the log when loading it, even if that fails."""
+
+        attrdefs = {"token": {"type": "string", "modifiable": True, "sensitive": True}}
+        mocker.patch.object(mock_num_port1, "ADDITIONAL_ATTRDEFS", attrdefs)
+        mock_num_port1.invalidate_attrdefs()
+        mock_num_port1._token = "old"
+        if fails:
+            mocker.patch.object(mock_num_port1, "set_attr", side_effect=ValueError("refused"))
+
+        with caplog.at_level("DEBUG"):
+            await mock_num_port1.from_persisted({"token": "the-secret"})
+
+        assert "token" in caplog.text
+        assert "the-secret" not in caplog.text
+        if not fails:
+            assert await mock_num_port1.get_attr("token") == "the-secret"
