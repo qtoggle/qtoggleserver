@@ -387,9 +387,10 @@ ATTRDEFS = {
         "_getter": system.uptime,
     },
     "date": {
+        "description": "The current system date and time.",
         "type": "number",
         "modifiable": system.date.has_set_date_support,
-        # mark as non-standard if no set support, to make attribute non-modifiable
+        # Clients take the date as modifiable, unless they get a definition that says otherwise
         "_standard": system.date.has_set_date_support,
         "_enabled": system.date.has_real_date_time,
         "_getter": lambda: int(time.time()),
@@ -597,11 +598,12 @@ ATTRDEFS = {
         "_getter": system.storage.get_storage_usage,
     },
     "temperature": {
+        "description": "The temperature of the device.",
         "type": "number",
         "modifiable": False,
         "min": lambda: settings.system.temperature.min,
         "max": lambda: settings.system.temperature.max,
-        # mark as non-standard to expose min/max fields
+        # Clients know the limits only if they get a definition that has them
         "_standard": False,
         "_enabled": system.temperature.has_temperature_support,
         "_getter": system.temperature.get_temperature,

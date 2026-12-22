@@ -46,6 +46,13 @@ describe('STD_DEVICE_ATTRDEFS', () => {
         expect(validateAttr(def, 'yesterday')).toBe('Value has an invalid format.')
     })
 
+    it('keeps showing the date as text when the device says that it can not be changed', () => {
+        const definitions = {date: {type: 'number', description: 'From the device', modifiable: false}}
+        const def = deviceAttrdefs({date: 1700000000, definitions}).date!
+        expect(def.modifiable).toBe(false)
+        expect(valueToUI(def, 1700000000)).toMatch(/^2023-11-1\d \d{2}:\d{2}:\d{2}$/)
+    })
+
     it('shows the network mask as a dotted address and sends its length', () => {
         const def = STD_DEVICE_ATTRDEFS.ip_netmask!
         expect(fieldKind(def)).toBe('text')
