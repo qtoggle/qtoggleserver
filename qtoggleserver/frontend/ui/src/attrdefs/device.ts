@@ -23,9 +23,6 @@ const DATE_PATTERN = '^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$'
 /** Attributes that change often and don't normally come with events; a change to them is not news. */
 export const NO_EVENT_DEVICE_ATTRS = ['uptime', 'date']
 
-/** What a set password shows as; the real one is never sent. */
-export const PASSWORD_MASK = '*****'
-
 const pad = (n: number): string => String(n).padStart(2, '0')
 
 function formatDate(seconds: number): string {
@@ -40,12 +37,12 @@ function passwordDef(name: string, description: string, order: number): Attrdef 
         description,
         type: 'string',
         max: 32,
+        sensitive: true,
         modifiable: true,
         standard: true,
         group: 'Security',
         showAnyway: true,
         order,
-        widget: 'password',
         maxLength: 32,
         placeholder: d.unset,
         checkWarning: value => value ? null : d.passwordDescription
@@ -164,9 +161,9 @@ const STD_DEFS: Attrdefs = {
         modifiable: true,
         reconnect: true,
         max: 64,
+        sensitive: true,
         standard: true,
         order: 490,
-        widget: 'password',
         maxLength: 64
     },
     wifi_bssid: {
@@ -385,12 +382,9 @@ const STD_DEFS: Attrdefs = {
 /** The standard device attribute definitions. */
 export const STD_DEVICE_ATTRDEFS: Attrdefs = STD_DEFS
 
-/** Passwords that are set show as a mask, so the real ones are never kept in the page. */
+/** The attributes of a device, with the network and Wi-Fi settings also as one value each. */
 export function preprocessDeviceAttrs(attrs: Record<string, unknown>): Record<string, unknown> {
-    const result: Record<string, unknown> = {}
-    for (const [name, value] of Object.entries(attrs)) {
-        result[name] = name.endsWith('_password') && value ? PASSWORD_MASK : value
-    }
+    const result = {...attrs}
     if (NETWORK_ATTRS.every(name => name in attrs)) {
         result.ip_config = networkFromAttrs(attrs)
     }

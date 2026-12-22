@@ -48,6 +48,7 @@ _attrdefs_cache: AttributeDefinitions | None = None
 _to_json_attrdefs_cache: AttributeDefinitions | None = None
 _attrs_update_task: asyncio.Task | None = None
 _attrs_cache: Attributes | None = None
+_disclosed_attrs_cache: Attributes | None = None
 
 
 class AttrDefDriver(metaclass=abc.ABCMeta):
@@ -62,6 +63,7 @@ class AttrDefDriver(metaclass=abc.ABCMeta):
     STEP: float | None = None
     CHOICES: list[dict] | None = None
     PATTERN: str | None = None
+    SENSITIVE: bool = False
     RECONNECT: bool = False
     GROUP: str | None = None
     ORDER: float | None = None
@@ -105,6 +107,9 @@ class AttrDefDriver(metaclass=abc.ABCMeta):
 
     def get_pattern(self) -> str | None:
         return self.PATTERN
+
+    def is_sensitive(self) -> bool:
+        return self.SENSITIVE
 
     def needs_reconnect(self) -> bool:
         return self.RECONNECT
@@ -164,6 +169,7 @@ class AttrDefDriver(metaclass=abc.ABCMeta):
             "step": self.get_step(),
             "choices": self.get_choices(),
             "pattern": self.get_pattern(),
+            "sensitive": self.is_sensitive() or None,
             "reconnect": self.needs_reconnect() or None,
             "group": self.get_group(),
             "order": self.get_order(),
@@ -336,6 +342,7 @@ ATTRDEFS = {
         "type": "string",
         "modifiable": True,
         "max": 32,
+        "sensitive": True,
         "_standard": True,
         "_getter": lambda: attr_get_password("admin"),
         "_setter": lambda v: attr_set_password("admin", v),
@@ -344,6 +351,7 @@ ATTRDEFS = {
         "type": "string",
         "modifiable": True,
         "max": 32,
+        "sensitive": True,
         "_standard": True,
         "_getter": lambda: attr_get_password("normal"),
         "_setter": lambda v: attr_set_password("normal", v),
@@ -352,6 +360,7 @@ ATTRDEFS = {
         "type": "string",
         "modifiable": True,
         "max": 32,
+        "sensitive": True,
         "_standard": True,
         "_getter": lambda: attr_get_password("viewonly"),
         "_setter": lambda v: attr_set_password("viewonly", v),
@@ -412,6 +421,7 @@ ATTRDEFS = {
         "type": "string",
         "max": 64,
         "modifiable": True,
+        "sensitive": True,
         "_standard": True,
         "_enabled": system.net.has_wifi_support,
         "reconnect": True,
@@ -700,11 +710,14 @@ async def get_schema(loose: bool = False) -> GenericJSONDict:
     return schema
 
 
-async def get_attrs() -> Attributes:
+async def get_attrs(disclose: bool = False) -> Attributes:
+    """Return the attributes of the device, with the sensitive ones hidden unless `disclose` is true."""
+
     global _attrs_cache
+    global _disclosed_attrs_cache
 
     if _attrs_cache is not None:
-        return _attrs_cache.copy()
+        return (_disclosed_attrs_cache if disclose else _attrs_cache).copy()
 
     attrdefs = await get_attrdefs()
 
@@ -723,7 +736,7 @@ async def get_attrs() -> Attributes:
         call_results[call] = result
 
     # Do a second round to prepare attribute values
-    _attrs_cache = {}
+    attrs = {}
     for n, attrdef in attrdefs.items():
         getter = attrdef["_getter"]
         if not getter:
@@ -745,9 +758,12 @@ async def get_attrs() -> Attributes:
         else:
             continue
 
-        _attrs_cache[n] = value
+        attrs[n] = value
 
-    return _attrs_cache.copy()
+    _disclosed_attrs_cache = attrs
+    _attrs_cache = core_attrdefs.hide_sensitive(attrdefs, attrs)
+
+    return (_disclosed_attrs_cache if disclose else _attrs_cache).copy()
 
 
 async def set_attrs(attrs: Attributes, ignore_extra: bool = False) -> bool:
@@ -774,12 +790,6 @@ async def set_attrs(attrs: Attributes, ignore_extra: bool = False) -> bool:
     call_values: dict[Callable, dict] = {}
 
     for n, value in attrs.items():
-        # A few attributes may carry sensitive information, so treat them separately and do not log their values
-        if n.count("password") or n == "wifi_key":
-            logger.debug("setting device attribute %s", n)
-        else:
-            logger.debug("setting device attribute %s = %s", n, json_utils.dumps(value))
-
         try:
             attrdef = attrdefs[n]
         except KeyError:
@@ -793,6 +803,9 @@ async def set_attrs(attrs: Attributes, ignore_extra: bool = False) -> bool:
                 continue
             else:
                 raise DeviceAttributeError("attribute-not-modifiable", n)
+
+        shown_value = core_attrdefs.hide_sensitive(attrdefs, {n: value})[n]
+        logger.debug("setting device attribute %s = %s", n, json_utils.dumps(shown_value))
 
         reboot_required = reboot_required or attrdef.get("reconnect", False)
 

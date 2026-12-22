@@ -45,11 +45,11 @@ describe('deviceFormAttrdefs', () => {
 })
 
 describe('deviceFormAttrs', () => {
-    it('mixes the master fields into the attributes and masks passwords', () => {
-        const attrs = deviceFormAttrs(slave({attrs: attrsOf({name: 'd', admin_password: 'x'})}), 99)
+    it('mixes the master fields into the attributes', () => {
+        const attrs = deviceFormAttrs(slave({attrs: attrsOf({name: 'd'})}), 99)
         expect(attrs).toMatchObject({
             url: 'http://h:8080/api', enabled: true, poll_interval: 10, listen_enabled: false, last_seen: 99,
-            admin_password: '*****', name: 'd'
+            name: 'd'
         })
     })
 

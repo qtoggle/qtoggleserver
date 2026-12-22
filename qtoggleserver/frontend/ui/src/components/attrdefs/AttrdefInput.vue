@@ -2,6 +2,7 @@
 import {computed} from 'vue'
 
 import {choiceItems, fieldKind, hasOwnNull, notSetLabel, sliderTicks} from '@/attrdefs/build'
+import {isMasked} from '@/attrdefs/nested'
 import type {Attrdef} from '@/attrdefs/types'
 import SegmentedControl from '@/components/SegmentedControl.vue'
 import OptionalNumberField from '@/dashboard/widgets/forms/OptionalNumberField.vue'
@@ -88,6 +89,13 @@ const yesNoModel = computed({
         model.value = value === NOT_SET ? undefined : value === NONE ? null : value === YES
     }
 })
+
+/** Typing replaces the whole mask, rather than adding to it. */
+function selectMask(event: FocusEvent): void {
+    if (isMasked(props.def, model.value) && event.target instanceof HTMLInputElement) {
+        event.target.select()
+    }
+}
 
 const tickIndex = computed(() => {
     if (typeof model.value !== 'number') {
@@ -187,5 +195,6 @@ function setTick(index: number | number[] | undefined): void {
         :placeholder="placeholder"
         :autocomplete="kind === 'password' ? 'new-password' : 'off'"
         class="w-full"
+        @focus="selectMask"
     />
 </template>

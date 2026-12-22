@@ -47,7 +47,7 @@ async def save() -> None:
     data = {name: getattr(device_attrs, name) for name in _PASSWORD_HASH_ATTRS}
 
     attrdefs = await device_attrs.get_attrdefs()
-    attrs = await device_attrs.get_attrs()
+    attrs = await device_attrs.get_attrs(disclose=True)
     for name, attrdef in attrdefs.items():
         if attrdef.get("_persisted") and attrs.get(name) is not None:
             data[name] = attrs[name]

@@ -31,7 +31,7 @@ const otherError = computed(() => props.error && !Object.keys(errors.value).leng
 const shown = (name: string): Attrdef => ({display_name: name, type: 'string', modifiable: false})
 const SSID_DEF: Attrdef = {display_name: w.ssid, type: 'string', modifiable: true, maxLength: MAX_SSID_LENGTH}
 const KEY_DEF: Attrdef = {
-    display_name: w.key.name, description: w.key.description, type: 'string', modifiable: true, widget: 'password',
+    display_name: w.key.name, description: w.key.description, type: 'string', modifiable: true, sensitive: true,
     maxLength: MAX_KEY_LENGTH
 }
 const BSSID_DEF: Attrdef = {

@@ -345,7 +345,7 @@ test('waits for the connection to drop and come back after a Wi-Fi change', asyn
 test.describe('Wi-Fi settings', () => {
     const AP = 'AA:BB:CC:DD:EE:FF'
     const CONNECTED = {
-        wifi_ssid: 'home', wifi_key: 'secret', wifi_bssid: '', wifi_bssid_current: AP, wifi_signal_strength: 2
+        wifi_ssid: 'home', wifi_key: 'set', wifi_bssid: '', wifi_bssid_current: AP, wifi_signal_strength: 2
     }
     const switches = (page: Page, which: 'mode' | 'ap-mode') => page.getByTestId(`wifi-${which}`)
     const shown = (page: Page, name: string) => field(page, name).locator('[data-static]')
@@ -383,7 +383,7 @@ test.describe('Wi-Fi settings', () => {
     })
 
     test('shows no status for a device that does not report the connection', async ({page}) => {
-        await openWith(page, {wifi_ssid: 'home', wifi_key: 'secret', wifi_bssid: ''})
+        await openWith(page, {wifi_ssid: 'home', wifi_key: 'set', wifi_bssid: ''})
         await expect(input(page, 'wifi_ssid')).toHaveValue('home')
         await expect(field(page, 'wifi_status')).toHaveCount(0)
     })
@@ -393,6 +393,37 @@ test.describe('Wi-Fi settings', () => {
         await expect(field(page, 'wifi_bssid')).toHaveCount(0)
         await switches(page, 'ap-mode').getByRole('tab', {name: 'Specific'}).click()
         await expect(input(page, 'wifi_bssid')).toHaveValue(AP)
+    })
+
+    test('sends the key only when a new one is typed', async ({page}) => {
+        await openWith(page, CONNECTED)
+        const patches: unknown[] = []
+        // Refused, so that no Wi-Fi change reaches the server.
+        await page.route('**/api/device', async (route: Route) => {
+            if (route.request().method() !== 'PATCH') {
+                return route.fallback()
+            }
+            patches.push(route.request().postDataJSON())
+            await route.fulfill({status: 500, json: {error: 'unexpected-error'}})
+        })
+        const apply = async (count: number) => {
+            await page.getByTestId('device-apply').click()
+            await page.getByTestId('confirm-yes').click()
+            await expect.poll(() => patches.length).toBe(count)
+        }
+        const key = input(page, 'wifi_key')
+        await expect(key).toHaveValue('*****')
+
+        await switches(page, 'ap-mode').getByRole('tab', {name: 'Specific'}).click()
+        await apply(1)
+        expect(patches[0]).toEqual({wifi_ssid: 'home', wifi_bssid: AP})
+
+        // Typing replaces the mask.
+        await key.focus()
+        await page.keyboard.type('new-key')
+        await expect(key).toHaveValue('new-key')
+        await apply(2)
+        expect(patches[1]).toEqual({wifi_ssid: 'home', wifi_key: 'new-key', wifi_bssid: AP})
     })
 
     test('hides the settings when turned off', async ({page}) => {

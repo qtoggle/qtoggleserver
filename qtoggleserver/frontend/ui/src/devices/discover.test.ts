@@ -36,18 +36,26 @@ describe('scanProgress', () => {
 })
 
 describe('adoptErrors', () => {
+    const HUB = {admin_password: 'set', wifi_ssid: 'home', wifi_key: 'set'}
+
+    it('needs the key of the network of the hub', () => {
+        expect(adoptErrors({...SETTINGS, key: ''}, HUB)).toEqual(['key'])
+        expect(adoptErrors({...SETTINGS, key: ''}, {...HUB, wifi_key: ''})).toEqual([])
+        expect(adoptErrors({...SETTINGS, ssid: 'open', key: ''}, HUB)).toEqual([])
+    })
+
     it('needs a network name', () => {
-        expect(adoptErrors(SETTINGS, true)).toEqual([])
-        expect(adoptErrors({...SETTINGS, ssid: '  '}, true)).toEqual(['ssid'])
+        expect(adoptErrors(SETTINGS, HUB)).toEqual([])
+        expect(adoptErrors({...SETTINGS, ssid: '  '}, HUB)).toEqual(['ssid'])
     })
 
     it('needs a custom password when it is on', () => {
-        expect(adoptErrors({...SETTINGS, useCustomPassword: true}, true)).toEqual(['customPassword'])
+        expect(adoptErrors({...SETTINGS, useCustomPassword: true}, HUB)).toEqual(['customPassword'])
     })
 
     it('needs a hub admin password unless a custom one is used', () => {
-        expect(adoptErrors(SETTINGS, false)).toEqual(['adminPassword'])
-        expect(adoptErrors({...SETTINGS, useCustomPassword: true, customPassword: 'x'}, false)).toEqual([])
+        expect(adoptErrors(SETTINGS, {})).toEqual(['adminPassword'])
+        expect(adoptErrors({...SETTINGS, useCustomPassword: true, customPassword: 'x'}, {})).toEqual([])
     })
 })
 

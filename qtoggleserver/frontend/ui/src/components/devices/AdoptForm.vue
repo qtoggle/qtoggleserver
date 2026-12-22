@@ -18,7 +18,7 @@ const data = useDataStore()
 // The old UI offered the hub's own network, and kept the choices as prefs. Secrets are not kept.
 const pref = (path: string[], fallback: unknown): unknown => data.getPref(path) ?? fallback
 const ssid = ref(String(pref(TARGET_SSID_PREF, data.mainDevice?.wifi_ssid ?? '')))
-const key = ref(String(data.mainDevice?.wifi_key ?? ''))
+const key = ref('')
 const useIpAddresses = ref(pref(USE_IP_ADDRESSES_PREF, false) === true)
 const useCustomPassword = ref(pref(USE_CUSTOM_PASSWORD_PREF, false) === true)
 const customPassword = ref('')
@@ -28,7 +28,7 @@ const settings = computed<AdoptSettings>(() => ({
     ssid: ssid.value, key: key.value, useIpAddresses: useIpAddresses.value,
     useCustomPassword: useCustomPassword.value, customPassword: customPassword.value
 }))
-const errors = computed(() => adoptErrors(settings.value, !!data.mainDevice?.admin_password))
+const errors = computed(() => adoptErrors(settings.value, data.mainDevice ?? {}))
 
 function submit(): void {
     touched.value = true
@@ -66,7 +66,11 @@ function submit(): void {
                 data-testid="adopt-ssid"
             />
         </UFormField>
-        <UFormField :label="t.key" :description="t.keyDescription">
+        <UFormField
+            :label="t.key"
+            :description="t.keyDescription"
+            :error="touched && errors.includes('key') ? t.keyRequired : undefined"
+        >
             <UInput
                 v-model="key"
                 type="password"
