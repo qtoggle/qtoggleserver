@@ -3,6 +3,7 @@ import {computed} from 'vue'
 
 import {attrLabel, choiceItems, fieldKind, hasOwnNull, needsText} from '@/attrdefs/build'
 import type {EntryPath} from '@/attrdefs/entries'
+import type {UnionValue} from '@/attrdefs/nested'
 import {isNested} from '@/attrdefs/nested'
 import type {Attrdef, FieldErrors} from '@/attrdefs/types'
 import type {DotTone, Tone} from '@/devices/stats'
@@ -14,6 +15,7 @@ import {strings} from '@/strings'
 import AttrdefInput from './AttrdefInput.vue'
 import NestedField from './NestedField.vue'
 import NoneButton from './NoneButton.vue'
+import UnionField from './UnionField.vue'
 
 const props = defineProps<{
     name: string
@@ -32,6 +34,7 @@ const props = defineProps<{
 const model = defineModel<unknown>({required: true})
 
 const kind = computed(() => fieldKind(props.def))
+const union = computed(() => model.value as UnionValue | null | undefined)
 const readonly = computed(() => !props.def.modifiable)
 // Short values sit beside their label, which keeps long forms short.
 const compact = computed(() => (
@@ -110,8 +113,21 @@ const staticText = computed(() => {
 </script>
 
 <template>
+    <UnionField
+        v-if="def.type === 'union'"
+        :name="name"
+        :def="def"
+        :path="path ?? [name]"
+        :label="label ?? attrLabel(name, def)"
+        :model-value="union"
+        :error="error"
+        :inside="inside"
+        :clearable="clearable"
+        :warning="warning"
+        @update:model-value="model = $event"
+    />
     <NestedField
-        v-if="isNested(def)"
+        v-else-if="isNested(def)"
         v-model="model"
         :name="name"
         :def="def"

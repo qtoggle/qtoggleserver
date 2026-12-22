@@ -3,12 +3,12 @@ import {deepEqual} from '@/utils/deep-equal'
 import {capitalizeWords, formatText} from '@/utils/format'
 
 import type {MapEntry} from './nested'
-import {isMasked, isNested, nestedFromUI, nestedToUI} from './nested'
+import {isLarge, isMasked, isNested, nestedFromUI, nestedToUI, resolveUnion, variantDefs} from './nested'
 import type {Attrdef, Attrdefs, FieldErrors, OrderedAttrdef, TickMark} from './types'
 
 export type FieldKind =
     'select' | 'combo' | 'checkbox' | 'buttons' | 'slider' | 'meter' | 'number' | 'text' | 'textarea' | 'password'
-    | 'flags' | 'multiselect' | 'list' | 'map' | 'group' | 'entries' | 'network' | 'wifi'
+    | 'flags' | 'multiselect' | 'list' | 'map' | 'group' | 'entries' | 'union' | 'network' | 'wifi'
 
 /** Sliders only make sense for a few steps. */
 const MAX_SLIDER_STEPS = 101
@@ -34,7 +34,7 @@ function isSupported(def: unknown): boolean {
         return false
     }
 
-    const {type, items, properties, values, keys} = def as Attrdef
+    const {type, items, properties, values, keys, variants} = def as Attrdef
     switch (type) {
         case 'boolean':
         case 'number':
@@ -46,6 +46,8 @@ function isSupported(def: unknown): boolean {
             return properties
                 ? Object.values(properties).every(isSupported)
                 : isSupported(values) && (!keys || isSupported(keys))
+        case 'union':
+            return !!variants?.length && variants.every(isSupported)
         default:
             return false
     }
@@ -204,9 +206,11 @@ export function fieldKind(def: Attrdef): FieldKind {
         case 'flags':
             return 'flags'
         case 'list':
-            return def.items?.choices ? 'multiselect' : isNested(def.items ?? {}) ? 'entries' : 'list'
+            return def.items?.choices ? 'multiselect' : isLarge(def.items ?? {}) ? 'entries' : 'list'
         case 'object':
-            return def.properties ? 'group' : isNested(def.values ?? {}) ? 'entries' : 'map'
+            return def.properties ? 'group' : isLarge(def.values ?? {}) ? 'entries' : 'map'
+        case 'union':
+            return 'union'
         default:
             return 'text'
     }
@@ -248,21 +252,26 @@ export function choiceItems(def: Attrdef): ChoiceItem[] {
     })
 }
 
+/** A simple value as text, whether as the API gives it or as its field holds it. */
+export function simpleText(def: Attrdef, value: unknown): string {
+    const resolved = value && typeof value === 'object' ? resolveUnion(def, value) : {def, value}
+    if (typeof resolved.value === 'boolean') {
+        return resolved.value ? strings.attrdefs.yes : strings.attrdefs.no
+    }
+
+    return choiceItems(resolved.def).find(item => item.value === resolved.value)?.label ?? String(resolved.value)
+}
+
 /** The default of a value that may be missing, as text; objects have none. */
 function defaultText(def: Attrdef): string {
-    const simple = (inner: Attrdef, value: unknown): string => (
-        typeof value === 'boolean'
-            ? value ? strings.attrdefs.yes : strings.attrdefs.no
-            : choiceItems(inner).find(item => item.value === value)?.label ?? String(value)
-    )
     const value = def.default
     if (Array.isArray(value)) {
         return value.some(item => item && typeof item === 'object')
             ? ''
-            : value.map(item => simple(def.items ?? {}, item)).join(', ')
+            : value.map(item => simpleText(def.items ?? {}, item)).join(', ')
     }
 
-    return value == null || typeof value === 'object' ? '' : simple(def, value)
+    return value == null || typeof value === 'object' ? '' : simpleText(def, value)
 }
 
 /** What a field that may be left empty says when it is, such as "Default (10)". */
@@ -275,6 +284,11 @@ export function notSetLabel(def: Attrdef): string {
 /** Whether an empty field stands for a default other than null, so that null needs a choice of its own. */
 export function hasOwnNull(def: Attrdef, clearable?: boolean): boolean {
     return !!def.nullable && !!clearable && def.default != null
+}
+
+/** What the picker of a union calls a variant. */
+export function variantLabel(def: Attrdef): string {
+    return def.display_name || strings.attrdefs.types[def.type as keyof typeof strings.attrdefs.types]
 }
 
 /** What a field shows when there is no value. */
@@ -496,6 +510,11 @@ function nestedErrors(def: Attrdef, value: unknown): FieldErrors | null {
 
         return collect(validateCount(def, list.length), listErrors(def, list))
     }
+    if (def.type === 'union') {
+        const resolved = resolveUnion(def, value)
+
+        return nestedErrors(resolved.def, resolved.value)
+    }
     if (def.type === 'object' && def.properties) {
         return collect(null, propertyErrors(def.properties, value as Record<string, unknown>))
     }
@@ -506,6 +525,30 @@ function nestedErrors(def: Attrdef, value: unknown): FieldErrors | null {
     }
 
     return collect(validateSimple(def, value), {})
+}
+
+/** Whether a value, as the API gives it, has the JSON type of a definition and no keys that it doesn't know. */
+function hasType(def: Attrdef, value: unknown): boolean {
+    switch (def.type) {
+        case 'list':
+            return Array.isArray(value)
+        case 'object':
+            return !!value && typeof value === 'object' && !Array.isArray(value) &&
+                (!def.properties || Object.keys(value).every(key => Object.hasOwn(def.properties!, key)))
+        case 'union':
+            return variantDefs(def).some(variant => hasType(variant, value))
+        default:
+            return typeof value === def.type
+    }
+}
+
+/** The position of the first variant that a value matches; for one that matches none, the first of its type. */
+export function variantOf(def: Attrdef, value: unknown): number {
+    const defs = variantDefs(def)
+    const ofType = defs.map(variant => hasType(variant, value))
+    const matching = defs.findIndex((variant, i) => ofType[i] && !nestedErrors(variant, nestedToUI(variant, value)))
+
+    return matching >= 0 ? matching : Math.max(0, ofType.indexOf(true))
 }
 
 /** The error message for a simple value as the field holds it, or null when it is valid. */

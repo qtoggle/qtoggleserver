@@ -97,6 +97,8 @@ declare module 'vue' {
     UInputNumber: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/InputNumber.vue')['default']
     UModal: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Modal.vue')['default']
     UNavigationMenu: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/NavigationMenu.vue')['default']
+    UnionField: typeof import('./src/components/attrdefs/UnionField.vue')['default']
+    UnionPicker: typeof import('./src/components/attrdefs/UnionPicker.vue')['default']
     UPlotChart: typeof import('./src/components/dashboard/UPlotChart.vue')['default']
     UPopover: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Popover.vue')['default']
     UProgress: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Progress.vue')['default']

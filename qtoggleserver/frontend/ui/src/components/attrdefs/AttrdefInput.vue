@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 
-import {choiceItems, fieldKind, hasOwnNull, notSetLabel, sliderTicks} from '@/attrdefs/build'
-import {isMasked} from '@/attrdefs/nested'
+import {choiceItems, fieldKind, hasOwnNull, innerDef, notSetLabel, sliderTicks} from '@/attrdefs/build'
+import type {UnionValue} from '@/attrdefs/nested'
+import {isMasked, variantDefs} from '@/attrdefs/nested'
 import type {Attrdef} from '@/attrdefs/types'
 import SegmentedControl from '@/components/SegmentedControl.vue'
 import OptionalNumberField from '@/dashboard/widgets/forms/OptionalNumberField.vue'
@@ -10,6 +11,7 @@ import {strings} from '@/strings'
 
 import ChoiceSelect from './ChoiceSelect.vue'
 import ComboField from './ComboField.vue'
+import UnionPicker from './UnionPicker.vue'
 
 defineOptions({inheritAttrs: false})
 
@@ -90,6 +92,13 @@ const yesNoModel = computed({
     }
 })
 
+const union = computed(() => model.value as UnionValue | null | undefined)
+const variantDef = computed(() => {
+    const variant = union.value && variantDefs(props.def)[union.value.variant]
+
+    return variant && innerDef(variant, true)
+})
+
 /** Typing replaces the whole mask, rather than adding to it. */
 function selectMask(event: FocusEvent): void {
     if (isMasked(props.def, model.value) && event.target instanceof HTMLInputElement) {
@@ -122,8 +131,29 @@ function setTick(index: number | number[] | undefined): void {
 </script>
 
 <template>
+    <div v-if="kind === 'union'" class="flex items-center gap-2">
+        <UnionPicker
+            class="w-28 shrink-0"
+            narrow
+            :def="def"
+            :label="label"
+            :clearable="clearable"
+            :model-value="union"
+            @update:model-value="model = $event"
+        />
+        <div v-if="union && variantDef" class="min-w-0 flex-1">
+            <AttrdefInput
+                :name="name"
+                :def="variantDef"
+                :label="label"
+                :aria-label="label"
+                :model-value="union.value"
+                @update:model-value="model = {...union, value: $event}"
+            />
+        </div>
+    </div>
     <ChoiceSelect
-        v-if="kind === 'select'"
+        v-else-if="kind === 'select'"
         v-bind="$attrs"
         v-model="choiceModel"
         :items="items"

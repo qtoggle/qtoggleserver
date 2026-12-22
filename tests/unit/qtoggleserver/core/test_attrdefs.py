@@ -61,6 +61,34 @@ class TestToSchema:
         with pytest.raises(core_api.APIError):
             core_api_schema.validate("a", schema)
 
+    def test_union(self):
+        """Should accept a value that matches any variant, by all the rules of that variant."""
+
+        attrdef = {
+            "type": "union",
+            "variants": [
+                {"type": "number", "integer": True, "min": 0, "max": 9},
+                {"type": "string", "pattern": "^0x[0-9a-f]+$"},
+                {"type": "list", "items": {"type": "union", "variants": [{"type": "boolean"}, {"type": "number"}]}},
+            ],
+        }
+        schema = core_attrdefs.to_schema(attrdef)
+        for value in (5, "0x1f", [], [True, 1.5]):
+            core_api_schema.validate(value, schema)
+        for value in (10, 1.5, "5", True, None, ["a"], {}):
+            with pytest.raises(core_api.APIError):
+                core_api_schema.validate(value, schema)
+        core_api_schema.validate(None, core_attrdefs.to_schema(attrdef | {"nullable": True}))
+
+    def test_union_error_field(self):
+        """Should name the attribute when its value matches no variant."""
+
+        attrdef = {"type": "union", "variants": [{"type": "number"}, {"type": "boolean"}]}
+        schema = {"type": "object", "properties": {"skip": core_attrdefs.to_schema(attrdef)}}
+        with pytest.raises(core_api.APIError) as exc_info:
+            core_api_schema.validate({"skip": "x"}, schema)
+        assert exc_info.value.params == {"field": "skip"}
+
     def test_nullable(self):
         """Should accept null next to the values that match the other rules."""
 
@@ -245,6 +273,29 @@ class TestSensitive:
         }
         assert attrs["auth"]["password"] == "p"
         assert core_attrdefs.hide_sensitive(self.ATTRDEFS, {"key": "", "auth": None}) == {"key": "", "auth": None}
+
+    def test_hide_union(self):
+        """Should hide a sensitive union, and sensitive values inside the variants."""
+
+        variants = [
+            {"type": "string", "sensitive": True},
+            {"type": "boolean"},
+            {"type": "object", "properties": {"token": {"type": "string", "sensitive": True}}},
+        ]
+        attrdefs = {"auth": {"type": "union", "variants": variants}}
+        assert core_attrdefs.hide_sensitive(attrdefs, {"auth": "secret"}) == {"auth": "set"}
+        assert core_attrdefs.hide_sensitive(attrdefs, {"auth": True}) == {"auth": True}
+        assert core_attrdefs.hide_sensitive(attrdefs, {"auth": {"token": "secret"}}) == {"auth": {"token": "set"}}
+        attrdefs = {"auth": {"type": "union", "variants": [{"type": "string"}, {"type": "number"}], "sensitive": True}}
+        assert core_attrdefs.hide_sensitive(attrdefs, {"auth": "secret"}) == {"auth": "set"}
+        assert core_attrdefs.hide_sensitive(attrdefs, {"auth": 5}) == {"auth": None}
+
+    def test_hide_unknown_variant(self):
+        """Should cope with a variant of an unknown type, which a newer slave may send."""
+
+        variants = [{"type": "other"}, {}, {"type": "string", "sensitive": True}]
+        attrdefs = {"auth": {"type": "union", "variants": variants}}
+        assert core_attrdefs.hide_sensitive(attrdefs, {"auth": "secret"}) == {"auth": "set"}
 
     def test_drop_hidden(self):
         """Should leave out only the sensitive values that were hidden."""

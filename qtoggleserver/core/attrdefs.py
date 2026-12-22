@@ -44,6 +44,9 @@ RESERVED_NAMES = [
 # What reading a sensitive string gives when it is not empty
 HIDDEN_VALUE = "set"
 
+# The Python types of values, by attrdef type; values of the other types may be anything
+_VALUE_TYPES = {"boolean": bool, "number": (int, float), "string": str, "list": list, "object": dict}
+
 # The spec's rule for the keys of maps (objects with free keys)
 _MAP_KEY_SCHEMA = {"minLength": 1, "maxLength": 256}
 
@@ -72,6 +75,12 @@ def to_schema(attrdef: AttributeDefinition) -> GenericJSONDict:
     """Return the JSON Schema that values of `attrdef` must match."""
 
     type_ = attrdef["type"]
+    if type_ == "union":
+        variants = [to_schema(v) for v in attrdef["variants"]]
+        if attrdef.get("nullable"):
+            variants.append({"type": "null"})
+        return {"anyOf": variants} | attrdef.get("_schema", {})
+
     schema = {"type": "array" if type_ == "list" else type_}
 
     if type_ == "number" and attrdef.get("integer"):
@@ -131,6 +140,10 @@ def _hide(attrdef: AttributeDefinition, value: Any) -> Any:
         if isinstance(value, str):
             return HIDDEN_VALUE if value else ""
         return None
+
+    for variant in attrdef.get("variants", []):
+        if isinstance(value, _VALUE_TYPES.get(variant.get("type"), object)):
+            value = _hide(variant, value)
 
     if isinstance(value, list) and "items" in attrdef:
         return [_hide(attrdef["items"], v) for v in value]

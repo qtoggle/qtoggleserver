@@ -8,6 +8,9 @@ from qtoggleserver.core.typing import NullablePortValue
 from qtoggleserver.peripherals import Peripheral, PeripheralPort
 
 
+SCALAR = {"type": "union", "variants": [{"type": "boolean"}, {"type": "number"}, {"type": "string"}]}
+
+
 class E2EPort(PeripheralPort):
     TYPE = core_ports.TYPE_BOOLEAN
 
@@ -83,6 +86,34 @@ class E2EInputPort(E2EPort):
             "group": "input pins",
             "order": 175,
         },
+        # Shaped like the driver params that accept more than one type
+        "mixed": {
+            "display_name": "Mixed",
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "union",
+                    "variants": [
+                        {"type": "number", "integer": True, "min": 0, "max": 65535},
+                        {"type": "string", "pattern": "^0x[0-9a-fA-F]{1,4}$"},
+                    ],
+                    "required": True,
+                },
+                "skip": {
+                    "type": "union",
+                    "variants": [{"type": "boolean"}, {"type": "number", "display_name": "Seconds"}],
+                    "default": True,
+                },
+                "codes": {"type": "list", "items": SCALAR},
+                "filter": {
+                    "type": "object",
+                    "values": {"type": "union", "variants": [*SCALAR["variants"], {"type": "list", "items": SCALAR}]},
+                },
+            },
+            "modifiable": True,
+            "group": "input pins",
+            "order": 178,
+        },
         # Shaped like the ports of a generic HTTP client, with a list of objects deep inside.
         "endpoints": {
             "display_name": "Endpoints",
@@ -125,6 +156,7 @@ class E2EInputPort(E2EPort):
     _pull_up = False
     _gestures = [{"presses": 2}]
     _endpoints = {"power": {"type": "boolean"}, "level": {"type": "number", "read": {"url": "http://b"}}}
+    _mixed = {"address": 16, "filter": {"enabled": True}}
     _limits = {"proxy": None, "auth": None}
     _request = {"url": "http://a", "headers": {"Accept": "text/plain"}}
 
@@ -136,6 +168,9 @@ class E2EInputPort(E2EPort):
 
     async def attr_set_request(self, value: dict[str, Any]) -> None:
         self._request = value
+
+    async def attr_set_mixed(self, value: dict[str, Any]) -> None:
+        self._mixed = value
 
     async def attr_set_limits(self, value: dict[str, Any]) -> None:
         self._limits = value

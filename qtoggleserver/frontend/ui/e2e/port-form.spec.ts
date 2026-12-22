@@ -417,6 +417,85 @@ test('tells null, a default and a value apart', async ({page, request}) => {
     }
 })
 
+test('edits values that may be of more than one type', async ({page, request}) => {
+    const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_pins', params: {input_ids: ['button']}}
+    await api(request, 'POST', '/peripherals', data)
+    try {
+        await api(request, 'PATCH', '/ports/e2e_pins.button', {enabled: true})
+        await openPort(page, request, 'e2e_pins.button')
+        const root = field(page, 'mixed')
+        const inner = (name: string) => root.getByTestId(`attr-${name}`)
+        const mixed = async () => (await port(request, 'e2e_pins.button')).mixed
+        const pick = (where: Locator, name: string) => where.getByRole('tab', {name, exact: true}).click()
+        const chooseType = async (row: Locator, name: string) => {
+            await row.getByRole('combobox').click()
+            await page.getByRole('option', {name, exact: true}).click()
+        }
+        const apply = async () => {
+            await page.getByTestId('port-apply').click()
+            await expect(page.getByTestId('port-apply')).toBeHidden()
+        }
+
+        // The type of the value is picked; another one starts empty and has rules of its own.
+        const address = inner('address')
+        await expect(address.getByRole('tab', {name: 'Number'})).toHaveAttribute('aria-selected', 'true')
+        await expect(address.locator('input')).toHaveValue('16')
+        await pick(address, 'Text')
+        await expect(address.locator('input')).toHaveValue('')
+        await address.locator('input').fill('0x')
+        await expect(address).toContainText('Value has an invalid format.')
+        await address.locator('input').fill('0x1F')
+        await expect(address.getByTestId('nested-error')).toBeHidden()
+
+        // The default is one of the choices.
+        const skip = inner('skip')
+        await expect(skip.getByRole('tab', {name: 'Default (Yes)'})).toHaveAttribute('aria-selected', 'true')
+        await pick(skip, 'Seconds')
+        await skip.locator('input').fill('30')
+        await skip.locator('input').blur()
+
+        // In a list, each row has its type.
+        const codes = inner('codes')
+        await codes.getByTestId('attr-codes-add').click()
+        await codes.getByTestId('attr-codes-add').click()
+        const [first, second] = [codes.getByTestId('nested-row').nth(0), codes.getByTestId('nested-row').nth(1)]
+        await chooseType(first, 'Text')
+        await first.locator('input').fill('5')
+        await chooseType(second, 'Number')
+        await second.locator('input').fill('5')
+        await second.locator('input').blur()
+
+        // A value that may be a list opens in the side panel.
+        await inner('filter').getByTestId('attr-filter-add').click()
+        const panel = page.getByTestId('entry-panel')
+        await page.getByTestId('entry-key').locator('input').fill('id')
+        await panel.getByTestId('union-picker').click()
+        await page.getByRole('option', {name: 'List', exact: true}).click()
+        await panel.getByRole('button', {name: /^Add/}).click()
+        await chooseType(panel.getByTestId('nested-row'), 'Text')
+        await panel.getByTestId('nested-row').locator('input').fill('lamp')
+        // While the dropdown is closing, Escape still goes to it.
+        await expect(page.getByRole('listbox')).toHaveCount(0)
+        await page.keyboard.press('Escape')
+        await expect(panel).toBeHidden()
+
+        await apply()
+        expect(await mixed()).toEqual({
+            address: '0x1F', skip: 30, codes: ['5', 5], filter: {enabled: true, id: ['lamp']}
+        })
+
+        await pick(skip, 'Default (Yes)')
+        await pick(address, 'Number')
+        await address.locator('input').fill('7')
+        await address.locator('input').blur()
+        await apply()
+        expect(await mixed()).toEqual({address: 7, codes: ['5', 5], filter: {enabled: true, id: ['lamp']}})
+    }
+    finally {
+        await request.delete('/api/peripherals/e2e_pins')
+    }
+})
+
 test('edits the entries of an attribute in a side panel, at any depth', async ({page, request}) => {
     const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_pins', params: {input_ids: ['button']}}
     await api(request, 'POST', '/peripherals', data)
