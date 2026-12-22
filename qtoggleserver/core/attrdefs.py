@@ -22,6 +22,19 @@ _LIMIT_KEYWORDS = {
     "object": ("minProperties", "maxProperties"),
 }
 
+# The spec doesn't allow these as names of devices or ids of ports
+RESERVED_NAMES = [
+    "add",
+    "definitions",
+    "delete",
+    "remove",
+    "reverse",
+    "scan",
+    "value",
+    "pending_value",
+    "webhooks",
+]
+
 # What reading a sensitive string gives when it is not empty
 HIDDEN_VALUE = "set"
 
@@ -85,6 +98,9 @@ def to_schema(attrdef: AttributeDefinition) -> GenericJSONDict:
 
     if "choices" in attrdef:
         schema["enum"] = [c["value"] for c in attrdef["choices"]]
+
+    if "exclude" in attrdef:
+        schema["not"] = {"enum": attrdef["exclude"]}
 
     # The other keywords ignore null, except for `enum`
     if attrdef.get("nullable"):

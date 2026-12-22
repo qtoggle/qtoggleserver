@@ -51,6 +51,16 @@ class TestToSchema:
         attrdef = {"type": "string", "choices": [{"value": "a"}, {"value": "b", "display_name": "B"}]}
         assert core_attrdefs.to_schema(attrdef) == {"type": "string", "enum": ["a", "b"]}
 
+    def test_exclude(self):
+        """Should reject only the excluded values, also next to null."""
+
+        schema = core_attrdefs.to_schema({"type": "string", "exclude": ["a", "b"], "nullable": True})
+        assert schema == {"type": ["string", "null"], "not": {"enum": ["a", "b"]}}
+        core_api_schema.validate("c", schema)
+        core_api_schema.validate(None, schema)
+        with pytest.raises(core_api.APIError):
+            core_api_schema.validate("a", schema)
+
     def test_nullable(self):
         """Should accept null next to the values that match the other rules."""
 

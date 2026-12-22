@@ -365,6 +365,19 @@ describe('valueToUI', () => {
     })
 })
 
+describe('exclude', () => {
+    it('refuses the excluded values, at any depth', () => {
+        const def: Attrdef = {type: 'string', exclude: ['add']}
+        expect(validateAttr(def, 'add')).toBe('This value is not allowed.')
+        expect(validateAttr(def, 'added')).toBeNull()
+        expect(validateAttr({type: 'number', exclude: [0]}, 0)).not.toBeNull()
+        const map: Attrdef = {type: 'object', keys: def, values: {type: 'number', exclude: [0]}}
+        expect(fieldErrors(map, [{key: 'a', value: 1}])).toBeNull()
+        expect(fieldErrors(map, [{key: 'add', value: 1}])).not.toBeNull()
+        expect(fieldErrors(map, [{key: 'a', value: 0}])).not.toBeNull()
+    })
+})
+
 describe('sensitive', () => {
     it('accepts a mask, which stands for a value that is already set', () => {
         const def: Attrdef = {type: 'string', min: 8, sensitive: true}

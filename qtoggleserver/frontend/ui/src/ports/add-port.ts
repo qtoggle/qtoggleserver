@@ -1,4 +1,5 @@
 import type {SlaveDevice} from '@/api/types'
+import {RESERVED_NAMES} from '@/attrdefs/device'
 import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
 
@@ -19,9 +20,12 @@ export function validateId(id: string, onMain: boolean, slaves: Record<string, S
     if (!VALID_ID_RE.test(id)) {
         return strings.ports.add.invalidId
     }
+    if (RESERVED_NAMES.includes(id)) {
+        return strings.ports.add.reservedId
+    }
     const dot = id.indexOf('.')
     const slave = onMain && dot >= 0 ? slaves[id.slice(0, dot)] : null
-    return slave ? formatText(strings.ports.add.reservedId, {device: slave.name}) : null
+    return slave ? formatText(strings.ports.add.slaveId, {device: slave.name}) : null
 }
 
 /** Whether the step field applies: only to a number with a minimum, as in the old UI. */
