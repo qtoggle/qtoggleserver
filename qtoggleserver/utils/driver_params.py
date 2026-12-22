@@ -1,90 +1,47 @@
-import inspect
+import copy
 
 from typing import Any, Self
 
 
+class ReservedParamError(Exception):
+    def __init__(self, names: set[str]) -> None:
+        super().__init__(f"Reserved names used as params: {', '.join(sorted(names))}")
+
+
 class DriverParamsMixin:
-    """Mixin that captures __init__ parameters in _params for introspection.
+    """Remember the driver path and the params an instance was created with. Only `create()` records them."""
 
-    When a class hierarchy inherits from this mixin, all keyword arguments that
-    match parameter names in the class hierarchy's __init__ signatures are
-    captured in the _params dict. This enables introspection of how driver
-    instances were configured.
+    # What the base class itself takes, such as a name; everything else is a param of the driver
+    BASE_FIELDS: tuple[str, ...] = ()
 
-    The _driver attribute is automatically set to either:
-      - The value of the 'driver' kwarg if provided, OR
-      - The fully-qualified class name (module.ClassName) as default
+    _driver: str | None = None
+    _params: dict[str, Any] | None = None
 
-    Behavior:
-      - Walks the MRO to collect all __init__ parameter names from classes
-        appearing before DriverParamsMixin in the hierarchy
-      - Captures kwargs matching those parameter names in _params dict
-      - Only keyword arguments are captured (positional args are not tracked)
-      - Kwargs not matching any parameter name in the hierarchy are silently dropped
+    @classmethod
+    def split_args(cls, args: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Split `args` into base fields and params. Params may be in `params`, next to the fields, or both."""
 
-    Usage:
-        class Base(DriverParamsMixin):
-            def __init__(self, b1: str, b2: int, **kwargs: Any) -> None:
-                super().__init__(**kwargs)
-                self.b1 = b1
-                self.b2 = b2
+        fields = {k: v for k, v in args.items() if k in cls.BASE_FIELDS}
+        params = {k: v for k, v in args.items() if k not in (*cls.BASE_FIELDS, "id", "driver", "params")}
 
-        class Child(Base):
-            def __init__(self, b1: str, b2: int, c1: str, c2: float, **kwargs: Any) -> None:
-                super().__init__(b1=b1, b2=b2, **kwargs)
-                self.c1 = c1
-                self.c2 = c2
+        return fields, params | args.get("params", {})
 
-        # All kwargs matching hierarchy parameter names are captured
-        child = Child(b1="v1", b2=42, c1="cv1", c2=3.14)
-        assert child.get_params() == {"b1": "v1", "b2": 42, "c1": "cv1", "c2": 3.14}
+    @classmethod
+    def create(cls, driver: str, fields: dict[str, Any], params: dict[str, Any]) -> Self:
+        reserved = params.keys() & {"id", "driver", *cls.BASE_FIELDS, *fields}
+        if reserved:
+            raise ReservedParamError(reserved)
 
-        # Extra kwargs not in any signature are dropped
-        child = Child(b1="v1", b2=42, c1="cv1", c2=3.14, unknown="dropped")
-        assert child.get_params() == {"b1": "v1", "b2": 42, "c1": "cv1", "c2": 3.14}
-
-        # Custom driver name
-        child = Child(b1="v1", b2=42, c1="cv1", c2=3.14, driver="custom.Driver")
-        assert child.get_driver() == "custom.Driver"
-    """
-
-    _params: dict[str, Any]
-    _driver: str
-
-    def __new__(cls, *args: Any, **kwargs: Any) -> Self:
-        instance = super().__new__(cls)
-
-        # Find the direct parent class that is not DriverParamsMixin
-        parents = []
-        for i, base in enumerate(cls.__mro__):
-            if i < len(cls.__mro__) - 1 and cls.__mro__[i + 1] is DriverParamsMixin:
-                break
-            parents.append(cls.__mro__[i])
-
-        # Only capture driver params if we have a parent (i.e., cls is not the base)
-        # Get parameters defined by the *direct parent* class
-        driver_param_names: set[str] = set()
-        for parent in parents:
-            try:
-                sig = inspect.signature(parent.__init__)
-                driver_param_names.update({p for p in sig.parameters if p != "self"})
-            except ValueError, TypeError:
-                pass
-
-        # Driver params = any kwarg NOT in direct parent
-        driver_params = {k: v for k, v in kwargs.items() if k in driver_param_names}
-
-        # Store driver params on the instance before __init__ runs
-        instance._params = driver_params
-        instance._driver = kwargs.get("driver") or f"{cls.__module__}.{cls.__name__}"
+        # Set before `__init__`, which may need them. Drivers get their own copy of the params, which they may change.
+        instance = cls.__new__(cls)
+        instance._driver = driver
+        instance._params = copy.deepcopy(params)
+        instance.__init__(**fields, **copy.deepcopy(params))
 
         return instance
 
-    def __init__(self, **kwargs: Any) -> None:
-        """Consume kwargs to prevent them from reaching object.__init__()."""
-
     def get_driver(self) -> str:
-        return self._driver
+        return self._driver or f"{self.__class__.__module__}.{self.__class__.__name__}"
 
     def get_params(self) -> dict[str, Any]:
-        return self._params
+        return self._params or {}

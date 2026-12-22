@@ -6,6 +6,7 @@ from qtoggleserver.core.api import schema as core_api_schema
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
 from qtoggleserver.peripherals.api import schema as peripherals_api_schema
 from qtoggleserver.slaves import devices as slaves_devices
+from qtoggleserver.utils.driver_params import ReservedParamError
 
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,8 @@ async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict
         raise core_api.APIError(404, "no-such-driver")
     except peripherals.DuplicatePeripheral:
         raise core_api.APIError(400, "duplicate-peripheral")
+    except ReservedParamError:
+        raise core_api.APIError(400, "invalid-field", field="params")
     except TypeError as e:
         if "arguments" in str(e):
             raise core_api.APIError(400, "invalid-field", field="params")
@@ -176,7 +179,7 @@ async def patch_peripheral(
             raise core_api.APIError(404, "no-such-driver")
         if isinstance(e, peripherals.DuplicatePeripheral):
             raise core_api.APIError(400, "duplicate-peripheral")
-        if isinstance(e, TypeError) and "arguments" in str(e):
+        if isinstance(e, ReservedParamError) or (isinstance(e, TypeError) and "arguments" in str(e)):
             raise core_api.APIError(400, "invalid-field", field="params")
         raise core_api.APIError(400, "invalid-request", details=str(e))
 

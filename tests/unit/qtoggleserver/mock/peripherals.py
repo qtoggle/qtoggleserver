@@ -14,9 +14,6 @@ class MockPeripheralPort(PeripheralPort):
 
 class MockPeripheral(Peripheral):
     def __init__(self, *, dummy_param: str, **kwargs) -> None:
-        kwargs = kwargs.copy()
-        kwargs.setdefault("driver", f"{self.__class__.__module__}.{self.__class__.__name__}")
-        kwargs.setdefault("params", {"dummy_param": dummy_param})
         self._dummy_param: str = dummy_param
         super().__init__(**kwargs)
 
@@ -31,3 +28,10 @@ class MockPeripheral(Peripheral):
                 "id": "id2",
             },
         ]
+
+
+def make_mock_peripheral(params: dict[str, Any] | None = None, **fields) -> MockPeripheral:
+    """Create a peripheral as the loader does, so that it knows its params."""
+
+    driver = f"{MockPeripheral.__module__}.{MockPeripheral.__name__}"
+    return MockPeripheral.create(driver, fields, params or {"dummy_param": "dummy_value"})
