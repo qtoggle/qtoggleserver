@@ -766,3 +766,25 @@ class TestPostPortsIdLength:
         with pytest.raises(core_api.APIError, match="invalid-field") as exc_info:
             core_api_schema.validate({"id": "p" * 257, "type": "boolean"}, core_api_schema.POST_PORTS)
         assert exc_info.value.params == {"field": "id"}
+
+
+class TestRestoreInvalidVirtualPort:
+    @pytest.mark.parametrize("func", ["put_ports", "patch_ports"])
+    @pytest.mark.parametrize("bad", [{"id": "value"}, {"id": "bad", "type": "other"}])
+    async def test_keeps_ports(self, func, bad, mock_api_request_maker, mock_persist_driver, mocker) -> None:
+        """Should refuse a backup with an invalid virtual port before removing any of the current ones."""
+
+        mocker.patch.dict("qtoggleserver.slaves.devices._slaves_by_name", {}, clear=True)
+        mocker.patch.dict("qtoggleserver.core.ports._ports_by_id", {}, clear=True)
+        mocker.patch.dict("qtoggleserver.core.vports._vport_args", {}, clear=True)
+        for id_ in ("a", "b"):
+            await ports_api_funcs.add_virtual_port({"id": id_, "type": "boolean"})
+
+        backup = [{"id": id_, "type": "boolean", "virtual": True} for id_ in ("a", "bad", "b")]
+        backup[1] |= bad
+        request = mock_api_request_maker("PUT", "/ports", access_level=core_api.ACCESS_LEVEL_ADMIN)
+        with pytest.raises(core_api.APIError) as exc_info:
+            await getattr(ports_api_funcs, func)(request, backup)
+
+        assert (exc_info.value.code, exc_info.value.params["id"]) == ("invalid-field", bad["id"])
+        assert {p.get_id() for p in core_ports.get_all()} == {"a", "b"}
