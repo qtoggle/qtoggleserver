@@ -57,6 +57,32 @@ class E2EInputPort(E2EPort):
             "group": "input pins",
             "order": 170,
         },
+        "limits": {
+            "display_name": "Limits",
+            "type": "object",
+            "properties": {
+                "proxy": {"type": "string", "required": True, "nullable": True, "min": 3},
+                "timeout": {"type": "number", "integer": True, "min": 1, "nullable": True, "default": 10},
+                "delay": {"type": "number", "nullable": True},
+                "method": {
+                    "type": "string",
+                    "choices": [{"value": "GET", "display_name": "Get"}, {"value": "POST"}],
+                    "nullable": True,
+                    "default": "GET",
+                },
+                "verify": {"type": "boolean", "default": True},
+                "codes": {"type": "list", "items": {"type": "number"}, "nullable": True, "default": [200, 204]},
+                "auth": {
+                    "type": "object",
+                    "required": True,
+                    "nullable": True,
+                    "properties": {"username": {"type": "string", "required": True, "min": 1}},
+                },
+            },
+            "modifiable": True,
+            "group": "input pins",
+            "order": 175,
+        },
         # Shaped like the ports of a generic HTTP client, with a list of objects deep inside.
         "endpoints": {
             "display_name": "Endpoints",
@@ -99,6 +125,7 @@ class E2EInputPort(E2EPort):
     _pull_up = False
     _gestures = [{"presses": 2}]
     _endpoints = {"power": {"type": "boolean"}, "level": {"type": "number", "read": {"url": "http://b"}}}
+    _limits = {"proxy": None, "auth": None}
     _request = {"url": "http://a", "headers": {"Accept": "text/plain"}}
 
     async def attr_is_pull_up(self) -> bool:
@@ -109,6 +136,9 @@ class E2EInputPort(E2EPort):
 
     async def attr_set_request(self, value: dict[str, Any]) -> None:
         self._request = value
+
+    async def attr_set_limits(self, value: dict[str, Any]) -> None:
+        self._limits = value
 
     async def attr_set_endpoints(self, value: dict[str, Any]) -> None:
         self._endpoints = value

@@ -19,8 +19,12 @@ export interface Attrdef {
     description?: string
     type?: AttrType
     modifiable?: boolean
+    /** The value may be null, which means that there is none. */
+    nullable?: boolean
     /** For object properties: the key must be there. */
     required?: boolean
+    /** For object properties: what the server uses when the key is missing. */
+    default?: unknown
     unit?: string
     /** The name of the group the field shows in, such as "Network"; names match without regard to case. */
     group?: string

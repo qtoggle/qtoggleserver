@@ -29,6 +29,14 @@ describe('nestedToUI and nestedFromUI', () => {
         expect(nestedToUI({type: 'list', items: {type: 'string'}}, {})).toEqual([])
     })
 
+    it('keep null where it is a value', () => {
+        const def: Attrdef = {type: 'object', properties: {
+            tags: {type: 'list', items: {type: 'string'}, nullable: true}, more: {type: 'list', items: {type: 'string'}}
+        }}
+        expect(nestedToUI(def, {tags: null, more: null})).toEqual({tags: null, more: []})
+        expect(nestedFromUI(def, {tags: null, more: []})).toEqual({tags: null, more: []})
+    })
+
     it('leave out keys that have no definition', () => {
         expect(nestedToUI(PORTS, {p: {url: 'x', other: 1}})).toEqual([{key: 'p', value: {url: 'x'}}])
     })
@@ -49,5 +57,15 @@ describe('newUIValue', () => {
         expect(newUIValue({type: 'number'})).toBeNull()
         expect(newUIValue({type: 'boolean'})).toBe(false)
         expect(newUIValue(PORTS)).toEqual([])
+    })
+
+    it('starts nullable simple values and required nullable properties as null', () => {
+        const def: Attrdef = {type: 'object', properties: {
+            a: {type: 'string', required: true, nullable: true}, b: {type: 'string', nullable: true},
+            c: {type: 'object', properties: {}, required: true, nullable: true}
+        }}
+        expect(newUIValue(def)).toEqual({a: null, c: null})
+        expect(newUIValue({type: 'string', nullable: true})).toBeNull()
+        expect(newUIValue({...def, nullable: true})).toEqual({a: null, c: null})
     })
 })

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 
-import {choiceItems, fieldKind, sliderTicks} from '@/attrdefs/build'
+import {choiceItems, fieldKind, hasOwnNull, notSetLabel, sliderTicks} from '@/attrdefs/build'
 import type {Attrdef} from '@/attrdefs/types'
 import SegmentedControl from '@/components/SegmentedControl.vue'
 import OptionalNumberField from '@/dashboard/widgets/forms/OptionalNumberField.vue'
@@ -18,21 +18,36 @@ const props = defineProps<{
     def: Attrdef
     /** Read by screen readers where the input has no visible label of its own. */
     label: string
-    /** The value may be missing, so choices and switches can also be "Not Set". */
+    /** The value may be missing, so choices and switches can also be "Not Set", or the default. */
     clearable?: boolean
 }>()
 const model = defineModel<unknown>({required: true})
 
 const NOT_SET = '__not_set__'
+const NONE = '__none__'
 const YES = '__yes__'
 const NO = '__no__'
 
 const kind = computed(() => fieldKind(props.def))
-const notSetItem = {label: strings.attrdefs.nested.notSet, value: NOT_SET}
-const items = computed(() => [...(props.clearable ? [notSetItem] : []), ...choiceItems(props.def)])
-const yesNoItems = [
-    notSetItem, {label: strings.attrdefs.yes, value: YES}, {label: strings.attrdefs.no, value: NO}
-]
+/** An empty field gives this. */
+const emptied = computed(() => (props.clearable ? undefined : null))
+const offersNull = computed(() => (props.clearable ? hasOwnNull(props.def, true) : !!props.def.nullable))
+/** The choices that stand for no value. */
+const emptyItems = computed(() => [
+    ...(props.clearable ? [{label: notSetLabel(props.def), value: NOT_SET}] : []),
+    ...(offersNull.value ? [{label: strings.attrdefs.nested.none, value: NONE}] : [])
+])
+const items = computed(() => [...emptyItems.value, ...choiceItems(props.def)])
+const yesNoItems = computed(() => [
+    ...emptyItems.value, {label: strings.attrdefs.yes, value: YES}, {label: strings.attrdefs.no, value: NO}
+])
+const placeholder = computed(() => {
+    if (offersNull.value && model.value === null) {
+        return strings.attrdefs.nested.none
+    }
+
+    return props.def.placeholder ?? (props.clearable && props.def.default != null ? notSetLabel(props.def) : undefined)
+})
 const onOffItems = [
     {value: false, label: strings.attrdefs.off},
     {value: true, label: strings.attrdefs.on}
@@ -42,19 +57,23 @@ const ticks = computed(() => sliderTicks(props.def))
 const numberModel = computed({
     get: () => (typeof model.value === 'number' ? model.value : null),
     set: (value: number | null) => {
-        model.value = value
+        model.value = value ?? emptied.value
     }
 })
 const textModel = computed({
     get: () => (typeof model.value === 'string' ? model.value : ''),
     set: (value: string) => {
-        model.value = value
+        model.value = value || !(props.clearable || props.def.nullable) ? value : emptied.value
     }
 })
+/** The choice that stands for the value when there is none. */
+const emptyChoice = computed(() => (
+    model.value === null && offersNull.value ? NONE : props.clearable ? NOT_SET : undefined
+))
 const choiceModel = computed({
-    get: () => (model.value ?? (props.clearable ? NOT_SET : undefined)) as string | number | undefined,
+    get: () => (model.value ?? emptyChoice.value) as string | number | undefined,
     set: (value: string | number | undefined) => {
-        model.value = value === NOT_SET ? undefined : value
+        model.value = value === NOT_SET ? undefined : value === NONE ? null : value
     }
 })
 const boolModel = computed({
@@ -64,9 +83,9 @@ const boolModel = computed({
     }
 })
 const yesNoModel = computed({
-    get: () => (model.value == null ? NOT_SET : model.value ? YES : NO),
+    get: () => (model.value == null ? emptyChoice.value : model.value ? YES : NO),
     set: (value: string | number | undefined) => {
-        model.value = value === NOT_SET ? undefined : value === YES
+        model.value = value === NOT_SET ? undefined : value === NONE ? null : value === YES
     }
 })
 
@@ -109,7 +128,7 @@ function setTick(index: number | number[] | undefined): void {
         :maxlength="def.maxLength"
     />
     <ChoiceSelect
-        v-else-if="kind === 'checkbox' && clearable"
+        v-else-if="kind === 'checkbox' && (clearable || def.nullable)"
         v-bind="$attrs"
         v-model="yesNoModel"
         :items="yesNoItems"
@@ -146,6 +165,7 @@ function setTick(index: number | number[] | undefined): void {
         v-else-if="kind === 'number'"
         v-bind="$attrs"
         v-model="numberModel"
+        :placeholder="placeholder"
         :step="def.step"
     />
     <UTextarea
@@ -153,6 +173,7 @@ function setTick(index: number | number[] | undefined): void {
         v-bind="$attrs"
         v-model="textModel"
         :rows="2"
+        :placeholder="placeholder"
         autocomplete="off"
         autoresize
         class="w-full"
@@ -163,7 +184,7 @@ function setTick(index: number | number[] | undefined): void {
         v-model="textModel"
         :type="kind === 'password' ? 'password' : 'text'"
         :maxlength="def.maxLength"
-        :placeholder="def.placeholder"
+        :placeholder="placeholder"
         :autocomplete="kind === 'password' ? 'new-password' : 'off'"
         class="w-full"
     />

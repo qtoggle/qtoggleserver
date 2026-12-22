@@ -209,6 +209,8 @@ export const strings = {
             key: 'Name',
             value: 'Value',
             notSet: 'Not Set',
+            default: 'Default (%(value)s)',
+            none: 'None',
             entry: 'Item %(number)s',
             invalid: 'Some fields inside are not valid.'
         },

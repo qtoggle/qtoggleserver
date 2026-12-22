@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest'
 
 import {
-    attrLabel, choiceItems, combineAttrdefs, fieldErrors, fieldKind, groupDescription, groupTitle, innerDef,
-    orderedAttrdefs, ownAttrdefs, sliderTicks, validateAttr, valueToUI
+    attrLabel, choiceItems, combineAttrdefs, fieldErrors, fieldKind, groupDescription, groupTitle, hasOwnNull,
+    innerDef, notSetLabel, orderedAttrdefs, ownAttrdefs, sliderTicks, validateAttr, valueToUI
 } from './build'
 import type {Attrdef} from './types'
 
@@ -362,5 +362,50 @@ describe('valueToUI', () => {
         finally {
             console.error = log
         }
+    })
+})
+
+describe('nullable and default', () => {
+    it('accept null instead of any other rule, only where it is allowed', () => {
+        const number: Attrdef = {type: 'number', min: 1}
+        expect(fieldErrors(number, null)).not.toBeNull()
+        expect(fieldErrors({...number, nullable: true}, null)).toBeNull()
+        expect(fieldErrors({...number, nullable: true}, 0)).not.toBeNull()
+        const object = (nullable: boolean): Attrdef => ({type: 'object', properties: {
+            a: {type: 'string', choices: [{value: 'x'}], required: true, nullable}
+        }})
+        expect(fieldErrors(object(true), {a: null})).toBeNull()
+        expect(fieldErrors(object(true), {})).not.toBeNull()
+        expect(fieldErrors(object(false), {a: null})).not.toBeNull()
+    })
+
+    it('gives nullable numbers no slider', () => {
+        const def: Attrdef = {type: 'number', modifiable: true, integer: true, min: 0, max: 5}
+        expect(fieldKind(def)).toBe('slider')
+        expect(fieldKind({...def, nullable: true})).toBe('number')
+    })
+
+    it('keep a null attribute as null', () => {
+        expect(valueToUI({type: 'boolean', nullable: true}, null)).toBeNull()
+        expect(valueToUI({type: 'list', items: {type: 'string'}, nullable: true}, null)).toBeNull()
+    })
+
+    it('name the default of an empty field', () => {
+        const choices = [{value: 'a', display_name: 'First'}]
+        expect(notSetLabel({type: 'number', default: 0})).toBe('Default (0)')
+        expect(notSetLabel({type: 'boolean', default: false})).toBe('Default (No)')
+        expect(notSetLabel({type: 'string', choices, default: 'a'})).toBe('Default (First)')
+        expect(notSetLabel({type: 'list', items: {choices}, default: ['a', 'b']})).toBe('Default (First, b)')
+        for (const value of [undefined, null, '', [], {a: 1}, [{a: 1}]]) {
+            expect(notSetLabel({default: value})).toBe('Not Set')
+        }
+    })
+
+    it('need a separate null only for an optional value with another default', () => {
+        expect(hasOwnNull({nullable: true, default: 10}, true)).toBe(true)
+        expect(hasOwnNull({nullable: true, default: 10}, false)).toBe(false)
+        expect(hasOwnNull({nullable: true, default: null}, true)).toBe(false)
+        expect(hasOwnNull({nullable: true}, true)).toBe(false)
+        expect(hasOwnNull({default: 10}, true)).toBe(false)
     })
 })

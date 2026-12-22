@@ -51,6 +51,7 @@ declare module 'vue' {
     NestedRow: typeof import('./src/components/attrdefs/NestedRow.vue')['default']
     NetworkField: typeof import('./src/components/attrdefs/NetworkField.vue')['default']
     NodeForm: typeof import('./src/components/dashboard/NodeForm.vue')['default']
+    NoneButton: typeof import('./src/components/attrdefs/NoneButton.vue')['default']
     PageActions: typeof import('./src/components/PageActions.vue')['default']
     PageBar: typeof import('./src/components/PageBar.vue')['default']
     PageContainer: typeof import('./src/components/PageContainer.vue')['default']
