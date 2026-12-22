@@ -20,9 +20,10 @@ const d = strings.attrdefs.device
 const IP_ADDRESS_PATTERN = '^([0-9]{1,3}\\.){3}[0-9]{1,3}$'
 const DATE_PATTERN = '^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$'
 
-/** The API doesn't allow these as names of devices or ids of ports. */
+/** The server refuses these as names of devices and ids of ports. */
 export const RESERVED_NAMES = [
-    'add', 'definitions', 'delete', 'remove', 'reverse', 'scan', 'value', 'pending_value', 'webhooks'
+    'add', 'definitions', 'delete', 'remove', 'reverse', 'scan', 'value', 'pending_value', 'webhooks', 'provisioning',
+    'last_value', 'last_read_value', 'last_written_value', '__proto__'
 ]
 
 /** Attributes that change often and don't normally come with events; a change to them is not news. */

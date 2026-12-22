@@ -22,7 +22,8 @@ _LIMIT_KEYWORDS = {
     "object": ("minProperties", "maxProperties"),
 }
 
-# The spec doesn't allow these as names of devices or ids of ports
+# The spec doesn't allow these as names of devices or ids of ports, except for `__proto__`, which JavaScript clients
+# can't use as a key
 RESERVED_NAMES = [
     "add",
     "definitions",
@@ -33,6 +34,11 @@ RESERVED_NAMES = [
     "value",
     "pending_value",
     "webhooks",
+    "provisioning",
+    "last_value",
+    "last_read_value",
+    "last_written_value",
+    "__proto__",
 ]
 
 # What reading a sensitive string gives when it is not empty

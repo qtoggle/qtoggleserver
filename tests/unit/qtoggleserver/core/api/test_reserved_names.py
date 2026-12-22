@@ -8,7 +8,7 @@ from qtoggleserver.core.api.funcs import ports as ports_api_funcs
 from qtoggleserver.core.device import attrs as device_attrs
 
 
-@pytest.mark.parametrize("name", ["value", "add", "webhooks"])
+@pytest.mark.parametrize("name", ["value", "add", "last_value", "__proto__"])
 async def test_device_name(name, mock_api_request_maker, mocker):
     """Should reject a reserved device name."""
 
@@ -21,7 +21,7 @@ async def test_device_name(name, mock_api_request_maker, mocker):
     spy_set_attrs.assert_not_called()
 
 
-@pytest.mark.parametrize("port_id", ["value", "add", "webhooks"])
+@pytest.mark.parametrize("port_id", ["value", "add", "last_value", "__proto__"])
 async def test_port_id(port_id, mock_api_request_maker, mocker):
     """Should reject a reserved id for a new virtual port."""
 
