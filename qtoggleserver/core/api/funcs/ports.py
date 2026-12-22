@@ -187,12 +187,38 @@ async def get_port(request: core_api.APIRequest, port_id: str) -> Attributes:
     return await port.to_json()
 
 
+async def check_virtual_ports(params: GenericJSONList) -> set[str]:
+    """Check the virtual ports of a backup, before a restore removes the current ones, and return their ids."""
+
+    schema = core_api_schema.POST_PORTS | {"additionalProperties": True}
+
+    virtual_ids = set()
+    for attrs in params:
+        id_ = attrs.get("id")
+        if id_ is None or not attrs.get("virtual"):
+            continue
+
+        # Ports that belong to a slave can't be added here
+        if slaves_devices.get_port_owner(id_) or "provisioning" in attrs:
+            continue
+
+        port = core_ports.get(id_)
+        if port is not None and not isinstance(port, core_vports.VirtualPort):
+            continue
+
+        await wrap_error_with_port_id(id_, core_api_schema.validate, attrs, schema)
+        virtual_ids.add(id_)
+
+    return virtual_ids
+
+
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
 async def put_ports(request: core_api.APIRequest, params: GenericJSONList) -> None:
     if not settings.core.backup_support:
         raise core_api.APIError(404, "no-such-function")
 
     core_api_schema.validate(params, core_api_schema.PUT_PORTS)
+    virtual_ids = await check_virtual_ports(params)
 
     core_api.logger.debug("restoring ports")
 
@@ -218,9 +244,6 @@ async def put_ports(request: core_api.APIRequest, params: GenericJSONList) -> No
         for port in list(core_ports.get_all()):
             await port.reset()
 
-        add_port_schema: GenericJSONDict = core_api_schema.POST_PORTS.copy()
-        add_port_schema["additionalProperties"] = True
-
         # Restore supplied attributes
         for attrs in params:
             id_ = attrs.get("id")
@@ -230,17 +253,8 @@ async def put_ports(request: core_api.APIRequest, params: GenericJSONList) -> No
 
             port = core_ports.get(id_)
 
-            # Virtual ports must be added first (unless they belong to a slave)
-            virtual = attrs.get("virtual")
-            if port is not None:  # port already exists so it probably belongs to a slave
-                virtual = False
-            if slaves_devices.get_port_owner(id_):  # id indicates that port belongs to a slave
-                virtual = False
-            if "provisioning" in attrs:  # a clear indication that port belongs to a slave
-                virtual = False
-
-            if virtual:
-                await wrap_error_with_port_id(id_, core_api_schema.validate, attrs, add_port_schema)
+            # Virtual ports must be added first
+            if port is None and id_ in virtual_ids:
                 port = await wrap_error_with_port_id(id_, add_virtual_port, attrs)
 
             if port is None:
@@ -272,6 +286,7 @@ async def patch_ports(request: core_api.APIRequest, params: GenericJSONList) -> 
         raise core_api.APIError(404, "no-such-function")
 
     core_api_schema.validate(params, core_api_schema.PATCH_PORTS)
+    virtual_ids = await check_virtual_ports(params)
 
     core_api.logger.debug("patching ports")
 
@@ -290,9 +305,6 @@ async def patch_ports(request: core_api.APIRequest, params: GenericJSONList) -> 
             await port.remove(persisted_data=False)
             await core_vports.remove(port.get_id())
 
-        add_port_schema: GenericJSONDict = core_api_schema.POST_PORTS.copy()
-        add_port_schema["additionalProperties"] = True
-
         # Restore supplied attributes
         for attrs in params:
             id_ = attrs.get("id")
@@ -302,18 +314,8 @@ async def patch_ports(request: core_api.APIRequest, params: GenericJSONList) -> 
 
             port = core_ports.get(id_)
 
-            # Virtual ports must be added first (unless they belong to a slave)
-            virtual = attrs.get("virtual")
-            if port is not None:  # port already exists so it probably belongs to a slave
-                virtual = False
-
-            if slaves_devices.get_port_owner(id_):  # id indicates that port belongs to a slave
-                virtual = False
-            if "provisioning" in attrs:  # a clear indication that port belongs to a slave
-                virtual = False
-
-            if virtual:
-                await wrap_error_with_port_id(id_, core_api_schema.validate, attrs, add_port_schema)
+            # Virtual ports must be added first
+            if port is None and id_ in virtual_ids:
                 port = await wrap_error_with_port_id(id_, add_virtual_port, attrs)
 
             if port is None:
