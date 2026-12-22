@@ -51,6 +51,13 @@ test('shows the device settings next to the browser settings, on one page', asyn
     await expect(page.getByTestId('device-apply')).toBeHidden()
 })
 
+test('shows the date as text only, since the server has no command that sets it', async ({page, request}) => {
+    expect((await device(request)).definitions).toHaveProperty('date.modifiable', false)
+    await openSettings(page)
+    await expect(field(page, 'date').locator('[data-static]')).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+    await expect(field(page, 'date').locator('input')).toHaveCount(0)
+})
+
 test('changes the time zone, starting from one that the browser does not list', async ({page, request}) => {
     try {
         await openSettings(page)
