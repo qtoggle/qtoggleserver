@@ -754,7 +754,8 @@ export const strings = {
                 ssidDescription: 'The name of the Wi-Fi network to be used by adopted devices.',
                 ssidRequired: 'Enter the name of the Wi-Fi network.',
                 key: 'Target Wi-Fi Key',
-                keyDescription: 'The key (password) of the Wi-Fi network to be used by adopted devices.',
+                keyDescription: 'The key (password) of this network. Leave empty for an open network.',
+                keyRequired: 'Enter the key of this network. The hub does not reveal the one it uses.',
                 useIpAddresses: 'Use IP Addresses',
                 useIpAddressesDescription: 'Use IP addresses instead of hostnames when adopting devices ' +
                     '(on networks with missing local DNS resolving).',

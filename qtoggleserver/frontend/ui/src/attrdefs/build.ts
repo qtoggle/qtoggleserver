@@ -3,7 +3,7 @@ import {deepEqual} from '@/utils/deep-equal'
 import {capitalizeWords, formatText} from '@/utils/format'
 
 import type {MapEntry} from './nested'
-import {isNested, nestedFromUI, nestedToUI} from './nested'
+import {isMasked, isNested, nestedFromUI, nestedToUI} from './nested'
 import type {Attrdef, Attrdefs, FieldErrors, OrderedAttrdef, TickMark} from './types'
 
 export type FieldKind =
@@ -199,6 +199,8 @@ export function fieldKind(def: Attrdef): FieldKind {
             const count = def.nullable ? null : stepCount(def)
             return def.modifiable && count != null && count <= MAX_SLIDER_STEPS + 1e-9 ? 'slider' : 'number'
         }
+        case 'string':
+            return def.sensitive ? 'password' : 'text'
         case 'flags':
             return 'flags'
         case 'list':
@@ -293,7 +295,7 @@ export function emptyValue(kind: FieldKind): unknown {
 
 /** The value as the field shows and edits it. */
 export function valueToUI(def: Attrdef, value: unknown): unknown {
-    if (isNested(def)) {
+    if (isNested(def) || (def.sensitive && typeof value === 'string')) {
         return nestedToUI(def, value)
     }
     if (def.nullable && value == null) {
@@ -482,7 +484,7 @@ function collect(message: string | null, inside: Record<string, FieldErrors | nu
 
 /** What is wrong with a value as its field holds it, at any depth. */
 function nestedErrors(def: Attrdef, value: unknown): FieldErrors | null {
-    if (def.nullable && value === null) {
+    if ((def.nullable && value === null) || isMasked(def, value)) {
         return null
     }
     if (def.type === 'list') {
@@ -504,7 +506,7 @@ function nestedErrors(def: Attrdef, value: unknown): FieldErrors | null {
 
 /** The error message for a simple value as the field holds it, or null when it is valid. */
 export function validateAttr(def: Attrdef, value: unknown, values: Record<string, unknown> = {}): string | null {
-    if (def.nullable && value === null) {
+    if ((def.nullable && value === null) || isMasked(def, value)) {
         return null
     }
 

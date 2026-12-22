@@ -3,6 +3,7 @@
         "admin_password": {
             "max": 32,
             "modifiable": true,
+            "sensitive": true,
             "type": "string"
         },
         "api_version": {
@@ -95,6 +96,7 @@
         "normal_password": {
             "max": 32,
             "modifiable": true,
+            "sensitive": true,
             "type": "string"
         },
         "storage_usage": {
@@ -120,6 +122,7 @@
         "viewonly_password": {
             "max": 32,
             "modifiable": true,
+            "sensitive": true,
             "type": "string"
         },
         "virtual_ports": {
@@ -140,6 +143,7 @@
             "max": 64,
             "modifiable": true,
             "reconnect": true,
+            "sensitive": true,
             "type": "string"
         },
         "wifi_signal_strength": {

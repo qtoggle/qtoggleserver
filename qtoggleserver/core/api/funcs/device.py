@@ -1,5 +1,6 @@
 from qtoggleserver import system
 from qtoggleserver.core import api as core_api
+from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import device as core_device
 from qtoggleserver.core import main
 from qtoggleserver.core.api import schema as core_api_schema
@@ -23,6 +24,8 @@ async def put_device(request: core_api.APIRequest, params: Attributes) -> None:
 
     # Ignore the date attribute
     params.pop("date", None)
+
+    params = core_attrdefs.drop_hidden(await core_device_attrs.get_attrdefs(), params)
 
     # Reset device attributes
     await core_device.reset(preserve_attrs=["admin_password_hash", "normal_password_hash", "viewonly_password_hash"])

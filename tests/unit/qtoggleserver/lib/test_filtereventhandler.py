@@ -1144,11 +1144,11 @@ class TestFilterEventHandlerSharedEvalContext(FilterEventHandlerTestBase):
         handler.on_port_update.assert_called_once()
 
 
-class TestFilterEventHandlerSensitiveAttrs(FilterEventHandlerTestBase):
+class TestFilterEventHandlerPasswordHashes(FilterEventHandlerTestBase):
     async def test_device_update(self, mocker):
-        """Should drop the Wi-Fi key and password hashes from a device update's attrs, keeping the rest."""
+        """Should drop the password hashes from a device update's attrs, keeping the rest."""
 
-        attrs = {"name": "d", "wifi_key": "k", "admin_password_hash": "h", "admin_password": "set"}
+        attrs = {"name": "d", "admin_password_hash": "h", "admin_password": "set"}
         mocker.patch("qtoggleserver.core.device.attrs.to_json", new=mocker.AsyncMock(return_value=attrs))
         event = core_events.DeviceUpdate()
         await event.init_params()
@@ -1160,11 +1160,9 @@ class TestFilterEventHandlerSensitiveAttrs(FilterEventHandlerTestBase):
         assert handler._device_attrs == {"name": "d", "admin_password": "set"}
 
     async def test_slave_device_update(self, mocker):
-        """Should drop the slave's admin password hash and its own Wi-Fi key from its attrs."""
+        """Should drop the slave's admin password hash from its attrs."""
 
-        slave = self.make_mock_slave(
-            mocker, {"name": "s1", "admin_password_hash": "h", "attrs": {"uptime": 1, "wifi_key": "k"}}
-        )
+        slave = self.make_mock_slave(mocker, {"name": "s1", "admin_password_hash": "h", "attrs": {"uptime": 1}})
         event = slaves_events.SlaveDeviceUpdate(slave)
         await event.init_params()
 
@@ -1175,9 +1173,9 @@ class TestFilterEventHandlerSensitiveAttrs(FilterEventHandlerTestBase):
         assert handler._slave_attrs == {"s1": {"name": "s1", "uptime": 1}}
 
     async def test_eval_context(self, mocker):
-        """Should drop the device's and the slaves' Wi-Fi keys and password hashes from the expression context."""
+        """Should drop the device's and the slaves' password hashes from the expression context."""
 
-        device_attrs = {"name": "d", "wifi_key": "k", "hub:uptime": 1, "hub:wifi_key": "k", "hub:x_password_hash": "h"}
+        device_attrs = {"name": "d", "x_password_hash": "h", "hub:uptime": 1, "hub:x_password_hash": "h"}
         mocker.patch(
             "qtoggleserver.utils.expressions.build_context",
             new=mocker.AsyncMock(return_value=EvalContext(device_attrs=device_attrs)),

@@ -12,9 +12,11 @@ describe('wifiFromAttrs', () => {
         expect(off).toEqual({on: false, ssid: '', key: '', anyAp: true, bssid: ''})
     })
 
-    it('reads a set access point as a specific one', () => {
-        expect(wifiFromAttrs({wifi_ssid: 'home', wifi_key: 'secret', wifi_bssid: AP}))
-            .toEqual({...home, anyAp: false, bssid: AP})
+    it('reads a set access point as a specific one, and masks the key', () => {
+        for (const key of ['set', 'shown by an older device']) {
+            expect(wifiFromAttrs({wifi_ssid: 'home', wifi_key: key, wifi_bssid: AP}))
+                .toEqual({...home, key: '*****', anyAp: false, bssid: AP})
+        }
     })
 })
 
@@ -25,6 +27,11 @@ describe('wifiToAttrs', () => {
 
     it('leaves the access point out for any', () => {
         expect(wifiToAttrs({...home, bssid: AP})).toEqual({wifi_ssid: 'home', wifi_key: 'secret', wifi_bssid: ''})
+    })
+
+    it('leaves out a key that stays the same, but sends one that is cleared', () => {
+        expect(wifiToAttrs({...home, key: '*****'})).toEqual({wifi_ssid: 'home', wifi_bssid: ''})
+        expect(wifiToAttrs({...home, key: ''})).toEqual({wifi_ssid: 'home', wifi_key: '', wifi_bssid: ''})
     })
 
     it('sends a specific access point', () => {

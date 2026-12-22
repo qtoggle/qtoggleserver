@@ -29,6 +29,16 @@ describe('nestedToUI and nestedFromUI', () => {
         expect(nestedToUI({type: 'list', items: {type: 'string'}}, {})).toEqual([])
     })
 
+    it('mask sensitive texts, and leave out the ones that stay the same', () => {
+        const def: Attrdef = {type: 'object', properties: {
+            user: {type: 'string'}, password: {type: 'string', sensitive: true}, pin: {type: 'string', sensitive: true}
+        }}
+        const ui = nestedToUI(def, {user: 'me', password: 'set', pin: ''}) as Record<string, unknown>
+        expect(ui).toEqual({user: 'me', password: '*****', pin: ''})
+        expect(nestedFromUI(def, ui)).toEqual({user: 'me', pin: ''})
+        expect(nestedFromUI(def, {...ui, password: 'new'})).toEqual({user: 'me', password: 'new', pin: ''})
+    })
+
     it('keep null where it is a value', () => {
         const def: Attrdef = {type: 'object', properties: {
             tags: {type: 'list', items: {type: 'string'}, nullable: true}, more: {type: 'list', items: {type: 'string'}}

@@ -6,6 +6,14 @@ export interface MapEntry {
     value: unknown
 }
 
+/** Stands for a sensitive text that is set. The server's own "set" could pass for the text itself. */
+export const PASSWORD_MASK = '*****'
+
+/** Whether a value is a sensitive one that the user has not changed; it must not be sent back. */
+export function isMasked(def: Attrdef, value: unknown): boolean {
+    return !!def.sensitive && value === PASSWORD_MASK
+}
+
 type JSONObject = Record<string, unknown>
 
 /** Whether a definition holds other definitions. */
@@ -17,8 +25,13 @@ function isObject(value: unknown): value is JSONObject {
     return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
-/** A list or an object as its field edits it: objects with free keys become lists of entries. */
+/**
+ * A value as its field edits it: objects with free keys become lists of entries, and sensitive texts become a mask.
+ */
 export function nestedToUI(def: Attrdef, value: unknown): unknown {
+    if (def.sensitive && typeof value === 'string') {
+        return value ? PASSWORD_MASK : ''
+    }
     if (def.nullable && value === null) {
         return null
     }
@@ -53,6 +66,7 @@ export function nestedFromUI(def: Attrdef, value: unknown): unknown {
         const {properties} = def
 
         return Object.fromEntries(Object.entries(value as JSONObject)
+            .filter(([key, item]) => !isMasked(properties[key] ?? {}, item))
             .map(([key, item]) => [key, nestedFromUI(properties[key] ?? {}, item)]))
     }
 

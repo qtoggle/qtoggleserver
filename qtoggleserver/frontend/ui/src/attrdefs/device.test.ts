@@ -82,10 +82,14 @@ describe('STD_DEVICE_ATTRDEFS', () => {
     })
 })
 
-describe('preprocessDeviceAttrs', () => {
-    it('masks passwords that are set and leaves the rest', () => {
-        expect(preprocessDeviceAttrs({admin_password: 'secret', normal_password: '', name: 'x'}))
-            .toEqual({admin_password: '*****', normal_password: '', name: 'x'})
+describe('sensitive attributes', () => {
+    it('show as a mask when set, and are edited as passwords', () => {
+        for (const name of ['admin_password', 'normal_password', 'viewonly_password', 'wifi_key']) {
+            const def = STD_DEVICE_ATTRDEFS[name]!
+            expect(fieldKind(def)).toBe('password')
+            expect(valueToUI(def, 'set')).toBe('*****')
+            expect(valueToUI(def, '')).toBe('')
+        }
     })
 })
 
@@ -141,7 +145,7 @@ describe('deviceAttrdefs in order', () => {
             widget: 'wifi', reconnect: true, context: {bssid: 'AA:BB:CC:DD:EE:FF', strength: 2}
         })
         expect(valueFromUI(defs.wifi_config!, preprocessDeviceAttrs(wifi).wifi_config)).toEqual(
-            {wifi_ssid: 'home', wifi_key: 'k', wifi_bssid: ''}
+            {wifi_ssid: 'home', wifi_bssid: ''}
         )
     })
 

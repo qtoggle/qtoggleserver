@@ -46,7 +46,7 @@ export function entryTitle(def: Attrdef, list: unknown[], i: number): string {
 
     const item = (list[i] ?? {}) as Record<string, unknown>
     for (const [name, inner] of Object.entries(def.items?.properties ?? {})) {
-        const value = item[name]
+        const value = inner.sensitive ? undefined : item[name]
         if ((typeof value === 'string' && value) || typeof value === 'number') {
             return choiceItems(inner).find(choice => choice.value === value)?.label ?? String(value)
         }

@@ -27,6 +27,21 @@ class TestPatchPorts:
         assert result is None
         assert await mock_bool_port1.get_attr("tag") == "newtag"
 
+    async def test_sensitive_attr(self, mock_api_request_maker, mock_bool_port1, mock_persist_driver, mocker) -> None:
+        """Should hide a sensitive attribute, and should not restore it from the hidden value."""
+
+        attrdefs = {"token": {"type": "string", "modifiable": True, "sensitive": True}}
+        mocker.patch.object(mock_bool_port1, "ADDITIONAL_ATTRDEFS", attrdefs)
+        mock_bool_port1.invalidate_attrdefs()
+        mock_bool_port1._token = "secret"
+        assert (await mock_bool_port1.to_json())["token"] == "set"
+        assert await mock_bool_port1.get_attr("token") == "secret"
+
+        request = mock_api_request_maker("PATCH", "/ports", access_level=core_api.ACCESS_LEVEL_ADMIN)
+        await ports_api_funcs.patch_ports(request, [{"id": "bid1", "token": "set", "tag": "restored"}])
+        assert await mock_bool_port1.get_attr("tag") == "restored"
+        assert await mock_bool_port1.get_attr("token") == "secret"
+
     async def test_queues_valid_value(
         self, mock_api_request_maker, mock_num_port1, mock_persist_driver, mocker
     ) -> None:
