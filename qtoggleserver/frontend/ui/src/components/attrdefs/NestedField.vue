@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed, useId} from 'vue'
 
-import {choiceItems, fieldKind, hasOwnNull, notSetLabel} from '@/attrdefs/build'
+import {choiceItems, fieldKind, hasOwnNull, notSetLabel, simpleText} from '@/attrdefs/build'
 import type {EntryPath} from '@/attrdefs/entries'
 import type {MapEntry} from '@/attrdefs/nested'
 import {newUIValue} from '@/attrdefs/nested'
@@ -25,6 +25,8 @@ const props = defineProps<{
     /** The value may be missing. An object that may be missing or null has buttons to add and remove it. */
     clearable?: boolean
     warning?: string | null
+    /** Without the label and the description, for a union that shows its own. */
+    bare?: boolean
 }>()
 const model = defineModel<unknown>({required: true})
 
@@ -67,19 +69,18 @@ const choiceError = computed(() => (
     kind.value === 'multiselect' ? Object.values(props.inside ?? {})[0]?.message : undefined
 ))
 const mandatory = computed(() => props.def.required && !props.def.nullable && !readonly.value)
-const badges = computed(() => list.value.map(value => (
-    choices.value.find(item => item.value === value)?.label ?? String(value)
-)))
+const badges = computed(() => list.value.map(value => simpleText(props.def.items ?? {}, value)))
 </script>
 
 <template>
     <div
         role="group"
-        :aria-labelledby="labelId"
+        :aria-labelledby="bare ? undefined : labelId"
+        :aria-label="bare ? label : undefined"
         class="text-sm"
-        :data-testid="`attr-${name}`"
+        :data-testid="bare ? undefined : `attr-${name}`"
     >
-        <div class="flex items-center justify-between gap-2">
+        <div v-if="!bare" class="flex items-center justify-between gap-2">
             <span
                 :id="labelId"
                 class="font-medium text-default"
@@ -104,7 +105,7 @@ const badges = computed(() => list.value.map(value => (
                 size="xs"
             />
         </div>
-        <p v-if="def.description" class="text-muted">
+        <p v-if="def.description && !bare" class="text-muted">
             {{ def.description }}
         </p>
 
@@ -152,7 +153,7 @@ const badges = computed(() => list.value.map(value => (
                         {{ entry.key }}
                     </dt>
                     <dd class="min-w-0 wrap-break-word">
-                        {{ entry.value }}
+                        {{ simpleText(def.values ?? {}, entry.value) }}
                     </dd>
                 </template>
             </dl>

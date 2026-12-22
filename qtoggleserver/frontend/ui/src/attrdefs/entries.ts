@@ -2,7 +2,8 @@ import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
 
 import {attrLabel, choiceItems, innerDef} from './build'
-import type {MapEntry} from './nested'
+import type {MapEntry, UnionValue} from './nested'
+import {resolveUnion, variantDefs} from './nested'
 import type {Attrdef, Attrdefs, FieldErrors} from './types'
 
 /** Leads to a value inside an attribute: the attribute's name, then property names and positions in lists and maps. */
@@ -44,9 +45,12 @@ export function entryTitle(def: Attrdef, list: unknown[], i: number): string {
         return (list[i] as MapEntry).key || fallback
     }
 
-    const item = (list[i] ?? {}) as Record<string, unknown>
-    for (const [name, inner] of Object.entries(def.items?.properties ?? {})) {
-        const value = inner.sensitive ? undefined : item[name]
+    const {def: itemDef, value: item} = resolveUnion(def.items ?? {}, list[i])
+    for (const [name, property] of Object.entries(itemDef.properties ?? {})) {
+        const {def: inner, value} = resolveUnion(property, (item as Record<string, unknown> | null)?.[name])
+        if (inner.sensitive) {
+            continue
+        }
         if ((typeof value === 'string' && value) || typeof value === 'number') {
             return choiceItems(inner).find(choice => choice.value === value)?.label ?? String(value)
         }
@@ -63,7 +67,8 @@ export function entryError(errors: FieldErrors | undefined, isMap: boolean): str
 }
 
 /** The step from a value to one it holds, or null when it does not hold it. */
-function nextStep({path, def, value, errors}: PathStep, name: string | number): PathStep | null {
+function nextStep({path, errors, ...holder}: PathStep, name: string | number): PathStep | null {
+    const {def, value} = resolveUnion(holder.def, holder.value)
     const next = {path: [...path, name]}
     const inside = errors?.inside?.[name]
     if (Array.isArray(value)) {
@@ -121,6 +126,11 @@ export function changeAt(def: Attrdef, value: unknown, path: EntryPath, change: 
     const [name, ...rest] = path
     if (name === undefined) {
         return change.value
+    }
+    if (def.type === 'union') {
+        const union = value as UnionValue
+
+        return {...union, value: changeAt(variantDefs(def)[union.variant] ?? {}, union.value, path, change)}
     }
     if (!Array.isArray(value)) {
         const object = value as Record<string, unknown>

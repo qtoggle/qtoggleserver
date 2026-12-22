@@ -205,7 +205,17 @@ export const strings = {
             duplicate: 'Same as item %(number)s.',
             duplicateKey: 'This name is already used.'
         },
+        // The kinds of values that a union may hold
+        types: {
+            boolean: 'Yes/No',
+            number: 'Number',
+            string: 'Text',
+            list: 'List',
+            object: 'Group',
+            union: 'Other'
+        },
         nested: {
+            type: 'Type of %(field)s',
             add: 'Add',
             remove: 'Remove',
             key: 'Name',

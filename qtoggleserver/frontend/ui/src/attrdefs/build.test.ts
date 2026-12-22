@@ -2,7 +2,8 @@ import {describe, expect, it} from 'vitest'
 
 import {
     attrLabel, choiceItems, combineAttrdefs, fieldErrors, fieldKind, groupDescription, groupTitle, hasOwnNull,
-    innerDef, notSetLabel, orderedAttrdefs, ownAttrdefs, sliderTicks, validateAttr, valueToUI
+    innerDef, notSetLabel, orderedAttrdefs, ownAttrdefs, simpleText, sliderTicks, validateAttr, valueFromUI, valueToUI,
+    variantLabel, variantOf
 } from './build'
 import type {Attrdef} from './types'
 
@@ -38,10 +39,11 @@ describe('ownAttrdefs', () => {
         const known = {
             a: {type: 'list', items: {type: 'object', properties: {x: {type: 'number'}}}},
             b: {type: 'object', values: {type: 'boolean'}, keys: {type: 'string'}},
-            c: {group: 'Details'}
+            c: {group: 'Details'},
+            m: {type: 'union', variants: [{type: 'number'}, {type: 'list', items: {type: 'string'}}]}
         }
         const unknown = {
-            d: {type: 'union', variants: [{type: 'number'}]},
+            d: {type: 'union', variants: [{type: 'number'}, {type: 'other'}]},
             e: {type: 'list', items: {type: 'union', variants: []}},
             f: {type: 'object', properties: {x: {type: 'string'}, y: {type: 'other'}}},
             g: {type: 'object', values: {type: 'other'}},
@@ -362,6 +364,71 @@ describe('valueToUI', () => {
         finally {
             console.error = log
         }
+    })
+})
+
+describe('unions', () => {
+    const ADDRESS: Attrdef = {type: 'union', variants: [
+        {type: 'number', integer: true, min: 0, max: 9}, {type: 'string', pattern: '^0x[0-9a-f]+$'}
+    ]}
+    const SCALAR: Attrdef = {type: 'union', variants: [{type: 'boolean'}, {type: 'number'}, {type: 'string'}]}
+    const FILTER: Attrdef = {type: 'object', values: {type: 'union', variants: [
+        ...SCALAR.variants!, {type: 'list', items: SCALAR}
+    ]}}
+
+    it('take a value as the first variant that it matches, or the first of its type', () => {
+        expect(variantOf(ADDRESS, 5)).toBe(0)
+        expect(variantOf(ADDRESS, '0x1')).toBe(1)
+        expect(variantOf(ADDRESS, 'bad')).toBe(1)
+        expect(variantOf(ADDRESS, true)).toBe(0)
+        const overlapping: Attrdef = {type: 'union', variants: [
+            {type: 'string', max: 2}, {type: 'string'},
+            {type: 'object', properties: {a: {type: 'number'}}}, {type: 'object', values: {type: 'number'}}
+        ]}
+        expect(['ab', 'abc', {a: 1}, {b: 1}].map(value => variantOf(overlapping, value))).toEqual([0, 1, 2, 3])
+    })
+
+    it('turn into the variant with its value, and back, at any depth', () => {
+        const value = {enabled: true, id: ['a', 5], unit: 'V'}
+        const ui = valueToUI(FILTER, value)
+        expect(ui).toEqual([
+            {key: 'enabled', value: {variant: 0, value: true}},
+            {key: 'id', value: {variant: 3, value: [{variant: 2, value: 'a'}, {variant: 1, value: 5}]}},
+            {key: 'unit', value: {variant: 2, value: 'V'}}
+        ])
+        expect(valueFromUI(FILTER, ui)).toEqual(value)
+        expect(valueToUI({...ADDRESS, nullable: true}, null)).toBeNull()
+    })
+
+    it('show the errors of the picked variant only', () => {
+        expect(fieldErrors(ADDRESS, {variant: 0, value: 10})?.message).toBe('Value must be at most 9.')
+        expect(fieldErrors(ADDRESS, {variant: 1, value: '0x'})?.message).toBe('Value has an invalid format.')
+        expect(fieldErrors(ADDRESS, {variant: 1, value: '0x1'})).toBeNull()
+        const errors = fieldErrors(FILTER, [{key: 'a', value: {variant: 3, value: [{variant: 1, value: null}]}}])
+        expect(errors?.inside?.[0]?.inside?.value?.inside?.[0]?.message).toBe('This field is required.')
+    })
+
+    it('hide a sensitive value in the variant that holds texts', () => {
+        const def: Attrdef = {...ADDRESS, sensitive: true}
+        const ui = valueToUI(def, 'set')
+        expect(ui).toEqual({variant: 1, value: '*****'})
+        expect(fieldErrors(def, ui)).toBeNull()
+        const object: Attrdef = {type: 'object', properties: {key: def}}
+        expect(valueFromUI(object, valueToUI(object, {key: 'set'}))).toEqual({})
+    })
+
+    it('fit in rows unless a variant is a list or an object', () => {
+        expect(fieldKind({type: 'list', items: SCALAR})).toBe('list')
+        expect(fieldKind({type: 'object', values: SCALAR})).toBe('map')
+        expect(fieldKind(FILTER)).toBe('entries')
+    })
+
+    it('have readable values and variants', () => {
+        expect(simpleText(SCALAR, {variant: 0, value: false})).toBe('No')
+        expect(simpleText(SCALAR, 5)).toBe('5')
+        expect(SCALAR.variants!.map(variantLabel)).toEqual(['Yes/No', 'Number', 'Text'])
+        expect(variantLabel({type: 'number', display_name: 'Seconds'})).toBe('Seconds')
+        expect(notSetLabel({...SCALAR, default: true})).toBe('Default (Yes)')
     })
 })
 
