@@ -19,37 +19,18 @@ class TestBaseFields:
 
 
 class TestPeripheralID:
-    """Tests for Peripheral _id field generation."""
+    def test_name(self):
+        p = make_mock_peripheral(name="device")
 
-    def test_id_uses_name_when_provided(self):
-        p1 = make_mock_peripheral(name="device", params={"dummy_param": "value1"})
-        p2 = make_mock_peripheral(name="device", params={"dummy_param": "value2"})
-
-        assert p1.get_id() == p2.get_id() == p1.get_name() == p1.to_json()["id"] == "device"
+        assert p.get_id() == p.get_name() == p.to_json()["id"] == "device"
 
     @pytest.mark.parametrize("name", [None, ""])
-    def test_id_generated_when_no_name(self, name):
+    def test_no_name(self, name):
         p = make_mock_peripheral(name=name)
 
         assert re.fullmatch("peripheral_[0-9a-f]{8}", p.get_id())
         assert p.to_json()["id"] == p.get_id()
         assert p.get_name() == name
-
-    def test_generated_id_unchanged(self):
-        """The ids of saved peripherals must stay the same after an upgrade."""
-        assert make_mock_peripheral(params={"dummy_param": "value1"}).get_id() == "peripheral_b0a4ab4c"
-
-    def test_different_params_generate_different_ids(self):
-        p1 = make_mock_peripheral(params={"dummy_param": "value1"})
-        p2 = make_mock_peripheral(params={"dummy_param": "value2"})
-
-        assert p1.get_id() != p2.get_id()
-
-    def test_params_order_does_not_matter(self):
-        p1 = make_mock_peripheral(params={"dummy_param": "v", "config": {"z": [1, 2], "a": 1}})
-        p2 = make_mock_peripheral(params={"config": {"a": 1, "z": [1, 2]}, "dummy_param": "v"})
-
-        assert p1.get_id() == p2.get_id()
 
 
 class TestSetOnline:

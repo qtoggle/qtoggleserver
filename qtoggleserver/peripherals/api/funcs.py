@@ -6,7 +6,7 @@ from qtoggleserver.core.api import schema as core_api_schema
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
 from qtoggleserver.peripherals.api import schema as peripherals_api_schema
 from qtoggleserver.slaves import devices as slaves_devices
-from qtoggleserver.utils.driver_params import ReservedParamError
+from qtoggleserver.utils.driver import ReservedParamError
 
 
 logger = logging.getLogger(__name__)
@@ -92,7 +92,7 @@ async def delete_peripheral(request: core_api.APIRequest, peripheral_id: str) ->
 
 async def _restore_peripheral(old_args: GenericJSONDict) -> None:
     """Attempt to restore a peripheral from its saved args after a failed update."""
-    peripheral_id = old_args.get("name") or old_args.get("id")
+    peripheral_id = old_args["id"]
     logger.warning('restoring old peripheral "%s" after failed update', peripheral_id)
     try:
         old_p = await peripherals.add(old_args)
@@ -148,6 +148,7 @@ async def patch_peripheral(
 
     # Save old args for potential rollback if the new add fails
     old_args: GenericJSONDict = {
+        "id": p.get_id(),
         "driver": p.get_driver(),
         "name": p.get_name(),
         "display_name": p.get_display_name(),
@@ -159,11 +160,14 @@ async def patch_peripheral(
     args.update(_without_output_fields(params))
     args.setdefault("params", {})
 
-    if old_name != new_name:
+    # Only a rename changes the id
+    renamed = (old_name or None) != (new_name or None)
+    if renamed:
         logger.info('renaming peripheral "%s" to "%s"', old_name, new_name)
+        del args["id"]
 
-    # Phase 1: Prepare migration by copying persisted data (keeps old data intact for rollback)
-    will_id_change, _new_id = await peripherals.prepare_migration(p, new_driver, new_name, new_params)
+        # Phase 1: Prepare migration by copying persisted data (keeps old data intact for rollback)
+        await peripherals.prepare_migration(p, new_name)
 
     # Consumers are told about the removed ports once we know whether they come back
     await p.cleanup_ports(persisted_data=False, trigger_event=False)
@@ -189,7 +193,7 @@ async def patch_peripheral(
         await port.trigger_remove(permanent=port.get_id() != new_port_id)
 
     # Phase 2: The new peripheral replaces the old one even if its ports fail, so the old data must go
-    if will_id_change:
+    if renamed:
         await peripherals.cleanup_migration(p, new_name)
 
     try:
@@ -220,7 +224,8 @@ async def put_peripherals(request: core_api.APIRequest, params: GenericJSONList)
 
     peripheral_list = []
     for args in params:
-        args = _without_output_fields(args)
+        # Peripherals without a name keep the id they had
+        args = _without_output_fields(args) | {"id": args.get("id")}
         if args.pop("static", None):
             continue
         args.setdefault("params", {})
