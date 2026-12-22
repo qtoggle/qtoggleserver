@@ -140,10 +140,10 @@ describe('fieldKind', () => {
         const object: Attrdef = {type: 'object', properties: {a: {type: 'string'}}}
         expect(fieldKind({type: 'list', items: {type: 'string'}})).toBe('list')
         expect(fieldKind({type: 'list', items: {type: 'string', choices: [{value: 'a'}]}})).toBe('multiselect')
-        expect(fieldKind({type: 'list', items: object})).toBe('json')
+        expect(fieldKind({type: 'list', items: object})).toBe('entries')
         expect(fieldKind(object)).toBe('group')
         expect(fieldKind({type: 'object', values: {type: 'string'}})).toBe('map')
-        expect(fieldKind({type: 'object', values: object})).toBe('json')
+        expect(fieldKind({type: 'object', values: object})).toBe('entries')
     })
 
     it('gives numbers inside lists and objects no slider', () => {

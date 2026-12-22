@@ -30,7 +30,7 @@ class E2EInputPort(E2EPort):
             "display_name": "Gestures",
             "type": "list",
             "items": {"type": "object", "properties": {"presses": {"type": "number", "required": True}}},
-            "modifiable": True,
+            "modifiable": False,
             "group": "input pins",
             "order": 160,
         },
@@ -57,10 +57,48 @@ class E2EInputPort(E2EPort):
             "group": "input pins",
             "order": 170,
         },
+        # Shaped like the ports of a generic HTTP client, with a list of objects deep inside.
+        "endpoints": {
+            "display_name": "Endpoints",
+            "type": "object",
+            "keys": {"type": "string", "display_name": "ID", "pattern": "^[a-z_]+$"},
+            "values": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "choices": [{"value": "boolean"}, {"value": "number"}],
+                        "required": True,
+                    },
+                    "read": {
+                        "type": "object",
+                        "properties": {
+                            "url": {"type": "string", "display_name": "URL", "required": True, "min": 1},
+                            "headers": {"type": "object", "values": {"type": "string"}},
+                            "steps": {
+                                "type": "list",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "wait": {"type": "boolean"},
+                                        "path": {"type": "string", "required": True, "min": 1},
+                                        "codes": {"type": "list", "items": {"type": "number", "integer": True}},
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+            "modifiable": True,
+            "group": "input pins",
+            "order": 180,
+        },
     }
 
     _pull_up = False
     _gestures = [{"presses": 2}]
+    _endpoints = {"power": {"type": "boolean"}, "level": {"type": "number", "read": {"url": "http://b"}}}
     _request = {"url": "http://a", "headers": {"Accept": "text/plain"}}
 
     async def attr_is_pull_up(self) -> bool:
@@ -71,6 +109,9 @@ class E2EInputPort(E2EPort):
 
     async def attr_set_request(self, value: dict[str, Any]) -> None:
         self._request = value
+
+    async def attr_set_endpoints(self, value: dict[str, Any]) -> None:
+        self._endpoints = value
 
 
 class E2EPeripheral(Peripheral):

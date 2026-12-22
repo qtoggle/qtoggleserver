@@ -2,6 +2,7 @@
 import {computed} from 'vue'
 
 import {attrLabel, choiceItems, fieldKind, needsText} from '@/attrdefs/build'
+import type {EntryPath} from '@/attrdefs/entries'
 import {isNested} from '@/attrdefs/nested'
 import type {Attrdef, FieldErrors} from '@/attrdefs/types'
 import type {DotTone, Tone} from '@/devices/stats'
@@ -16,6 +17,8 @@ import NestedField from './NestedField.vue'
 const props = defineProps<{
     name: string
     def: Attrdef
+    /** Where the value is in its form; an attribute's own name by default. */
+    path?: EntryPath
     /** Shown instead of the definition's name. */
     label?: string
     error?: string | null
@@ -107,6 +110,7 @@ const staticText = computed(() => {
         v-model="model"
         :name="name"
         :def="def"
+        :path="path ?? [name]"
         :label="label ?? attrLabel(name, def)"
         :error="error"
         :inside="inside"

@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import {computed, reactive, ref, watch} from 'vue'
+import {computed, provide, reactive, ref, watch} from 'vue'
 
 import {
     attrdefSections, fieldErrors, groupDescription, groupTitle, valueFromUI, valueToUI
 } from '@/attrdefs/build'
+import type {EntryPath} from '@/attrdefs/entries'
+import {changeAt, followPath} from '@/attrdefs/entries'
+import type {MapEntry} from '@/attrdefs/nested'
 import type {FieldErrors, OrderedAttrdef} from '@/attrdefs/types'
 import type {NetworkValue} from '@/devices/network'
 import type {WifiValue} from '@/devices/wifi'
@@ -12,8 +15,10 @@ import {strings} from '@/strings'
 import {deepEqual} from '@/utils/deep-equal'
 
 import AttrdefField from './AttrdefField.vue'
+import EntryPanel from './EntryPanel.vue'
 import NetworkField from './NetworkField.vue'
 import WifiField from './WifiField.vue'
+import {OPEN_ENTRY} from './open-entry'
 
 const props = defineProps<{
     /** Already filtered and in display order. */
@@ -97,6 +102,29 @@ const validationErrors = computed(() => {
 function onUpdate(name: string, value: unknown): void {
     values[name] = value
     delete serverErrors.value[name]
+}
+
+// The entry that the side panel shows. It stays while the panel closes, so that the panel doesn't go blank.
+const entryPath = ref<EntryPath>([])
+const panelOpen = ref(false)
+const entrySteps = computed(() => {
+    const defs = Object.fromEntries(props.defs.map(({name, def}) => [name, def]))
+
+    return followPath(defs, values, validationErrors.value, entryPath.value)
+})
+
+function openEntry(path: EntryPath): void {
+    entryPath.value = path
+    panelOpen.value = true
+}
+
+provide(OPEN_ENTRY, openEntry)
+
+function changeEntry([name, ...rest]: EntryPath, change: Partial<MapEntry>): void {
+    const entry = props.defs.find(({name: other}) => other === name)
+    if (entry) {
+        onUpdate(entry.name, changeAt(entry.def, values[entry.name], rest, change))
+    }
 }
 
 /** The field that shows attribute `name`: its own, or one that covers it. */
@@ -217,5 +245,11 @@ defineExpose({dirty, changes, validate, setError, markApplied, reset})
                 />
             </template>
         </FormSection>
+        <EntryPanel
+            v-model:open="panelOpen"
+            :steps="entrySteps"
+            @show="openEntry"
+            @change="changeEntry"
+        />
     </div>
 </template>
