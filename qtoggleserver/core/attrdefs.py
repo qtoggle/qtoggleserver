@@ -161,7 +161,25 @@ def hide_sensitive(attrdefs: AttributeDefinitions, attrs: Attributes) -> Attribu
     return {n: _hide(attrdefs[n], v) if n in attrdefs else v for n, v in attrs.items()}
 
 
-def drop_hidden(attrdefs: AttributeDefinitions, attrs: Attributes) -> Attributes:
-    """Return a copy of `attrs` without the hidden values. Backups hold these, and restoring them would set them."""
+def _holds_hidden(attrdef: AttributeDefinition, value: Any) -> bool:
+    if attrdef.get("sensitive"):
+        return value in (HIDDEN_VALUE, None)
 
-    return {n: v for n, v in attrs.items() if not (attrdefs.get(n, {}).get("sensitive") and v in (HIDDEN_VALUE, None))}
+    inner = []
+    if isinstance(value, list) and "items" in attrdef:
+        inner = [(attrdef["items"], v) for v in value]
+    elif isinstance(value, dict) and "properties" in attrdef:
+        inner = [(d, value[k]) for k, d in attrdef["properties"].items() if k in value]
+    elif isinstance(value, dict) and "values" in attrdef:
+        inner = [(attrdef["values"], v) for v in value.values()]
+    elif "variants" in attrdef:
+        inner = [(d, value) for d in attrdef["variants"] if isinstance(value, _VALUE_TYPES.get(d.get("type"), object))]
+
+    return any(_holds_hidden(d, v) for d, v in inner)
+
+
+def drop_hidden(attrdefs: AttributeDefinitions, attrs: Attributes) -> Attributes:
+    """Return a copy of `attrs` without those that hold a hidden value, at any depth. Backups have such values, and
+    restoring them would set them."""
+
+    return {n: v for n, v in attrs.items() if not _holds_hidden(attrdefs.get(n, {}), v)}
