@@ -367,7 +367,9 @@ ATTRDEFS = {
         "_setter": lambda v: attr_set_password("viewonly", v),
     },
     "flags": {
-        "type": ["string"],
+        "type": "list",
+        "items": {"type": "string"},
+        "unique": True,
         "_standard": True,
         "_getter": attr_get_flags,
     },
