@@ -34,9 +34,11 @@
             "type": "boolean"
         },
         "flags": {
-            "type": [
-                "string"
-            ]
+            "items": {
+                "type": "string"
+            },
+            "type": "list",
+            "unique": true
         },
         "ip_address": {
             "modifiable": true,
@@ -175,7 +177,20 @@
     },
     "port": {
         "choices": {
-            "type": "[]"
+            "items": {
+                "properties": {
+                    "display_name": {
+                        "max": 64,
+                        "type": "string"
+                    },
+                    "value": {
+                        "required": true,
+                        "type": "number"
+                    }
+                },
+                "type": "object"
+            },
+            "type": "list"
         },
         "display_name": {
             "max": 64,

@@ -85,7 +85,16 @@ STANDARD_ATTRDEFS = {
     "max": {"type": "number"},
     "integer": {"type": "boolean"},
     "step": {"type": "number"},
-    "choices": {"type": "[]"},  # TODO data type uncertain
+    "choices": {
+        "type": "list",
+        "items": {
+            "type": "object",
+            "properties": {
+                "value": {"type": "number", "required": True},
+                "display_name": {"type": "string", "max": 64},
+            },
+        },
+    },
     "tag": {
         "type": "string",
         "modifiable": True,

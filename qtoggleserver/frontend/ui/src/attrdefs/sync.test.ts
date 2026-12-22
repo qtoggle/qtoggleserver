@@ -6,12 +6,13 @@ import serverStd from './server-std.json'
 import type {Attrdefs} from './types'
 
 // Fields that limit or hide values; the UI must set each one the server sets, to the same value
-const CHECKED_FIELDS = ['type', 'min', 'max', 'integer', 'step', 'pattern', 'choices', 'exclude', 'sensitive'] as const
+const CHECKED_FIELDS = [
+    'type', 'min', 'max', 'integer', 'step', 'pattern', 'choices', 'exclude', 'items', 'unique', 'sensitive'
+] as const
 
 // Fields the UI sets differently on purpose, with the reason
 const KNOWN_DIFFERENCES: Record<string, string> = {
     'device.date.type': 'shown and edited as a date text',
-    'device.flags.type': 'its own type until flags becomes a list',
     'device.ip_address.pattern': 'a manual address needs a value; DHCP is a separate switch',
     'device.ip_dns.pattern': 'a manual DNS server needs a value; DHCP is a separate switch',
     'device.ip_gateway.pattern': 'a manual gateway needs a value; DHCP is a separate switch',
