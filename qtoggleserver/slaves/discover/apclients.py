@@ -56,7 +56,7 @@ class DiscoveredDevice:
             "port": self.port,
             "path": self.path,
             "admin_password": self.admin_password,
-            "attrs": self.attrs,
+            "attrs": salves_utils.hide_sensitive(self.attrs),
         }
 
 
