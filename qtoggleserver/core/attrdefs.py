@@ -81,6 +81,12 @@ def to_schema(attrdef: AttributeDefinition) -> GenericJSONDict:
     if "choices" in attrdef:
         schema["enum"] = [c["value"] for c in attrdef["choices"]]
 
+    # The other keywords ignore null, except for `enum`
+    if attrdef.get("nullable"):
+        schema["type"] = [schema["type"], "null"]
+        if "enum" in schema:
+            schema["enum"].append(None)
+
     # Rules that clients aren't told about
     return schema | attrdef.get("_schema", {})
 

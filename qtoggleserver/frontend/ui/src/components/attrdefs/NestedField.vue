@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed, useId} from 'vue'
 
-import {choiceItems, fieldKind} from '@/attrdefs/build'
+import {choiceItems, fieldKind, hasOwnNull, notSetLabel} from '@/attrdefs/build'
 import type {EntryPath} from '@/attrdefs/entries'
 import type {MapEntry} from '@/attrdefs/nested'
 import {newUIValue} from '@/attrdefs/nested'
@@ -11,6 +11,7 @@ import {strings} from '@/strings'
 import EntryRows from './EntryRows.vue'
 import ListRows from './ListRows.vue'
 import MapRows from './MapRows.vue'
+import NoneButton from './NoneButton.vue'
 import PropertyFields from './PropertyFields.vue'
 
 /** A list or an object, with its label and the fields for what it holds. */
@@ -21,7 +22,7 @@ const props = defineProps<{
     label: string
     error?: string | null
     inside?: Record<string, FieldErrors>
-    /** The value may be missing; an object then has buttons to add and remove it. */
+    /** The value may be missing. An object that may be missing or null has buttons to add and remove it. */
     clearable?: boolean
     warning?: string | null
 }>()
@@ -36,8 +37,24 @@ const list = computed(() => (Array.isArray(model.value) ? model.value as unknown
 const object = computed(() => model.value as Record<string, unknown> | undefined)
 const missing = computed(() => model.value == null)
 const empty = computed(() => Object.keys(model.value ?? {}).length === 0)
-/** An optional object comes and goes as a whole; an empty list already counts as missing. */
-const removable = computed(() => props.clearable && !readonly.value && kind.value === 'group')
+/** An object that may be missing or null comes and goes as a whole. */
+const removable = computed(() => (
+    (props.clearable || props.def.nullable) && !readonly.value && kind.value === 'group'
+))
+/** An empty list counts as missing, but an empty object doesn't. */
+const unset = computed(() => (kind.value === 'group' ? missing.value : empty.value))
+const ownNull = computed(() => !readonly.value && hasOwnNull(props.def, props.clearable))
+/** Tells what an empty list or a missing object stands for. */
+const hint = computed(() => {
+    if (readonly.value || !unset.value) {
+        return undefined
+    }
+    if (model.value === null) {
+        return n.none
+    }
+
+    return props.clearable && props.def.default != null ? notSetLabel(props.def) : undefined
+})
 
 /** The choices, and any value that is not among them, so that the user can see it and remove it. */
 const choices = computed(() => {
@@ -49,6 +66,7 @@ const choices = computed(() => {
 const choiceError = computed(() => (
     kind.value === 'multiselect' ? Object.values(props.inside ?? {})[0]?.message : undefined
 ))
+const mandatory = computed(() => props.def.required && !props.def.nullable && !readonly.value)
 const badges = computed(() => list.value.map(value => (
     choices.value.find(item => item.value === value)?.label ?? String(value)
 )))
@@ -65,7 +83,7 @@ const badges = computed(() => list.value.map(value => (
             <span
                 :id="labelId"
                 class="font-medium text-default"
-                :class="def.required && !readonly && `after:ms-0.5 after:text-error after:content-['*']`"
+                :class="mandatory && `after:ms-0.5 after:text-error after:content-['*']`"
             >
                 {{ label }}
             </span>
@@ -77,11 +95,21 @@ const badges = computed(() => list.value.map(value => (
                 variant="link"
                 size="xs"
                 :data-testid="`attr-${name}-remove`"
-                @click="model = undefined"
+                @click="model = clearable ? undefined : null"
+            />
+            <NoneButton
+                v-if="ownNull && unset"
+                v-model="model"
+                :field="label"
+                size="xs"
             />
         </div>
         <p v-if="def.description" class="text-muted">
             {{ def.description }}
+        </p>
+
+        <p v-if="hint" class="text-dimmed" data-testid="nested-hint">
+            {{ hint }}
         </p>
 
         <div class="mt-1">

@@ -19,6 +19,9 @@ function isObject(value: unknown): value is JSONObject {
 
 /** A list or an object as its field edits it: objects with free keys become lists of entries. */
 export function nestedToUI(def: Attrdef, value: unknown): unknown {
+    if (def.nullable && value === null) {
+        return null
+    }
     if (def.type === 'list') {
         return Array.isArray(value) ? value.map(item => nestedToUI(def.items ?? {}, item)) : []
     }
@@ -37,6 +40,9 @@ export function nestedToUI(def: Attrdef, value: unknown): unknown {
 }
 
 export function nestedFromUI(def: Attrdef, value: unknown): unknown {
+    if (value === null) {
+        return null
+    }
     if (def.type === 'list') {
         return (value as unknown[]).map(item => nestedFromUI(def.items ?? {}, item))
     }
@@ -56,6 +62,10 @@ export function nestedFromUI(def: Attrdef, value: unknown): unknown {
 
 /** What a field starts with when the user adds an item, an entry or an optional object. */
 export function newUIValue(def: Attrdef): unknown {
+    if (def.nullable && !isNested(def)) {
+        return null
+    }
+
     switch (def.type) {
         case 'boolean':
             return false
@@ -70,8 +80,10 @@ export function newUIValue(def: Attrdef): unknown {
 
             // A switch or a list can't show that its value is missing, so the required ones start with one.
             return Object.fromEntries(Object.entries(def.properties)
-                .filter(([, inner]) => inner.required && (inner.type === 'boolean' || isNested(inner)))
-                .map(([key, inner]) => [key, newUIValue(inner)]))
+                .filter(([, inner]) => (
+                    inner.required && (inner.nullable || inner.type === 'boolean' || isNested(inner))
+                ))
+                .map(([key, inner]) => [key, inner.nullable ? null : newUIValue(inner)]))
         default:
             return null
     }

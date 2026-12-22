@@ -140,7 +140,7 @@ function warningFor({name, def}: OrderedAttrdef): string | null {
     return updatedWarnings.value[name] ?? def.checkWarning?.(values[name]) ?? null
 }
 
-/** The edited values, ready to send. Null values are left out. */
+/** The edited values, ready to send. Null is left out where it is not a value. */
 function changes(): Record<string, unknown> {
     const result: Record<string, unknown> = {}
     for (const {name, def} of editedEntries.value) {
@@ -148,7 +148,7 @@ function changes(): Record<string, unknown> {
         if (def.covers) {
             Object.assign(result, value)
         }
-        else if (value != null) {
+        else if (value != null || def.nullable) {
             result[name] = value
         }
     }

@@ -80,7 +80,7 @@ function change(value: Partial<MapEntry>): void {
                     data-testid="entry-key"
                     @update:model-value="change({key: String($event ?? '')})"
                 />
-                <template v-if="fieldKind(step.def) === 'group'">
+                <template v-if="fieldKind(step.def) === 'group' && step.value">
                     <p v-if="step.errors?.message" class="text-sm text-error" data-testid="nested-error">
                         {{ step.errors.message }}
                     </p>
