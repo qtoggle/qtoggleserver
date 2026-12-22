@@ -64,4 +64,27 @@ if [[ -f ${DATA_DIR}/requirements.txt ]]; then
     rm -f ${DATA_DIR}/requirements.txt
 fi
 
+# Ensure the add-ons are upgraded together with the server, since a new version may break the old ones
+SERVER_VERSION=$(python -c 'from qtoggleserver.version import VERSION; print(VERSION)')
+SERVER_VERSION_FILE=${DATA_DIR}/.qtoggleserver-version
+if [[ "$(cat ${SERVER_VERSION_FILE} 2>/dev/null)" != "${SERVER_VERSION}" ]]; then
+    echo "Upgrading add-ons for qToggleServer ${SERVER_VERSION}"
+    ADDONS=()
+    UPGRADE_ARGS=()
+    for info in ${DATA_DIR}/lib/python${WANTED_PYTHON_VER}/site-packages/*.dist-info; do
+        # Add-ons add their modules to the qtoggleserver package; those with a direct URL don't come from PyPI
+        [[ "$(cat ${info}/top_level.txt 2>/dev/null)" == qtoggleserver ]] || continue
+        [[ -e ${info}/direct_url.json ]] && continue
+        name=$(grep -m 1 ^Name: ${info}/METADATA | cut -d ' ' -f 2)
+        [[ "${name}" == qtoggleserver ]] && continue
+        ADDONS+=("${name}")
+        UPGRADE_ARGS+=(--upgrade-package "${name}")
+    done
+    if [[ ${#ADDONS[@]} -eq 0 ]] || uv pip install "${UPGRADE_ARGS[@]}" "${ADDONS[@]}"; then
+        echo "${SERVER_VERSION}" > ${SERVER_VERSION_FILE}
+    else
+        echo "Failed to upgrade add-ons; will try again at the next start"
+    fi
+fi
+
 exec "${@}"

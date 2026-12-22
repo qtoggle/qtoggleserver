@@ -55,6 +55,8 @@ Most peripheral drivers, lib handlers (MQTT, webhooks templates, etc.) and proto
 - Extends the `qtoggleserver` namespace package (e.g. `qtoggleserver/mqtt/`, `qtoggleserver/modbus/`) rather than nesting under a separate top-level package name.
 - Is referenced only by dotted Python path from HOCON config (e.g. `driver = "qtoggleserver.drivers.persist.JSONDriver"`, or a peripheral/handler class path) and loaded at runtime via `dynload_utils.load_attr()` — this repo has no static import dependency on any addon.
 
+The Docker container upgrades all installed addons when it first starts with a new server version (`docker/docker-entrypoint.sh`). When a change here breaks an addon, release the fixed addon before the server. The server itself must not know about specific addons.
+
 If asked about a specific driver/integration (MQTT, Modbus, EQ3BT, Zigbee2MQTT, Pushover, etc.) and it's not found under `qtoggleserver/`, check the matching sibling `../qtoggleserver-<name>` repo before concluding it doesn't exist. Changes to an addon should be made and committed in that addon's own repo, not here.
 
 The old frontend (`qui-server` dependency) has its framework source in a sibling `../qui` repo. See `QUI_PATH` above for developing against a local checkout.
