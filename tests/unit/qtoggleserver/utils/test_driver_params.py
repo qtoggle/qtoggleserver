@@ -6,7 +6,7 @@ from qtoggleserver.utils.driver_params import DriverParamsMixin, ReservedParamEr
 
 
 class Root(DriverParamsMixin):
-    INSTANCE_FIELDS = ("name", "label")
+    BASE_FIELDS = ("name", "label")
 
     def __init__(self, *, name: str | None = None, label: str = "", **kwargs: Any) -> None:
         self.name = name

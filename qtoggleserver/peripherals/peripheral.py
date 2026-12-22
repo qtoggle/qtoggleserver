@@ -27,7 +27,7 @@ NAME_PATTERN = r"^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$"
 
 
 class Peripheral(DriverParamsMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
-    INSTANCE_FIELDS = ("name", "display_name", "force_enabled")
+    BASE_FIELDS = ("name", "display_name", "force_enabled")
 
     RUNNER_CLASS = runner_utils.ThreadedRunner
     RUNNER_QUEUE_SIZE = 64

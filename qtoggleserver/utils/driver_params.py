@@ -11,24 +11,24 @@ class ReservedParamError(Exception):
 class DriverParamsMixin:
     """Remember the driver path and the params an instance was created with. Only `create()` records them."""
 
-    # What the root class itself takes, such as a name; everything else is a param of the driver
-    INSTANCE_FIELDS: tuple[str, ...] = ()
+    # What the base class itself takes, such as a name; everything else is a param of the driver
+    BASE_FIELDS: tuple[str, ...] = ()
 
     _driver: str | None = None
     _params: dict[str, Any] | None = None
 
     @classmethod
     def split_args(cls, args: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
-        """Split `args` into instance fields and params. Params may be in `params`, next to the fields, or both."""
+        """Split `args` into base fields and params. Params may be in `params`, next to the fields, or both."""
 
-        fields = {k: v for k, v in args.items() if k in cls.INSTANCE_FIELDS}
-        params = {k: v for k, v in args.items() if k not in (*cls.INSTANCE_FIELDS, "id", "driver", "params")}
+        fields = {k: v for k, v in args.items() if k in cls.BASE_FIELDS}
+        params = {k: v for k, v in args.items() if k not in (*cls.BASE_FIELDS, "id", "driver", "params")}
 
         return fields, params | args.get("params", {})
 
     @classmethod
     def create(cls, driver: str, fields: dict[str, Any], params: dict[str, Any]) -> Self:
-        reserved = params.keys() & {"id", "driver", *cls.INSTANCE_FIELDS, *fields}
+        reserved = params.keys() & {"id", "driver", *cls.BASE_FIELDS, *fields}
         if reserved:
             raise ReservedParamError(reserved)
 

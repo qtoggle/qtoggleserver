@@ -10,12 +10,12 @@ from qtoggleserver.peripherals.exceptions import NotOurPort
 from tests.unit.qtoggleserver.mock.peripherals import MockPeripheral, MockPeripheralPort, make_mock_peripheral
 
 
-class TestInstanceFields:
+class TestBaseFields:
     def test_match_constructor(self):
         """A field missing from the list would be taken as a driver param."""
         signature = inspect.signature(Peripheral.__init__)
         fields = {p.name for p in signature.parameters.values() if p.kind is inspect.Parameter.KEYWORD_ONLY}
-        assert set(Peripheral.INSTANCE_FIELDS) == fields - {"static"}
+        assert set(Peripheral.BASE_FIELDS) == fields - {"static"}
 
 
 class TestPeripheralID:
