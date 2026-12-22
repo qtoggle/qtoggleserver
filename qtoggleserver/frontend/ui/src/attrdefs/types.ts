@@ -1,7 +1,7 @@
 import type {MeterKind} from '@/devices/stats'
 
 /** `flags` exists only in the UI; the API has the others. */
-export type AttrType = 'boolean' | 'number' | 'string' | 'list' | 'object' | 'flags'
+export type AttrType = 'boolean' | 'number' | 'string' | 'list' | 'object' | 'union' | 'flags'
 
 export interface AttrChoice {
     value: number | string
@@ -48,6 +48,8 @@ export interface Attrdef {
     values?: Attrdef
     /** With `values`, what each key must match. */
     keys?: Attrdef
+    /** The definitions that a value of a union may match. */
+    variants?: Attrdef[]
     /** With `choices`, also allows typing a value that is not among them. */
     allowCustom?: boolean
     standard?: boolean

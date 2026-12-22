@@ -5,6 +5,7 @@ import {fieldKind} from '@/attrdefs/build'
 import type {EntryPath, PathStep} from '@/attrdefs/entries'
 import {keyDef} from '@/attrdefs/entries'
 import type {MapEntry} from '@/attrdefs/nested'
+import {strings} from '@/strings'
 
 import AttrdefField from './AttrdefField.vue'
 import PropertyFields from './PropertyFields.vue'
@@ -23,6 +24,11 @@ const keyName = computed(() => {
 
     return holder ? keyDef(holder.def) : {}
 })
+/** The value of a map entry doesn't repeat the key, which shows above it. */
+const valueLabel = computed(() => (
+    step.value?.def.display_name ||
+    (step.value?.entry?.key === undefined ? step.value?.label : strings.attrdefs.nested.value)
+))
 const pathKey = computed(() => step.value?.path.join('/'))
 const content = useTemplateRef('content')
 
@@ -97,7 +103,7 @@ function change(value: Partial<MapEntry>): void {
                     :name="String(step.path.at(-1))"
                     :def="step.def"
                     :path="step.path"
-                    :label="step.def.display_name || step.label"
+                    :label="valueLabel"
                     :model-value="step.value"
                     :error="step.errors?.message"
                     :inside="step.errors?.inside"

@@ -61,6 +61,14 @@ describe('newUIValue', () => {
         expect(newUIValue(def)).toEqual({on: false, tags: []})
     })
 
+    it('starts a union with its first variant', () => {
+        const def: Attrdef = {type: 'union', variants: [{type: 'boolean'}, {type: 'string'}]}
+        expect(newUIValue(def)).toEqual({variant: 0, value: false})
+        expect(newUIValue({type: 'object', properties: {a: {...def, required: true}, b: def}}))
+            .toEqual({a: {variant: 0, value: false}})
+        expect(newUIValue({...def, nullable: true})).toBeNull()
+    })
+
     it('starts simple values empty', () => {
         expect(newUIValue({type: 'string'})).toBe('')
         expect(newUIValue({type: 'string', choices: [{value: 'a'}]})).toBeNull()

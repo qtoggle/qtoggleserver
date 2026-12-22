@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 
 import {fieldErrors} from './build'
 import {changeAt, entryTitle, followPath} from './entries'
-import {nestedToUI} from './nested'
+import {nestedFromUI, nestedToUI} from './nested'
 import type {Attrdef} from './types'
 
 const STEPS: Attrdef = {type: 'list', items: {type: 'object', properties: {
@@ -67,6 +67,27 @@ describe('followPath', () => {
         expect(follow(1, 'other')).toBeNull()
         expect(followPath({}, {}, {}, ['ports'])).toBeNull()
         expect(followPath({}, {}, {}, [])).toBeNull()
+    })
+})
+
+describe('unions', () => {
+    const DEF: Attrdef = {type: 'object', modifiable: true, values: {type: 'union', variants: [
+        {type: 'string'},
+        {type: 'list', items: {type: 'object', properties: {id: {type: 'union', variants: [
+            {type: 'number'}, {type: 'string'}
+        ]}}}}
+    ]}}
+    const UI = nestedToUI(DEF, {a: 'x', b: [{id: 'one'}]})
+
+    it('are looked through on the way to an entry', () => {
+        const steps = followPath({f: DEF}, {f: UI}, {}, ['f', 1, 0])
+        expect(steps?.map(step => step.label)).toEqual(['F', 'b', 'one'])
+        expect(followPath({f: DEF}, {f: UI}, {}, ['f', 0, 0])).toBeNull()
+    })
+
+    it('keep their variant when something inside changes', () => {
+        const changed = changeAt(DEF, UI, [1, 0], {value: {id: {variant: 0, value: 5}}})
+        expect(nestedFromUI(DEF, changed)).toEqual({a: 'x', b: [{id: 5}]})
     })
 })
 

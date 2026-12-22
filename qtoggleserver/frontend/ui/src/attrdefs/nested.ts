@@ -1,3 +1,4 @@
+import {variantOf} from './build'
 import type {Attrdef} from './types'
 
 /** An entry of an object with free keys, as its field edits it. A list of these can hold an unfinished key. */
@@ -6,19 +7,49 @@ export interface MapEntry {
     value: unknown
 }
 
+/** The value of a union, as its field edits it. The variant can't be told from a value that is only half typed. */
+export interface UnionValue {
+    variant: number
+    value: unknown
+}
+
+/** The variants of a union. What the union says about disclosing and changing the value goes for all of them. */
+export function variantDefs(def: Attrdef): Attrdef[] {
+    return (def.variants ?? []).map(variant => ({
+        ...variant, sensitive: def.sensitive || variant.sensitive, modifiable: def.modifiable
+    }))
+}
+
+/** The variant that a union value is of and the value itself, or the same definition and value if it's no union. */
+export function resolveUnion(def: Attrdef, value: unknown): {def: Attrdef, value: unknown} {
+    if (def.type !== 'union' || value == null) {
+        return {def, value}
+    }
+    const {variant, value: inner} = value as UnionValue
+
+    return resolveUnion(variantDefs(def)[variant] ?? {}, inner)
+}
+
 /** Stands for a sensitive text that is set. The server's own "set" could pass for the text itself. */
 export const PASSWORD_MASK = '*****'
 
 /** Whether a value is a sensitive one that the user has not changed; it must not be sent back. */
 export function isMasked(def: Attrdef, value: unknown): boolean {
-    return !!def.sensitive && value === PASSWORD_MASK
+    const resolved = resolveUnion(def, value)
+
+    return !!resolved.def.sensitive && resolved.value === PASSWORD_MASK
 }
 
 type JSONObject = Record<string, unknown>
 
 /** Whether a definition holds other definitions. */
 export function isNested(def: Attrdef): boolean {
-    return def.type === 'list' || def.type === 'object'
+    return def.type === 'list' || def.type === 'object' || def.type === 'union'
+}
+
+/** Whether values may be lists or objects, which don't fit in a row. */
+export function isLarge(def: Attrdef): boolean {
+    return def.type === 'union' ? !!def.variants?.some(isLarge) : isNested(def)
 }
 
 function isObject(value: unknown): value is JSONObject {
@@ -26,9 +57,15 @@ function isObject(value: unknown): value is JSONObject {
 }
 
 /**
- * A value as its field edits it: objects with free keys become lists of entries, and sensitive texts become a mask.
+ * A value as its field edits it: objects with free keys become lists of entries, values of unions come with their
+ * variant, and sensitive texts become a mask.
  */
 export function nestedToUI(def: Attrdef, value: unknown): unknown {
+    if (def.type === 'union' && !(def.nullable && value === null)) {
+        const variant = variantOf(def, value)
+
+        return {variant, value: nestedToUI(variantDefs(def)[variant] ?? {}, value)}
+    }
     if (def.sensitive && typeof value === 'string') {
         return value ? PASSWORD_MASK : ''
     }
@@ -56,6 +93,11 @@ export function nestedFromUI(def: Attrdef, value: unknown): unknown {
     if (value === null) {
         return null
     }
+    if (def.type === 'union') {
+        const resolved = resolveUnion(def, value)
+
+        return nestedFromUI(resolved.def, resolved.value)
+    }
     if (def.type === 'list') {
         return (value as unknown[]).map(item => nestedFromUI(def.items ?? {}, item))
     }
@@ -76,7 +118,7 @@ export function nestedFromUI(def: Attrdef, value: unknown): unknown {
 
 /** What a field starts with when the user adds an item, an entry or an optional object. */
 export function newUIValue(def: Attrdef): unknown {
-    if (def.nullable && !isNested(def)) {
+    if (def.nullable && !isLarge(def)) {
         return null
     }
 
@@ -87,6 +129,8 @@ export function newUIValue(def: Attrdef): unknown {
             return def.choices ? null : ''
         case 'list':
             return []
+        case 'union':
+            return {variant: 0, value: newUIValue(def.variants?.[0] ?? {})}
         case 'object':
             if (!def.properties) {
                 return []
