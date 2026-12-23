@@ -14,7 +14,7 @@ from qtoggleserver.utils import json as json_utils
 from qtoggleserver.utils import logging as logging_utils
 from qtoggleserver.utils import runner as runner_utils
 from qtoggleserver.utils.debounced import Debounced
-from qtoggleserver.utils.driver import DriverMixin
+from qtoggleserver.utils.drivers import DriverMixin
 
 from .exceptions import NotOurPort
 
@@ -99,12 +99,10 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
         }
 
     def to_persisted(self) -> GenericJSONDict:
-        return {
-            "driver": self.get_driver(),
+        return super().to_persisted() | {
             "name": self.get_name(),
             "display_name": self.get_display_name(),
             "force_enabled": self.get_force_enabled(),
-            "params": self.get_params(),
         }
 
     async def get_port_args(self) -> list[dict[str, Any]]:
