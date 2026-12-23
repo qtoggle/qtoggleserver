@@ -1,4 +1,5 @@
 import copy
+import secrets
 
 from typing import Any, Self
 
@@ -8,14 +9,22 @@ class ReservedParamError(Exception):
         super().__init__(f"Reserved names used as params: {', '.join(sorted(names))}")
 
 
-class DriverParamsMixin:
-    """Remember the driver path and the params an instance was created with. Only `create()` records them."""
+class DriverMixin:
+    """What all configurable drivers share: an id, and the driver path and params they were created with."""
+
+    # Starts the random ids
+    ID_PREFIX = "driver"
 
     # What the base class itself takes, such as a name; everything else is a param of the driver
     BASE_FIELDS: tuple[str, ...] = ()
 
+    # Set by `create()`, before `__init__`
+    _id: str | None = None
     _driver: str | None = None
     _params: dict[str, Any] | None = None
+
+    def __init__(self) -> None:
+        self._id = self._id or f"{self.ID_PREFIX}_{secrets.token_hex(4)}"
 
     @classmethod
     def split_args(cls, args: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -27,18 +36,24 @@ class DriverParamsMixin:
         return fields, params | args.get("params", {})
 
     @classmethod
-    def create(cls, driver: str, fields: dict[str, Any], params: dict[str, Any]) -> Self:
+    def create(cls, driver: str, fields: dict[str, Any], params: dict[str, Any], id_: str | None = None) -> Self:
+        """Create an instance that knows its driver path and params. Without an `id_`, it gets a random one."""
+
         reserved = params.keys() & {"id", "driver", *cls.BASE_FIELDS, *fields}
         if reserved:
             raise ReservedParamError(reserved)
 
-        # Set before `__init__`, which may need them. Drivers get their own copy of the params, which they may change.
+        # Drivers get their own copy of the params, which they may change
         instance = cls.__new__(cls)
+        instance._id = id_
         instance._driver = driver
         instance._params = copy.deepcopy(params)
         instance.__init__(**fields, **copy.deepcopy(params))
 
         return instance
+
+    def get_id(self) -> str:
+        return self._id
 
     def get_driver(self) -> str:
         return self._driver or f"{self.__class__.__module__}.{self.__class__.__name__}"

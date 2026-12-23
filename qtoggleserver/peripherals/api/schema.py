@@ -42,6 +42,7 @@ PUT_PERIPHERALS = {
     "items": {
         "type": "object",
         "properties": {
+            "id": {"type": "string", "pattern": NAME_PATTERN},
             "driver": {
                 "type": "string",
             },

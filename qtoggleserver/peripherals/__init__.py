@@ -32,6 +32,16 @@ def get(peripheral_id: str) -> Peripheral | None:
     return _registered_peripherals.get(peripheral_id)
 
 
+def _make_static_id(peripheral_class: type[Peripheral], params: dict[str, Any]) -> str:
+    """Derive an id from the params. Peripherals from the config file aren't saved, so a random id wouldn't last."""
+
+    def reorder(d: dict) -> tuple:
+        return tuple((k, reorder(v)) if isinstance(v, dict) else v for k, v in sorted(d.items()))
+
+    to_hash = f"{peripheral_class.__module__}.{peripheral_class.__name__}:None:{reorder(params)}"
+    return f"{peripheral_class.ID_PREFIX}_{hashlib.sha256(to_hash.encode()).hexdigest()[:8]}"
+
+
 async def add(peripheral_args: dict[str, Any], static: bool = False, persisted_data: bool = True) -> Peripheral:
     class_path = peripheral_args["driver"]
 
@@ -47,7 +57,8 @@ async def add(peripheral_args: dict[str, Any], static: bool = False, persisted_d
         raise DriverLoadError(str(e)) from e
 
     fields, params = peripheral_class.split_args(peripheral_args)
-    p: Peripheral = peripheral_class.create(class_path, fields | {"static": static}, params)
+    id_ = _make_static_id(peripheral_class, params) if static else peripheral_args.get("id")
+    p: Peripheral = peripheral_class.create(class_path, fields | {"static": static}, params, id_)
     if p.get_id() in _registered_peripherals:
         raise DuplicatePeripheral(f"Peripheral {p.get_id()} already exists")
 
@@ -85,56 +96,23 @@ async def update(p: Peripheral) -> None:
     await persist.replace("peripherals", p.get_id(), persist_data)
 
 
-async def prepare_migration(
-    p: Peripheral, new_driver: str, new_name: str | None, new_params: dict[str, Any]
-) -> tuple[bool, str | None]:
-    """Prepare migration by copying persisted data to new IDs if peripheral ID will change.
+async def prepare_migration(p: Peripheral, new_name: str | None) -> None:
+    """Copy the port data of a peripheral that is about to be renamed to the new port ids (phase 1).
 
-    Returns (will_id_change, new_id) tuple. Call cleanup_migration() after successful update.
+    The old data stays until `cleanup_migration()`, so that a failed rename loses nothing."""
 
-    This is phase 1 of a two-phase migration to prevent data loss on failed updates:
-    - Phase 1 (prepare): Copy data to new IDs, keep old data intact
-    - Phase 2 (cleanup): Delete old data only after successful update
-    """
+    for port in p.get_ports():
+        old_port_id = port.get_id()
+        initial_id = port.get_initial_id()
+        new_port_id = f"{new_name}.{initial_id}" if new_name else initial_id
 
-    # Compute what the new peripheral ID will be using the same logic as Peripheral.__init__
-    new_id: str = new_name or ""
-    if not new_id:
-        # Load the new driver class to get its module and class name
-        try:
-            peripheral_class = dynload_utils.load_attr(new_driver)
-        except Exception:
-            # If we can't load the driver, we can't compute the ID, so assume it will change
-            logger.warning("cannot load driver %s to compute new ID, assuming ID will change", new_driver)
-            will_id_change = True
-            new_id = None  # Signal that we don't know the new ID
-        else:
-            # Replicate the ID generation logic from Peripheral.__init__
-            sorted_params = Peripheral._sorted_tuples_dict(new_params)
-            auto_id_to_hash = f"{peripheral_class.__module__}.{peripheral_class.__name__}:{new_name}:{sorted_params}"
-            new_id = f"peripheral_{hashlib.sha256(auto_id_to_hash.encode()).hexdigest()[:8]}"
-            will_id_change = p.get_id() != new_id
-    else:
-        # Named peripheral
-        will_id_change = p.get_id() != new_id
+        if old_port_id == new_port_id:
+            continue
 
-    # Copy port persisted data to new IDs if peripheral will have a new ID
-    # DO NOT delete old data yet - that happens in cleanup_migration()
-    if will_id_change:
-        for port in p.get_ports():
-            old_port_id = port.get_id()
-            initial_id = port.get_initial_id()
-            new_port_id = f"{new_name}.{initial_id}" if new_name else initial_id
-
-            if old_port_id == new_port_id:
-                continue
-
-            logger.debug('copying port persisted data from "%s" to "%s"', old_port_id, new_port_id)
-            data = await persist.get(BasePort.PERSIST_COLLECTION, old_port_id)
-            if data:
-                await persist.replace(BasePort.PERSIST_COLLECTION, new_port_id, dict(data, id=new_port_id))
-
-    return will_id_change, new_id
+        logger.debug('copying port persisted data from "%s" to "%s"', old_port_id, new_port_id)
+        data = await persist.get(BasePort.PERSIST_COLLECTION, old_port_id)
+        if data:
+            await persist.replace(BasePort.PERSIST_COLLECTION, new_port_id, dict(data, id=new_port_id))
 
 
 async def cleanup_migration(p: Peripheral, new_name: str | None) -> None:

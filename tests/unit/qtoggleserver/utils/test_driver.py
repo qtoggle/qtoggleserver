@@ -1,14 +1,18 @@
+import re
+
 from typing import Any
 
 import pytest
 
-from qtoggleserver.utils.driver_params import DriverParamsMixin, ReservedParamError
+from qtoggleserver.utils.driver import DriverMixin, ReservedParamError
 
 
-class Root(DriverParamsMixin):
+class Root(DriverMixin):
+    ID_PREFIX = "root"
     BASE_FIELDS = ("name", "label")
 
     def __init__(self, *, name: str | None = None, label: str = "", **kwargs: Any) -> None:
+        super().__init__()
         self.name = name
         self.label = label
 
@@ -80,6 +84,16 @@ class TestCreate:
     def test_reserved_param(self, name):
         with pytest.raises(ReservedParamError, match=name):
             Driver.create("some.Driver", {"extra_field": 1}, {"host": "h", name: "x"})
+
+
+class TestID:
+    def test_given_id(self):
+        assert Driver.create("some.Driver", {}, {"host": "h"}, id_="root_1").get_id() == "root_1"
+
+    def test_random(self):
+        ids = {Driver.create("some.Driver", {}, {"host": "h"}).get_id() for _ in range(10)}
+        assert len(ids) == 10
+        assert all(re.fullmatch("root_[0-9a-f]{8}", i) for i in ids)
 
 
 class TestDirectInstance:

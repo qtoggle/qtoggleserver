@@ -1,7 +1,6 @@
 import abc
 import asyncio
 import functools
-import hashlib
 import logging
 
 from collections.abc import Callable
@@ -15,7 +14,7 @@ from qtoggleserver.utils import json as json_utils
 from qtoggleserver.utils import logging as logging_utils
 from qtoggleserver.utils import runner as runner_utils
 from qtoggleserver.utils.debounced import Debounced
-from qtoggleserver.utils.driver_params import DriverParamsMixin
+from qtoggleserver.utils.driver import DriverMixin
 
 from .exceptions import NotOurPort
 
@@ -26,7 +25,8 @@ logger = logging.getLogger(__package__)
 NAME_PATTERN = r"^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$"
 
 
-class Peripheral(DriverParamsMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
+class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
+    ID_PREFIX = "peripheral"
     BASE_FIELDS = ("name", "display_name", "force_enabled")
 
     RUNNER_CLASS = runner_utils.ThreadedRunner
@@ -44,12 +44,9 @@ class Peripheral(DriverParamsMixin, logging_utils.LoggableMixin, metaclass=abc.A
         static: bool = False,
         **kwargs,
     ) -> None:
+        DriverMixin.__init__(self)
+
         self._name: str | None = name
-        self._id: str = name or ""  # name will always be used as id, if supplied
-        if not self._id:
-            sorted_params = self._sorted_tuples_dict(self.get_params())
-            auto_id_to_hash = f"{self.__class__.__module__}.{self.__class__.__name__}:{name}:{sorted_params}"
-            self._id = f"peripheral_{hashlib.sha256(auto_id_to_hash.encode()).hexdigest()[:8]}"
         self._display_name: str = display_name or ""
         self._force_enabled: bool | None = force_enabled
         self._static: bool = static
@@ -63,18 +60,11 @@ class Peripheral(DriverParamsMixin, logging_utils.LoggableMixin, metaclass=abc.A
 
         logging_utils.LoggableMixin.__init__(self, self.get_id(), self.logger)
 
-    @staticmethod
-    def _sorted_tuples_dict(params: dict[str, Any]) -> tuple:
-        def dict_reorder(d: dict) -> tuple:
-            return tuple((k, dict_reorder(v)) if isinstance(v, dict) else v for k, v in sorted(d.items()))
-
-        return dict_reorder(params)
-
     def __str__(self) -> str:
         return f"peripheral {self.get_id()}"
 
     def get_id(self) -> str:
-        return self._id
+        return self._name or super().get_id()
 
     def get_name(self) -> str | None:
         return self._name
