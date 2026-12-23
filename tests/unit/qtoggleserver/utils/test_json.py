@@ -293,3 +293,39 @@ class TestResolveRefs:
         data = '{"a": {"x": 1}, "b": {"$ref": "#/missing"}}'
         with pytest.raises(jsonpointer.JsonPointerException):
             json_utils.loads(data, resolve_refs=True)
+
+
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "host": {"type": "string"},
+        "port": {"type": "integer"},
+        "my-list": {"type": "array", "items": {"type": "object", "properties": {"a": {}}, "required": ["a"]}},
+    },
+    "additionalProperties": False,
+    "required": ["host", "port"],
+}
+
+
+@pytest.mark.parametrize(
+    "value, error",
+    [
+        ({"host": "h", "port": 1}, None),
+        ({"host": 1, "port": 1}, ("invalid", "host")),
+        ({"host": "h", "port": 1.0}, ("invalid", "port")),
+        ({"host": "h", "port": True}, ("invalid", "port")),
+        ({"host": "h"}, ("missing", "port")),
+        ({"host": "h", "port": 1, "other-name": 1}, ("unexpected", "other-name")),
+        ({"host": "h", "port": 1, "my-list": [{"a": 1}, {}]}, ("invalid", "my-list")),
+        ("text", ("invalid", None)),
+    ],
+)
+def test_find_schema_error(value, error):
+    assert json_utils.find_schema_error(value, SCHEMA) == error
+
+
+def test_find_schema_error_in_list():
+    """A list of objects, as `PUT` calls take, names the field inside the object."""
+    schema = {"type": "array", "items": SCHEMA}
+    assert json_utils.find_schema_error([{"host": 1, "port": 1}], schema) == ("invalid", "host")
+    assert json_utils.find_schema_error([{"host": "h"}], schema) == ("invalid", None)

@@ -140,7 +140,7 @@ class TestPostPeripherals:
         with pytest.raises(core_api.APIError, match="invalid-field") as e:
             await peripherals_api_funcs.post_peripherals(request, payload)
         assert e.value.status == 400
-        assert e.value.params == {"field": "params"}
+        assert e.value.params == {"field": "params.name"}
 
     async def test_duplicate_peripheral(self, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL1_DATA.copy()
@@ -409,6 +409,7 @@ class TestPatchPeripheral:
         request = mock_api_request_maker(
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
         )
+        mocker.patch("qtoggleserver.peripherals.check_params")
         spy_cleanup_ports = mocker.patch.object(mock_peripheral1, "cleanup_ports")
         spy_replace = mocker.patch("qtoggleserver.peripherals.replace", return_value=mock_peripheral1)
         mocker.patch.object(mock_peripheral1, "init_ports")
@@ -454,14 +455,15 @@ class TestPatchPeripheral:
         assert e.value.status == 404
 
     async def test_failure_restores_old_peripheral(self, mock_api_request_maker, mock_peripheral1, mocker):
-        payload = MOCK_PERIPHERAL2_DATA | {"driver": "does.not.exist"}
+        payload = MOCK_PERIPHERAL2_DATA.copy()
         payload.pop("static")
+        mocker.patch.object(MockPeripheral, "handle_init", side_effect=[RuntimeError("broken"), None])
         spy_init_ports = mocker.patch.object(MockPeripheral, "init_ports")
         request = mock_api_request_maker(
             "PATCH", "/api/peripherals/peripheral1", access_level=core_api.ACCESS_LEVEL_ADMIN
         )
 
-        with pytest.raises(core_api.APIError, match="no-such-driver"):
+        with pytest.raises(core_api.APIError, match="invalid-request"):
             await peripherals_api_funcs.patch_peripheral(request, "peripheral1", payload)
 
         assert [p.to_json() for p in peripherals.get_all()] == [MOCK_PERIPHERAL1_DATA]
@@ -475,7 +477,7 @@ class TestPatchPeripheral:
 
         with pytest.raises(core_api.APIError, match="invalid-field") as e:
             await peripherals_api_funcs.patch_peripheral(request, "peripheral1", payload)
-        assert e.value.params == {"field": "params"}
+        assert e.value.params == {"field": "params.name"}
         assert peripherals.get("peripheral1").get_params() == MOCK_PERIPHERAL1_DATA["params"]
 
     async def test_init_ports_failure_disables_new_peripheral(self, mock_api_request_maker, mock_peripheral1, mocker):
@@ -902,9 +904,11 @@ class TestPatchPeripheralPortRemoveEvents:
             ("add", "p2.id2"),
         ]
 
-    async def test_rename_rolled_back(self, peripheral, port_events, mock_api_request_maker):
-        with pytest.raises(core_api.APIError, match="no-such-driver"):
-            await self.patch(mock_api_request_maker, {"name": "p2", "driver": "does.not.exist"})
+    async def test_rename_rolled_back(self, peripheral, port_events, mock_api_request_maker, mocker):
+        mocker.patch.object(MockPeripheral, "handle_init", side_effect=[RuntimeError("broken"), None])
+
+        with pytest.raises(core_api.APIError, match="invalid-request"):
+            await self.patch(mock_api_request_maker, {"name": "p2"})
 
         assert port_events == [
             ("remove", "p1.id1", False),
@@ -1049,3 +1053,66 @@ class TestUnnamedPeripheralID:
             await peripherals_api_funcs.put_peripherals(request, [peripheral.to_json() | {"id": "bad/id"}])
 
         assert peripherals.get(peripheral.get_id()) is peripheral
+
+
+class TestCheckParams:
+    """Wrong params are refused when a user sends them, but not when they were saved before."""
+
+    WRONG_PARAMS = [
+        ({"dummy_param": 5}, "invalid-field", "params.dummy_param"),
+        ({}, "missing-field", "params.dummy_param"),
+        ({"dummy_param": "v", "dumy": 1}, "invalid-field", "params.dumy"),
+    ]
+
+    @pytest.fixture(autouse=True)
+    async def cleanup(self, mock_persist_driver):
+        yield
+        for p in list(peripherals.get_all()):
+            await p.cleanup_ports(persisted_data=True, trigger_event=False)
+            await peripherals.remove(p.get_id())
+
+    @pytest.mark.parametrize("params, code, field", WRONG_PARAMS)
+    async def test_post(self, mock_api_request_maker, params, code, field):
+        request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
+
+        with pytest.raises(core_api.APIError, match=code) as e:
+            await peripherals_api_funcs.post_peripherals(
+                request, {"driver": MOCK_PERIPHERAL1_DATA["driver"], "params": params}
+            )
+
+        assert (e.value.status, e.value.params) == (400, {"field": field})
+        assert not peripherals.get_all()
+
+    async def patch(self, mock_api_request_maker, payload):
+        request = mock_api_request_maker("PATCH", "/api/peripherals/p1", access_level=core_api.ACCESS_LEVEL_ADMIN)
+        payload = {"driver": MOCK_PERIPHERAL1_DATA["driver"], **payload}
+        return await peripherals_api_funcs.patch_peripheral(request, "p1", payload)
+
+    @pytest.mark.parametrize("params, code, field", WRONG_PARAMS)
+    async def test_patch(self, mock_api_request_maker, params, code, field):
+        p = await peripherals.add({"driver": MOCK_PERIPHERAL1_DATA["driver"], "dummy_param": "v", "name": "p1"})
+
+        with pytest.raises(core_api.APIError, match=code) as e:
+            await self.patch(mock_api_request_maker, {"params": params, "display_name": "New"})
+
+        assert e.value.params == {"field": field}
+        assert peripherals.get("p1") is p  # it wasn't even stopped
+        assert p.get_display_name() == ""
+
+    async def test_patch_other_field_with_wrong_saved_params(self, mock_api_request_maker):
+        args = {"driver": MOCK_PERIPHERAL1_DATA["driver"], "params": {"dummy_param": 5}, "name": "p1"}
+        await peripherals.add(args)
+
+        result = await self.patch(mock_api_request_maker, {"name": "p2", "params": {"dummy_param": 5}})
+
+        assert (result["name"], result["params"]) == ("p2", {"dummy_param": 5})
+
+    async def test_put(self, mock_api_request_maker, caplog):
+        request = mock_api_request_maker("PUT", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
+
+        await peripherals_api_funcs.put_peripherals(
+            request, [{"driver": MOCK_PERIPHERAL1_DATA["driver"], "params": {"dummy_param": 5}, "name": "p1"}]
+        )
+
+        assert peripherals.get("p1").get_params() == {"dummy_param": 5}
+        assert "got wrong params: invalid param dummy_param" in caplog.text

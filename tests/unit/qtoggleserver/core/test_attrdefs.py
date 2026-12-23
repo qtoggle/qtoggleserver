@@ -1,3 +1,5 @@
+import copy
+
 import pytest
 
 from qtoggleserver.core import api as core_api
@@ -361,3 +363,35 @@ class TestSensitive:
 
         for auth in ({"user": "u"}, {"user": "set", "password": ""}, None):
             assert core_attrdefs.drop_hidden(self.ATTRDEFS, {"auth": auth}) == {"auth": auth}
+
+
+class TestFillDefaults:
+    REQUEST = {
+        "type": "object",
+        "properties": {"url": {"type": "string"}, "method": {"type": "string", "default": "GET"}},
+    }
+
+    @pytest.mark.parametrize(
+        "attrdef, value, result",
+        [
+            (REQUEST, {"url": "u"}, {"url": "u", "method": "GET"}),
+            (REQUEST, {"method": "PUT"}, {"method": "PUT"}),
+            (REQUEST, {"method": None, "x": 1}, {"method": None, "x": 1}),
+            (REQUEST | {"nullable": True}, None, None),
+            ({"type": "list", "items": REQUEST}, [{}, {"method": "PUT"}], [{"method": "GET"}, {"method": "PUT"}]),
+            ({"type": "object", "values": REQUEST}, {"a": {}}, {"a": {"method": "GET"}}),
+            ({"type": "union", "variants": [{"type": "string"}, REQUEST]}, {}, {"method": "GET"}),
+            ({"type": "union", "variants": [{"type": "string"}, REQUEST]}, "u", "u"),
+            (
+                {"type": "object", "properties": {"read": REQUEST | {"default": {"url": "d"}}}},
+                {},
+                {"read": {"url": "d", "method": "GET"}},
+            ),
+            ({"type": "string", "default": "x"}, "", ""),
+            ({}, {"a": 1}, {"a": 1}),
+        ],
+    )
+    def test_ok(self, attrdef, value, result):
+        before = copy.deepcopy(value)
+        assert core_attrdefs.fill_defaults(attrdef, value) == result
+        assert value == before

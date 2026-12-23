@@ -6,6 +6,7 @@ from enum import StrEnum
 from typing import Any, cast
 
 import jsonpointer
+import jsonschema
 
 
 JSON_CONTENT_TYPE = "application/json; charset=utf-8"
@@ -22,6 +23,15 @@ DATE_FORMAT_ISO = "%Y-%m-%d"
 # These are the lengths of the actual formatted output strings, not the format templates
 DATETIME_FORMAT_ISO_LEN = 20  # "2024-01-15T14:30:45Z"
 DATE_FORMAT_ISO_LEN = 10  # "2024-01-15"
+
+
+# Unlike draft 4, draft 2020-12 counts 1.0 as an integer; keep integers strict so the API doesn't change
+_SchemaValidator = jsonschema.validators.extend(
+    jsonschema.Draft202012Validator,
+    type_checker=jsonschema.Draft202012Validator.TYPE_CHECKER.redefine(
+        "integer", lambda checker, instance: isinstance(instance, int) and not isinstance(instance, bool)
+    ),
+)
 
 
 class ExtraTypes(StrEnum):
@@ -260,3 +270,21 @@ def loads(
         obj = _resolve_refs_rec(obj, root_obj=obj)
 
     return obj
+
+
+def find_schema_error(value: Any, schema: dict[str, Any]) -> tuple[str, str | None] | None:
+    """Return why `value` doesn't match `schema` (`invalid`, `missing` or `unexpected`), and the top-level field."""
+
+    try:
+        _SchemaValidator(schema=schema).validate(value)
+    except jsonschema.ValidationError as e:
+        if e.path:
+            # Report the top-level field (such as the attribute), not a key or index inside its value
+            return "invalid", next((p for p in e.path if isinstance(p, str)), None)
+        if e.validator == "required":
+            return "missing", next(name for name in e.validator_value if name not in e.instance)
+        if e.validator == "additionalProperties":
+            return "unexpected", next(name for name in e.instance if name not in e.schema.get("properties", {}))
+        return "invalid", None
+
+    return None

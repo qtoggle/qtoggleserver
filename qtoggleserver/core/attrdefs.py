@@ -161,6 +161,25 @@ def hide_sensitive(attrdefs: AttributeDefinitions, attrs: Attributes) -> Attribu
     return {n: _hide(attrdefs[n], v) if n in attrdefs else v for n, v in attrs.items()}
 
 
+def fill_defaults(attrdef: AttributeDefinition, value: Any) -> Any:
+    """Return `value` with the defaults of its missing keys, at any depth."""
+
+    for variant in attrdef.get("variants", []):
+        if isinstance(value, _VALUE_TYPES.get(variant.get("type"), object)):
+            return fill_defaults(variant, value)
+
+    if isinstance(value, list) and "items" in attrdef:
+        return [fill_defaults(attrdef["items"], v) for v in value]
+    if isinstance(value, dict) and "properties" in attrdef:
+        properties = attrdef["properties"]
+        value = {k: d["default"] for k, d in properties.items() if "default" in d} | value
+        return {k: fill_defaults(properties.get(k, {}), v) for k, v in value.items()}
+    if isinstance(value, dict) and "values" in attrdef:
+        return {k: fill_defaults(attrdef["values"], v) for k, v in value.items()}
+
+    return value
+
+
 def _holds_hidden(attrdef: AttributeDefinition, value: Any) -> bool:
     if attrdef.get("sensitive"):
         return value in (HIDDEN_VALUE, None)
