@@ -6,7 +6,7 @@ from qtoggleserver.core.api import schema as core_api_schema
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
 from qtoggleserver.peripherals.api import schema as peripherals_api_schema
 from qtoggleserver.slaves import devices as slaves_devices
-from qtoggleserver.utils.drivers import DriverLoadError, DuplicateDriverID, ReservedParamError
+from qtoggleserver.utils.drivers import DriverLoadError, DuplicateDriverID, InvalidParamError, ReservedParamError
 
 
 logger = logging.getLogger(__name__)
@@ -24,6 +24,22 @@ _OUTPUT_ONLY_FIELDS = ("id", "enabled", "online", "ports")
 
 def _without_output_fields(args: GenericJSONDict) -> GenericJSONDict:
     return {k: v for k, v in args.items() if k not in _OUTPUT_ONLY_FIELDS}
+
+
+def _to_api_error(e: Exception) -> core_api.APIError:
+    """Return the error to answer with when a peripheral can't be created."""
+
+    if isinstance(e, DriverLoadError):
+        return core_api.APIError(404, "no-such-driver")
+    if isinstance(e, DuplicateDriverID):
+        return core_api.APIError(400, "duplicate-peripheral")
+    if isinstance(e, InvalidParamError):
+        code = "missing-field" if e.reason == "missing" else "invalid-field"
+        return core_api.APIError(400, code, field=f"params.{e.name}" if e.name else "params")
+    if isinstance(e, ReservedParamError) or (isinstance(e, TypeError) and "arguments" in str(e)):
+        return core_api.APIError(400, "invalid-field", field="params")
+
+    return core_api.APIError(400, "invalid-request", details=str(e))
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
@@ -46,20 +62,10 @@ async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict
         raise core_api.APIError(400, "duplicate-peripheral")
 
     try:
+        peripherals.check_params(args)
         peripheral = await peripherals.add(args)
-    except DriverLoadError:
-        raise core_api.APIError(404, "no-such-driver")
-    except DuplicateDriverID:
-        raise core_api.APIError(400, "duplicate-peripheral")
-    except ReservedParamError:
-        raise core_api.APIError(400, "invalid-field", field="params")
-    except TypeError as e:
-        if "arguments" in str(e):
-            raise core_api.APIError(400, "invalid-field", field="params")
-        else:
-            raise core_api.APIError(400, "invalid-request", details=str(e))
     except Exception as e:
-        raise core_api.APIError(400, "invalid-request", details=str(e))
+        raise _to_api_error(e)
 
     # Always trigger add event before initializing ports
     await peripheral.trigger_add()
@@ -135,6 +141,15 @@ async def patch_peripheral(
         or old_force_enabled != new_force_enabled
     )
 
+    args: GenericJSONDict = p.to_persisted() | {"id": p.get_id()} | _without_output_fields(params)
+
+    # Refuse wrong params before touching the peripheral. Unchanged ones may be wrong since an upgrade of the driver.
+    if old_driver != new_driver or old_params != new_params:
+        try:
+            peripherals.check_params(args)
+        except Exception as e:
+            raise _to_api_error(e)
+
     # Apply non-structural changes immediately
     if "display_name" in params:
         p.set_display_name(params["display_name"])
@@ -145,10 +160,7 @@ async def patch_peripheral(
         await p.trigger_update()
         return p.to_json()
 
-    # For structural changes, replace the peripheral with a new one
-    args: GenericJSONDict = p.to_persisted() | {"id": p.get_id()} | _without_output_fields(params)
-
-    # Only a rename changes the id
+    # For structural changes, replace the peripheral with a new one. Only a rename changes the id.
     renamed = (old_name or None) != (new_name or None)
     if renamed:
         logger.info('renaming peripheral "%s" to "%s"', old_name, new_name)
@@ -166,13 +178,7 @@ async def patch_peripheral(
         for port in p.get_ports():
             await port.trigger_remove(permanent=False)
         await _init_restored_ports(peripheral_id)
-        if isinstance(e, DriverLoadError):
-            raise core_api.APIError(404, "no-such-driver")
-        if isinstance(e, DuplicateDriverID):
-            raise core_api.APIError(400, "duplicate-peripheral")
-        if isinstance(e, ReservedParamError) or (isinstance(e, TypeError) and "arguments" in str(e)):
-            raise core_api.APIError(400, "invalid-field", field="params")
-        raise core_api.APIError(400, "invalid-request", details=str(e))
+        raise _to_api_error(e)
 
     # The old peripheral is gone for good, so ports whose id changes won't come back
     for port in p.get_ports():
