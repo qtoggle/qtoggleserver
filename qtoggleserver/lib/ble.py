@@ -204,6 +204,42 @@ class BLEPeripheral(polled.PolledPeripheral, metaclass=abc.ABCMeta):
     DEFAULT_RETRY_DELAY = 5
     TIMEOUT_ATOM = 0.1
 
+    PARAMS = {
+        "address": {
+            "display_name": "Address",
+            "description": "The Bluetooth address of the device, such as 00:1A:22:AA:BB:CC.",
+            "pattern": r"^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$",
+            "group": "Bluetooth",
+            "order": 10,
+        },
+        "secret": {
+            "display_name": "Passkey",
+            "description": "The passkey used for pairing, if the device asks for one.",
+            "sensitive": True,
+            "group": "Bluetooth",
+            "order": 20,
+        },
+        "cmd_timeout": {
+            "display_name": "Command Timeout",
+            "description": "How long to wait for the device to answer a command.",
+            "unit": "seconds",
+            "min": 1,
+            "group": "Bluetooth",
+            "order": 30,
+        },
+        "retry_delay": {
+            "display_name": "Command Retry Delay",
+            "description": "How long to wait before sending a failed command again.",
+            "unit": "seconds",
+            "min": 0,
+            "group": "Bluetooth",
+            "order": 40,
+        },
+        "retry_count": {
+            "description": "How many times to retry a failed command or read before the peripheral goes offline.",
+        },
+    }
+
     logger = logger
 
     def __init__(

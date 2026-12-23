@@ -26,6 +26,26 @@ class PolledPeripheral(Peripheral, metaclass=abc.ABCMeta):
     POLL_AFTER_WRITE = False
     TRIGGER_UPDATE_AFTER_POLL = False
 
+    PARAMS = {
+        "retry_count": {
+            "display_name": "Retry Count",
+            "description": "How many times to retry a failed read before the peripheral goes offline.",
+            "min": 0,
+            "default": lambda cls: cls.DEFAULT_RETRY_COUNT,
+            "group": "Polling",
+            "order": 110,
+        },
+        "retry_poll_interval": {
+            "display_name": "Retry Interval",
+            "description": "How long to wait after a failed read. A shorter polling interval takes precedence.",
+            "unit": "seconds",
+            "min": 0,
+            "default": lambda cls: cls.DEFAULT_RETRY_POLL_INTERVAL,
+            "group": "Polling",
+            "order": 120,
+        },
+    }
+
     logger = logging.getLogger(__name__)
 
     def __init__(self, *, retry_poll_interval: int = -1, retry_count: int = -1, **kwargs) -> None:

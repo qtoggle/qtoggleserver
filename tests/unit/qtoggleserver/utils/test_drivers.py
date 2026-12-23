@@ -1,6 +1,6 @@
 import re
 
-from typing import Any
+from typing import Annotated, Any
 
 import pytest
 
@@ -101,6 +101,187 @@ class TestID:
         ids = {Driver.create("some.Driver", {}, {"host": "h"}).get_id() for _ in range(10)}
         assert len(ids) == 10
         assert all(re.fullmatch("root_[0-9a-f]{8}", i) for i in ids)
+
+
+type JSONDict = dict[str, Any]
+
+
+class TestParamsAttrdef:
+    """`make()` gives the definitions of the params of a driver with this constructor and these `PARAMS`."""
+
+    @staticmethod
+    def make(init, params=None, base=Root) -> dict | None:
+        attrdef = type("Some", (base,), {"__init__": init, "PARAMS": params or {}}).get_params_attrdef()
+        if attrdef:
+            assert attrdef["type"] == "object"
+        return attrdef and attrdef["properties"]
+
+    def test_hints(self):
+        def init(
+            self,
+            a: bool,
+            b: int,
+            c: float,
+            d: str,
+            e: list[int],
+            f: dict[str, list[str]],
+            g: str | None,
+            h: int | str,
+            i: bool | int | None,
+        ) -> None:
+            pass
+
+        integer = {"type": "number", "integer": True}
+        assert self.make(init) == {
+            name: attrdef | {"required": True}
+            for name, attrdef in {
+                "a": {"type": "boolean"},
+                "b": integer,
+                "c": {"type": "number"},
+                "d": {"type": "string"},
+                "e": {"type": "list", "items": integer},
+                "f": {"type": "object", "values": {"type": "list", "items": {"type": "string"}}},
+                "g": {"type": "string", "nullable": True},
+                "h": {"type": "union", "variants": [integer, {"type": "string"}]},
+                "i": {"type": "union", "variants": [{"type": "boolean"}, integer], "nullable": True},
+            }.items()
+        }
+
+    def test_defaults(self):
+        def init(self, *, a: int = 5, b: str = "", c: bool = False, d: str | None = None) -> None:
+            pass
+
+        assert self.make(init) == {
+            "a": {"type": "number", "integer": True, "default": 5},
+            "b": {"type": "string", "default": ""},
+            "c": {"type": "boolean", "default": False},
+            "d": {"type": "string", "nullable": True},
+        }
+
+    @pytest.mark.parametrize(
+        "hint",
+        [
+            dict,
+            list,
+            Any,
+            dict[str, Any],
+            list[dict],
+            JSONDict,
+            int | JSONDict,
+            "NoSuchType",
+            bytes,
+            Annotated[int, {}],
+        ],
+    )
+    def test_undescribed(self, hint):
+        def init(self, *, a: int, b=None) -> None:
+            pass
+
+        init.__annotations__["b"] = hint
+        assert self.make(init) is None
+        assert self.make(init, {"b": {"type": "string"}})["b"] == {"type": "string"}
+
+    def test_no_hint(self):
+        def init(self, a) -> None:
+            pass
+
+        assert self.make(init) is None
+
+    def test_parents(self):
+        """The base fields aren't params, even when a driver takes them itself."""
+
+        class Parent(Root):
+            PARAMS = {"host": {"display_name": "Host", "description": "parent"}}
+
+            def __init__(self, *, host: str, port: int = 1, **kwargs) -> None:
+                pass
+
+        def init(self, *, name: str, port: int = 2, **kwargs) -> None:
+            pass
+
+        assert self.make(init, {"host": {"description": "child"}}, Parent) == {
+            "port": {"type": "number", "integer": True, "default": 2},
+            "host": {"type": "string", "required": True, "display_name": "Host", "description": "child"},
+        }
+
+    def test_closed_signature_hides_params_of_parents(self, caplog):
+        def init(self, *, name: str | None = None, size: int) -> None:
+            pass
+
+        class Parent(Root):
+            PARAMS = {"host": {"display_name": "Host"}}
+
+            def __init__(self, *, host: str, **kwargs) -> None:
+                pass
+
+        assert list(self.make(init, base=Parent)) == ["size"]
+        assert not caplog.records
+
+    def test_mixin_before_base_class(self):
+        class Mixin:
+            def __init__(self, *, unit: int, **kwargs) -> None:
+                pass
+
+        class Combined(Mixin, Root):
+            pass
+
+        assert list(Combined.get_params_attrdef()["properties"]) == ["unit"]
+
+    def test_params_type_replaces_hint(self):
+        def init(self, *, a: dict[str, Any] | None = None, b: int = 3) -> None:
+            pass
+
+        properties = {"x": {"type": "number", "required": True}}
+        assert self.make(init, {"a": {"type": "object", "properties": properties}, "b": {"type": "string"}}) == {
+            "a": {"type": "object", "properties": properties, "nullable": True},
+            "b": {"type": "string", "default": 3},
+        }
+
+    def test_params_add_inner_part(self):
+        def init(self, *, a: dict[str, dict[str, Any]]) -> None:
+            pass
+
+        assert self.make(init, {"a": {"values": {"type": "object"}}}) is None
+        values = {"type": "object", "properties": {"x": {"type": "number"}}}
+        assert self.make(init, {"a": {"values": values}}) == {
+            "a": {"type": "object", "values": values, "required": True}
+        }
+
+    def test_params_callable(self):
+        class Parent(Root):
+            LIMIT = 1
+            PARAMS = {"a": {"default": lambda cls: cls.LIMIT}}
+
+            def __init__(self, *, a: int = -1) -> None:
+                pass
+
+        class Child(Parent):
+            LIMIT = 2
+
+        assert Parent.get_params_attrdef()["properties"]["a"]["default"] == 1
+        assert Child.get_params_attrdef()["properties"]["a"]["default"] == 2
+
+    def test_params_none_leaves_param_out(self):
+        def init(self, *, a: int, b: dict) -> None:
+            pass
+
+        assert list(self.make(init, {"b": None})) == ["a"]
+
+    def test_params_unknown_name(self, caplog):
+        def init(self, *, password: str) -> None:
+            pass
+
+        assert self.make(init, {"passwrod": {"sensitive": True}}) == {"password": {"type": "string", "required": True}}
+        assert "Some describes param passwrod, which Some doesn't take" in caplog.text
+
+    def test_changing_the_result_changes_nothing_else(self):
+        params = {"a": {"choices": [{"value": 1}]}}
+
+        def init(self, *, a: int) -> None:
+            pass
+
+        self.make(init, params)["a"]["choices"].clear()
+        assert params == {"a": {"choices": [{"value": 1}]}}
 
 
 class TestDirectInstance:

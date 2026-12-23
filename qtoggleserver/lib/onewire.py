@@ -28,6 +28,14 @@ class OneWireTimeout(OneWireException):
 class OneWirePeripheral(polled.PolledPeripheral, metaclass=abc.ABCMeta):
     TIMEOUT = 5  # seconds
 
+    PARAMS = {
+        "address": {
+            "display_name": "Address",
+            "description": "The 1-Wire address of the device, such as 28-00000B247706.",
+            "order": 10,
+        },
+    }
+
     logger = logging.getLogger(__name__)
 
     def __init__(self, *, address: str, **kwargs) -> None:
