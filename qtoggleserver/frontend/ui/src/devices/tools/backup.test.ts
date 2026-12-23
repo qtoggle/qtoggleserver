@@ -45,6 +45,7 @@ describe('allEndpoints', () => {
         const endpoints = allEndpoints(['backup'], listed)
         expect(endpoints.map(e => e.path)).toEqual(['/system', '/device', '/peripherals', '/ports'])
         expect(endpoints[0]).toMatchObject({displayName: 'System Configuration', restoreMethod: 'PATCH'})
+        expect(endpoints.map(e => e.backupQuery)).toEqual([undefined, undefined, {secrets: true}, undefined])
     })
 })
 

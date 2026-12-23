@@ -100,9 +100,11 @@ class MyPeripheral(Peripheral):
         "method": None,  # not a param for users
     }
 ```
-Subclasses add to their parents' `PARAMS`. If any param isn't fully described, such as a plain `dict`, the result is `None`, and nothing is checked.
+Subclasses add to their parents' `PARAMS`. What isn't described, such as a plain `dict`, has no `type` and takes any value; everything else is still checked. A driver that sets a param for its parent must leave it out with `None`.
 
 The API refuses wrong and unknown params with `check_params()`. Saved ones load anyway, with a warning. A driver gets the defaults inside its params filled in, so it doesn't have to repeat them; the defaults of missing params come from its constructor.
+
+Params marked `sensitive` read as `"set"` in the API and in events, through `get_params(hide_sensitive=True)`. When a client sends that back, the server keeps the saved value; a param that is left out is gone, like any other. `GET /peripherals?secrets=true` shows the actual values, for backups only. Don't put sensitive values inside lists or maps: hidden ones can't be restored there.
 
 ### Dynamic class loading
 Classes are referenced by dotted Python path in config and are loaded at runtime via `dynload_utils.load_attr("module.path.ClassName")`.

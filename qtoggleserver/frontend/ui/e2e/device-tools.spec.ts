@@ -96,6 +96,24 @@ test('backs up a slave device through the master into a file', async ({page, req
     await expect(page.getByTestId('endpoint-device')).toHaveAttribute('data-status', 'done')
 })
 
+test('backs up the secrets of peripherals, which are hidden elsewhere', async ({page, request, slave}) => {
+    const driver = 'e2e_peripherals.E2EPeripheral'
+    const secret = {driver, name: 'secret', params: {password: 'the-secret'}}
+    await request.post(`${slave.api}/peripherals`, {data: secret})
+    try {
+        await addSlave(request, slave)
+        const shown = await (await request.get(`/api/devices/${SLAVE_NAME}/forward/peripherals`)).json()
+        expect(shown).toContainEqual(expect.objectContaining({name: 'secret', params: {password: 'set'}}))
+
+        await openSlave(page)
+        const {content} = await downloadBackup(page)
+        expect(content.peripherals).toContainEqual(expect.objectContaining(secret))
+    }
+    finally {
+        await request.delete(`${slave.api}/peripherals/secret`)
+    }
+})
+
 test('leaves out what is not chosen for the backup', async ({page}) => {
     await openSettings(page)
     const {name, content} = await downloadBackup(page, ['ports', 'peripherals'])

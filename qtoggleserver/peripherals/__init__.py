@@ -71,6 +71,7 @@ get_all = _manager.get_all
 get = _manager.get
 add = _manager.add
 check_params = _manager.check_params
+restore_hidden_params = _manager.restore_hidden_params
 remove = _manager.remove
 update = _manager.update
 replace = _manager.replace

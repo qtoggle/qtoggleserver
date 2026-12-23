@@ -1,4 +1,4 @@
-import type {Method} from '@/api/client'
+import type {Method, Query} from '@/api/client'
 import type {BackupEndpointInfo} from '@/api/types'
 import {ownAttrdefs} from '@/attrdefs/build'
 import {STD_DEVICE_ATTRDEFS} from '@/attrdefs/device'
@@ -13,6 +13,7 @@ export interface BackupEndpoint {
     displayName: string
     order: number
     backupMethod: Method
+    backupQuery?: Query
     restoreMethod: Method
     /** Fields left out of the backup and of the restore. */
     exclude: (field: string) => boolean
@@ -66,7 +67,11 @@ export function standardEndpoints(flags: string[]): BackupEndpoint[] {
 /** The standard endpoints and the ones the device lists, in order. */
 export function allEndpoints(flags: string[], listed: BackupEndpointInfo[]): BackupEndpoint[] {
     const extra = listed.map(e => (
-        endpoint(e.path, e.display_name, e.order, {restoreMethod: e.restore_method as Method})
+        endpoint(e.path, e.display_name, e.order, {
+            restoreMethod: e.restore_method as Method,
+            // Without it, secrets come hidden, and restoring the backup on a new device would lose them
+            backupQuery: e.path === '/peripherals' ? {secrets: true} : undefined
+        })
     ))
 
     return [...standardEndpoints(flags), ...extra].sort(byOrder)
