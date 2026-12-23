@@ -212,14 +212,12 @@ class BLEPeripheral(polled.PolledPeripheral, metaclass=abc.ABCMeta):
         address: str,
         secret: str | None = None,
         cmd_timeout: int = DEFAULT_CMD_TIMEOUT,
-        retry_count: int = DEFAULT_RETRY_COUNT,
         retry_delay: int = DEFAULT_RETRY_DELAY,
         **kwargs,
     ) -> None:
         self._address: str = address
         self._secret: str | None = secret
         self._cmd_timeout: int = cmd_timeout
-        self._retry_count: int = retry_count
         self._retry_delay: int = retry_delay
         self._busy: bool = False
         self._notification_data: bytes | None = None
