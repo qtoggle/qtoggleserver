@@ -7,7 +7,7 @@ from typing import Any
 from qtoggleserver import persist
 from qtoggleserver.conf import settings
 from qtoggleserver.core.ports import BasePort
-from qtoggleserver.utils.driver import DriverManager
+from qtoggleserver.utils.drivers import DriverManager
 
 from .exceptions import InvalidPeripheralName
 from .peripheral import NAME_PATTERN, Peripheral

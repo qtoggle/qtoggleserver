@@ -9,7 +9,7 @@ from qtoggleserver.core.ports import BasePort
 from qtoggleserver.peripherals.api import funcs as peripherals_api_funcs
 from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.slaves.devices import Slave
-from qtoggleserver.utils.driver import DriverLoadError
+from qtoggleserver.utils.drivers import DriverLoadError
 from tests.unit.qtoggleserver.mock.peripherals import MockPeripheral, make_mock_peripheral
 
 

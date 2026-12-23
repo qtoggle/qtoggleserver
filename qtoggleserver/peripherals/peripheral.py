@@ -14,7 +14,7 @@ from qtoggleserver.utils import json as json_utils
 from qtoggleserver.utils import logging as logging_utils
 from qtoggleserver.utils import runner as runner_utils
 from qtoggleserver.utils.debounced import Debounced
-from qtoggleserver.utils.driver import DriverMixin
+from qtoggleserver.utils.drivers import DriverMixin
 
 from .exceptions import NotOurPort
 

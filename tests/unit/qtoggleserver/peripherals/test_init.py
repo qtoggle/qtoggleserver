@@ -2,7 +2,7 @@ import pytest
 
 from qtoggleserver import peripherals, persist
 from qtoggleserver.conf import settings
-from qtoggleserver.utils.driver import DriverLoadError
+from qtoggleserver.utils.drivers import DriverLoadError
 
 
 class TestAdd:

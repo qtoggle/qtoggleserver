@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from qtoggleserver import persist
-from qtoggleserver.utils.driver import (
+from qtoggleserver.utils.drivers import (
     DriverLoadError,
     DriverManager,
     DriverMixin,

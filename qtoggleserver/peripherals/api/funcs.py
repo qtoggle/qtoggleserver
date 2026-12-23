@@ -6,7 +6,7 @@ from qtoggleserver.core.api import schema as core_api_schema
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
 from qtoggleserver.peripherals.api import schema as peripherals_api_schema
 from qtoggleserver.slaves import devices as slaves_devices
-from qtoggleserver.utils.driver import DriverLoadError, DuplicateDriverID, ReservedParamError
+from qtoggleserver.utils.drivers import DriverLoadError, DuplicateDriverID, ReservedParamError
 
 
 logger = logging.getLogger(__name__)
