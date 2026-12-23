@@ -85,8 +85,8 @@ class DriverMixin:
 class DriverManager[T: DriverMixin]:
     """Creates, saves and loads the instances of one kind of driver, such as peripherals."""
 
-    def __init__(self, collection: str) -> None:
-        self._collection: str = collection
+    def __init__(self, persist_collection: str) -> None:
+        self._persist_collection: str = persist_collection
         self._instances: dict[str, T] = {}
 
     def get_all(self) -> ValuesView[T]:
@@ -120,12 +120,12 @@ class DriverManager[T: DriverMixin]:
         logger.debug("%s removed", instance)
 
         if persisted_data:
-            await persist.remove(self._collection, filt={"id": id_})
+            await persist.remove(self._persist_collection, filt={"id": id_})
 
     async def update(self, instance: T) -> None:
         """Save an instance that has changed."""
 
-        await persist.replace(self._collection, instance.get_id(), instance.to_persisted())
+        await persist.replace(self._persist_collection, instance.get_id(), instance.to_persisted())
 
     async def replace(self, id_: str, args: dict[str, Any]) -> T:
         """Replace an instance with one made from `args`, whose id may differ. If that fails, put the old one back."""
@@ -144,12 +144,12 @@ class DriverManager[T: DriverMixin]:
             raise
 
         if instance.get_id() != id_:
-            await persist.remove(self._collection, filt={"id": id_})
+            await persist.remove(self._persist_collection, filt={"id": id_})
 
         return instance
 
     async def load(self) -> None:
-        for args in await persist.query(self._collection):
+        for args in await persist.query(self._persist_collection):
             await self.try_add(args, persisted_data=False)
 
     async def try_add(self, args: dict[str, Any], **options) -> None:
@@ -158,7 +158,7 @@ class DriverManager[T: DriverMixin]:
         try:
             await self.add(args, **options)
         except Exception:
-            logger.exception('failed to load "%s" from %s', args.get("driver"), self._collection)
+            logger.exception('failed to load "%s" from %s', args.get("driver"), self._persist_collection)
 
     async def cleanup(self) -> None:
         tasks = [asyncio.create_task(self.remove(id_, persisted_data=False)) for id_ in self._instances]
