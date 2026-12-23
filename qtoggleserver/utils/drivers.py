@@ -99,6 +99,7 @@ class DriverManager[T: DriverMixin]:
         """Create an instance from `args`, which hold its driver, base fields and params, and its id if it had one.
         The driver also gets the `extra_fields`, which aren't saved."""
 
+        logger.debug('creating instance of driver "%s"', args["driver"])
         instance = self.create_instance(self.load_driver(args["driver"]), args, **extra_fields)
         id_ = instance.get_id()
         if id_ in self._instances:
