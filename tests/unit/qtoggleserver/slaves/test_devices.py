@@ -700,6 +700,19 @@ async def run_listen_loop(slave, mock_http_client, mocker, results: list) -> Non
     await slave._listen_loop()
 
 
+class TestInterceptResponse:
+    @pytest.mark.parametrize("path", ["/device", "/device/", "/device?a=b"])
+    async def test_admin_password_change(self, slave, mocker, path) -> None:
+        """Should notice a changed password, whatever the query of the call."""
+
+        mocker.patch.object(slave, "save")
+        set_admin_password = mocker.patch.object(slave, "set_admin_password")
+
+        await slave.intercept_response("PATCH", path, {"admin_password": "new"}, None)
+
+        set_admin_password.assert_called_once_with("new")
+
+
 class TestLastSeen:
     async def test_never_seen(self, slave) -> None:
         assert slave.to_json()["last_seen"] == 0
