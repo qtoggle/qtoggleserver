@@ -33,6 +33,24 @@ def make_request(maker, method: str) -> core_api.APIRequest:
     return maker(method, "/devices/old/forward/device", access_level=core_api.ACCESS_LEVEL_ADMIN)
 
 
+class TestForwardQuery:
+    @pytest.mark.parametrize(
+        ("query", "path"),
+        [
+            ({}, "/peripherals"),
+            ({"timeout": "30", "override_offline": "true", "override_disabled": "true"}, "/peripherals"),
+            ({"timeout": "30", "secrets": "true"}, "/peripherals?secrets=true"),
+            ({"from": "1", "a": "x&y"}, "/peripherals?from=1&a=x%26y"),
+        ],
+    )
+    async def test_query(self, query, path, slave, mock_api_request_maker):
+        """Should pass on the query, except for the arguments of the forward call itself."""
+
+        request = mock_api_request_maker("GET", "/", access_level=core_api.ACCESS_LEVEL_ADMIN, query=query)
+        await devices_api_funcs.slave_device_forward(request, name="old", path="peripherals")
+        assert slave.api_call.call_args.args[1] == path
+
+
 class TestForwardSensitiveAttrs:
     @pytest.mark.parametrize("path", ["device", "/device", "device/"])
     async def test_get(self, path, slave, mock_api_request_maker):

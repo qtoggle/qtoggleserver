@@ -44,7 +44,10 @@ def _to_api_error(e: Exception) -> core_api.APIError:
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
 async def get_peripherals(request: core_api.APIRequest) -> GenericJSONList:
-    return [p.to_json() for p in peripherals.get_all()]
+    # Backups need the actual secrets, or restoring them on a new device would lose them
+    hide_sensitive = request.query.get("secrets") != "true"
+
+    return [p.to_json(hide_sensitive) for p in peripherals.get_all()]
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
@@ -119,6 +122,13 @@ async def patch_peripheral(
         raise core_api.APIError(404, "no-such-peripheral")
     if p.is_static():
         raise core_api.APIError(400, "peripheral-not-removable")
+
+    # Clients send back secrets as they got them, hidden
+    if "params" in params:
+        try:
+            params = peripherals.restore_hidden_params(params, p.get_params())
+        except Exception as e:
+            raise _to_api_error(e)
 
     # Check if any structural changes (driver, name, params, or force_enabled)
     old_driver = p.get_driver()
@@ -208,6 +218,7 @@ async def put_peripherals(request: core_api.APIRequest, params: GenericJSONList)
 
     logger.debug("restoring peripherals")
 
+    old_params = {p.get_id(): p.get_params() for p in peripherals.get_all()}
     for p in list(peripherals.get_all()):
         if p.is_static():
             continue
@@ -230,9 +241,11 @@ async def put_peripherals(request: core_api.APIRequest, params: GenericJSONList)
             continue
 
         try:
+            # A backup may have hidden secrets, which only this device still knows
+            args = peripherals.restore_hidden_params(args, old_params.get(name or args["id"], {}))
             p = await peripherals.add(args)
         except Exception:
-            logger.exception('failed to restore peripheral from args "%s"', args)
+            logger.exception('failed to restore peripheral "%s"', name or args["id"] or args["driver"])
             continue
         peripheral_list.append(p)
 

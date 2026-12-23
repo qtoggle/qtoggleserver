@@ -24,9 +24,6 @@ _SIMPLE_ATTRDEFS = {
     str: {"type": "string"},
 }
 
-# The attrdef fields that tell what a value of these types holds, one of which is needed
-_INNER_FIELDS = {"list": ("items",), "object": ("properties", "values"), "union": ("variants",)}
-
 
 class DriverLoadError(Exception):
     pass
@@ -74,20 +71,6 @@ def _hint_to_attrdef(hint: Any) -> dict[str, Any]:
     return {}
 
 
-def _is_described(attrdef: dict[str, Any]) -> bool:
-    """Tell if `attrdef` says what a value looks like, at any depth."""
-
-    type_ = attrdef.get("type")
-    if not type_ or (type_ in _INNER_FIELDS and not any(f in attrdef for f in _INNER_FIELDS[type_])):
-        return False
-
-    inner = [attrdef[f] for f in ("items", "keys", "values") if f in attrdef]
-    inner += attrdef.get("variants", [])
-    inner += attrdef.get("properties", {}).values()
-
-    return all(_is_described(d) for d in inner)
-
-
 class DriverMixin:
     """What all configurable drivers share: an id, and the driver path and params they were created with."""
 
@@ -132,7 +115,7 @@ class DriverMixin:
         instance._params = copy.deepcopy(params)
 
         # The defaults of missing params come from the constructors; only those inside params are filled in here
-        attrdefs = (cls.get_params_attrdef() or {}).get("properties", {})
+        attrdefs = cls.get_params_attrdef()["properties"]
         params = {n: core_attrdefs.fill_defaults(attrdefs.get(n, {}), v) for n, v in params.items()}
 
         # Drivers get their own copy of the params, which they may change
@@ -141,8 +124,8 @@ class DriverMixin:
         return instance
 
     @classmethod
-    def get_params_attrdef(cls) -> dict[str, Any] | None:
-        """Return the attrdef of the params as an object, or `None` if some of them aren't fully described."""
+    def get_params_attrdef(cls) -> dict[str, Any]:
+        """Return the attrdef of the params, as an object. What isn't described, at any depth, has no `type`."""
 
         attrdefs = cls._get_signature_attrdefs()
         for c in reversed(cls.__mro__):
@@ -159,19 +142,19 @@ class DriverMixin:
                         attrdef = {f: attrdef[f] for f in ("nullable", "required", "default") if f in attrdef}
                     attrdefs[name] = attrdef | {f: v(cls) if callable(v) else v for f, v in fields.items()}
 
-        undescribed = [name for name, attrdef in attrdefs.items() if not _is_described(attrdef)]
-        if undescribed:
-            logger.debug("%s doesn't fully describe its params: %s", cls.__name__, ", ".join(undescribed))
-            return None
-
         return copy.deepcopy({"type": "object", "properties": attrdefs})
 
     @classmethod
-    def check_params(cls, params: dict[str, Any]) -> None:
-        """Raise `InvalidParamError` if the driver doesn't take `params`. Without a full description, anything goes."""
+    def restore_hidden_params(cls, params: dict[str, Any], stored: dict[str, Any]) -> dict[str, Any]:
+        """Return `params` with the values that `get_params()` hid taken from the `stored` ones."""
 
-        attrdef = cls.get_params_attrdef()
-        error = attrdef and json_utils.find_schema_error(params, core_attrdefs.to_schema(attrdef))
+        return core_attrdefs.restore_hidden(cls.get_params_attrdef()["properties"], params, stored)
+
+    @classmethod
+    def check_params(cls, params: dict[str, Any]) -> None:
+        """Raise `InvalidParamError` if the driver doesn't take `params`."""
+
+        error = json_utils.find_schema_error(params, core_attrdefs.to_schema(cls.get_params_attrdef()))
         if error:
             raise InvalidParamError(*error)
 
@@ -208,8 +191,14 @@ class DriverMixin:
     def get_driver(self) -> str:
         return self._driver or f"{self.__class__.__module__}.{self.__class__.__name__}"
 
-    def get_params(self) -> dict[str, Any]:
-        return self._params or {}
+    def get_params(self, hide_sensitive: bool = False) -> dict[str, Any]:
+        """Return the params, optionally telling only whether the sensitive ones are set."""
+
+        params = self._params or {}
+        if hide_sensitive:
+            params = core_attrdefs.hide_sensitive(self.get_params_attrdef()["properties"], params)
+
+        return params
 
     def to_persisted(self) -> dict[str, Any]:
         return {"driver": self.get_driver(), "params": self.get_params()}
@@ -256,6 +245,12 @@ class DriverManager[T: DriverMixin]:
         driver_class = self.load_driver(args["driver"])
         _, params = driver_class.split_args(args)
         driver_class.check_params(params)
+
+    def restore_hidden_params(self, args: dict[str, Any], stored: dict[str, Any]) -> dict[str, Any]:
+        """Return `args` with the hidden values of their `params` taken from the `stored` ones."""
+
+        driver_class = self.load_driver(args["driver"])
+        return args | {"params": driver_class.restore_hidden_params(args["params"], stored)}
 
     async def remove(self, id_: str, persisted_data: bool = True) -> None:
         instance = self._instances[id_]

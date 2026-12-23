@@ -30,6 +30,29 @@ class MockPeripheral(Peripheral):
         ]
 
 
+class MockSecretPeripheral(MockPeripheral):
+    PARAMS = {
+        "dummy_param": None,
+        "password": {"sensitive": True},
+        "pin": {"sensitive": True},
+        "auth": {
+            "type": "object",
+            "properties": {"user": {"type": "string"}, "token": {"type": "string", "sensitive": True}},
+        },
+    }
+
+    def __init__(
+        self,
+        *,
+        password: str = "",
+        pin: int | None = None,
+        auth: dict[str, Any] | None = None,
+        options: dict[str, Any] | None = None,
+        **kwargs,
+    ) -> None:
+        super().__init__(dummy_param="", **kwargs)
+
+
 def make_mock_peripheral(params: dict[str, Any] | None = None, **fields) -> MockPeripheral:
     """Create a peripheral as the loader does, so that it knows its params."""
 

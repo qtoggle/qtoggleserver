@@ -2,6 +2,7 @@ import asyncio
 import inspect
 import re
 import time
+import urllib.parse
 
 from collections.abc import Callable
 from typing import Any
@@ -30,6 +31,10 @@ _LONG_TIMEOUT_API_CALLS = [
     ("POST", re.compile(r"/devices/?")),
     ("PATCH", re.compile(r"/devices/[^/]+/?")),
 ]
+
+
+# Query arguments of the forward call itself; the slave gets all others
+_FORWARD_QUERY_ARGS = ("override_disabled", "override_offline", "timeout")
 
 
 async def add_slave_device(properties: GenericJSONDict) -> slaves_devices.Slave:
@@ -290,6 +295,10 @@ async def slave_device_forward(
             if request.method == m and path_re.fullmatch(path):
                 timeout = settings.slaves.long_timeout
                 break
+
+    query = {k: v for k, v in request.query.items() if k not in _FORWARD_QUERY_ARGS}
+    if query:
+        path = f"{path}?{urllib.parse.urlencode(query)}"
 
     try:
         response = await slave.api_call(request.method, path, params, timeout=timeout, retry_counter=None)

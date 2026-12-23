@@ -180,8 +180,16 @@ class E2EInputPort(E2EPort):
 
 
 class E2EPeripheral(Peripheral):
+    PARAMS = {"password": {"sensitive": True}}
+
     def __init__(
-        self, *, dummy: str = "", port_ids: list[str] | None = None, input_ids: list[str] | None = None, **kwargs: Any
+        self,
+        *,
+        dummy: str = "",
+        password: str = "",
+        port_ids: list[str] | None = None,
+        input_ids: list[str] | None = None,
+        **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
         self.dummy = dummy

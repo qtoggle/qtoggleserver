@@ -1549,7 +1549,7 @@ class Slave(logging_utils.LoggableMixin):
         return False, None
 
     async def intercept_response(self, method: str, path: str, request_body: Any, response_body: Any) -> None:
-        path = path.removesuffix("/")
+        path = path.split("?", 1)[0].removesuffix("/")
 
         if path == "/device":
             if method == "PATCH":
