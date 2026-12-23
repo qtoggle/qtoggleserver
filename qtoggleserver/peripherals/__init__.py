@@ -70,6 +70,7 @@ _manager = PeripheralManager("peripherals")
 get_all = _manager.get_all
 get = _manager.get
 add = _manager.add
+check_params = _manager.check_params
 remove = _manager.remove
 update = _manager.update
 replace = _manager.replace
