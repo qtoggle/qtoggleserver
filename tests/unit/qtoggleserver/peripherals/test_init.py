@@ -2,15 +2,16 @@ import pytest
 
 from qtoggleserver import peripherals, persist
 from qtoggleserver.conf import settings
+from qtoggleserver.utils.drivers import DriverLoadError
 
 
 class TestAdd:
     async def test_no_such_module_raises_driver_load_error(self, mock_persist_driver):
-        with pytest.raises(peripherals.DriverLoadError):
+        with pytest.raises(DriverLoadError):
             await peripherals.add({"driver": "tests.unit.qtoggleserver.mock.no_such_module.SomeClass"})
 
     async def test_no_such_attr_raises_driver_load_error(self, mock_persist_driver):
-        with pytest.raises(peripherals.DriverLoadError):
+        with pytest.raises(DriverLoadError):
             await peripherals.add({"driver": "tests.unit.qtoggleserver.mock.peripherals.NoSuchClass"})
 
     async def test_non_dynload_error_is_not_masked_as_driver_load_error(self, mock_persist_driver):
