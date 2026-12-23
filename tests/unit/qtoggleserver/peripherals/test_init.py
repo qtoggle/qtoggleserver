@@ -1,6 +1,7 @@
 import pytest
 
 from qtoggleserver import peripherals, persist
+from qtoggleserver.conf import settings
 
 
 class TestAdd:
@@ -130,3 +131,37 @@ class TestRemove:
         await peripherals.remove(peripheral.get_id())
 
         spy_stop.assert_called_once_with()
+
+
+class TestInit:
+    DRIVER = "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral"
+
+    @pytest.fixture(autouse=True)
+    async def cleanup(self, mock_persist_driver):
+        yield
+        for p in list(peripherals.get_all()):
+            await peripherals.remove(p.get_id())
+
+    async def test_saved_peripheral_keeps_id(self, mocker):
+        mocker.patch.object(settings, "peripherals", [])
+        p = await peripherals.add({"driver": self.DRIVER, "params": {"dummy_param": "v"}})
+        await peripherals.remove(p.get_id(), persisted_data=False)
+
+        await peripherals.init()
+
+        assert [p.get_id() for p in peripherals.get_all()] == [p.get_id()]
+
+    async def test_static_peripheral_id_stays_the_same(self, mocker):
+        """It isn't saved, so the id must come out the same at each start."""
+        args = {"driver": self.DRIVER, "dummy_param": "value1", "config": {"b": 1, "a": {"d": 1, "c": 2}}}
+        reordered_args = {"config": {"a": {"c": 2, "d": 1}, "b": 1}, "dummy_param": "value1", "driver": self.DRIVER}
+
+        ids = []
+        for a in (args, reordered_args, {"driver": self.DRIVER, "dummy_param": "value1"}):
+            mocker.patch.object(settings, "peripherals", [a])
+            await peripherals.init()
+            ids += [p.get_id() for p in peripherals.get_all()]
+            await peripherals.remove(ids[-1], persisted_data=False)
+
+        assert ids[0] == ids[1]
+        assert ids[2] == "peripheral_b0a4ab4c"

@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from qtoggleserver import peripherals, persist
@@ -301,10 +303,9 @@ class TestDeletePeripheral:
         assert e.value.status == 401
 
 
-async def migrate(p: MockPeripheral, new_driver: str, new_name: str | None, new_params: dict) -> None:
-    will_id_change, _new_id = await peripherals.prepare_migration(p, new_driver, new_name, new_params)
-    if will_id_change:
-        await peripherals.cleanup_migration(p, new_name)
+async def migrate(p: MockPeripheral, new_name: str | None) -> None:
+    await peripherals.prepare_migration(p, new_name)
+    await peripherals.cleanup_migration(p, new_name)
 
 
 class TestPatchPeripheral:
@@ -556,8 +557,6 @@ class TestPatchPeripheral:
         assert e.value.status == 401
 
     async def test_rename_migrates_port_data(self, mock_peripheral1, mock_persist_driver, mocker):
-        from qtoggleserver import peripherals
-
         await persist.replace(BasePort.PERSIST_COLLECTION, "peripheral1.id1", {"id": "peripheral1.id1", "tag": "t1"})
         await persist.replace(BasePort.PERSIST_COLLECTION, "peripheral1.id2", {"id": "peripheral1.id2", "tag": "t2"})
 
@@ -569,16 +568,7 @@ class TestPatchPeripheral:
         mock_port2.get_initial_id.return_value = "id2"
         mocker.patch.object(mock_peripheral1, "get_ports", return_value=[mock_port1, mock_port2])
 
-        # Two-phase migration
-        will_id_change, _new_id = await peripherals.prepare_migration(
-            mock_peripheral1,
-            mock_peripheral1.get_driver(),
-            "peripheral2",
-            mock_peripheral1.get_params(),
-        )
-        assert will_id_change is True
-        if will_id_change:
-            await peripherals.cleanup_migration(mock_peripheral1, "peripheral2")
+        await migrate(mock_peripheral1, "peripheral2")
 
         assert await persist.get(BasePort.PERSIST_COLLECTION, "peripheral2.id1") == {
             "id": "peripheral2.id1",
@@ -597,91 +587,9 @@ class TestPatchPeripheral:
         await persist.replace("peripherals", mock_peripheral1.get_id(), {"id": mock_peripheral1.get_id()})
         assert await persist.get("peripherals", mock_peripheral1.get_id()) is not None
 
-        await migrate(
-            mock_peripheral1,
-            mock_peripheral1.get_driver(),
-            "peripheral2",
-            mock_peripheral1.get_params(),
-        )
+        await migrate(mock_peripheral1, "peripheral2")
 
         assert await persist.get("peripherals", mock_peripheral1.get_id()) is None
-
-    async def test_rename_same_name_noop(self, mock_peripheral1, mock_persist_driver, mocker):
-
-        await persist.replace(BasePort.PERSIST_COLLECTION, "peripheral1.id1", {"id": "peripheral1.id1", "tag": "t1"})
-        mock_port = mocker.MagicMock()
-        mock_port.get_id.return_value = "peripheral1.id1"
-        mock_port.get_initial_id.return_value = "id1"
-        mocker.patch.object(mock_peripheral1, "get_ports", return_value=[mock_port])
-
-        await migrate(
-            mock_peripheral1,
-            mock_peripheral1.get_driver(),
-            "peripheral1",
-            mock_peripheral1.get_params(),
-        )
-
-        # Port data should be untouched when old and new IDs are the same
-        assert await persist.get(BasePort.PERSIST_COLLECTION, "peripheral1.id1") == {
-            "id": "peripheral1.id1",
-            "tag": "t1",
-        }
-
-    async def test_unnamed_peripheral_params_change_migrates_data(self, mock_persist_driver, mocker):
-        """Test that changing params on an unnamed peripheral migrates persisted data."""
-        from qtoggleserver import peripherals
-
-        # Create an unnamed peripheral (will have auto-generated ID based on params hash)
-        unnamed_peripheral = await peripherals.add(
-            {"driver": MOCK_PERIPHERAL1_DATA["driver"], "params": {"dummy_param": "value1"}}
-        )
-        old_id = unnamed_peripheral.get_id()
-        assert old_id.startswith("peripheral_")  # Auto-generated ID
-
-        # Store some persisted data for the peripheral and its ports
-        await persist.replace("peripherals", old_id, {"id": old_id, "data": "test"})
-        await persist.replace(BasePort.PERSIST_COLLECTION, f"{old_id}.id1", {"id": f"{old_id}.id1", "tag": "t1"})
-
-        mock_port = mocker.MagicMock()
-        mock_port.get_id.return_value = f"{old_id}.id1"
-        mock_port.get_initial_id.return_value = "id1"
-        mocker.patch.object(unnamed_peripheral, "get_ports", return_value=[mock_port])
-
-        # Migrate when params change
-        await migrate(unnamed_peripheral, unnamed_peripheral.get_driver(), None, {"dummy_param": "value2"})
-
-        # Old peripheral entry should be removed
-        assert await persist.get("peripherals", old_id) is None
-
-        # Port data should be migrated (unnamed peripheral ports don't have peripheral prefix)
-        assert await persist.get(BasePort.PERSIST_COLLECTION, f"{old_id}.id1") is None
-        assert await persist.get(BasePort.PERSIST_COLLECTION, "id1") == {"id": "id1", "tag": "t1"}
-
-        await peripherals.remove(old_id, persisted_data=False)
-
-    async def test_unnamed_peripheral_driver_change_migrates_data(self, mock_persist_driver, mocker):
-        """Test that changing driver on an unnamed peripheral migrates persisted data."""
-        from qtoggleserver import peripherals
-
-        # Create an unnamed peripheral
-        unnamed_peripheral = await peripherals.add(
-            {"driver": MOCK_PERIPHERAL1_DATA["driver"], "params": {"dummy_param": "value1"}}
-        )
-        old_id = unnamed_peripheral.get_id()
-
-        # Store persisted data
-        await persist.replace("peripherals", old_id, {"id": old_id, "data": "test"})
-
-        mocker.patch.object(unnamed_peripheral, "get_ports", return_value=[])
-
-        # Migrate when driver changes (different driver class = different hash)
-        new_driver = "some.other.Driver"
-        await migrate(unnamed_peripheral, new_driver, None, {"dummy_param": "value1"})
-
-        # Old peripheral entry should be removed
-        assert await persist.get("peripherals", old_id) is None
-
-        await peripherals.remove(old_id, persisted_data=False)
 
     async def test_unnamed_to_named_migrates_data(self, mock_persist_driver, mocker):
         """Test that adding a name to an unnamed peripheral migrates persisted data."""
@@ -704,7 +612,7 @@ class TestPatchPeripheral:
         mocker.patch.object(unnamed_peripheral, "get_ports", return_value=[mock_port])
 
         # Migrate when name is added (unnamed → named)
-        await migrate(unnamed_peripheral, unnamed_peripheral.get_driver(), "my_device", {"dummy_param": "value1"})
+        await migrate(unnamed_peripheral, "my_device")
 
         # Old peripheral entry should be removed
         assert await persist.get("peripherals", old_id) is None
@@ -732,7 +640,7 @@ class TestPatchPeripheral:
         mocker.patch.object(mock_peripheral1, "get_ports", return_value=[mock_port])
 
         # Migrate when name is removed (named → unnamed)
-        await migrate(mock_peripheral1, mock_peripheral1.get_driver(), None, mock_peripheral1.get_params())
+        await migrate(mock_peripheral1, None)
 
         # Old peripheral entry should be removed
         assert await persist.get("peripherals", old_id) is None
@@ -742,7 +650,7 @@ class TestPatchPeripheral:
         assert await persist.get(BasePort.PERSIST_COLLECTION, "id1") == {"id": "id1", "tag": "t1"}
 
     async def test_rename_not_called_when_name_unchanged(self, mock_api_request_maker, mock_peripheral1, mocker):
-        spy_prepare = mocker.patch("qtoggleserver.peripherals.prepare_migration", return_value=(False, None))
+        spy_prepare = mocker.patch("qtoggleserver.peripherals.prepare_migration")
         spy_cleanup = mocker.patch("qtoggleserver.peripherals.cleanup_migration")
         payload = MOCK_PERIPHERAL1_DATA.copy()
         payload.pop("static")
@@ -761,7 +669,7 @@ class TestPatchPeripheral:
         spy_cleanup.assert_not_called()
 
     async def test_rename_called_when_name_changes(self, mock_api_request_maker, mock_peripheral1, mocker):
-        spy_prepare = mocker.patch("qtoggleserver.peripherals.prepare_migration", return_value=(True, "peripheral2"))
+        spy_prepare = mocker.patch("qtoggleserver.peripherals.prepare_migration")
         spy_cleanup = mocker.patch("qtoggleserver.peripherals.cleanup_migration")
         mock_peripheral2 = make_mock_peripheral(
             name=MOCK_PERIPHERAL2_DATA["name"],
@@ -779,7 +687,7 @@ class TestPatchPeripheral:
 
         await peripherals_api_funcs.patch_peripheral(request, mock_peripheral1.get_id(), payload)
 
-        spy_prepare.assert_called_once_with(mock_peripheral1, payload["driver"], payload["name"], payload["params"])
+        spy_prepare.assert_called_once_with(mock_peripheral1, payload["name"])
         spy_cleanup.assert_called_once_with(mock_peripheral1, payload["name"])
 
 
@@ -812,7 +720,9 @@ class TestPutPeripherals:
 
         spy_cleanup_ports.assert_called_once_with(persisted_data=True)
         spy_remove.assert_called_once_with(mock_peripheral1.get_id(), persisted_data=True)
-        spy_add.assert_has_calls([mocker.call(_driver_args(payload2)), mocker.call(_driver_args(payload3))])
+        spy_add.assert_has_calls(
+            [mocker.call(_driver_args(payload) | {"id": payload["id"]}) for payload in (payload2, payload3)]
+        )
         spy_init_ports2.assert_called_once_with()
         spy_init_ports3.assert_called_once_with()
         spy_trigger_remove.assert_called_once_with()
@@ -1090,18 +1000,15 @@ class TestPatchPeripheralInitPortsFailure:
         assert await persist.get(BasePort.PERSIST_COLLECTION, "p2.id1") == {"id": "p2.id1", "tag": "t1"}
 
     async def test_unnamed_params_change(self, mock_api_request_maker, mocker):
-        # An unnamed peripheral's id comes from its params, so changing them changes the id
         p = await peripherals.add({"driver": MOCK_PERIPHERAL1_DATA["driver"], "dummy_param": "v1"})
         await p.init_ports()
-        old_id = p.get_id()
 
         await self.patch(mock_api_request_maker, mocker, p, {"params": {"dummy_param": "v2"}})
 
         persisted = await persist.query("peripherals")
-        assert len(persisted) == 1
-        assert persisted[0]["id"] != old_id
-        assert persisted[0]["params"] == {"dummy_param": "v2"}
-        assert persisted[0]["force_enabled"] is False
+        assert [(d["id"], d["params"], d["force_enabled"]) for d in persisted] == [
+            (p.get_id(), {"dummy_param": "v2"}, False)
+        ]
 
     async def test_same_id(self, mock_api_request_maker, mocker):
         p = await peripherals.add({"driver": MOCK_PERIPHERAL1_DATA["driver"], "dummy_param": "v1", "name": "p1"})
@@ -1111,3 +1018,78 @@ class TestPatchPeripheralInitPortsFailure:
 
         persisted = await persist.query("peripherals")
         assert [(d["id"], d["params"], d["force_enabled"]) for d in persisted] == [("p1", {"dummy_param": "v2"}, False)]
+
+
+class TestUnnamedPeripheralID:
+    """The id of a peripheral without a name is random, and stays until it gets a name."""
+
+    DRIVER = MOCK_PERIPHERAL1_DATA["driver"]
+
+    @pytest.fixture(autouse=True)
+    async def cleanup(self, mock_persist_driver):
+        yield
+        for p in list(peripherals.get_all()):
+            await p.cleanup_ports(persisted_data=True)
+            await peripherals.remove(p.get_id())
+
+    @pytest.fixture
+    async def peripheral(self):
+        p = await peripherals.add({"driver": self.DRIVER, "params": {"dummy_param": "v1"}})
+        await p.init_ports()
+        return p
+
+    @pytest.fixture
+    def patch(self, mock_api_request_maker):
+        async def patch(id_: str, **payload) -> dict:
+            request = mock_api_request_maker(
+                "PATCH", f"/api/peripherals/{id_}", access_level=core_api.ACCESS_LEVEL_ADMIN
+            )
+            return await peripherals_api_funcs.patch_peripheral(request, id_, {"driver": self.DRIVER, **payload})
+
+        return patch
+
+    async def saved_ids(self) -> list[str]:
+        return [r["id"] for r in await persist.query("peripherals")]
+
+    async def test_params_change_keeps_id(self, peripheral, patch):
+        result = await patch(peripheral.get_id(), params={"dummy_param": "v2"})
+
+        assert result["id"] == peripheral.get_id()
+        assert result["params"] == {"dummy_param": "v2"}
+        assert await self.saved_ids() == [peripheral.get_id()]
+
+    async def test_failed_change_keeps_id(self, peripheral, patch):
+        with pytest.raises(core_api.APIError, match="no-such-driver"):
+            await patch(peripheral.get_id(), driver="does.not.exist")
+
+        assert peripherals.get(peripheral.get_id()).get_params() == {"dummy_param": "v1"}
+        assert await self.saved_ids() == [peripheral.get_id()]
+
+    async def test_adding_and_removing_name(self, peripheral, patch):
+        assert (await patch(peripheral.get_id(), name="p1"))["id"] == "p1"
+        assert await self.saved_ids() == ["p1"]
+
+        new_id = (await patch("p1", name=None))["id"]
+        assert re.fullmatch("peripheral_[0-9a-f]{8}", new_id)
+        assert await self.saved_ids() == [new_id]
+
+    async def test_post_ignores_id(self, mock_api_request_maker):
+        request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
+        payload = {"driver": self.DRIVER, "id": "peripheral_00000000", "params": {"dummy_param": "v"}}
+        result = await peripherals_api_funcs.post_peripherals(request, payload)
+
+        assert result["id"] != "peripheral_00000000"
+
+    async def test_restore_keeps_id(self, mock_api_request_maker, peripheral):
+        request = mock_api_request_maker("PUT", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
+        await peripherals_api_funcs.put_peripherals(request, [peripheral.to_json()])
+
+        assert peripherals.get(peripheral.get_id()) not in (None, peripheral)
+        assert await self.saved_ids() == [peripheral.get_id()]
+
+    async def test_restore_invalid_id(self, mock_api_request_maker, peripheral):
+        request = mock_api_request_maker("PUT", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
+        with pytest.raises(core_api.APIError, match="invalid-field"):
+            await peripherals_api_funcs.put_peripherals(request, [peripheral.to_json() | {"id": "bad/id"}])
+
+        assert peripherals.get(peripheral.get_id()) is peripheral
