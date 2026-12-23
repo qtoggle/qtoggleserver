@@ -106,6 +106,12 @@ The API refuses wrong and unknown params with `check_params()`. Saved ones load 
 
 Params marked `sensitive` read as `"set"` in the API and in events, through `get_params(hide_sensitive=True)`. When a client sends that back, the server keeps the saved value; a param that is left out is gone, like any other. `GET /peripherals?secrets=true` shows the actual values, for backups only. Don't put sensitive values inside lists or maps: hidden ones can't be restored there.
 
+`GET /peripherals/drivers` lists the available drivers with their params. A package lists its own as entry points in its `pyproject.toml`; without that, a driver still works, but only shows up while it is in use:
+```toml
+[project.entry-points."qtoggleserver.peripherals"]
+my-peripheral = "qtoggleserver.myaddon:MyPeripheral"
+```
+
 ### Dynamic class loading
 Classes are referenced by dotted Python path in config and are loaded at runtime via `dynload_utils.load_attr("module.path.ClassName")`.
 

@@ -6,6 +6,7 @@ import secrets
 
 from annotationlib import Format
 from collections.abc import Mapping, ValuesView
+from importlib import metadata
 from types import NoneType
 from typing import Any, Self, TypeAliasType, Union, get_args, get_origin
 
@@ -207,8 +208,9 @@ class DriverMixin:
 class DriverManager[T: DriverMixin]:
     """Creates, saves and loads the instances of one kind of driver, such as peripherals."""
 
-    def __init__(self, persist_collection: str) -> None:
+    def __init__(self, persist_collection: str, entry_point_group: str) -> None:
         self._persist_collection: str = persist_collection
+        self._entry_point_group: str = entry_point_group
         self._instances: dict[str, T] = {}
 
     def get_all(self) -> ValuesView[T]:
@@ -240,6 +242,30 @@ class DriverManager[T: DriverMixin]:
             await self.update(instance)
 
         return instance
+
+    async def get_drivers(self) -> list[dict[str, Any]]:
+        """Describe the drivers that installed packages list as entry points, and the other ones in use."""
+
+        used = {instance.get_driver() for instance in self._instances.values()}
+
+        # Loading all addons may take seconds
+        return await asyncio.to_thread(self._describe_drivers, used)
+
+    def _describe_drivers(self, used: set[str]) -> list[dict[str, Any]]:
+        names = {ep.value.replace(":", "."): ep.name for ep in metadata.entry_points(group=self._entry_point_group)}
+
+        drivers = []
+        for driver in sorted(names.keys() | used):
+            info = {"driver": driver, "name": names.get(driver)}
+            try:
+                info["params"] = core_attrdefs.to_json(self.load_driver(driver).get_params_attrdef())
+                json_utils.dumps(info)  # one driver with an odd default must not break the whole list
+            except Exception as e:
+                logger.warning('failed to describe driver "%s"', driver, exc_info=True)
+                info = info | {"params": None, "error": str(e)}
+            drivers.append(info)
+
+        return drivers
 
     def check_params(self, args: dict[str, Any]) -> None:
         driver_class = self.load_driver(args["driver"])

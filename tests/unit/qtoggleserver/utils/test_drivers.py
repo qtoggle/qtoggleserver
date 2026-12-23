@@ -1,5 +1,6 @@
 import re
 
+from importlib.metadata import EntryPoint, EntryPoints
 from typing import Annotated, Any
 
 import pytest
@@ -373,7 +374,7 @@ class ManagedDriver(DriverMixin):
 
 class Manager(DriverManager[ManagedDriver]):
     def __init__(self) -> None:
-        super().__init__("test_drivers")
+        super().__init__("test_drivers", entry_point_group="qtoggleserver.test")
         self.calls: list[tuple[str, str]] = []
 
     async def init_instance(self, instance: ManagedDriver) -> None:
@@ -528,3 +529,52 @@ class TestManagerCleanup:
 
     async def test_nothing_to_clean_up(self, manager):
         await manager.cleanup()
+
+
+class OddDefaultDriver(DriverMixin):
+    def __init__(self, *, size: int = object()) -> None:
+        super().__init__()
+
+
+class TestManagerGetDrivers:
+    DRIVER_INFO = {
+        "driver": DRIVER,
+        "name": "managed",
+        "params": {
+            "type": "object",
+            "properties": {"size": {"type": "number", "integer": True, "default": 1}},
+        },
+    }
+
+    @pytest.fixture
+    def list_entry_points(self, mocker):
+        def list_(**entry_points: str) -> None:
+            eps = [EntryPoint(name, value, "qtoggleserver.test") for name, value in entry_points.items()]
+            get = mocker.patch("importlib.metadata.entry_points", side_effect=lambda group: EntryPoints(eps))
+            list_.get = get
+
+        return list_
+
+    async def test_listed(self, manager, list_entry_points):
+        list_entry_points(managed=f"{__name__}:ManagedDriver")
+        assert await manager.get_drivers() == [self.DRIVER_INFO]
+        list_entry_points.get.assert_called_once_with(group="qtoggleserver.test")
+
+    async def test_used(self, manager, list_entry_points):
+        """A driver in use is included once, whether it is listed or not."""
+
+        await manager.add({"driver": DRIVER})
+        list_entry_points(managed=f"{__name__}:ManagedDriver")
+        assert await manager.get_drivers() == [self.DRIVER_INFO]
+        list_entry_points()
+        assert await manager.get_drivers() == [self.DRIVER_INFO | {"name": None}]
+
+    @pytest.mark.parametrize("attr, error", [("NoSuchDriver", "NoSuchDriver"), ("OddDefaultDriver", "serializable")])
+    async def test_broken(self, manager, list_entry_points, attr, error):
+        """A driver that can't be described comes with its error, and the others are still there."""
+
+        list_entry_points(broken=f"{__name__}:{attr}", managed=f"{__name__}:ManagedDriver")
+        drivers = {d["name"]: d for d in await manager.get_drivers()}
+        assert drivers["managed"] == self.DRIVER_INFO
+        assert drivers["broken"]["params"] is None
+        assert error in drivers["broken"]["error"]
