@@ -45,9 +45,9 @@ def _to_api_error(e: Exception) -> core_api.APIError:
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
 async def get_peripherals(request: core_api.APIRequest) -> GenericJSONList:
     # Backups need the actual secrets, or restoring them on a new device would lose them
-    show_secrets = request.query.get("secrets") == "true"
+    hide_sensitive = request.query.get("secrets") != "true"
 
-    return [p.to_json(show_secrets) for p in peripherals.get_all()]
+    return [p.to_json(hide_sensitive) for p in peripherals.get_all()]
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)

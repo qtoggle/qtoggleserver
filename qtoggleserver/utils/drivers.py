@@ -146,7 +146,7 @@ class DriverMixin:
 
     @classmethod
     def restore_hidden_params(cls, params: dict[str, Any], stored: dict[str, Any]) -> dict[str, Any]:
-        """Return `params` with the values that `get_visible_params()` hid taken from the `stored` ones."""
+        """Return `params` with the values that `get_params()` hid taken from the `stored` ones."""
 
         return core_attrdefs.restore_hidden(cls.get_params_attrdef()["properties"], params, stored)
 
@@ -191,13 +191,14 @@ class DriverMixin:
     def get_driver(self) -> str:
         return self._driver or f"{self.__class__.__module__}.{self.__class__.__name__}"
 
-    def get_params(self) -> dict[str, Any]:
-        return self._params or {}
+    def get_params(self, hide_sensitive: bool = False) -> dict[str, Any]:
+        """Return the params, optionally telling only whether the sensitive ones are set."""
 
-    def get_visible_params(self) -> dict[str, Any]:
-        """Return the params as anyone may see them, telling only whether the sensitive ones are set."""
+        params = self._params or {}
+        if hide_sensitive:
+            params = core_attrdefs.hide_sensitive(self.get_params_attrdef()["properties"], params)
 
-        return core_attrdefs.hide_sensitive(self.get_params_attrdef()["properties"], self.get_params())
+        return params
 
     def to_persisted(self) -> dict[str, Any]:
         return {"driver": self.get_driver(), "params": self.get_params()}

@@ -104,7 +104,7 @@ Subclasses add to their parents' `PARAMS`. What isn't described, such as a plain
 
 The API refuses wrong and unknown params with `check_params()`. Saved ones load anyway, with a warning. A driver gets the defaults inside its params filled in, so it doesn't have to repeat them; the defaults of missing params come from its constructor.
 
-Params marked `sensitive` read as `"set"` in the API and in events, through `get_visible_params()`. When a client sends that back, the server keeps the saved value; a param that is left out is gone, like any other. `GET /peripherals?secrets=true` shows the actual values, for backups only. Don't put sensitive values inside lists or maps: hidden ones can't be restored there.
+Params marked `sensitive` read as `"set"` in the API and in events, through `get_params(hide_sensitive=True)`. When a client sends that back, the server keeps the saved value; a param that is left out is gone, like any other. `GET /peripherals?secrets=true` shows the actual values, for backups only. Don't put sensitive values inside lists or maps: hidden ones can't be restored there.
 
 ### Dynamic class loading
 Classes are referenced by dotted Python path in config and are loaded at runtime via `dynload_utils.load_attr("module.path.ClassName")`.
