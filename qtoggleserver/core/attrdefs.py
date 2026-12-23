@@ -72,9 +72,11 @@ async def resolve(attrdefs: AttributeDefinitions, *args) -> AttributeDefinitions
 
 
 def to_schema(attrdef: AttributeDefinition) -> GenericJSONDict:
-    """Return the JSON Schema that values of `attrdef` must match."""
+    """Return the JSON Schema that values of `attrdef` must match. Without a `type`, any value does."""
 
-    type_ = attrdef["type"]
+    type_ = attrdef.get("type")
+    if type_ is None:
+        return {}
     if type_ == "union":
         variants = [to_schema(v) for v in attrdef["variants"]]
         if attrdef.get("nullable"):

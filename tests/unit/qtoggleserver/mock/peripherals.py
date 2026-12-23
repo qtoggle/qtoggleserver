@@ -31,8 +31,8 @@ class MockPeripheral(Peripheral):
 
 
 class MockSecretPeripheral(MockPeripheral):
-    # `options` isn't fully described, which must not disclose the secrets
     PARAMS = {
+        "dummy_param": None,
         "password": {"sensitive": True},
         "pin": {"sensitive": True},
         "auth": {
