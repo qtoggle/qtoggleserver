@@ -7,6 +7,7 @@ from qtoggleserver.core import api as core_api
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core.ports import BasePort
 from qtoggleserver.peripherals.api import funcs as peripherals_api_funcs
+from qtoggleserver.peripherals.events import PeripheralUpdate
 from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.slaves.devices import Slave
 from qtoggleserver.utils.drivers import DriverLoadError
@@ -1116,3 +1117,83 @@ class TestCheckParams:
 
         assert peripherals.get("p1").get_params() == {"dummy_param": 5}
         assert "got wrong params: invalid param dummy_param" in caplog.text
+
+
+class TestSecrets:
+    """Secrets are shown only to backups. A client that sends back a hidden one keeps it."""
+
+    DRIVER = f"{MockPeripheral.__module__}.MockSecretPeripheral"
+    PARAMS = {"password": "secret1", "pin": 1234, "auth": {"user": "u", "token": "secret2"}, "options": {"a": 1}}
+    HIDDEN = {"password": "set", "pin": None, "auth": {"user": "u", "token": "set"}, "options": {"a": 1}}
+
+    @pytest.fixture(autouse=True)
+    async def peripheral(self, mock_persist_driver):
+        yield await peripherals.add({"driver": self.DRIVER, "params": self.PARAMS, "name": "p1"})
+        for p in list(peripherals.get_all()):
+            await p.cleanup_ports(persisted_data=True, trigger_event=False)
+            await peripherals.remove(p.get_id())
+
+    @pytest.fixture
+    def call(self, mock_api_request_maker):
+        async def call(method, func, *args, **kwargs):
+            level = core_api.ACCESS_LEVEL_ADMIN
+            return await func(mock_api_request_maker(method, "/api/peripherals", access_level=level, **kwargs), *args)
+
+        return call
+
+    async def test_get(self, call):
+        result = await call("GET", peripherals_api_funcs.get_peripherals)
+        assert result[0]["params"] == self.HIDDEN
+
+    async def test_get_for_backup(self, call):
+        result = await call("GET", peripherals_api_funcs.get_peripherals, query={"secrets": "true"})
+        assert result[0]["params"] == self.PARAMS
+
+    async def test_event(self, peripheral):
+        assert (await PeripheralUpdate(peripheral).make_params())["params"] == self.HIDDEN
+
+    async def test_post(self, call):
+        params = {"driver": self.DRIVER, "name": "p2", "params": self.PARAMS}
+        result = await call("POST", peripherals_api_funcs.post_peripherals, params)
+
+        assert result["params"] == self.HIDDEN
+        assert peripherals.get("p2").get_params() == self.PARAMS
+
+    async def patch(self, call, params):
+        return await call("PATCH", peripherals_api_funcs.patch_peripheral, "p1", {"driver": self.DRIVER, **params})
+
+    async def test_patch_unchanged(self, call, peripheral):
+        """Hidden secrets are no change, so the peripheral isn't restarted."""
+
+        await self.patch(call, {"params": self.HIDDEN, "display_name": "P"})
+
+        assert peripherals.get("p1") is peripheral
+        assert peripheral.get_params() == self.PARAMS
+
+    async def test_patch_other_param(self, call):
+        params = self.HIDDEN | {"options": {"a": 2}}
+        result = await self.patch(call, {"params": params, "name": "p2"})
+
+        assert result["params"] == params
+        assert peripherals.get("p2").get_params() == self.PARAMS | {"options": {"a": 2}}
+
+    async def test_patch_secrets(self, call):
+        params = {"password": "new", "auth": {"user": "u"}}
+        await self.patch(call, {"params": params})
+
+        assert peripherals.get("p1").get_params() == params
+
+    async def test_restore(self, call):
+        backup = await call("GET", peripherals_api_funcs.get_peripherals, query={"secrets": "true"})
+        await peripherals.remove("p1")
+        await call("PUT", peripherals_api_funcs.put_peripherals, backup)
+
+        assert peripherals.get("p1").get_params() == self.PARAMS
+
+    async def test_restore_hidden(self, call):
+        """A backup with hidden secrets keeps the ones that the device still has."""
+
+        backup = await call("GET", peripherals_api_funcs.get_peripherals)
+        await call("PUT", peripherals_api_funcs.put_peripherals, backup)
+
+        assert peripherals.get("p1").get_params() == self.PARAMS

@@ -358,6 +358,48 @@ class TestSensitive:
         assert core_attrdefs.drop_hidden(attrdefs, backup) == {"name": "n"}
         assert core_attrdefs.drop_hidden(attrdefs, {name: value}) == {name: value}
 
+    @pytest.mark.parametrize(
+        ("name", "value"),
+        [
+            ("key", "k"),
+            ("key", ""),
+            ("key", None),
+            ("pin", 5),
+            ("name", "set"),
+            ("auth", {"user": "u", "password": "p"}),
+            ("choice", "s"),
+            ("choice", {"token": "t"}),
+            ("unknown", "v"),
+        ],
+    )
+    def test_restore_hidden(self, name, value):
+        """Should undo what hiding did, at any depth."""
+
+        variants = [
+            {"type": "string", "sensitive": True},
+            {"type": "object", "properties": {"token": {"type": "string", "sensitive": True}}},
+        ]
+        attrdefs = self.ATTRDEFS | {"choice": {"type": "union", "variants": variants}}
+        hidden = core_attrdefs.hide_sensitive(attrdefs, {name: value})
+        assert core_attrdefs.restore_hidden(attrdefs, hidden, {name: value}) == {name: value}
+
+    @pytest.mark.parametrize(
+        "attrs",
+        [
+            {},
+            {"key": "new", "pin": 6},
+            {"key": "", "name": "set"},
+            {"auth": {"user": "u"}},
+            {"auth": {"password": "new"}},
+            {"auth": None},
+        ],
+    )
+    def test_restore_hidden_changed(self, attrs):
+        """Should keep what was changed, and not bring back what was left out."""
+
+        stored = {"key": "k", "pin": 5, "name": "n", "auth": {"user": "u", "password": "p"}}
+        assert core_attrdefs.restore_hidden(self.ATTRDEFS, attrs, stored) == attrs
+
     def test_drop_hidden_nested_empty(self):
         """Should keep an attribute whose sensitive values inside are missing or empty."""
 

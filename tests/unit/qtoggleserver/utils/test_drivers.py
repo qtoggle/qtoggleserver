@@ -111,11 +111,10 @@ class TestParamsAttrdef:
     """`make()` gives the definitions of the params of a driver with this constructor and these `PARAMS`."""
 
     @staticmethod
-    def make(init, params=None, base=Root) -> dict | None:
+    def make(init, params=None, base=Root) -> dict:
         attrdef = type("Some", (base,), {"__init__": init, "PARAMS": params or {}}).get_params_attrdef()
-        if attrdef:
-            assert attrdef["type"] == "object"
-        return attrdef and attrdef["properties"]
+        assert attrdef["type"] == "object"
+        return attrdef["properties"]
 
     def test_hints(self):
         def init(
@@ -160,33 +159,33 @@ class TestParamsAttrdef:
         }
 
     @pytest.mark.parametrize(
-        "hint",
+        "hint, attrdef",
         [
-            dict,
-            list,
-            Any,
-            dict[str, Any],
-            list[dict],
-            JSONDict,
-            int | JSONDict,
-            "NoSuchType",
-            bytes,
-            Annotated[int, {}],
+            (dict, {}),
+            (list, {}),
+            (Any, {}),
+            (dict[str, Any], {"type": "object", "values": {}}),
+            (list[dict], {"type": "list", "items": {}}),
+            (JSONDict, {"type": "object", "values": {}}),
+            (int | dict, {"type": "union", "variants": [{"type": "number", "integer": True}, {}]}),
+            ("NoSuchType", {}),
+            (bytes, {}),
+            (Annotated[int, {}], {}),
         ],
     )
-    def test_undescribed(self, hint):
-        def init(self, *, a: int, b=None) -> None:
+    def test_undescribed(self, hint, attrdef):
+        def init(self, *, b=None) -> None:
             pass
 
         init.__annotations__["b"] = hint
-        assert self.make(init) is None
+        assert self.make(init) == {"b": attrdef}
         assert self.make(init, {"b": {"type": "string"}})["b"] == {"type": "string"}
 
     def test_no_hint(self):
         def init(self, a) -> None:
             pass
 
-        assert self.make(init) is None
+        assert self.make(init) == {"a": {"required": True}}
 
     def test_parents(self):
         """The base fields aren't params, even when a driver takes them itself."""
@@ -242,7 +241,6 @@ class TestParamsAttrdef:
         def init(self, *, a: dict[str, dict[str, Any]]) -> None:
             pass
 
-        assert self.make(init, {"a": {"values": {"type": "object"}}}) is None
         values = {"type": "object", "properties": {"x": {"type": "number"}}}
         assert self.make(init, {"a": {"values": values}}) == {
             "a": {"type": "object", "values": values, "required": True}
@@ -298,10 +296,30 @@ class TestCheckParams:
             ClosedDriver.check_params(params)
         assert (e.value.reason, e.value.name) == (reason, name)
 
-    def test_undescribed(self):
-        """Without a full description, anything goes."""
-        assert Driver.get_params_attrdef() is None
-        Driver.check_params({"x": 1})
+    @pytest.mark.parametrize(
+        "params, error",
+        [
+            ({"host": "h", "ports": 5}, None),
+            ({"host": "h", "ports": None, "options": {"a": [1, None]}}, None),
+            ({"host": 1, "ports": 5}, ("invalid", "host")),
+            ({"host": "h"}, ("missing", "ports")),
+            ({"host": "h", "ports": 5, "x": 1}, ("unexpected", "x")),
+            ({"host": "h", "ports": 5, "options": 1}, ("invalid", "options")),
+        ],
+    )
+    def test_partly_described(self, params, error):
+        """Only what isn't described takes anything."""
+
+        class Partial(Root):
+            def __init__(self, *, host: str, ports: dict, options: dict[str, Any] | None = None) -> None:
+                pass
+
+        if not error:
+            Partial.check_params(params)
+            return
+        with pytest.raises(InvalidParamError) as e:
+            Partial.check_params(params)
+        assert (e.value.reason, e.value.name) == error
 
 
 class TestInnerDefaults:

@@ -72,9 +72,11 @@ async def resolve(attrdefs: AttributeDefinitions, *args) -> AttributeDefinitions
 
 
 def to_schema(attrdef: AttributeDefinition) -> GenericJSONDict:
-    """Return the JSON Schema that values of `attrdef` must match."""
+    """Return the JSON Schema that values of `attrdef` must match. Without a `type`, any value does."""
 
-    type_ = attrdef["type"]
+    type_ = attrdef.get("type")
+    if type_ is None:
+        return {}
     if type_ == "union":
         variants = [to_schema(v) for v in attrdef["variants"]]
         if attrdef.get("nullable"):
@@ -159,6 +161,28 @@ def hide_sensitive(attrdefs: AttributeDefinitions, attrs: Attributes) -> Attribu
     """Return a copy of `attrs` as anyone may see them, telling only whether sensitive values are set."""
 
     return {n: _hide(attrdefs[n], v) if n in attrdefs else v for n, v in attrs.items()}
+
+
+def _restore_hidden(attrdef: AttributeDefinition, value: Any, stored: Any) -> Any:
+    if attrdef.get("sensitive"):
+        return stored if value == _hide(attrdef, stored) else value
+
+    for variant in attrdef.get("variants", []):
+        type_ = _VALUE_TYPES.get(variant.get("type"), object)
+        if isinstance(value, type_) and isinstance(stored, type_):
+            value = _restore_hidden(variant, value, stored)
+
+    if isinstance(value, dict) and isinstance(stored, dict) and "properties" in attrdef:
+        return restore_hidden(attrdef["properties"], value, stored)
+
+    return value
+
+
+def restore_hidden(attrdefs: AttributeDefinitions, attrs: Attributes, stored: Attributes) -> Attributes:
+    """Return a copy of `attrs` whose hidden values are replaced with the ones in `stored`. It doesn't look inside lists
+    and maps, where an entry can't be told from a renamed or removed one."""
+
+    return {n: _restore_hidden(attrdefs.get(n, {}), v, stored[n]) if n in stored else v for n, v in attrs.items()}
 
 
 def fill_defaults(attrdef: AttributeDefinition, value: Any) -> Any:
