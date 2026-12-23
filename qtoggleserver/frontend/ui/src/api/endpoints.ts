@@ -1,5 +1,5 @@
 import {apiCall, DEFAULT_TIMEOUT} from './client'
-import type {Method} from './client'
+import type {Method, Query} from './client'
 import type {
     BackupEndpointInfo, DashboardNode, DeviceAttrs, FirmwareInfo, FrontendSettings, Peripheral, Port, PortValue, Prefs,
     ServerEvent, SlaveDevice
@@ -209,8 +209,10 @@ export function getBackupEndpoints(slave: string | null): Promise<BackupEndpoint
 }
 
 /** Read the data of one backup endpoint. */
-export function readBackupData(method: Method, path: string, slave: string | null): Promise<unknown> {
-    return apiCall({method, path, timeout: BACKUP_TIMEOUT, slave})
+export function readBackupData(
+    method: Method, path: string, query: Query | undefined, slave: string | null
+): Promise<unknown> {
+    return apiCall({method, path, query, timeout: BACKUP_TIMEOUT, slave})
 }
 
 /** Write the data of one backup endpoint. */

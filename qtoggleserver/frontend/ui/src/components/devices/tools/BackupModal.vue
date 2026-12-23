@@ -51,7 +51,8 @@ async function create(): Promise<void> {
     const byName = new Map(chosen.value.map(e => [endpointName(e.path), e]))
     const ok = await runSteps([...byName.keys()], async (name) => {
         const endpoint = byName.get(name)!
-        const result = await readBackupData(endpoint.backupMethod, endpoint.path, slaveOf(props.target))
+        const {backupMethod, path, backupQuery} = endpoint
+        const result = await readBackupData(backupMethod, path, backupQuery, slaveOf(props.target))
         data[name] = prepareBackupData(endpoint, result)
     }, {
         onState: (name, state) => {

@@ -84,7 +84,7 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
     def set_force_enabled(self, force_enabled: bool | None) -> None:
         self._force_enabled = force_enabled
 
-    def to_json(self) -> GenericJSONDict:
+    def to_json(self, show_secrets: bool = False) -> GenericJSONDict:
         return {
             "driver": self.get_driver(),
             "id": self.get_id(),
@@ -93,7 +93,7 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
             "display_name": self.get_display_name(),
             "enabled": self.is_enabled(),
             "force_enabled": self.get_force_enabled(),
-            "params": self.get_params(),
+            "params": self.get_params() if show_secrets else self.get_visible_params(),
             "online": self.is_online(),
             "ports": [port.get_id() for port in self._ports_by_id.values()],
         }

@@ -144,6 +144,24 @@ class DriverMixin:
     def get_params_attrdef(cls) -> dict[str, Any] | None:
         """Return the attrdef of the params as an object, or `None` if some of them aren't fully described."""
 
+        attrdefs = cls._get_param_attrdefs()
+        undescribed = [name for name, attrdef in attrdefs.items() if not _is_described(attrdef)]
+        if undescribed:
+            logger.debug("%s doesn't fully describe its params: %s", cls.__name__, ", ".join(undescribed))
+            return None
+
+        return copy.deepcopy({"type": "object", "properties": attrdefs})
+
+    @classmethod
+    def restore_hidden_params(cls, params: dict[str, Any], stored: dict[str, Any]) -> dict[str, Any]:
+        """Return `params` with the values that `get_visible_params()` hid taken from the `stored` ones."""
+
+        return core_attrdefs.restore_hidden(cls._get_param_attrdefs(), params, stored)
+
+    @classmethod
+    def _get_param_attrdefs(cls) -> dict[str, dict[str, Any]]:
+        """Return what is known about each param, by name, even if it isn't fully described."""
+
         attrdefs = cls._get_signature_attrdefs()
         for c in reversed(cls.__mro__):
             for name, fields in c.__dict__.get("PARAMS", {}).items():
@@ -159,12 +177,7 @@ class DriverMixin:
                         attrdef = {f: attrdef[f] for f in ("nullable", "required", "default") if f in attrdef}
                     attrdefs[name] = attrdef | {f: v(cls) if callable(v) else v for f, v in fields.items()}
 
-        undescribed = [name for name, attrdef in attrdefs.items() if not _is_described(attrdef)]
-        if undescribed:
-            logger.debug("%s doesn't fully describe its params: %s", cls.__name__, ", ".join(undescribed))
-            return None
-
-        return copy.deepcopy({"type": "object", "properties": attrdefs})
+        return attrdefs
 
     @classmethod
     def check_params(cls, params: dict[str, Any]) -> None:
@@ -211,6 +224,11 @@ class DriverMixin:
     def get_params(self) -> dict[str, Any]:
         return self._params or {}
 
+    def get_visible_params(self) -> dict[str, Any]:
+        """Return the params as anyone may see them, telling only whether the sensitive ones are set."""
+
+        return core_attrdefs.hide_sensitive(self._get_param_attrdefs(), self.get_params())
+
     def to_persisted(self) -> dict[str, Any]:
         return {"driver": self.get_driver(), "params": self.get_params()}
 
@@ -256,6 +274,12 @@ class DriverManager[T: DriverMixin]:
         driver_class = self.load_driver(args["driver"])
         _, params = driver_class.split_args(args)
         driver_class.check_params(params)
+
+    def restore_hidden_params(self, args: dict[str, Any], stored: dict[str, Any]) -> dict[str, Any]:
+        """Return `args` with the hidden values of their `params` taken from the `stored` ones."""
+
+        driver_class = self.load_driver(args["driver"])
+        return args | {"params": driver_class.restore_hidden_params(args["params"], stored)}
 
     async def remove(self, id_: str, persisted_data: bool = True) -> None:
         instance = self._instances[id_]
