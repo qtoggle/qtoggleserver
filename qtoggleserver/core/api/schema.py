@@ -1,13 +1,10 @@
-import re
-
 from collections.abc import Callable
 from typing import Any
-
-import jsonschema
 
 from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.typing import GenericJSONDict
+from qtoggleserver.utils import json_schema as json_schema_utils
 
 from . import APIError
 
@@ -120,36 +117,6 @@ POST_INTROSPECT = {
 }
 
 
-# Unlike draft 4, draft 2020-12 counts 1.0 as an integer; keep integers strict so the API doesn't change
-_Validator = jsonschema.validators.extend(
-    jsonschema.Draft202012Validator,
-    type_checker=jsonschema.Draft202012Validator.TYPE_CHECKER.redefine(
-        "integer", lambda checker, instance: isinstance(instance, int) and not isinstance(instance, bool)
-    ),
-)
-
-
-def _validate_schema(json: Any, schema: GenericJSONDict) -> tuple[str, str | None] | None:
-    try:
-        _Validator(schema=schema).validate(json)
-        return None
-    except jsonschema.ValidationError as e:
-        if e.path:
-            # Report the top-level field (such as the attribute), not a key or index inside its value
-            field = next((p for p in e.path if isinstance(p, str)), None)
-            return "invalid", field
-        else:
-            try:
-                field = re.match(r"\'(\w+)\' is a required property", e.message).group(1)
-                return "missing", field
-            except Exception:
-                try:
-                    field = re.match(r"Additional properties are not allowed \(u?\'(\w+)\'.*", e.message).group(1)
-                    return "unexpected", field
-                except Exception:
-                    return "invalid", None
-
-
 def validate(
     params: Any,
     schema: GenericJSONDict,
@@ -161,7 +128,7 @@ def validate(
     unexpected_field_name: str = "field",
     missing_field_name: str = "field",
 ) -> None:
-    validation_error = _validate_schema(params, schema)
+    validation_error = json_schema_utils.find_error(params, schema)
     if validation_error:
         error, field = validation_error
         if error == "invalid":

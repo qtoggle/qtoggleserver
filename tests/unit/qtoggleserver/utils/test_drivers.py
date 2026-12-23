@@ -10,6 +10,7 @@ from qtoggleserver.utils.drivers import (
     DriverManager,
     DriverMixin,
     DuplicateDriverID,
+    InvalidParamError,
     ReservedParamError,
 )
 
@@ -284,6 +285,55 @@ class TestParamsAttrdef:
         assert params == {"a": {"choices": [{"value": 1}]}}
 
 
+class TestCheckParams:
+    def test_ok(self):
+        ClosedDriver.check_params({"host": "h"})
+
+    @pytest.mark.parametrize(
+        "params, reason, name",
+        [({}, "missing", "host"), ({"host": 1}, "invalid", "host"), ({"host": "h", "x": 1}, "unexpected", "x")],
+    )
+    def test_wrong(self, params, reason, name):
+        with pytest.raises(InvalidParamError) as e:
+            ClosedDriver.check_params(params)
+        assert (e.value.reason, e.value.name) == (reason, name)
+
+    def test_undescribed(self):
+        """Without a full description, anything goes."""
+        assert Driver.get_params_attrdef() is None
+        Driver.check_params({"x": 1})
+
+
+class TestInnerDefaults:
+    class Reader(Root):
+        PARAMS = {
+            "read": {
+                "type": "object",
+                "properties": {"url": {"type": "string"}, "method": {"type": "string", "default": "GET"}},
+            }
+        }
+
+        def __init__(self, *, read: dict[str, Any] | None = None, timeout: int = 5, **kwargs) -> None:
+            self.read = read
+            self.timeout = timeout
+            super().__init__(**kwargs)
+
+    class SlowReader(Reader):
+        def __init__(self, **kwargs) -> None:
+            super().__init__(timeout=60, **kwargs)
+
+    def test_filled_in(self):
+        """The driver gets the defaults, but they aren't recorded, so that they may change later."""
+        d = self.Reader.create("some.Reader", {}, {"read": {"url": "u"}})
+        assert d.read == {"url": "u", "method": "GET"}
+        assert d.get_params() == {"read": {"url": "u"}}
+
+    def test_missing_params_are_left_to_the_constructor(self):
+        """Passing them would clash with the ones that a driver sets for its parent."""
+        d = self.SlowReader.create("some.SlowReader", {}, {})
+        assert (d.read, d.timeout) == (None, 60)
+
+
 class TestDirectInstance:
     def test_defaults(self):
         d = Driver(host="h")
@@ -438,6 +488,15 @@ class TestManagerLoad:
 
         assert {i.get_id(): i.get_params() for i in manager.get_all()} == {"a": {"size": 2}}
         assert await get_saved() == {"bad": {"size": -1}, "a": {"size": 2}}
+
+    async def test_wrong_params(self, manager, caplog):
+        """They were right once, so they still load."""
+        await persist.replace("test_drivers", "a", make_args("a", size=True))
+
+        await manager.load()
+
+        assert manager.get("a")
+        assert f'driver "{DRIVER}" got wrong params: invalid param size' in caplog.text
 
 
 class TestManagerCleanup:

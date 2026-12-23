@@ -10,7 +10,9 @@ from types import NoneType
 from typing import Any, Self, TypeAliasType, Union, get_args, get_origin
 
 from qtoggleserver import persist
+from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.utils import dynload as dynload_utils
+from qtoggleserver.utils import json_schema as json_schema_utils
 
 
 logger = logging.getLogger(__name__)
@@ -32,6 +34,14 @@ class DriverLoadError(Exception):
 
 class DuplicateDriverID(Exception):
     pass
+
+
+class InvalidParamError(Exception):
+    def __init__(self, reason: str, name: str | None) -> None:
+        self.reason: str = reason  # `invalid`, `missing` or `unexpected`
+        self.name: str | None = name
+
+        super().__init__(f"{reason} param {name}" if name else "invalid params")
 
 
 class ReservedParamError(Exception):
@@ -116,11 +126,16 @@ class DriverMixin:
         if reserved:
             raise ReservedParamError(reserved)
 
-        # Drivers get their own copy of the params, which they may change
         instance = cls.__new__(cls)
         instance._id = id_
         instance._driver = driver
         instance._params = copy.deepcopy(params)
+
+        # The defaults of missing params come from the constructors; only those inside params are filled in here
+        attrdefs = (cls.get_params_attrdef() or {}).get("properties", {})
+        params = {n: core_attrdefs.fill_defaults(attrdefs.get(n, {}), v) for n, v in params.items()}
+
+        # Drivers get their own copy of the params, which they may change
         instance.__init__(**fields, **copy.deepcopy(params))
 
         return instance
@@ -150,6 +165,15 @@ class DriverMixin:
             return None
 
         return copy.deepcopy({"type": "object", "properties": attrdefs})
+
+    @classmethod
+    def check_params(cls, params: dict[str, Any]) -> None:
+        """Raise `InvalidParamError` if the driver doesn't take `params`. Without a full description, anything goes."""
+
+        attrdef = cls.get_params_attrdef()
+        error = attrdef and json_schema_utils.find_error(params, core_attrdefs.to_schema(attrdef))
+        if error:
+            raise InvalidParamError(*error)
 
     @classmethod
     def _get_signature_attrdefs(cls) -> dict[str, dict[str, Any]]:
@@ -209,6 +233,12 @@ class DriverManager[T: DriverMixin]:
         The driver also gets the `extra_fields`, which aren't saved."""
 
         logger.debug('creating instance of driver "%s"', args["driver"])
+        try:
+            self.check_params(args)
+        except InvalidParamError as e:
+            # Not a reason to refuse saved params: an upgrade of the driver may have changed what it takes
+            logger.warning('driver "%s" got wrong params: %s', args["driver"], e)
+
         instance = self.create_instance(self.load_driver(args["driver"]), args, **extra_fields)
         id_ = instance.get_id()
         if id_ in self._instances:
@@ -221,6 +251,11 @@ class DriverManager[T: DriverMixin]:
             await self.update(instance)
 
         return instance
+
+    def check_params(self, args: dict[str, Any]) -> None:
+        driver_class = self.load_driver(args["driver"])
+        _, params = driver_class.split_args(args)
+        driver_class.check_params(params)
 
     async def remove(self, id_: str, persisted_data: bool = True) -> None:
         instance = self._instances[id_]
