@@ -3,6 +3,7 @@ import logging
 from qtoggleserver import peripherals
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core.api import schema as core_api_schema
+from qtoggleserver.core.instances import DriverLoadError, DuplicateInstance
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
 from qtoggleserver.peripherals.api import schema as peripherals_api_schema
 from qtoggleserver.slaves import devices as slaves_devices
@@ -47,9 +48,9 @@ async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict
 
     try:
         peripheral = await peripherals.add(args)
-    except peripherals.DriverLoadError:
+    except DriverLoadError:
         raise core_api.APIError(404, "no-such-driver")
-    except peripherals.DuplicatePeripheral:
+    except DuplicateInstance:
         raise core_api.APIError(400, "duplicate-peripheral")
     except ReservedParamError:
         raise core_api.APIError(400, "invalid-field", field="params")
@@ -90,15 +91,16 @@ async def delete_peripheral(request: core_api.APIRequest, peripheral_id: str) ->
     await p.trigger_remove()
 
 
-async def _restore_peripheral(old_args: GenericJSONDict) -> None:
-    """Attempt to restore a peripheral from its saved args after a failed update."""
-    peripheral_id = old_args["id"]
-    logger.warning('restoring old peripheral "%s" after failed update', peripheral_id)
+async def _init_restored_ports(peripheral_id: str) -> None:
+    """Bring back the ports of a peripheral that was put back after a failed update."""
+    old_p = peripherals.get(peripheral_id)
+    if not old_p:  # it couldn't be put back
+        return
+
     try:
-        old_p = await peripherals.add(old_args)
         await old_p.init_ports()
     except Exception:
-        logger.critical('failed to restore old peripheral "%s"', peripheral_id, exc_info=True)
+        logger.critical('failed to restore ports of peripheral "%s"', peripheral_id, exc_info=True)
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
@@ -144,21 +146,8 @@ async def patch_peripheral(
         await p.trigger_update()
         return p.to_json()
 
-    # For structural changes, perform full removal/re-add
-
-    # Save old args for potential rollback if the new add fails
-    old_args: GenericJSONDict = {
-        "id": p.get_id(),
-        "driver": p.get_driver(),
-        "name": p.get_name(),
-        "display_name": p.get_display_name(),
-        "force_enabled": p.get_force_enabled(),
-        "params": p.get_params().copy(),
-    }
-
-    args: GenericJSONDict = old_args.copy()
-    args.update(_without_output_fields(params))
-    args.setdefault("params", {})
+    # For structural changes, replace the peripheral with a new one
+    args: GenericJSONDict = p.to_persisted() | {"id": p.get_id()} | _without_output_fields(params)
 
     # Only a rename changes the id
     renamed = (old_name or None) != (new_name or None)
@@ -171,17 +160,16 @@ async def patch_peripheral(
 
     # Consumers are told about the removed ports once we know whether they come back
     await p.cleanup_ports(persisted_data=False, trigger_event=False)
-    await peripherals.remove(peripheral_id, persisted_data=False)
 
     try:
-        new_p = await peripherals.add(args)
+        new_p = await peripherals.replace(peripheral_id, args)
     except Exception as e:
         for port in p.get_ports():
             await port.trigger_remove(permanent=False)
-        await _restore_peripheral(old_args)
-        if isinstance(e, peripherals.DriverLoadError):
+        await _init_restored_ports(peripheral_id)
+        if isinstance(e, DriverLoadError):
             raise core_api.APIError(404, "no-such-driver")
-        if isinstance(e, peripherals.DuplicatePeripheral):
+        if isinstance(e, DuplicateInstance):
             raise core_api.APIError(400, "duplicate-peripheral")
         if isinstance(e, ReservedParamError) or (isinstance(e, TypeError) and "arguments" in str(e)):
             raise core_api.APIError(400, "invalid-field", field="params")

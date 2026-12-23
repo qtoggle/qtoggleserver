@@ -60,3 +60,6 @@ class DriverMixin:
 
     def get_params(self) -> dict[str, Any]:
         return self._params or {}
+
+    def to_persisted(self) -> dict[str, Any]:
+        return {"driver": self.get_driver(), "params": self.get_params()}
