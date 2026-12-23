@@ -20,12 +20,13 @@ __all__ = ["Peripheral", "PeripheralPort"]
 logger = logging.getLogger(__name__)
 
 
-def _make_static_id(peripheral_class: type[Peripheral], params: dict[str, Any]) -> str:
+def _make_static_id(peripheral_class: type[Peripheral], args: dict[str, Any]) -> str:
     """Derive an id from the params. Peripherals from the config file aren't saved, so a random id wouldn't last."""
 
     def reorder(d: dict) -> tuple:
         return tuple((k, reorder(v)) if isinstance(v, dict) else v for k, v in sorted(d.items()))
 
+    _, params = peripheral_class.split_args(args)
     to_hash = f"{peripheral_class.__module__}.{peripheral_class.__name__}:None:{reorder(params)}"
     return f"{peripheral_class.ID_PREFIX}_{hashlib.sha256(to_hash.encode()).hexdigest()[:8]}"
 
@@ -37,10 +38,10 @@ class PeripheralManager(DriverManager[Peripheral]):
         if name and not re.match(NAME_PATTERN, name):
             raise InvalidPeripheralName(f"Invalid peripheral name {name}")
 
-        fields, params = driver_class.split_args(args)
-        id_ = _make_static_id(driver_class, params) if static else args.get("id")
+        if static:
+            args = args | {"id": _make_static_id(driver_class, args)}
 
-        return driver_class.create(args["driver"], fields | {"static": static}, params, id_)
+        return super().create_instance(driver_class, args, static=static)
 
     async def init_instance(self, p: Peripheral) -> None:
         p.debug("initializing")

@@ -95,11 +95,11 @@ class DriverManager[T: DriverMixin]:
     def get(self, id_: str) -> T | None:
         return self._instances.get(id_)
 
-    async def add(self, args: dict[str, Any], persisted_data: bool = True, **options) -> T:
+    async def add(self, args: dict[str, Any], persisted_data: bool = True, **extra_fields) -> T:
         """Create an instance from `args`, which hold its driver, base fields and params, and its id if it had one.
-        The `options` go to `create_instance()`."""
+        The driver also gets the `extra_fields`, which aren't saved."""
 
-        instance = self.create_instance(self.load_driver(args["driver"]), args, **options)
+        instance = self.create_instance(self.load_driver(args["driver"]), args, **extra_fields)
         id_ = instance.get_id()
         if id_ in self._instances:
             raise DuplicateDriverID(f"{instance} already exists")
@@ -172,10 +172,10 @@ class DriverManager[T: DriverMixin]:
         except dynload_utils.DynloadError as e:
             raise DriverLoadError(str(e)) from e
 
-    def create_instance(self, driver_class: type[T], args: dict[str, Any]) -> T:
+    def create_instance(self, driver_class: type[T], args: dict[str, Any], **extra_fields) -> T:
         fields, params = driver_class.split_args(args)
 
-        return driver_class.create(args["driver"], fields, params, args.get("id"))
+        return driver_class.create(args["driver"], fields | extra_fields, params, args.get("id"))
 
     async def init_instance(self, instance: T) -> None:
         pass
