@@ -6,8 +6,8 @@ from typing import Any
 
 from qtoggleserver import persist
 from qtoggleserver.conf import settings
-from qtoggleserver.core.instances import InstanceManager
 from qtoggleserver.core.ports import BasePort
+from qtoggleserver.utils.driver import DriverManager
 
 from .exceptions import InvalidPeripheralName
 from .peripheral import NAME_PATTERN, Peripheral
@@ -30,7 +30,7 @@ def _make_static_id(peripheral_class: type[Peripheral], params: dict[str, Any]) 
     return f"{peripheral_class.ID_PREFIX}_{hashlib.sha256(to_hash.encode()).hexdigest()[:8]}"
 
 
-class PeripheralManager(InstanceManager[Peripheral]):
+class PeripheralManager(DriverManager[Peripheral]):
     def create_instance(self, driver_class: type[Peripheral], args: dict[str, Any], static: bool = False) -> Peripheral:
         # Config and persisted data skip the API schema, so check the name here too
         name = args.get("name")

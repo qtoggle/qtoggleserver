@@ -3,11 +3,10 @@ import logging
 from qtoggleserver import peripherals
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core.api import schema as core_api_schema
-from qtoggleserver.core.instances import DriverLoadError, DuplicateInstance
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
 from qtoggleserver.peripherals.api import schema as peripherals_api_schema
 from qtoggleserver.slaves import devices as slaves_devices
-from qtoggleserver.utils.driver import ReservedParamError
+from qtoggleserver.utils.driver import DriverLoadError, DuplicateDriverID, ReservedParamError
 
 
 logger = logging.getLogger(__name__)
@@ -50,7 +49,7 @@ async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict
         peripheral = await peripherals.add(args)
     except DriverLoadError:
         raise core_api.APIError(404, "no-such-driver")
-    except DuplicateInstance:
+    except DuplicateDriverID:
         raise core_api.APIError(400, "duplicate-peripheral")
     except ReservedParamError:
         raise core_api.APIError(400, "invalid-field", field="params")
@@ -169,7 +168,7 @@ async def patch_peripheral(
         await _init_restored_ports(peripheral_id)
         if isinstance(e, DriverLoadError):
             raise core_api.APIError(404, "no-such-driver")
-        if isinstance(e, DuplicateInstance):
+        if isinstance(e, DuplicateDriverID):
             raise core_api.APIError(400, "duplicate-peripheral")
         if isinstance(e, ReservedParamError) or (isinstance(e, TypeError) and "arguments" in str(e)):
             raise core_api.APIError(400, "invalid-field", field="params")
