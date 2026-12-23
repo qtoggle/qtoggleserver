@@ -12,7 +12,7 @@ from typing import Any, Self, TypeAliasType, Union, get_args, get_origin
 from qtoggleserver import persist
 from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.utils import dynload as dynload_utils
-from qtoggleserver.utils import json_schema as json_schema_utils
+from qtoggleserver.utils import json as json_utils
 
 
 logger = logging.getLogger(__name__)
@@ -171,7 +171,7 @@ class DriverMixin:
         """Raise `InvalidParamError` if the driver doesn't take `params`. Without a full description, anything goes."""
 
         attrdef = cls.get_params_attrdef()
-        error = attrdef and json_schema_utils.find_error(params, core_attrdefs.to_schema(attrdef))
+        error = attrdef and json_utils.find_schema_error(params, core_attrdefs.to_schema(attrdef))
         if error:
             raise InvalidParamError(*error)
 

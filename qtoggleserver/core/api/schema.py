@@ -4,7 +4,7 @@ from typing import Any
 from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.typing import GenericJSONDict
-from qtoggleserver.utils import json_schema as json_schema_utils
+from qtoggleserver.utils import json as json_utils
 
 from . import APIError
 
@@ -128,7 +128,7 @@ def validate(
     unexpected_field_name: str = "field",
     missing_field_name: str = "field",
 ) -> None:
-    validation_error = json_schema_utils.find_error(params, schema)
+    validation_error = json_utils.find_schema_error(params, schema)
     if validation_error:
         error, field = validation_error
         if error == "invalid":
