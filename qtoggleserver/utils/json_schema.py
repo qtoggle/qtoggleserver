@@ -1,5 +1,3 @@
-import re
-
 from typing import Any
 
 import jsonschema
@@ -19,19 +17,14 @@ def find_error(value: Any, schema: dict[str, Any]) -> tuple[str, str | None] | N
 
     try:
         _Validator(schema=schema).validate(value)
-        return None
     except jsonschema.ValidationError as e:
         if e.path:
             # Report the top-level field (such as the attribute), not a key or index inside its value
-            field = next((p for p in e.path if isinstance(p, str)), None)
-            return "invalid", field
-        else:
-            try:
-                field = re.match(r"\'(\w+)\' is a required property", e.message).group(1)
-                return "missing", field
-            except Exception:
-                try:
-                    field = re.match(r"Additional properties are not allowed \(u?\'(\w+)\'.*", e.message).group(1)
-                    return "unexpected", field
-                except Exception:
-                    return "invalid", None
+            return "invalid", next((p for p in e.path if isinstance(p, str)), None)
+        if e.validator == "required":
+            return "missing", next(name for name in e.validator_value if name not in e.instance)
+        if e.validator == "additionalProperties":
+            return "unexpected", next(name for name in e.instance if name not in e.schema.get("properties", {}))
+        return "invalid", None
+
+    return None
