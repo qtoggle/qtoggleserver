@@ -1,16 +1,29 @@
 import asyncio
 import copy
+import inspect
 import logging
 import secrets
 
-from collections.abc import ValuesView
-from typing import Any, Self
+from annotationlib import Format
+from collections.abc import Mapping, ValuesView
+from types import NoneType
+from typing import Any, Self, TypeAliasType, Union, get_args, get_origin
 
 from qtoggleserver import persist
 from qtoggleserver.utils import dynload as dynload_utils
 
 
 logger = logging.getLogger(__name__)
+
+_SIMPLE_ATTRDEFS = {
+    bool: {"type": "boolean"},
+    int: {"type": "number", "integer": True},
+    float: {"type": "number"},
+    str: {"type": "string"},
+}
+
+# The attrdef fields that tell what a value of these types holds, one of which is needed
+_INNER_FIELDS = {"list": ("items",), "object": ("properties", "values"), "union": ("variants",)}
 
 
 class DriverLoadError(Exception):
@@ -26,6 +39,45 @@ class ReservedParamError(Exception):
         super().__init__(f"Reserved names used as params: {', '.join(sorted(names))}")
 
 
+def _get_init_params(cls: type) -> Mapping[str, inspect.Parameter]:
+    return inspect.signature(cls.__init__, annotation_format=Format.FORWARDREF).parameters
+
+
+def _hint_to_attrdef(hint: Any) -> dict[str, Any]:
+    """Return the attrdef of a type hint. Whatever a hint can't describe, such as `Any`, gives an empty one."""
+
+    if isinstance(hint, TypeAliasType):
+        hint = hint.__value__
+    if isinstance(hint, type) and hint in _SIMPLE_ATTRDEFS:
+        return dict(_SIMPLE_ATTRDEFS[hint])
+
+    origin, args = get_origin(hint), get_args(hint)
+    if origin is list:
+        return {"type": "list", "items": _hint_to_attrdef(args[0])}
+    if origin is dict and args[0] is str:
+        return {"type": "object", "values": _hint_to_attrdef(args[1])}
+    if origin is Union:
+        variants = [_hint_to_attrdef(a) for a in args if a is not NoneType]
+        attrdef = variants[0] if len(variants) == 1 else {"type": "union", "variants": variants}
+        return attrdef | {"nullable": True} if NoneType in args else attrdef
+
+    return {}
+
+
+def _is_described(attrdef: dict[str, Any]) -> bool:
+    """Tell if `attrdef` says what a value looks like, at any depth."""
+
+    type_ = attrdef.get("type")
+    if not type_ or (type_ in _INNER_FIELDS and not any(f in attrdef for f in _INNER_FIELDS[type_])):
+        return False
+
+    inner = [attrdef[f] for f in ("items", "keys", "values") if f in attrdef]
+    inner += attrdef.get("variants", [])
+    inner += attrdef.get("properties", {}).values()
+
+    return all(_is_described(d) for d in inner)
+
+
 class DriverMixin:
     """What all configurable drivers share: an id, and the driver path and params they were created with."""
 
@@ -34,6 +86,10 @@ class DriverMixin:
 
     # What the base class itself takes, such as a name; everything else is a param of the driver
     BASE_FIELDS: tuple[str, ...] = ()
+
+    # What the type hints don't tell about the params, by name; each driver class adds to its parents' ones. A callable
+    # is called with the driver class, and `None` instead of a definition leaves the param out.
+    PARAMS: dict[str, dict[str, Any] | None] = {}
 
     # Set by `create()`, before `__init__`
     _id: str | None = None
@@ -68,6 +124,59 @@ class DriverMixin:
         instance.__init__(**fields, **copy.deepcopy(params))
 
         return instance
+
+    @classmethod
+    def get_params_attrdef(cls) -> dict[str, Any] | None:
+        """Return the attrdef of the params as an object, or `None` if some of them aren't fully described."""
+
+        attrdefs = cls._get_signature_attrdefs()
+        for c in reversed(cls.__mro__):
+            for name, fields in c.__dict__.get("PARAMS", {}).items():
+                if name not in attrdefs:
+                    # Drivers may take fewer params than their parents, so warn only about wrong names
+                    if name not in _get_init_params(c):
+                        logger.warning("%s describes param %s, which %s doesn't take", c.__name__, name, cls.__name__)
+                elif fields is None:
+                    attrdefs.pop(name)
+                else:
+                    attrdef = attrdefs[name]
+                    if "type" in fields:  # it replaces what the type hint told
+                        attrdef = {f: attrdef[f] for f in ("nullable", "required", "default") if f in attrdef}
+                    attrdefs[name] = attrdef | {f: v(cls) if callable(v) else v for f, v in fields.items()}
+
+        undescribed = [name for name, attrdef in attrdefs.items() if not _is_described(attrdef)]
+        if undescribed:
+            logger.debug("%s doesn't fully describe its params: %s", cls.__name__, ", ".join(undescribed))
+            return None
+
+        return copy.deepcopy({"type": "object", "properties": attrdefs})
+
+    @classmethod
+    def _get_signature_attrdefs(cls) -> dict[str, dict[str, Any]]:
+        """Return what the signatures of the constructors tell about the params, by name."""
+
+        attrdefs = {}
+        for c in cls.__mro__:
+            if "BASE_FIELDS" in c.__dict__:  # the base class, such as `Peripheral`, has no params
+                break
+            if "__init__" not in c.__dict__:
+                continue
+
+            parameters = list(_get_init_params(c).values())[1:]  # without `self`
+            for p in parameters:
+                if p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD) or p.name in cls.BASE_FIELDS:
+                    continue
+                attrdef = _hint_to_attrdef(p.annotation)
+                if p.default is p.empty:
+                    attrdef["required"] = True
+                elif p.default is not None:
+                    attrdef["default"] = p.default
+                attrdefs.setdefault(p.name, attrdef)
+
+            if not any(p.kind is p.VAR_KEYWORD for p in parameters):  # its parents get nothing more
+                break
+
+        return attrdefs
 
     def get_id(self) -> str:
         return self._id

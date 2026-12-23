@@ -89,6 +89,19 @@ for port in list(core_ports.get_all()):
     await port.some_async_method()
 ```
 
+### Driver params
+The params of a driver are the arguments of its constructor and of its parents', except for the `BASE_FIELDS`. `get_params_attrdef()` describes them as one object attrdef. Names, types, defaults and what is required come from the type hints, so name every param in a signature and never read one from `**kwargs`. The `PARAMS` class dict adds the rest, by param name:
+```python
+class MyPeripheral(Peripheral):
+    PARAMS = {
+        "password": {"display_name": "Password", "description": "...", "sensitive": True},
+        "options": {"type": "object", "properties": {...}},  # a `dict` hint can't tell this
+        "timeout": {"default": lambda cls: cls.DEFAULT_TIMEOUT},  # callables get the driver class
+        "method": None,  # not a param for users
+    }
+```
+Subclasses add to their parents' `PARAMS`. If any param isn't fully described, such as a plain `dict`, the result is `None`.
+
 ### Dynamic class loading
 Classes are referenced by dotted Python path in config and are loaded at runtime via `dynload_utils.load_attr("module.path.ClassName")`.
 
