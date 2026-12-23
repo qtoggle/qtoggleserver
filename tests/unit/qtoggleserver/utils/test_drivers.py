@@ -569,6 +569,14 @@ class TestManagerGetDrivers:
         list_entry_points()
         assert await manager.get_drivers() == [self.DRIVER_INFO | {"name": None}]
 
+    async def test_no_entry_point_group(self, mock_persist_driver):
+        """Without a group, only the drivers in use are known."""
+
+        manager = DriverManager("test_drivers")
+        assert await manager.get_drivers() == []
+        await manager.add({"driver": DRIVER})
+        assert await manager.get_drivers() == [self.DRIVER_INFO | {"name": None}]
+
     @pytest.mark.parametrize("attr, error", [("NoSuchDriver", "NoSuchDriver"), ("OddDefaultDriver", "serializable")])
     async def test_broken(self, manager, list_entry_points, attr, error):
         """A driver that can't be described comes with its error, and the others are still there."""

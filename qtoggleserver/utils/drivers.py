@@ -208,9 +208,9 @@ class DriverMixin:
 class DriverManager[T: DriverMixin]:
     """Creates, saves and loads the instances of one kind of driver, such as peripherals."""
 
-    def __init__(self, persist_collection: str, entry_point_group: str) -> None:
+    def __init__(self, persist_collection: str, entry_point_group: str | None = None) -> None:
         self._persist_collection: str = persist_collection
-        self._entry_point_group: str = entry_point_group
+        self._entry_point_group: str | None = entry_point_group
         self._instances: dict[str, T] = {}
 
     def get_all(self) -> ValuesView[T]:
@@ -244,7 +244,8 @@ class DriverManager[T: DriverMixin]:
         return instance
 
     async def get_drivers(self) -> list[dict[str, Any]]:
-        """Describe the drivers that installed packages list as entry points, and the other ones in use."""
+        """Describe the drivers that installed packages list as entry points, if there is a group for them, and the
+        other ones in use."""
 
         used = {instance.get_driver() for instance in self._instances.values()}
 
@@ -252,7 +253,8 @@ class DriverManager[T: DriverMixin]:
         return await asyncio.to_thread(self._describe_drivers, used)
 
     def _describe_drivers(self, used: set[str]) -> list[dict[str, Any]]:
-        names = {ep.value.replace(":", "."): ep.name for ep in metadata.entry_points(group=self._entry_point_group)}
+        entry_points = metadata.entry_points(group=self._entry_point_group) if self._entry_point_group else ()
+        names = {ep.value.replace(":", "."): ep.name for ep in entry_points}
 
         drivers = []
         for driver in sorted(names.keys() | used):
