@@ -2,18 +2,12 @@
 defineProps<{
     title: string
     description?: string
-    /** Lays the fields out as a plain list, without the title column. */
-    flat?: boolean
 }>()
 </script>
 
 <template>
     <!-- A section of a page form. Dialogs and side panels group their fields with FormGroup instead. -->
-    <div v-if="flat" class="contents">
-        <slot />
-    </div>
     <section
-        v-else
         class="grid gap-x-8 gap-y-4 border-t border-default py-8 first:border-t-0 first:pt-0 lg:grid-cols-3"
         data-testid="form-section"
     >

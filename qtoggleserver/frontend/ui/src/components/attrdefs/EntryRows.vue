@@ -10,7 +10,7 @@ import {strings} from '@/strings'
 import NestedRow from './NestedRow.vue'
 import {OPEN_ENTRY} from './open-entry'
 
-/** The entries of a list or a map that hold lists or objects themselves; clicking one opens it in a side panel. */
+/** The entries of a list or a map that hold lists or objects themselves; clicking one opens it in a dialog. */
 const props = defineProps<{
     name: string
     def: Attrdef
@@ -58,7 +58,7 @@ function add(): void {
             v-if="def.modifiable"
             :label="n.add"
             :aria-label="`${n.add} ${label}`"
-            icon="i-bi-plus-lg"
+            icon="i-bi-plus"
             color="neutral"
             variant="subtle"
             size="sm"

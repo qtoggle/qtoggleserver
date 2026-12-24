@@ -3,8 +3,10 @@ import {computed, ref, watch} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 
 import type {Peripheral} from '@/api/types'
+import DriversLoader from '@/components/peripherals/DriversLoader.vue'
 import PeripheralForm from '@/components/peripherals/PeripheralForm.vue'
 import PageContainer from '@/components/PageContainer.vue'
+import {usePeripheralDrivers} from '@/peripherals/drivers'
 import {peripheralLabel, peripheralStatus} from '@/peripherals/peripherals'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
@@ -14,6 +16,7 @@ const data = useDataStore()
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
+const {drivers, reload: reloadDrivers} = usePeripheralDrivers()
 
 const peripheralId = computed(() => {
     const param = route.params.peripheral
@@ -61,7 +64,15 @@ watch(() => data.fromServer && !peripheral.value, (missing) => {
 <template>
     <PageContainer>
         <template v-if="peripheral">
-            <PeripheralForm :key="peripheralId!" :peripheral="peripheral" @leaving="leaving = $event" />
+            <PeripheralForm
+                v-if="drivers"
+                :key="peripheralId!"
+                :peripheral="peripheral"
+                :drivers="drivers"
+                :reload-drivers="reloadDrivers"
+                @leaving="leaving = $event"
+            />
+            <DriversLoader v-else />
         </template>
     </PageContainer>
 </template>

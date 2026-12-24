@@ -12,10 +12,10 @@ import {strings} from '@/strings'
 import {deepEqual} from '@/utils/deep-equal'
 
 import AttrdefField from './AttrdefField.vue'
-import EntryPanel from './EntryPanel.vue'
+import EntryDialog from './EntryDialog.vue'
 import NetworkField from './NetworkField.vue'
 import WifiField from './WifiField.vue'
-import {useEntryPanel} from './open-entry'
+import {useEntryDialog} from './open-entry'
 
 const props = defineProps<{
     /** Already filtered and in display order. */
@@ -101,7 +101,7 @@ function onUpdate(name: string, value: unknown): void {
     delete serverErrors.value[name]
 }
 
-const {open: panelOpen, steps: entrySteps, show: openEntry, change: changeEntry} = useEntryPanel({
+const {open: dialogOpen, steps: entrySteps, show: openEntry, change: changeEntry} = useEntryDialog({
     defs: () => Object.fromEntries(props.defs.map(({name, def}) => [name, def])),
     values: () => values,
     errors: () => validationErrors.value,
@@ -226,8 +226,8 @@ defineExpose({dirty, changes, validate, setError, markApplied, reset})
                 />
             </template>
         </FormSection>
-        <EntryPanel
-            v-model:open="panelOpen"
+        <EntryDialog
+            v-model:open="dialogOpen"
             :steps="entrySteps"
             @show="openEntry"
             @change="changeEntry"
