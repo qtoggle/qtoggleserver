@@ -70,7 +70,7 @@ async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict
         raise core_api.APIError(400, "duplicate-peripheral")
 
     try:
-        # Secrets copied from another peripheral are hidden, and can't be told from here
+        # Secrets copied from another peripheral come hidden, so they are left out
         args = peripherals.restore_hidden_params(args, {})
         peripherals.check_params(args)
         peripheral = await peripherals.add(args)
