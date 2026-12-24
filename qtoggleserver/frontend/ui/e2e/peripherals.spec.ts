@@ -209,6 +209,15 @@ test('takes a custom driver with JSON params', async ({page, request}) => {
     expect((await peripherals(request)).find(p => !p.static)).toMatchObject({driver: DRIVER, params: {dummy: 'x'}})
 })
 
+test('describes every driver in the list, if only by its path', async ({page}) => {
+    await page.goto('/ui/peripherals/add/new')
+    await page.getByTestId('add-peripheral-driver').click()
+    const options = page.getByRole('option')
+    await expect(options.filter({hasText: 'E2E Meter'})).toContainText('Reads a meter that does not exist.')
+    await expect(options.filter({hasText: 'E2EPeripheral'})).toContainText(DRIVER)
+    await expect(options.filter({hasText: 'NoSuchDriver'})).toContainText('e2e_peripherals.NoSuchDriver')
+})
+
 test('tells why a driver could not be loaded', async ({page}) => {
     await page.goto('/ui/peripherals/add/new')
     await pickDriver(page, 'add-peripheral', 'NoSuchDriver')
