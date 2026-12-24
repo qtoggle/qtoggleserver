@@ -177,7 +177,7 @@ function keepParams({params, kept}: PeripheralFormValues, def: Attrdef): Record<
     }
 
     return Object.fromEntries(Object.entries(paramsFrom(def, params) ?? {}).map(([name, value]) => {
-        const old = kept[name]
+        const old = Object.hasOwn(kept, name) ? kept[name] : undefined
         const same = old && deepEqual(nestedFromUI(old.def, old.value, HIDDEN), value)
 
         return [name, same ? old : {def: {}, value: nestedToUI({}, value)}]

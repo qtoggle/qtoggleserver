@@ -65,7 +65,8 @@ function show(next: PeripheralFormValues): void {
 
 // Changes from the server show up, unless the user is in the middle of editing.
 watch(() => formValuesFrom(props.peripheral, props.drivers), (next) => {
-    if (!dirty.value) {
+    // Events that change nothing here must not disturb a JSON text that is being edited
+    if (!dirty.value && !formValuesEqual(values.value, next, props.drivers)) {
         show(next)
     }
     base.value = next

@@ -180,6 +180,11 @@ describe('withDriver', () => {
         expect(withDriver(values, 'a.Http', false, DRIVERS).params).toEqual({host: 'h'})
     })
 
+    it('takes any names in JSON', () => {
+        const json = withDriver({...emptyFormValues(), params: '{"toString": 1}'}, 'x', true, DRIVERS)
+        expect(withDriver(json, 'a.Http', false, DRIVERS).params).toEqual({})
+    })
+
     it('goes to JSON and back', () => {
         const json = withDriver(saved({host: 'h', password: 'set'}), 'b.Other', true, DRIVERS)
         expect(JSON.parse(String(json.params))).toEqual({host: 'h', password: 'set'})

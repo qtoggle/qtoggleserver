@@ -291,6 +291,22 @@ test('edits everything as JSON, in step with the form', async ({page, request}) 
     expect(saved).toMatchObject({display_name: 'Big Lamp', params: {...params, tcp_port: 99}})
 })
 
+test('leaves the JSON text alone when the server has nothing new', async ({page, request}) => {
+    await addPeripheral(request, 'e2e_lamp', {display_name: 'Lamp'})
+    await page.goto('/ui/peripherals/e2e_lamp')
+    await field(page, 'view').getByRole('tab', {name: 'JSON'}).click()
+    const text = `${await field(page, 'json').inputValue()}\n\n`
+    await field(page, 'json').fill(text)
+    // The server announces a change even when all stays the same
+    const announced = page.waitForResponse(async response => (
+        response.url().includes('/listen') && (await response.text()).includes('peripheral-update')
+    ))
+    await request.patch('/api/peripherals/e2e_lamp', {data: {driver: DRIVER, display_name: 'Lamp'}})
+    await announced
+    await page.waitForTimeout(300)
+    await expect(field(page, 'json')).toHaveValue(text)
+})
+
 test('adds a peripheral from JSON', async ({page, request}) => {
     await page.goto('/ui/peripherals/add/new')
     await page.getByTestId('add-peripheral-view').getByRole('tab', {name: 'JSON'}).click()
