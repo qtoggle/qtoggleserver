@@ -145,6 +145,10 @@ async def patch_peripheral(
     if new_name != old_name and _is_slave_prefix(new_name):
         raise core_api.APIError(400, "duplicate-peripheral")
 
+    # Moving the port data to a name in use would overwrite that of the other peripheral
+    if new_name and peripherals.get(new_name) not in (None, p):
+        raise core_api.APIError(400, "duplicate-peripheral")
+
     structural_change = (
         old_driver != new_driver
         or old_name != new_name
@@ -161,12 +165,10 @@ async def patch_peripheral(
         except Exception as e:
             raise _to_api_error(e)
 
-    # Apply non-structural changes immediately
-    if "display_name" in params:
-        p.set_display_name(params["display_name"])
-
-    # If only non-structural changes, return early
+    # The display name can change without replacing the peripheral
     if not structural_change:
+        if "display_name" in params:
+            p.set_display_name(params["display_name"])
         await peripherals.update(p)
         await p.trigger_update()
         return p.to_json()

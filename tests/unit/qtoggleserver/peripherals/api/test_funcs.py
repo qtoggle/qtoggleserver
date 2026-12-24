@@ -617,6 +617,39 @@ class TestPatchPeripheral:
         spy_cleanup.assert_called_once_with(mock_peripheral1, payload["name"])
 
 
+class TestRefusedChange:
+    DRIVER = "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral"
+
+    @pytest.fixture(autouse=True)
+    async def setup(self, mock_persist_driver, mock_api_request_maker):
+        self.request = mock_api_request_maker("PATCH", "/", access_level=core_api.ACCESS_LEVEL_ADMIN)
+        for name in ("p1", "p2"):
+            args = {"driver": self.DRIVER, "name": name, "display_name": "Old", "params": {"dummy_param": "v"}}
+            await peripherals_api_funcs.post_peripherals(self.request, args)
+            await persist.replace("ports", f"{name}.id1", {"display_name": f"Port of {name}"})
+        yield
+        for p in list(peripherals.get_all()):
+            await p.cleanup_ports(persisted_data=True)
+            await peripherals.remove(p.get_id())
+
+    async def test_used_name_keeps_the_ports_of_the_other(self):
+        with pytest.raises(core_api.APIError, match="duplicate-peripheral"):
+            await peripherals_api_funcs.patch_peripheral(self.request, "p1", {"driver": self.DRIVER, "name": "p2"})
+
+        for name in ("p1", "p2"):
+            assert (await persist.get("ports", f"{name}.id1"))["display_name"] == f"Port of {name}"
+
+    async def test_display_name_stays(self, mocker):
+        # It fails for the new peripheral, but not for the old one, which is put back
+        mocker.patch.object(MockPeripheral, "handle_init", side_effect=[ValueError("refused"), None])
+        change = {"driver": self.DRIVER, "display_name": "New", "params": {"dummy_param": "new"}}
+        with pytest.raises(core_api.APIError, match="invalid-request"):
+            await peripherals_api_funcs.patch_peripheral(self.request, "p1", change)
+
+        assert peripherals.get("p1").get_display_name() == "Old"
+        assert (await persist.get("peripherals", "p1"))["display_name"] == "Old"
+
+
 class TestPutPeripherals:
     async def test_ok(self, mock_api_request_maker, mock_peripheral1, mocker):
         mock_peripheral2 = make_mock_peripheral(
