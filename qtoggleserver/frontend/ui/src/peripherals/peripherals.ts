@@ -48,16 +48,11 @@ export function peripheralsByPort(peripherals: Peripheral[]): Map<string, Periph
     return byPort
 }
 
-/** The class name at the end of a driver path. */
-export function shortDriver(driver: string): string {
-    return driver.split('.').at(-1) ?? driver
-}
-
 export interface PeripheralRow {
     id: string
     label: string
     driver: string
-    shortDriver: string
+    driverName: string
     status: PeripheralStatus
     static: boolean
 }
@@ -66,7 +61,7 @@ export interface PeripheralRow {
 export function peripheralRows(peripherals: Peripheral[]): PeripheralRow[] {
     return peripherals
         .map(p => ({
-            id: p.id, label: peripheralLabel(p), driver: p.driver, shortDriver: shortDriver(p.driver),
+            id: p.id, label: peripheralLabel(p), driver: p.driver, driverName: p.driver_display_name,
             status: peripheralStatus(p), static: p.static
         }))
         .sort((a, b) => collator.compare(a.label, b.label) || collator.compare(a.id, b.id))
@@ -74,7 +69,7 @@ export function peripheralRows(peripherals: Peripheral[]): PeripheralRow[] {
 
 /** The text a search is matched against, so a search can span several fields. */
 export function rowSearchText(row: PeripheralRow): string {
-    return [row.label, row.id, row.driver].filter(Boolean).join(' ')
+    return [row.label, row.id, row.driverName, row.driver].filter(Boolean).join(' ')
 }
 
 export type ForceEnabledChoice = 'disabled' | 'auto' | 'enabled'

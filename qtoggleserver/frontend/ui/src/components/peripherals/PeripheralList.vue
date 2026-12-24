@@ -68,7 +68,7 @@ const rows = computed(() => {
                 </span>
                 <span class="flex items-center gap-2 text-sm text-toned">
                     <UIcon name="i-bi-cpu" class="size-4 shrink-0 text-muted" />
-                    <span class="truncate" :title="row.driver" data-cell="driver">{{ row.shortDriver }}</span>
+                    <span class="truncate" :title="row.driver" data-cell="driver">{{ row.driverName }}</span>
                     <UBadge
                         v-if="row.static"
                         :label="t.static"

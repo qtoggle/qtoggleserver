@@ -6,14 +6,14 @@ import type {Attrdef, Attrdefs} from '@/attrdefs/types'
 
 import {
     addBody, emptyFormValues, formErrors, formValuesEqual, formValuesFrom, fromChoice, hasBrokenJSON, inView,
-    parseParams, patchBody, peripheralRows, peripheralsByPort, peripheralStatus, rowSearchText, shortDriver,
+    parseParams, patchBody, peripheralRows, peripheralsByPort, peripheralStatus, rowSearchText,
     toChoice, unknownParams, validateName, withDriver, withJSON
 } from './peripherals'
 import type {PeripheralFormValues} from './peripherals'
 
 function peripheral(id: string, extra: Partial<Peripheral> = {}): Peripheral {
-    return {id, name: id, display_name: '', driver: 'pkg.mod.Driver', params: {}, force_enabled: null, enabled: true,
-        online: true, static: false, ports: [], ...extra}
+    return {id, name: id, display_name: '', driver: 'pkg.mod.Driver', driver_display_name: 'Driver',
+        params: {}, force_enabled: null, enabled: true, online: true, static: false, ports: [], ...extra}
 }
 
 describe('peripheralsByPort', () => {
@@ -47,17 +47,11 @@ describe('peripheralRows', () => {
         expect(rows.map(r => r.label)).toEqual(['Alpha', 'p2', 'p10'])
     })
 
-    it('searches the label, id and full driver', () => {
-        const row = peripheralRows([peripheral('p1', {display_name: 'Heater', driver: 'a.b.Boiler'})])[0]!
-        expect(row.shortDriver).toBe('Boiler')
-        expect(rowSearchText(row)).toBe('Heater p1 a.b.Boiler')
-    })
-})
-
-describe('shortDriver', () => {
-    it('keeps the class name', () => {
-        expect(shortDriver('a.b.C')).toBe('C')
-        expect(shortDriver('C')).toBe('C')
+    it('searches the label, id, and the name and path of the driver', () => {
+        const boiler = {driver: 'a.b.Boiler', driver_display_name: 'Big Boiler'}
+        const row = peripheralRows([peripheral('p1', {display_name: 'Heater', ...boiler})])[0]!
+        expect(row.driverName).toBe('Big Boiler')
+        expect(rowSearchText(row)).toBe('Heater p1 Big Boiler a.b.Boiler')
     })
 })
 
