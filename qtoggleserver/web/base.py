@@ -159,25 +159,22 @@ class APIHandler(BaseHandler):
             await self._handle_api_call_exception(func, kwargs, e)
 
     async def _handle_api_call_exception(self, func: Callable, kwargs: dict, error: Exception) -> None:
-        kwargs = kwargs.copy()
-        params = kwargs.pop("params", None)
-        args = json_utils.dumps(kwargs)
-        body = params and json_utils.dumps(params) or "{}"
+        # Without the body, which may hold passwords
+        args = json_utils.dumps({k: v for k, v in kwargs.items() if k != "params"})
 
         if isinstance(error, core_responses.HTTPError):
             error = core_api.APIError.from_http_error(error)
 
         if isinstance(error, core_api.APIError):
-            logger.error("api call %s failed: %s (args=%s, body=%s)", func.__name__, error, args, body)
+            logger.error("api call %s failed: %s (args=%s)", func.__name__, json_utils.dumps(error.to_json()), args)
 
             self.set_status(error.status)
             if not self._finished:  # avoid finishing an already finished request
                 await self.finish_json(error.to_json())
-
-        if isinstance(error, StreamClosedError) and func.__name__ == "get_listen":
+        elif isinstance(error, StreamClosedError) and func.__name__ == "get_listen":
             logger.debug("api call get_listen could not complete: stream closed")
         else:
-            logger.exception("api call %s failed (args=%s, body=%s)", func.__name__, args, body)
+            logger.exception("api call %s failed (args=%s)", func.__name__, args)
 
             self.set_status(500)
             if not self._finished:  # avoid finishing an already finished request
