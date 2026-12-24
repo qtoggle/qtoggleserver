@@ -98,6 +98,10 @@ class DriverMixin:
         self._id = self._id or f"{self.ID_PREFIX}_{secrets.token_hex(4)}"
 
     @classmethod
+    def get_driver_display_name(cls) -> str:
+        return vars(cls).get("DISPLAY_NAME") or cls.__name__  # `vars()` leaves out what the parents define
+
+    @classmethod
     def split_args(cls, args: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
         """Split `args` into base fields and params. Params may be in `params`, next to the fields, or both."""
 
@@ -265,9 +269,8 @@ class DriverManager[T: DriverMixin]:
             info = {"driver": driver, "display_name": driver.rpartition(".")[-1], "description": None}
             try:
                 driver_class = self.load_driver(driver)
-                own_attrs = vars(driver_class)  # leaves out what the parents define
-                info["display_name"] = own_attrs.get("DISPLAY_NAME") or info["display_name"]
-                info["description"] = own_attrs.get("DESCRIPTION")
+                info["display_name"] = driver_class.get_driver_display_name()
+                info["description"] = vars(driver_class).get("DESCRIPTION")
                 info["params"] = core_attrdefs.to_json(driver_class.get_params_attrdef())
                 json_utils.dumps(info)  # one driver with an odd default must not break the whole list
             except Exception as e:

@@ -95,6 +95,11 @@ test('finds peripherals by their name, id or driver', async ({page, request}) =>
     await expect(row(page, 'e2e_fan')).toBeVisible()
     await expect(row(page, STATIC)).toBeVisible()
 
+    await addPeripheral(request, 'e2e_meter', {driver: METER, params: {host: 'h', ports: {}}})
+    await search.fill('e2e meter')
+    await expect(row(page, 'e2e_meter').locator('[data-cell="driver"]')).toHaveText('E2E Meter')
+    await expect(row(page, 'e2e_fan')).toBeHidden()
+
     await search.fill('nothing like this')
     await expect(page.getByText('No peripherals match.')).toBeVisible()
 })

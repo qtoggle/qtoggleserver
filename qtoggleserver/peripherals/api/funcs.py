@@ -19,7 +19,7 @@ def _is_slave_prefix(name: str | None) -> bool:
 
 # Fields of `Peripheral.to_json()` that a client may send back, as a restored backup does. They must not reach the
 # driver, whose own params may use the same names (e.g. `ports`).
-_OUTPUT_ONLY_FIELDS = ("id", "enabled", "online", "ports")
+_OUTPUT_ONLY_FIELDS = ("id", "driver_display_name", "enabled", "online", "ports")
 
 
 def _without_output_fields(args: GenericJSONDict) -> GenericJSONDict:

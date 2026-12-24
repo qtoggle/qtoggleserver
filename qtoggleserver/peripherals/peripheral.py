@@ -87,6 +87,7 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
     def to_json(self, hide_sensitive: bool = True) -> GenericJSONDict:
         return {
             "driver": self.get_driver(),
+            "driver_display_name": self.get_driver_display_name(),
             "id": self.get_id(),
             "static": self.is_static(),
             "name": self.get_name(),
