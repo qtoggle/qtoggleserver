@@ -33,7 +33,7 @@ declare module 'vue' {
     DriverFields: typeof import('./src/components/peripherals/DriverFields.vue')['default']
     DriversLoader: typeof import('./src/components/peripherals/DriversLoader.vue')['default']
     EndpointList: typeof import('./src/components/devices/tools/EndpointList.vue')['default']
-    EntryPanel: typeof import('./src/components/attrdefs/EntryPanel.vue')['default']
+    EntryDialog: typeof import('./src/components/attrdefs/EntryDialog.vue')['default']
     EntryRows: typeof import('./src/components/attrdefs/EntryRows.vue')['default']
     FirmwareModal: typeof import('./src/components/devices/tools/FirmwareModal.vue')['default']
     FormActionBar: typeof import('./src/components/FormActionBar.vue')['default']

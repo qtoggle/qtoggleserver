@@ -4,9 +4,9 @@ import {computed} from 'vue'
 import type {PeripheralDriver} from '@/api/endpoints'
 import {innerDef} from '@/attrdefs/build'
 import type {FieldErrors} from '@/attrdefs/types'
-import EntryPanel from '@/components/attrdefs/EntryPanel.vue'
+import EntryDialog from '@/components/attrdefs/EntryDialog.vue'
 import PropertyFields from '@/components/attrdefs/PropertyFields.vue'
-import {useEntryPanel} from '@/components/attrdefs/open-entry'
+import {useEntryDialog} from '@/components/attrdefs/open-entry'
 import FormSection from '@/components/FormSection.vue'
 import SegmentedControl from '@/components/SegmentedControl.vue'
 import {paramsDef} from '@/peripherals/peripherals'
@@ -47,7 +47,7 @@ const paramErrors = computed((): Record<string, FieldErrors> => (
         .filter(([name]) => props.showMissing || params.value[name] !== undefined))
 ))
 
-const {open: panelOpen, steps: entrySteps, show: openEntry, change: changeEntry} = useEntryPanel({
+const {open: dialogOpen, steps: entrySteps, show: openEntry, change: changeEntry} = useEntryDialog({
     defs: () => Object.fromEntries(Object.entries(def.value?.properties ?? {})
         .map(([name, inner]) => [name, innerDef(inner, !props.readonly)])),
     values: () => params.value,
@@ -127,8 +127,8 @@ function set<K extends keyof PeripheralFormValues>(key: K, value: PeripheralForm
             />
         </UFormField>
     </FormSection>
-    <EntryPanel
-        v-model:open="panelOpen"
+    <EntryDialog
+        v-model:open="dialogOpen"
         :steps="entrySteps"
         @show="openEntry"
         @change="changeEntry"

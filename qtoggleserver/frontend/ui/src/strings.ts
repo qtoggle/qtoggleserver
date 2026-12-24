@@ -226,7 +226,8 @@ export const strings = {
             default: 'Default (%(value)s)',
             none: 'None',
             entry: 'Item %(number)s',
-            invalid: 'Some fields inside are not valid.'
+            invalid: 'Some fields inside are not valid.',
+            done: 'Done'
         },
         network: {
             ipMode: {name: 'Configure IP', description: "Automatic takes the address from the network's DHCP server."},

@@ -263,7 +263,7 @@ test('places a group that the port brings by its order, with its name capitalize
     }
 })
 
-test('shows the entries of a read-only list in the side panel', async ({page, request}) => {
+test('shows the entries of a read-only list in a dialog', async ({page, request}) => {
     const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_pins', params: {input_ids: ['button']}}
     await api(request, 'POST', '/peripherals', data)
     try {
@@ -272,8 +272,8 @@ test('shows the entries of a read-only list in the side panel', async ({page, re
         const gestures = field(page, 'gestures')
         await expect(gestures.getByRole('button')).toHaveText(['2'])
         await gestures.getByTestId('nested-open').click()
-        await expect(page.getByTestId('entry-panel').locator('[data-static]')).toHaveText('2')
-        await expect(page.getByTestId('entry-panel').locator('input, button')).toHaveCount(0)
+        await expect(page.getByTestId('entry-dialog').locator('[data-static]')).toHaveText('2')
+        await expect(page.getByTestId('entry-dialog').locator('input, button')).toHaveCount(0)
     }
     finally {
         await request.delete('/api/peripherals/e2e_pins')
@@ -471,19 +471,19 @@ test('edits values that may be of more than one type', async ({page, request}) =
         await second.locator('input').fill('5')
         await second.locator('input').blur()
 
-        // A value that may be a list opens in the side panel.
+        // A value that may be a list opens in a dialog.
         await inner('filter').getByTestId('attr-filter-add').click()
-        const panel = page.getByTestId('entry-panel')
+        const dialog = page.getByTestId('entry-dialog')
         await page.getByTestId('entry-key').locator('input').fill('id')
-        await panel.getByTestId('union-picker').click()
+        await dialog.getByTestId('union-picker').click()
         await page.getByRole('option', {name: 'List', exact: true}).click()
-        await panel.getByRole('button', {name: /^Add/}).click()
-        await chooseType(panel.getByTestId('nested-row'), 'Text')
-        await panel.getByTestId('nested-row').locator('input').fill('lamp')
+        await dialog.getByRole('button', {name: /^Add/}).click()
+        await chooseType(dialog.getByTestId('nested-row'), 'Text')
+        await dialog.getByTestId('nested-row').locator('input').fill('lamp')
         // While the dropdown is closing, Escape still goes to it.
         await expect(page.getByRole('listbox')).toHaveCount(0)
         await page.keyboard.press('Escape')
-        await expect(panel).toBeHidden()
+        await expect(dialog).toBeHidden()
 
         await apply()
         expect(await mixed()).toEqual({
@@ -502,19 +502,19 @@ test('edits values that may be of more than one type', async ({page, request}) =
     }
 })
 
-test('edits the entries of an attribute in a side panel, at any depth', async ({page, request}) => {
+test('edits the entries of an attribute in a dialog, at any depth', async ({page, request}) => {
     const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_pins', params: {input_ids: ['button']}}
     await api(request, 'POST', '/peripherals', data)
     try {
         await api(request, 'PATCH', '/ports/e2e_pins.button', {enabled: true})
         await openPort(page, request, 'e2e_pins.button')
         const root = field(page, 'endpoints')
-        const panel = page.getByTestId('entry-panel')
+        const dialog = page.getByTestId('entry-dialog')
         const path = page.getByTestId('entry-path')
-        const inner = (name: string) => panel.getByTestId(`attr-${name}`)
+        const inner = (name: string) => dialog.getByTestId(`attr-${name}`)
         const closePanel = async () => {
             await page.getByRole('dialog').getByRole('button', {name: 'Close'}).click()
-            await expect(panel).toBeHidden()
+            await expect(dialog).toBeHidden()
         }
         await expect(root.getByTestId('nested-open')).toHaveText(['power', 'level'])
 
@@ -538,18 +538,18 @@ test('edits the entries of an attribute in a side panel, at any depth', async ({
         await row.getByTestId('nested-open').click()
         await inner('type').getByRole('combobox').click()
         await page.getByRole('option', {name: 'Number', exact: true}).click()
-        await panel.getByTestId('attr-read-switch').click()
+        await dialog.getByTestId('attr-read-switch').click()
         await inner('url').locator('input').fill('http://c')
-        await panel.getByTestId('attr-headers-add').click()
+        await dialog.getByTestId('attr-headers-add').click()
         await inner('headers').getByTestId('nested-key').locator('input').fill('Accept')
         await inner('headers').getByTestId('nested-value').locator('input').fill('text/plain')
 
-        // An entry inside the entry takes over the panel, and the path leads back.
-        await panel.getByTestId('attr-steps-add').click()
+        // An entry inside the entry takes over the dialog, and the path leads back.
+        await dialog.getByTestId('attr-steps-add').click()
         await expect(path).toHaveText(/Endpoints\s*state\s*Read\s*Steps\s*Item 1/)
         await inner('path').locator('input').fill('/a')
         await expect(path).toHaveText(/Steps\s*\/a/)
-        await panel.getByTestId('attr-codes-add').click()
+        await dialog.getByTestId('attr-codes-add').click()
         await inner('codes').locator('input').fill('200')
         await inner('codes').locator('input').blur()
         await path.getByRole('button', {name: 'state'}).click()
@@ -562,7 +562,7 @@ test('edits the entries of an attribute in a side panel, at any depth', async ({
         await root.getByTestId('nested-open').nth(1).click()
         await key.locator('input').fill('brightness')
         await page.keyboard.press('Escape')
-        await expect(panel).toBeHidden()
+        await expect(dialog).toBeHidden()
         await root.getByTestId('nested-row-remove').first().click()
         await expect(root.getByTestId('nested-open')).toHaveText(['brightness', 'state'])
 
@@ -576,17 +576,17 @@ test('edits the entries of an attribute in a side panel, at any depth', async ({
         })
         await expect(page.getByTestId('port-apply')).toBeHidden()
 
-        // The panel closes when its entry goes away on the server, and stays closed when the entry comes back.
+        // The dialog closes when its entry goes away on the server, and stays closed when the entry comes back.
         const {endpoints} = await port(request, 'e2e_pins.button')
         await root.getByTestId('nested-open').nth(1).click()
-        await expect(panel).toBeVisible()
+        await expect(dialog).toBeVisible()
         await api(request, 'PATCH', '/ports/e2e_pins.button', {endpoints: {brightness: {type: 'number'}}})
-        await expect(panel).toBeHidden()
+        await expect(dialog).toBeHidden()
         await api(request, 'PATCH', '/ports/e2e_pins.button', {endpoints})
         await expect(root.getByTestId('nested-open')).toHaveCount(2)
-        await expect(panel).toBeHidden()
+        await expect(dialog).toBeHidden()
 
-        // Discard also undoes what was edited in the panel.
+        // Discard also undoes what was edited in the dialog.
         await root.getByTestId('nested-open').first().click()
         await key.locator('input').fill('other')
         await closePanel()
@@ -598,7 +598,7 @@ test('edits the entries of an attribute in a side panel, at any depth', async ({
     }
 })
 
-test('closes the side panel with Back, and stays on the page', async ({page, request}) => {
+test('closes the dialog of an entry with Back, and stays on the page', async ({page, request}) => {
     const data = {driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_pins', params: {input_ids: ['button']}}
     await api(request, 'POST', '/peripherals', data)
     try {
@@ -609,20 +609,20 @@ test('closes the side panel with Back, and stays on the page', async ({page, req
         await expect(page.getByTestId('port-form')).toBeVisible()
         const url = page.url()
         const root = field(page, 'endpoints')
-        const panel = page.getByTestId('entry-panel')
+        const dialog = page.getByTestId('entry-dialog')
 
         await root.getByTestId('nested-open').first().click()
         await page.getByTestId('entry-key').locator('input').fill('renamed')
         await page.goBack()
-        await expect(panel).toBeHidden()
+        await expect(dialog).toBeHidden()
         expect(page.url()).toBe(url)
         await expect(root.getByTestId('nested-open').first()).toHaveText('renamed')
 
         // Closing it in another way leaves nothing behind, so Back leaves the page again, once the edit is undone.
         await root.getByTestId('nested-open').first().click()
-        await expect(panel).toBeVisible()
+        await expect(dialog).toBeVisible()
         await page.keyboard.press('Escape')
-        await expect(panel).toBeHidden()
+        await expect(dialog).toBeHidden()
         await page.getByTestId('port-discard').click()
         await page.goBack()
         await expect(page.getByTestId('port-form')).toBeHidden()
