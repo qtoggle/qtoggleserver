@@ -75,6 +75,10 @@ def _hint_to_attrdef(hint: Any) -> dict[str, Any]:
 class DriverMixin:
     """What all configurable drivers share: an id, and the driver path and params they were created with."""
 
+    # What users see when they choose a driver. Subclasses don't inherit these; the name defaults to the class name.
+    DISPLAY_NAME: str | None = None
+    DESCRIPTION: str | None = None
+
     # Starts the random ids
     ID_PREFIX = "driver"
 
@@ -254,13 +258,17 @@ class DriverManager[T: DriverMixin]:
 
     def _describe_drivers(self, used: set[str]) -> list[dict[str, Any]]:
         entry_points = metadata.entry_points(group=self._entry_point_group) if self._entry_point_group else ()
-        names = {ep.value.replace(":", "."): ep.name for ep in entry_points}
+        listed = {ep.value.replace(":", ".") for ep in entry_points}
 
         drivers = []
-        for driver in sorted(names.keys() | used):
-            info = {"driver": driver, "name": names.get(driver)}
+        for driver in sorted(listed | used):
+            info = {"driver": driver, "display_name": driver.rpartition(".")[-1], "description": None}
             try:
-                info["params"] = core_attrdefs.to_json(self.load_driver(driver).get_params_attrdef())
+                driver_class = self.load_driver(driver)
+                own_attrs = vars(driver_class)  # leaves out what the parents define
+                info["display_name"] = own_attrs.get("DISPLAY_NAME") or info["display_name"]
+                info["description"] = own_attrs.get("DESCRIPTION")
+                info["params"] = core_attrdefs.to_json(driver_class.get_params_attrdef())
                 json_utils.dumps(info)  # one driver with an odd default must not break the whole list
             except Exception as e:
                 logger.warning('failed to describe driver "%s"', driver, exc_info=True)

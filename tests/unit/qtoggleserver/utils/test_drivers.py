@@ -364,6 +364,8 @@ DRIVER = f"{__name__}.ManagedDriver"
 
 
 class ManagedDriver(DriverMixin):
+    DISPLAY_NAME = "Managed Driver"
+    DESCRIPTION = "A driver for tests."
     ID_PREFIX = "test"
 
     def __init__(self, *, size: int = 1) -> None:
@@ -531,6 +533,10 @@ class TestManagerCleanup:
         await manager.cleanup()
 
 
+class UnnamedDriver(ManagedDriver):
+    pass
+
+
 class OddDefaultDriver(DriverMixin):
     def __init__(self, *, size: int = object()) -> None:
         super().__init__()
@@ -539,7 +545,8 @@ class OddDefaultDriver(DriverMixin):
 class TestManagerGetDrivers:
     DRIVER_INFO = {
         "driver": DRIVER,
-        "name": "managed",
+        "display_name": "Managed Driver",
+        "description": "A driver for tests.",
         "params": {
             "type": "object",
             "properties": {"size": {"type": "number", "integer": True, "default": 1}},
@@ -567,7 +574,7 @@ class TestManagerGetDrivers:
         list_entry_points(managed=f"{__name__}:ManagedDriver")
         assert await manager.get_drivers() == [self.DRIVER_INFO]
         list_entry_points()
-        assert await manager.get_drivers() == [self.DRIVER_INFO | {"name": None}]
+        assert await manager.get_drivers() == [self.DRIVER_INFO]
 
     async def test_no_entry_point_group(self, mock_persist_driver):
         """Without a group, only the drivers in use are known."""
@@ -575,14 +582,22 @@ class TestManagerGetDrivers:
         manager = DriverManager("test_drivers")
         assert await manager.get_drivers() == []
         await manager.add({"driver": DRIVER})
-        assert await manager.get_drivers() == [self.DRIVER_INFO | {"name": None}]
+        assert await manager.get_drivers() == [self.DRIVER_INFO]
+
+    async def test_unnamed(self, manager, list_entry_points):
+        """A subclass goes by its class name, not by the display name of its parent."""
+
+        list_entry_points(unnamed=f"{__name__}:UnnamedDriver")
+        driver = f"{__name__}.UnnamedDriver"
+        info = {"driver": driver, "display_name": "UnnamedDriver", "description": None}
+        assert await manager.get_drivers() == [self.DRIVER_INFO | info]
 
     @pytest.mark.parametrize("attr, error", [("NoSuchDriver", "NoSuchDriver"), ("OddDefaultDriver", "serializable")])
     async def test_broken(self, manager, list_entry_points, attr, error):
         """A driver that can't be described comes with its error, and the others are still there."""
 
         list_entry_points(broken=f"{__name__}:{attr}", managed=f"{__name__}:ManagedDriver")
-        drivers = {d["name"]: d for d in await manager.get_drivers()}
-        assert drivers["managed"] == self.DRIVER_INFO
-        assert drivers["broken"]["params"] is None
-        assert error in drivers["broken"]["error"]
+        drivers = {d["display_name"]: d for d in await manager.get_drivers()}
+        assert drivers["Managed Driver"] == self.DRIVER_INFO
+        assert drivers[attr]["params"] is None
+        assert error in drivers[attr]["error"]

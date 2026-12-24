@@ -106,7 +106,7 @@ The API refuses wrong and unknown params with `check_params()`. Saved ones load 
 
 Params marked `sensitive` read as `"set"` in the API and in events, through `get_params(hide_sensitive=True)`. When a client sends that back, the server keeps the saved value; a param that is left out is gone, like any other. `GET /peripherals?secrets=true` shows the actual values, for backups only. Don't put sensitive values inside lists or maps: hidden ones can't be restored there.
 
-`GET /peripherals/drivers` lists the available drivers with their params. A package lists its own as entry points in its `pyproject.toml`; without that, a driver still works, but only shows up while it is in use:
+`GET /peripherals/drivers` lists the available drivers with their params, and with the `DISPLAY_NAME` and the optional `DESCRIPTION` of their class. Subclasses don't inherit these two; without a `DISPLAY_NAME`, a driver goes by its class name. A package lists its drivers as entry points in its `pyproject.toml`; without that, a driver still works, but only shows up while it is in use. The name on the left is required by the format, but not used:
 ```toml
 [project.entry-points."qtoggleserver.peripherals"]
 my-peripheral = "qtoggleserver.myaddon:MyPeripheral"
