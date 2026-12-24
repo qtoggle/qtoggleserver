@@ -132,7 +132,10 @@ export default defineConfig(({command}) => ({
                         overlay,
                         content: 'shadow-float! ring ring-default dark:ring-accented dark:bg-(--app-chrome)'
                     },
-                    variants: {side: {right: {content: 'shadow-float-left!'}}}
+                    // Without `forwards`, a closed one is back in its open place for an instant, where it takes clicks.
+                    variants: {side: {right: {
+                        content: 'shadow-float-left! data-[state=closed]:[animation-fill-mode:forwards]!'
+                    }}}
                 },
                 popover: {slots: {content: 'shadow-float! ring ring-default dark:ring-accented dark:bg-elevated'}},
                 dropdownMenu: {
