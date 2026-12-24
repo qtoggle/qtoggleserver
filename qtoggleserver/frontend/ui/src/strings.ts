@@ -206,6 +206,21 @@ export const strings = {
             duplicateKey: 'This name is already used.',
             json: 'Enter valid JSON.'
         },
+        // What is wrong with a value in a JSON text
+        problems: {
+            syntax: 'This is not valid JSON.',
+            line: 'Line %(line)s',
+            unknown: 'There is no such field.',
+            type: 'This must be %(type)s.',
+            types: {
+                boolean: 'true or false',
+                number: 'a number',
+                string: 'a text',
+                list: 'a list',
+                object: 'an object',
+                union: 'of another type'
+            }
+        },
         // The kinds of values that a union may hold
         types: {
             boolean: 'Yes/No',
@@ -226,7 +241,8 @@ export const strings = {
             default: 'Default (%(value)s)',
             none: 'None',
             entry: 'Item %(number)s',
-            invalid: 'Some fields inside are not valid.'
+            invalid: 'Some fields inside are not valid.',
+            done: 'Done'
         },
         network: {
             ipMode: {name: 'Configure IP', description: "Automatic takes the address from the network's DHCP server."},
@@ -918,17 +934,31 @@ export const strings = {
             nameReserved: 'This name is reserved for the ports of device "%(device)s".',
             displayName: 'Display Name',
             driver: 'Driver',
-            driverPlaceholder: 'qtoggleserver.mypackage.MyPeripheral',
+            view: 'View',
+            views: {form: 'Form', json: 'JSON'},
+            viewBroken: {
+                title: 'Switch the view?',
+                description: 'This JSON has errors, so the other view can only show it as it was before them.',
+                action: 'Switch'
+            },
+            loadingDrivers: 'Loading the drivers...',
+            driverPick: 'Pick a driver',
+            driverCustom: 'Custom',
+            driverPath: 'Driver Path',
+            driverPathDescription: 'The full path of a driver that is not in the list.',
+            driverPathPlaceholder: 'qtoggleserver.mypackage.MyPeripheral',
+            driverError: 'This driver could not be loaded: %(error)s',
             params: 'Parameters',
             paramsDescription: 'A JSON object with the driver\'s settings.',
-            paramsInvalid: 'Enter a valid JSON',
+            paramsUnknown: 'The driver no longer takes these saved parameters: %(names)s. ' +
+                'They go away once you change any other parameter.',
             paramsNotObject: 'Enter a JSON object, such as {"key": "value"}.',
             sections: {
-                general: {title: 'General', description: 'How this peripheral is named.'},
-                driver: {title: 'Driver', description: 'The code that runs this peripheral, and its settings.'},
-                advanced: {title: 'Advanced', description: 'Control whether the peripheral runs.'},
-                ports: {title: 'Ports', description: 'The ports that this peripheral provides.'}
+                general: {title: 'General', description: 'Basic information about this peripheral.'},
+                driver: {title: 'Driver', description: 'The code that runs this peripheral.'},
+                advanced: {title: 'Advanced', description: 'Control whether the peripheral runs.'}
             },
+            ports: 'Ports',
             showPorts: 'Show Ports',
             forceEnabled: 'Force Enabled',
             forceEnabledDescription: 'Override the automatic enabled state. Auto follows the ports.',

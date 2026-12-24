@@ -6,6 +6,13 @@ test('shows the main action as a labeled button in the top bar', async ({page}) 
     const add = page.getByTestId('top-bar').getByTestId('add-peripheral')
     await expect(add).toHaveText('Add Peripheral')
     await add.click()
+    await expect(page).toHaveURL(/\/ui\/peripherals\/add\/new$/)
+})
+
+test('centers dialogs on whole pixels', async ({page}) => {
+    await page.goto('/ui/ports')
+    await page.locator('[data-device]').first().click()
+    await page.getByTestId('top-bar').getByTestId('add-port').click()
     await expect(page.getByRole('dialog')).toBeVisible()
     // Centered without a translate, which would put odd sizes on half pixels and blur them.
     await expect(page.getByRole('dialog')).toHaveCSS('translate', '0px')
@@ -78,13 +85,13 @@ test.describe('on a touch screen', () => {
         await expect(page.getByRole('tooltip')).toHaveText('Add Peripheral')
         await add.dispatchEvent('pointerup', at)
         await add.dispatchEvent('click')
-        await expect(page.getByRole('dialog')).toHaveCount(0)
+        await expect(page).toHaveURL(/\/ui\/peripherals$/)
         // It goes away by itself.
         await expect(page.getByRole('tooltip')).toHaveCount(0, {timeout: 3000})
 
         // A plain tap still presses it.
         await add.tap()
-        await expect(page.getByRole('dialog')).toBeVisible()
+        await expect(page).toHaveURL(/\/ui\/peripherals\/add\/new$/)
     })
 })
 

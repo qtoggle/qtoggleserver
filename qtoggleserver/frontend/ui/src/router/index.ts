@@ -4,6 +4,7 @@ import {createRouter, createWebHistory} from 'vue-router'
 import {AccessLevel} from '@/api/access'
 import {config, uiBase} from '@/config'
 import {DISCOVER_PATH} from '@/devices/discover'
+import AddPeripheralPage from '@/pages/AddPeripheralPage.vue'
 import DashboardPage from '@/pages/DashboardPage.vue'
 import DiscoveredDevicesPage from '@/pages/DiscoveredDevicesPage.vue'
 import DevicePage from '@/pages/DevicePage.vue'
@@ -17,6 +18,7 @@ import PortHistoryPage from '@/pages/PortHistoryPage.vue'
 import PortPage from '@/pages/PortPage.vue'
 import PortsPage from '@/pages/PortsPage.vue'
 import SettingsPage from '@/pages/SettingsPage.vue'
+import {ADD_PATH} from '@/peripherals/peripherals'
 import {SECTIONS} from '@/sections'
 import {useSessionStore} from '@/stores/session'
 import {strings} from '@/strings'
@@ -71,6 +73,10 @@ export const router = createRouter({
                     meta: {title: strings.sections.devices, minLevel: AccessLevel.Admin}
                 }]
             : []),
+        {
+            path: ADD_PATH, name: 'peripherals-add', component: AddPeripheralPage,
+            meta: {title: strings.peripherals.add, minLevel: AccessLevel.Admin}
+        },
         {
             path: '/peripherals/:peripheral', name: 'peripherals-peripheral', component: PeripheralPage,
             meta: {title: strings.sections.peripherals, minLevel: AccessLevel.Admin}

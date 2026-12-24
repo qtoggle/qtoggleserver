@@ -48,7 +48,7 @@ function set(i: number, value: unknown): void {
         <UButton
             :label="strings.attrdefs.nested.add"
             :aria-label="`${strings.attrdefs.nested.add} ${label}`"
-            icon="i-bi-plus-lg"
+            icon="i-bi-plus"
             color="neutral"
             variant="subtle"
             size="sm"

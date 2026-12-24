@@ -6,7 +6,7 @@ import {changeAt, followPath} from '@/attrdefs/entries'
 import type {MapEntry} from '@/attrdefs/nested'
 import type {Attrdefs, FieldErrors} from '@/attrdefs/types'
 
-/** Shows an entry of a list or a map in the side panel of the form. */
+/** Shows an entry of a list or a map in the dialog of the form. */
 export const OPEN_ENTRY: InjectionKey<(path: EntryPath) => void> = Symbol('open-entry')
 
 /** What a form edits, as its fields hold it. */
@@ -17,18 +17,18 @@ interface FormState {
     update: (name: string, value: unknown) => void
 }
 
-/** What an `EntryPanel` needs. */
-interface EntryPanelState {
+/** What an `EntryDialog` needs. */
+interface EntryDialogState {
     open: Ref<boolean>
     steps: ComputedRef<PathStep[] | null>
     show: (path: EntryPath) => void
     change: (path: EntryPath, change: Partial<MapEntry>) => void
 }
 
-/** Lets the fields of a form open their entries in its side panel. */
-export function useEntryPanel({defs, values, errors, update}: FormState): EntryPanelState {
+/** Lets the fields of a form open their entries in its dialog. */
+export function useEntryDialog({defs, values, errors, update}: FormState): EntryDialogState {
     const open = ref(false)
-    // It stays while the panel closes, so that the panel doesn't go blank.
+    // It stays while the dialog closes, so that the dialog doesn't go blank.
     const path = ref<EntryPath>([])
     const steps = computed(() => followPath(defs(), values(), errors(), path.value))
 
