@@ -203,7 +203,8 @@ export const strings = {
             minItems: 'Number of items must be at least %(count)s.',
             maxItems: 'Number of items must be at most %(count)s.',
             duplicate: 'Same as item %(number)s.',
-            duplicateKey: 'This name is already used.'
+            duplicateKey: 'This name is already used.',
+            json: 'Enter valid JSON.'
         },
         // The kinds of values that a union may hold
         types: {
@@ -212,7 +213,8 @@ export const strings = {
             string: 'Text',
             list: 'List',
             object: 'Group',
-            union: 'Other'
+            union: 'Other',
+            json: 'JSON'
         },
         nested: {
             type: 'Type of %(field)s',
