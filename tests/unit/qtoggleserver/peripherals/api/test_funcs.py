@@ -16,6 +16,7 @@ from tests.unit.qtoggleserver.mock.peripherals import MockPeripheral, make_mock_
 
 MOCK_PERIPHERAL1_DATA = {
     "driver": "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral",
+    "driver_display_name": "MockPeripheral",
     "params": {"dummy_param": "dummy_value1"},
     "name": "peripheral1",
     "display_name": "",
@@ -29,6 +30,7 @@ MOCK_PERIPHERAL1_DATA = {
 
 MOCK_PERIPHERAL2_DATA = {
     "driver": "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral",
+    "driver_display_name": "MockPeripheral",
     "params": {"dummy_param": "dummy_value2"},
     "name": "peripheral2",
     "display_name": "",
@@ -42,6 +44,7 @@ MOCK_PERIPHERAL2_DATA = {
 
 MOCK_PERIPHERAL3_DATA = {
     "driver": "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral",
+    "driver_display_name": "MockPeripheral",
     "params": {"dummy_param": "dummy_value3"},
     "name": "peripheral3",
     "display_name": "",
@@ -56,7 +59,7 @@ MOCK_PERIPHERAL3_DATA = {
 
 def _driver_args(payload: dict) -> dict:
     """The args a payload is added with: the output-only fields of `to_json()` never reach the driver."""
-    return {k: v for k, v in payload.items() if k not in ("id", "enabled", "online", "ports")}
+    return {k: v for k, v in payload.items() if k not in ("id", "driver_display_name", "enabled", "online", "ports")}
 
 
 class TestGetPeripherals:

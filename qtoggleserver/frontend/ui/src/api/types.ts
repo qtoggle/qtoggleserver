@@ -55,6 +55,7 @@ export interface Peripheral {
     name: string | null
     display_name: string
     driver: string
+    driver_display_name: string
     params: Record<string, unknown>
     /** `true` and `false` force the state; `null` follows the ports. */
     force_enabled: boolean | null
