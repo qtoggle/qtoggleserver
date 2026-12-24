@@ -5,6 +5,7 @@ import {OTHER_GROUP, attrdefSections, groupKey, groupTitle, innerDef, orderedAtt
 import type {EntryPath} from '@/attrdefs/entries'
 import type {Attrdef, FieldErrors} from '@/attrdefs/types'
 import FormGroup from '@/components/FormGroup.vue'
+import FormSection from '@/components/FormSection.vue'
 
 import AttrdefField from './AttrdefField.vue'
 
@@ -13,6 +14,8 @@ const props = defineProps<{
     def: Attrdef
     path: EntryPath
     errors?: Record<string, FieldErrors>
+    /** Shows each group as a section of a page. The fields without a group go under this title. */
+    sectionsTitle?: string
 }>()
 const model = defineModel<Record<string, unknown>>({required: true})
 
@@ -30,7 +33,21 @@ const sections = computed(() => {
 
     return attrdefSections(entries)
 })
+/** Where the fields of a group go: a section of the page, a titled group, or just one below the other. */
+const holder = computed(() => props.sectionsTitle ? FormSection : titled.value ? FormGroup : 'div')
+/** The first section here is not the first one of the page, so it keeps the line above it. */
+const holderClass = computed(() => (
+    props.sectionsTitle ? 'first:border-t! first:pt-8!' : titled.value ? undefined : 'flex flex-col gap-4'
+))
 const titled = computed(() => sections.value.some(section => section.key !== groupKey(OTHER_GROUP)))
+
+function titleOf(section: {key: string, name: string}): string | undefined {
+    if (props.sectionsTitle && section.key === groupKey(OTHER_GROUP)) {
+        return props.sectionsTitle
+    }
+
+    return props.sectionsTitle || titled.value ? groupTitle(section.name) : undefined
+}
 
 /** An optional property left empty is left out of the object. Null stays where it is a value of its own. */
 function set(name: string, def: Attrdef, value: unknown): void {
@@ -42,13 +59,14 @@ function set(name: string, def: Attrdef, value: unknown): void {
 </script>
 
 <template>
-    <div class="flex flex-col gap-4">
+    <div :class="sectionsTitle ? 'contents' : 'flex flex-col gap-4'">
         <component
-            :is="titled ? FormGroup : 'div'"
+            :is="holder"
             v-for="section in sections"
             :key="section.key"
-            :title="titled ? groupTitle(section.name) : undefined"
-            :class="!titled && 'flex flex-col gap-4'"
+            :title="titleOf(section)"
+            :class="holderClass"
+            :data-group="section.key"
         >
             <AttrdefField
                 v-for="entry in section.entries"

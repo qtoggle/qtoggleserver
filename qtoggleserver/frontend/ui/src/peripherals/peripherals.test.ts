@@ -1,11 +1,15 @@
 import {describe, expect, it} from 'vitest'
 
+import type {PeripheralDriver} from '@/api/endpoints'
 import type {Peripheral, SlaveDevice} from '@/api/types'
+import type {Attrdef, Attrdefs} from '@/attrdefs/types'
 
 import {
-    addBody, formErrors, formValuesEqual, formValuesFrom, fromChoice, parseParams, peripheralRows, peripheralsByPort,
-    peripheralStatus, rowSearchText, shortDriver, toChoice, validateName
+    addBody, emptyFormValues, formErrors, formValuesEqual, formValuesFrom, fromChoice, parseParams, patchBody,
+    peripheralRows, peripheralsByPort, peripheralStatus, rowSearchText, shortDriver, toChoice, unknownParams,
+    validateName, withDriver
 } from './peripherals'
+import type {PeripheralFormValues} from './peripherals'
 
 function peripheral(id: string, extra: Partial<Peripheral> = {}): Peripheral {
     return {id, name: id, display_name: '', driver: 'pkg.mod.Driver', params: {}, force_enabled: null, enabled: true,
@@ -72,7 +76,7 @@ describe('parseParams', () => {
     })
 
     it('refuses bad JSON and non-objects', () => {
-        expect(parseParams('{')).toEqual({error: 'Enter a valid JSON'})
+        expect(parseParams('{')).toEqual({error: 'Enter valid JSON.'})
         expect(parseParams('[1]')).toHaveProperty('error', 'Enter a JSON object, such as {"key": "value"}.')
         expect(parseParams('3')).toHaveProperty('error')
         expect(parseParams('null')).toHaveProperty('error')
@@ -100,33 +104,135 @@ describe('validateName', () => {
     })
 })
 
-describe('forms', () => {
-    it('fills the form from a peripheral, with indented parameters', () => {
-        const values = formValuesFrom(peripheral('p', {name: null, params: {a: 1}, force_enabled: false}))
-        expect(values).toEqual({name: '', displayName: '', driver: 'pkg.mod.Driver', params: '{\n    "a": 1\n}',
-            forceEnabled: 'disabled'})
+const PORTS: Attrdef = {type: 'object', required: true, values: {type: 'object', properties: {reg: {type: 'number'}}}}
+const PASSWORD: Attrdef = {type: 'string', sensitive: true}
+
+function driver(path: string, properties: Attrdefs | null): PeripheralDriver {
+    return {driver: path, display_name: path, description: null, params: properties && {type: 'object', properties}}
+}
+
+const DRIVERS = [
+    driver('a.Tcp', {host: {type: 'string', required: true, min: 1}, port: {type: 'number', default: 502},
+        password: PASSWORD, ports: PORTS}),
+    driver('a.Http', {host: {type: 'string', max: 5}, port: {type: 'string'}, password: {...PASSWORD, min: 2}}),
+    {...driver('a.Broken', null), error: 'no such module'}
+]
+
+function saved(params: Record<string, unknown>, path = 'a.Tcp') {
+    return formValuesFrom(peripheral('p', {driver: path, params}), DRIVERS)
+}
+
+describe('form values', () => {
+    it('hold what the fields of the params edit', () => {
+        const values = saved({host: 'h', password: 'set', ports: {x: {reg: 1}}})
+        expect(values).toMatchObject({name: 'p', driver: 'a.Tcp', custom: false, forceEnabled: 'auto'})
+        expect(values.params).toEqual({host: 'h', password: '*****', ports: [{key: 'x', value: {reg: 1}}]})
     })
 
-    it('does not count reformatted parameters as a change', () => {
-        const base = formValuesFrom(peripheral('p', {params: {a: 1}}))
-        expect(formValuesEqual(base, {...base, params: '{"a":1}'})).toBe(true)
-        expect(formValuesEqual(base, {...base, params: '{"a":2}'})).toBe(false)
-        expect(formValuesEqual(base, {...base, forceEnabled: 'enabled'})).toBe(false)
-        expect(formValuesEqual(base, {...base, params: '{'})).toBe(false)
+    it('hold JSON for a driver without definitions', () => {
+        expect(saved({a: 1}, 'b.Other')).toMatchObject({custom: true, params: '{\n    "a": 1\n}'})
+        expect(saved({a: 1}, 'a.Broken')).toMatchObject({custom: false, params: '{\n    "a": 1\n}'})
     })
 
-    it('needs a driver and valid fields', () => {
-        const base = formValuesFrom(peripheral('p'))
-        expect(formErrors(base, {}).valid).toBe(true)
-        expect(formErrors({...base, driver: ' '}, {}).valid).toBe(false)
-        expect(formErrors({...base, params: '{'}, {})).toMatchObject({params: 'Enter a valid JSON', valid: false})
-        expect(formErrors({...base, name: 'a b'}, {})).toMatchObject({valid: false})
+    it('compare by what is sent', () => {
+        const json = saved({a: 1}, 'b.Other')
+        expect(formValuesEqual(json, {...json, params: '{"a":1}'}, DRIVERS)).toBe(true)
+        expect(formValuesEqual(json, {...json, params: '{"a":2}'}, DRIVERS)).toBe(false)
+        expect(formValuesEqual(json, {...json, params: '{'}, DRIVERS)).toBe(false)
+        const fields = saved({host: 'h'})
+        expect(formValuesEqual(fields, saved({host: 'h'}), DRIVERS)).toBe(true)
+        expect(formValuesEqual(fields, saved({host: 'g'}), DRIVERS)).toBe(false)
+        expect(formValuesEqual(fields, {...fields, forceEnabled: 'enabled'}, DRIVERS)).toBe(false)
     })
 
-    it('builds the body, with no name as null', () => {
-        const values = {name: '', displayName: 'Lamp', driver: ' a.B ', params: '{"x": 2}', forceEnabled: 'enabled'}
-        expect(addBody(values as never)).toEqual({
+    it('leave out saved params that the driver does not take', () => {
+        const old = peripheral('p', {driver: 'a.Tcp', params: {host: 'h', gone: 1}})
+        expect(unknownParams(old, DRIVERS)).toEqual(['gone'])
+        expect(formValuesFrom(old, DRIVERS).params).toEqual({host: 'h'})
+        expect(unknownParams({...old, driver: 'b.Other'}, DRIVERS)).toEqual([])
+    })
+})
+
+describe('withDriver', () => {
+    it('keeps the values that the new driver takes too', () => {
+        const values = {...emptyFormValues(), ...saved({host: 'h', port: 1})}
+        expect(withDriver(values, 'a.Http', false, DRIVERS).params).toEqual({host: 'h'})
+        const long = saved({host: 'long host'})
+        expect(withDriver(long, 'a.Http', false, DRIVERS).params).toEqual({})
+    })
+
+    it('brings the values back with the old driver', () => {
+        const values = saved({host: 'long host', port: 1, password: 'set', ports: {x: {}}})
+        const back = withDriver(withDriver(values, 'a.Http', false, DRIVERS), 'a.Tcp', false, DRIVERS)
+        expect(formValuesEqual(back, values, DRIVERS)).toBe(true)
+        const custom = withDriver(withDriver(values, 'a.Tcp', true, DRIVERS), 'a.Tcp', false, DRIVERS)
+        expect(custom.params).toEqual(values.params)
+    })
+
+    it('does not bring back a value that was removed in the meantime', () => {
+        const first = withDriver(saved({host: 'h'}), 'a.Http', false, DRIVERS)
+        const cleared = withDriver({...first, params: {}}, 'a.Tcp', false, DRIVERS)
+        expect(cleared.params).toEqual({ports: []})
+    })
+
+    it('does not give a secret to another driver', () => {
+        const values = {...saved({host: 'h'}), params: {host: 'h', password: 'typed'}}
+        expect(withDriver(values, 'a.Http', false, DRIVERS).params).toEqual({host: 'h'})
+    })
+
+    it('goes to JSON and back', () => {
+        const json = withDriver(saved({host: 'h', password: 'set'}), 'b.Other', true, DRIVERS)
+        expect(JSON.parse(String(json.params))).toEqual({host: 'h', password: 'set'})
+        const edited = {...json, params: '{"host": "g", "port": 5}'}
+        expect(withDriver(edited, 'a.Tcp', false, DRIVERS).params).toEqual({host: 'g', port: 5, ports: []})
+        expect(withDriver(emptyFormValues(), 'x', true, DRIVERS).params).toBe('')
+    })
+})
+
+describe('formErrors', () => {
+    it('needs a driver, a valid name and valid params', () => {
+        const values = saved({host: 'h', ports: {}})
+        expect(formErrors(values, {}, DRIVERS).valid).toBe(true)
+        expect(formErrors({...values, driver: ' '}, {}, DRIVERS)).toMatchObject({valid: false})
+        expect(formErrors({...values, name: 'a b'}, {}, DRIVERS)).toMatchObject({valid: false})
+        expect(formErrors({...values, params: {}}, {}, DRIVERS)).toMatchObject({
+            params: {inside: {host: {message: 'This field is required.'}}}, valid: false
+        })
+        expect(formErrors({...saved({}, 'b.Other'), params: '{'}, {}, DRIVERS)).toMatchObject({
+            params: {message: 'Enter valid JSON.'}, valid: false
+        })
+    })
+
+    it('lets saved params stay wrong', () => {
+        const values = saved({})
+        expect(formErrors({...values, displayName: 'x'}, {}, DRIVERS, values).valid).toBe(true)
+        expect(formErrors({...values, params: {port: 1}}, {}, DRIVERS, values).valid).toBe(false)
+    })
+})
+
+describe('request bodies', () => {
+    it('have no name as null, and JSON as an object', () => {
+        const values: PeripheralFormValues = {
+            ...emptyFormValues(), displayName: 'Lamp', driver: ' a.B ', custom: true, params: '{"x": 2}',
+            forceEnabled: 'enabled'
+        }
+        expect(addBody(values, DRIVERS)).toEqual({
             driver: 'a.B', name: null, display_name: 'Lamp', force_enabled: true, params: {x: 2}
+        })
+    })
+
+    it('say that an untouched password stays the same', () => {
+        const values = saved({host: 'h', password: 'set', ports: {}})
+        const params = {...values.params as object, host: 'g'}
+        expect(patchBody({...values, params}, values, DRIVERS).params).toEqual({host: 'g', password: 'set', ports: {}})
+        expect(patchBody({...values, params: {host: 'h', password: 'new'}}, values, DRIVERS).params)
+            .toEqual({host: 'h', password: 'new'})
+    })
+
+    it('leave out params that stay the same', () => {
+        const values = saved({host: 'h'})
+        expect(patchBody({...values, displayName: 'x'}, values, DRIVERS)).toEqual({
+            driver: 'a.Tcp', name: 'p', display_name: 'x', force_enabled: null
         })
     })
 })

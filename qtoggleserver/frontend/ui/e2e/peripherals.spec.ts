@@ -4,6 +4,7 @@ import {expect, test} from './fixtures'
 import {chooseMenuAction} from './setup'
 
 const DRIVER = 'e2e_peripherals.E2EPeripheral'
+const METER = 'e2e_peripherals.E2EMeter'
 const STATIC = 'e2e_static'
 
 interface PeripheralInfo {
@@ -40,7 +41,19 @@ async function removeAll(request: APIRequestContext): Promise<void> {
 
 const row = (page: Page, id: string) => page.locator(`[data-peripheral="${id}"]`)
 const field = (page: Page, name: string) => page.getByTestId(`peripheral-${name}`)
+/** The input of a param. */
+const param = (page: Page, name: string) => page.getByTestId(`attr-${name}`).locator('input, textarea').first()
 const toast = (page: Page, text: string) => page.getByText(text).first()
+
+async function pickDriver(page: Page, prefix: string, name: string): Promise<void> {
+    await page.getByTestId(`${prefix}-driver`).click()
+    await page.getByRole('option', {name}).click()
+}
+
+async function pickCustom(page: Page, prefix: string, path: string): Promise<void> {
+    await pickDriver(page, prefix, 'Custom')
+    await page.getByTestId(`${prefix}-driver-path`).fill(path)
+}
 
 test.beforeEach(async ({request}) => {
     await removeAll(request)
@@ -86,27 +99,80 @@ test('finds peripherals by their name, id or driver', async ({page, request}) =>
     await expect(page.getByText('No peripherals match.')).toBeVisible()
 })
 
-test('adds a peripheral and opens it', async ({page, request}) => {
+test('adds a peripheral on a page of its own and opens it', async ({page, request}) => {
     await page.goto('/ui/peripherals')
     await page.getByTestId('add-peripheral').click()
+    await expect(page).toHaveURL(/\/ui\/peripherals\/add\/new$/)
     await page.getByTestId('add-peripheral-name').fill('e2e_new')
     await page.getByTestId('add-peripheral-display-name').fill('New one')
-    await page.getByTestId('add-peripheral-driver').fill(DRIVER)
-    await page.getByTestId('add-peripheral-params').fill('{"dummy": "hello"}')
+    await pickDriver(page, 'add-peripheral', 'E2E Meter')
+    await expect(page.getByTestId('add-peripheral-form')).toContainText('Reads a meter that does not exist.')
+    await expect(page.getByTestId('form-section-title')).toHaveText(['General', 'Driver', 'Connection', 'Ports'])
+    await expect(param(page, 'tcp_port')).toHaveAttribute('placeholder', 'Default (502)')
+
+    await param(page, 'host').fill('meter.local')
+    await param(page, 'password').fill('secret')
+    await param(page, 'body').fill('{"a": [1]}')
+    await page.getByTestId('attr-ports-add').click()
+    const panel = page.getByTestId('entry-panel')
+    await panel.getByTestId('entry-key').locator('input').fill('energy')
+    await panel.getByTestId('attr-reg').getByRole('combobox').click()
+    await page.getByRole('option', {name: 'Register 2'}).click()
+    await page.getByRole('dialog').getByRole('button', {name: 'Close'}).click()
+    await expect(panel).toBeHidden()
+    await expect(page.getByTestId('attr-ports').getByTestId('nested-open')).toHaveText('energy')
     await page.getByTestId('add-peripheral-submit').click()
 
     await expect(page).toHaveURL(/\/ui\/peripherals\/e2e_new$/)
     await expect(page.getByTestId('peripheral-title')).toHaveText('New one')
     await expect(toast(page, 'Peripheral New one has been added.')).toBeVisible()
-    const added = (await peripherals(request)).find(p => p.id === 'e2e_new')
-    expect(added).toMatchObject({name: 'e2e_new', display_name: 'New one', driver: DRIVER, params: {dummy: 'hello'}})
+    await expect(page.getByTestId('peripheral-port-count')).toHaveText('1 port')
+    const added = (await (await request.get('/api/peripherals?secrets=true')).json() as PeripheralInfo[])
+        .find(p => p.id === 'e2e_new')
+    expect(added).toMatchObject({name: 'e2e_new', display_name: 'New one', driver: METER})
+    expect(added?.params).toEqual({
+        host: 'meter.local', password: 'secret', body: {a: [1]}, ports: {energy: {reg: 'r2'}}
+    })
+})
+
+test('shows what is missing only after trying to add', async ({page, request}) => {
+    await page.goto('/ui/peripherals/add/new')
+    const form = page.getByTestId('add-peripheral-form')
+    await page.getByTestId('add-peripheral-submit').click()
+    await expect(form).toContainText('This field is required.')
+
+    await page.reload()
+    await pickDriver(page, 'add-peripheral', 'E2E Meter')
+    await expect(form).not.toContainText('This field is required.')
+    await param(page, 'tcp_port').fill('70000')
+    await param(page, 'tcp_port').press('Tab')
+    await expect(page.getByTestId('attr-tcp_port')).toContainText('Value must be at most 65535.')
+    await param(page, 'body').fill('{"a": ')
+    await expect(page.getByTestId('attr-body')).toContainText('Enter valid JSON.')
+
+    await page.getByTestId('add-peripheral-submit').click()
+    await expect(page.getByTestId('attr-host')).toContainText('This field is required.')
+    expect((await peripherals(request)).filter(p => !p.static)).toHaveLength(0)
+})
+
+test('keeps the params that another driver takes too, and brings back the others', async ({page}) => {
+    await page.goto('/ui/peripherals/add/new')
+    await pickDriver(page, 'add-peripheral', 'E2E Meter')
+    await param(page, 'host').fill('h')
+    await param(page, 'dummy').fill('kept')
+    await pickDriver(page, 'add-peripheral', 'E2EPeripheral')
+    await expect(param(page, 'dummy')).toHaveValue('kept')
+    await expect(page.getByTestId('attr-host')).toHaveCount(0)
+    await pickDriver(page, 'add-peripheral', 'E2E Meter')
+    await expect(param(page, 'host')).toHaveValue('h')
+
+    await pickDriver(page, 'add-peripheral', 'Custom')
+    await expect(page.getByTestId('add-peripheral-params')).toHaveValue(/"host": "h"/)
 })
 
 test('adds a peripheral without a name or parameters', async ({page, request}) => {
-    await page.goto('/ui/peripherals')
-    await page.getByTestId('add-peripheral').click()
-    await expect(page.getByTestId('add-peripheral-submit')).toBeDisabled()
-    await page.getByTestId('add-peripheral-driver').fill(DRIVER)
+    await page.goto('/ui/peripherals/add/new')
+    await pickDriver(page, 'add-peripheral', 'E2EPeripheral')
     await page.getByTestId('add-peripheral-submit').click()
 
     await expect(page).toHaveURL(/\/ui\/peripherals\/peripheral_[0-9a-f]+$/)
@@ -114,49 +180,89 @@ test('adds a peripheral without a name or parameters', async ({page, request}) =
     expect(added).toMatchObject({name: null, params: {}})
 })
 
-test('checks the fields while typing and shows what the server refused', async ({page, request}) => {
-    await page.goto('/ui/peripherals')
-    await page.getByTestId('add-peripheral').click()
+test('takes a custom driver with JSON params', async ({page, request}) => {
+    await page.goto('/ui/peripherals/add/new')
     const form = page.getByTestId('add-peripheral-form')
     const submit = page.getByTestId('add-peripheral-submit')
-    await page.getByTestId('add-peripheral-driver').fill(DRIVER)
-    await expect(submit).toBeEnabled()
-
-    await page.getByTestId('add-peripheral-params').fill('{"dummy": ')
-    await expect(form).toContainText('Enter a valid JSON')
-    await expect(submit).toBeDisabled()
-    await page.getByTestId('add-peripheral-params').fill('[1, 2]')
+    const params = page.getByTestId('add-peripheral-params')
+    await pickCustom(page, 'add-peripheral', 'no.such.Driver')
+    await params.fill('{"dummy": ')
+    await expect(form).toContainText('Enter valid JSON.')
+    await params.fill('[1, 2]')
     await expect(form).toContainText('Enter a JSON object')
-    await expect(submit).toBeDisabled()
-    await page.getByTestId('add-peripheral-params').fill('{}')
-    await expect(submit).toBeEnabled()
+    await submit.click()
+    await expect(page).toHaveURL(/\/add\/new$/)
+    await params.fill('{"dummy": "x"}')
+    await submit.click()
+    await expect(page.getByTestId('add-peripheral-error')).toHaveText('Requested driver does not exist.')
 
+    await page.getByTestId('add-peripheral-driver-path').fill(DRIVER)
+    await submit.click()
+    // The driver is a known one, so its page has fields.
+    await expect(page).toHaveURL(/\/ui\/peripherals\/peripheral_[0-9a-f]+$/)
+    await expect(param(page, 'dummy')).toHaveValue('x')
+    expect((await peripherals(request)).find(p => !p.static)).toMatchObject({driver: DRIVER, params: {dummy: 'x'}})
+})
+
+test('tells why a driver could not be loaded', async ({page}) => {
+    await page.goto('/ui/peripherals/add/new')
+    await pickDriver(page, 'add-peripheral', 'NoSuchDriver')
+    await expect(page.getByTestId('add-peripheral-driver-error')).toContainText('This driver could not be loaded')
+    await expect(page.getByTestId('add-peripheral-params')).toBeVisible()
+})
+
+test('refuses bad and used names', async ({page, request}) => {
+    await page.goto('/ui/peripherals/add/new')
+    const form = page.getByTestId('add-peripheral-form')
+    const submit = page.getByTestId('add-peripheral-submit')
+    await pickDriver(page, 'add-peripheral', 'E2EPeripheral')
     await page.getByTestId('add-peripheral-name').fill('bad name')
     await expect(form).toContainText('Only letters, digits, hyphens, underscores and dots are permitted.')
-    await expect(submit).toBeDisabled()
+    await submit.click()
+    await expect(page).toHaveURL(/\/add\/new$/)
 
     await page.getByTestId('add-peripheral-name').fill(STATIC)
     await submit.click()
     await expect(page.getByTestId('add-peripheral-error'))
         .toHaveText('The peripheral already exists, or its name is already in use.')
-
-    await page.getByTestId('add-peripheral-name').fill('')
-    await page.getByTestId('add-peripheral-driver').fill('no.such.Driver')
-    await submit.click()
-    await expect(page.getByTestId('add-peripheral-error')).toHaveText('Requested driver does not exist.')
     expect((await peripherals(request)).filter(p => !p.static)).toHaveLength(0)
+})
+
+test('asks before leaving a peripheral that was not added', async ({page}) => {
+    await page.goto('/ui/peripherals/add/new')
+    await page.getByTestId('add-peripheral-name').fill('e2e_new')
+    await page.getByTestId('add-peripheral-cancel').click()
+    await page.getByTestId('leave-confirm').click()
+    await expect(page).toHaveURL(/\/ui\/peripherals$/)
+})
+
+test('keeps an untouched password, and takes a new one', async ({page, request}) => {
+    const secret = async () => (await (await request.get('/api/peripherals?secrets=true')).json() as PeripheralInfo[])
+        .find(p => p.id === 'e2e_lamp')?.params
+    await addPeripheral(request, 'e2e_lamp', {params: {password: 'old'}})
+    await page.goto('/ui/peripherals/e2e_lamp')
+    await expect(param(page, 'password')).toHaveValue('*****')
+    await param(page, 'dummy').fill('y')
+    await field(page, 'apply').click()
+    await expect(field(page, 'apply')).toBeHidden()
+    expect(await secret()).toEqual({password: 'old', dummy: 'y'})
+
+    await param(page, 'password').fill('new')
+    await field(page, 'apply').click()
+    await expect(field(page, 'apply')).toBeHidden()
+    expect(await secret()).toEqual({password: 'new', dummy: 'y'})
 })
 
 test('edits a peripheral and applies the change', async ({page, request}) => {
     await addPeripheral(request, 'e2e_lamp', {display_name: 'Lamp'})
     await page.goto('/ui/peripherals/e2e_lamp')
     await expect(field(page, 'id')).toHaveText('e2e_lamp')
-    await expect(field(page, 'driver')).toHaveValue(DRIVER)
-    await expect(field(page, 'params')).toHaveValue('{\n    "dummy": "x"\n}')
+    await expect(field(page, 'driver')).toContainText('E2EPeripheral')
+    await expect(param(page, 'dummy')).toHaveValue('x')
     await expect(field(page, 'apply')).toBeHidden()
 
     await field(page, 'display-name').fill('Big lamp')
-    await field(page, 'params').fill('{"dummy": "y"}')
+    await param(page, 'dummy').fill('y')
     await field(page, 'apply').click()
 
     await expect(page.getByTestId('peripheral-title')).toHaveText('Big lamp')
@@ -184,7 +290,7 @@ test('follows a renamed peripheral to its new address', async ({page, request}) 
 test('shows what the server refused when applying', async ({page, request}) => {
     await addPeripheral(request, 'e2e_lamp')
     await page.goto('/ui/peripherals/e2e_lamp')
-    await field(page, 'driver').fill('no.such.Driver')
+    await pickCustom(page, 'peripheral', 'no.such.Driver')
     await field(page, 'apply').click()
     await expect(page.getByTestId('peripheral-error')).toContainText('Requested driver does not exist.')
     // The server put the old peripheral back.
@@ -228,9 +334,11 @@ test('removes a peripheral after asking', async ({page, request}) => {
 test('shows a peripheral from the configuration as read-only', async ({page}) => {
     await page.goto(`/ui/peripherals/${STATIC}`)
     await expect(field(page, 'static')).toContainText('defined in the server configuration')
-    for (const name of ['name', 'display-name', 'driver', 'params']) {
+    for (const name of ['name', 'display-name', 'driver']) {
         await expect(field(page, name)).toBeDisabled()
     }
+    await expect(page.getByTestId('attr-dummy').locator('[data-static]')).toBeVisible()
+    await expect(param(page, 'dummy')).toHaveCount(0)
     await expect(field(page, 'force-enabled').getByRole('tab', {name: 'Enabled'})).toBeDisabled()
     await expect(field(page, 'apply')).toBeHidden()
     // It cannot be removed, so it has no actions.

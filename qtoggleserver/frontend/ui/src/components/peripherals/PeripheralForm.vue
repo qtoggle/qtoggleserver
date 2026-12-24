@@ -1,26 +1,31 @@
 <script setup lang="ts">
-import {computed, ref, watch} from 'vue'
+import {computed, ref, useTemplateRef, watch} from 'vue'
 import {useRouter} from 'vue-router'
 
 import {deletePeripheral, getPeripherals, patchPeripheral} from '@/api/endpoints'
+import type {PeripheralDriver} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
 import type {Peripheral} from '@/api/types'
 import FormActionBar from '@/components/FormActionBar.vue'
-import FormSection from '@/components/FormSection.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
-import {formErrors, formValuesEqual, formValuesFrom, patchBody} from '@/peripherals/peripherals'
+import {formErrors, formValuesEqual, formValuesFrom, patchBody, unknownParams} from '@/peripherals/peripherals'
 import {portCountText} from '@/ports/ports'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {usePageActions} from '@/utils/page-actions'
+import {showFirstError} from '@/utils/show-first-error'
 import {confirm} from '@/utils/use-confirm'
 import {useErrorToast} from '@/utils/use-error-toast'
 import {useLeaveGuard} from '@/utils/use-leave-guard'
 
 import PeripheralFields from './PeripheralFields.vue'
 
-const props = defineProps<{peripheral: Peripheral}>()
+const props = defineProps<{
+    peripheral: Peripheral
+    drivers: PeripheralDriver[]
+    reloadDrivers: () => Promise<void>
+}>()
 const emit = defineEmits<{leaving: [leaving: boolean]}>()
 
 const t = strings.peripherals.form
@@ -30,8 +35,10 @@ const connection = useConnectionStore()
 const router = useRouter()
 const showError = useErrorToast()
 
-const base = ref(formValuesFrom(props.peripheral))
-const values = ref(formValuesFrom(props.peripheral))
+const form = useTemplateRef('form')
+const base = ref(formValuesFrom(props.peripheral, props.drivers))
+const values = ref(formValuesFrom(props.peripheral, props.drivers))
+const tried = ref(false)
 const busy = ref(false)
 const leaving = ref(false)
 const apiError = ref<string | null>(null)
@@ -41,15 +48,15 @@ const portCount = computed(() => {
     const count = props.peripheral.ports.length
     return count ? portCountText(count) : strings.peripherals.ports.none
 })
-const errors = computed(() => formErrors(values.value, data.slaves))
-const dirty = computed(() => !readonly.value && !formValuesEqual(values.value, base.value))
+const errors = computed(() => formErrors(values.value, data.slaves, props.drivers, base.value))
+const dirty = computed(() => !readonly.value && !formValuesEqual(values.value, base.value, props.drivers))
 
 usePageActions(() => readonly.value
     ? null
     : [{label: t.remove, icon: 'i-bi-trash', danger: true, testid: 'peripheral-remove', onSelect: confirmRemove}])
 
 // Changes from the server show up, unless the user is in the middle of editing.
-watch(() => formValuesFrom(props.peripheral), (next) => {
+watch(() => formValuesFrom(props.peripheral, props.drivers), (next) => {
     if (!dirty.value) {
         values.value = next
     }
@@ -62,21 +69,32 @@ function setLeaving(value: boolean): void {
 }
 
 async function apply(): Promise<void> {
-    if (!dirty.value || !errors.value.valid || busy.value) {
+    if (!dirty.value || busy.value) {
         return
     }
+    tried.value = true
+    if (!errors.value.valid) {
+        await showFirstError(form.value)
+        return
+    }
+
     busy.value = true
     apiError.value = null
     const sent = values.value
     setLeaving(true)
     try {
-        const peripheral = await patchPeripheral(props.peripheral.id, patchBody(sent))
+        const peripheral = await patchPeripheral(props.peripheral.id, patchBody(sent, base.value, props.drivers))
         // The server's event shows the change, and tells the user about it; a renamed one needs its new place now.
         if (peripheral.id !== props.peripheral.id) {
             data.setPeripheral(peripheral, props.peripheral.id)
         }
-        base.value = formValuesFrom(peripheral)
+        // The server describes a driver that is not in the list once a peripheral uses it.
+        if (sent.custom) {
+            await props.reloadDrivers()
+        }
+        base.value = formValuesFrom(peripheral, props.drivers)
         values.value = base.value
+        tried.value = false
         if (peripheral.id !== props.peripheral.id) {
             await router.replace(`/peripherals/${encodeURIComponent(peripheral.id)}`)
         }
@@ -94,6 +112,7 @@ async function apply(): Promise<void> {
 
 function discard(): void {
     values.value = base.value
+    tried.value = false
     apiError.value = null
 }
 
@@ -121,7 +140,9 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
 
 <template>
     <form
+        ref="form"
         autocomplete="off"
+        novalidate
         class="flex flex-col"
         data-testid="peripheral-form"
         @submit.prevent="apply"
@@ -137,10 +158,12 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
         />
         <PeripheralFields
             v-model="values"
+            :drivers="drivers"
             :errors="errors"
+            :show-missing="tried"
+            :unknown-params="unknownParams(peripheral, drivers)"
             test-prefix="peripheral"
             :readonly="readonly"
-            sectioned
         >
             <template #general>
                 <!-- The id comes from the server, so it shows as text, like the other forms' read-only fields. -->
@@ -148,24 +171,22 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
                     <span class="font-medium">{{ t.id }}</span>
                     <span class="text-muted" data-testid="peripheral-id">{{ peripheral.id }}</span>
                 </div>
+                <div class="flex items-center gap-4 text-sm">
+                    <span class="mr-auto font-medium">{{ t.ports }}</span>
+                    <span class="text-muted" data-testid="peripheral-port-count">{{ portCount }}</span>
+                    <UButton
+                        v-if="peripheral.ports.length"
+                        :to="`/peripherals/${encodeURIComponent(peripheral.id)}/ports`"
+                        :label="t.showPorts"
+                        icon="i-bi-plug"
+                        color="neutral"
+                        variant="outline"
+                        size="sm"
+                        data-testid="peripheral-show-ports"
+                    />
+                </div>
             </template>
         </PeripheralFields>
-        <FormSection :title="t.sections.ports.title" :description="t.sections.ports.description">
-            <div class="flex items-center justify-between gap-4 text-sm">
-                <span class="text-muted" data-testid="peripheral-port-count">
-                    {{ portCount }}
-                </span>
-                <UButton
-                    v-if="peripheral.ports.length"
-                    :to="`/peripherals/${encodeURIComponent(peripheral.id)}/ports`"
-                    :label="t.showPorts"
-                    icon="i-bi-plug"
-                    color="neutral"
-                    variant="outline"
-                    data-testid="peripheral-show-ports"
-                />
-            </div>
-        </FormSection>
         <UAlert
             v-if="apiError"
             :description="apiError"
@@ -177,7 +198,7 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
         />
         <FormActionBar
             :visible="dirty"
-            :can-apply="errors.valid && connection.canWrite"
+            :can-apply="connection.canWrite"
             :busy="busy"
             test-prefix="peripheral"
             submit

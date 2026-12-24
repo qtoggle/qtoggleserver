@@ -203,3 +203,47 @@ class E2EPeripheral(Peripheral):
 
     async def handle_enable(self) -> None:
         self.set_online(True)
+
+
+class E2EMeter(E2EPeripheral):
+    """A driver whose params are shaped like those of the real ones."""
+
+    DISPLAY_NAME = "E2E Meter"
+    DESCRIPTION = "Reads a meter that does not exist."
+
+    PARAMS = {
+        "host": {"display_name": "Host", "min": 1, "group": "Connection", "order": 10},
+        "tcp_port": {"display_name": "TCP Port", "min": 1, "max": 65535, "group": "Connection", "order": 20},
+        "password": {"display_name": "Password", "group": "Connection", "order": 30},
+        "dummy": {"display_name": "Dummy", "group": "Connection", "order": 40},
+        "body": {"display_name": "Body", "group": "Connection", "order": 50},
+        "ports": {
+            "type": "object",
+            "display_name": "Ports",
+            "group": "Ports",
+            "order": 100,
+            "keys": {"type": "string", "display_name": "Port ID", "pattern": core_ports.ID_PATTERN},
+            "values": {
+                "type": "object",
+                "properties": {
+                    "reg": {
+                        "type": "string",
+                        "display_name": "Register",
+                        "choices": [
+                            {"value": "r1", "display_name": "Register 1"},
+                            {"value": "r2", "display_name": "Register 2"},
+                        ],
+                        "required": True,
+                    },
+                    "factor": {"type": "number", "display_name": "Factor", "default": 1},
+                },
+            },
+        },
+        "port_ids": None,
+        "input_ids": None,
+    }
+
+    def __init__(
+        self, *, host: str, tcp_port: int = 502, body: Any = None, ports: dict[str, dict[str, Any]], **kwargs: Any
+    ) -> None:
+        super().__init__(port_ids=list(ports), **kwargs)

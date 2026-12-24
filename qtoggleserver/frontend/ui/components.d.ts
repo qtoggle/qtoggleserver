@@ -30,6 +30,8 @@ declare module 'vue' {
     DeviceProgress: typeof import('./src/components/devices/DeviceProgress.vue')['default']
     DeviceTable: typeof import('./src/components/devices/DeviceTable.vue')['default']
     DeviceTools: typeof import('./src/components/devices/DeviceTools.vue')['default']
+    DriverFields: typeof import('./src/components/peripherals/DriverFields.vue')['default']
+    DriversLoader: typeof import('./src/components/peripherals/DriversLoader.vue')['default']
     EndpointList: typeof import('./src/components/devices/tools/EndpointList.vue')['default']
     EntryPanel: typeof import('./src/components/attrdefs/EntryPanel.vue')['default']
     EntryRows: typeof import('./src/components/attrdefs/EntryRows.vue')['default']

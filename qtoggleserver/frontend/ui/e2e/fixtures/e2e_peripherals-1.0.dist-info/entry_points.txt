@@ -1,0 +1,4 @@
+[qtoggleserver.peripherals]
+e2e = e2e_peripherals:E2EPeripheral
+e2e-meter = e2e_peripherals:E2EMeter
+e2e-broken = e2e_peripherals:NoSuchDriver

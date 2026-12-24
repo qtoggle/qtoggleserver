@@ -1,19 +1,32 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 
+import type {PeripheralDriver} from '@/api/endpoints'
+import {innerDef} from '@/attrdefs/build'
+import type {FieldErrors} from '@/attrdefs/types'
+import EntryPanel from '@/components/attrdefs/EntryPanel.vue'
+import PropertyFields from '@/components/attrdefs/PropertyFields.vue'
+import {useEntryPanel} from '@/components/attrdefs/open-entry'
 import FormSection from '@/components/FormSection.vue'
 import SegmentedControl from '@/components/SegmentedControl.vue'
-import type {ForceEnabledChoice, PeripheralFormValues} from '@/peripherals/peripherals'
+import {paramsDef} from '@/peripherals/peripherals'
+import type {ForceEnabledChoice, PeripheralFormErrors, PeripheralFormValues} from '@/peripherals/peripherals'
 import {strings} from '@/strings'
+import {formatText} from '@/utils/format'
+
+import DriverFields from './DriverFields.vue'
 
 const props = defineProps<{
-    errors: {name: string | null, params: string | null}
+    drivers: PeripheralDriver[]
+    errors: PeripheralFormErrors
+    /** Also shows that required fields are empty, which would be too early before the user tries to apply. */
+    showMissing?: boolean
+    /** Names of saved params that the driver doesn't take. */
+    unknownParams?: string[]
     /** Prefix of the fields' test ids. */
     testPrefix: string
     readonly?: boolean
     hideForceEnabled?: boolean
-    /** Groups the fields in titled sections, as on a page; otherwise they are a plain list. */
-    sectioned?: boolean
 }>()
 const values = defineModel<PeripheralFormValues>({required: true})
 
@@ -22,13 +35,33 @@ const t = strings.peripherals.form
 const choices = computed(() => (Object.keys(t.forceEnabledChoices) as ForceEnabledChoice[])
     .map(value => ({value, label: t.forceEnabledChoices[value]})))
 
+/** The definition of the params, or null when they are edited as JSON. */
+const def = computed(() => {
+    const def = paramsDef(values.value, props.drivers)
+
+    return def.type ? {...def, modifiable: !props.readonly} : null
+})
+const params = computed(() => values.value.params as Record<string, unknown>)
+const paramErrors = computed((): Record<string, FieldErrors> => (
+    Object.fromEntries(Object.entries(props.errors.params?.inside ?? {})
+        .filter(([name]) => props.showMissing || params.value[name] !== undefined))
+))
+
+const {open: panelOpen, steps: entrySteps, show: openEntry, change: changeEntry} = useEntryPanel({
+    defs: () => Object.fromEntries(Object.entries(def.value?.properties ?? {})
+        .map(([name, inner]) => [name, innerDef(inner, !props.readonly)])),
+    values: () => params.value,
+    errors: () => paramErrors.value,
+    update: (name, value) => set('params', {...params.value, [name]: value})
+})
+
 function set<K extends keyof PeripheralFormValues>(key: K, value: PeripheralFormValues[K]): void {
     values.value = {...values.value, [key]: value}
 }
 </script>
 
 <template>
-    <FormSection :flat="!sectioned" :title="t.sections.general.title" :description="t.sections.general.description">
+    <FormSection :title="t.sections.general.title" :description="t.sections.general.description">
         <slot name="general" />
         <UFormField :label="t.name" :error="errors.name ?? undefined">
             <UInput
@@ -53,35 +86,34 @@ function set<K extends keyof PeripheralFormValues>(key: K, value: PeripheralForm
             />
         </UFormField>
     </FormSection>
-    <FormSection :flat="!sectioned" :title="t.sections.driver.title" :description="t.sections.driver.description">
-        <UFormField :label="t.driver" required>
-            <UInput
-                :model-value="values.driver"
-                :placeholder="t.driverPlaceholder"
-                :disabled="props.readonly"
-                class="w-full"
-                autocomplete="off"
-                :data-testid="`${testPrefix}-driver`"
-                @update:model-value="set('driver', String($event))"
-            />
-        </UFormField>
-        <UFormField :label="t.params" :description="t.paramsDescription" :error="errors.params ?? undefined">
-            <UTextarea
-                :model-value="values.params"
-                :rows="10"
-                :disabled="props.readonly"
-                class="w-full"
-                :ui="{base: 'font-mono text-sm'}"
-                spellcheck="false"
-                autocomplete="off"
-                :data-testid="`${testPrefix}-params`"
-                @update:model-value="set('params', String($event))"
-            />
-        </UFormField>
+    <FormSection :title="t.sections.driver.title" :description="t.sections.driver.description">
+        <DriverFields
+            v-model="values"
+            :drivers="drivers"
+            :errors="{driver: showMissing ? errors.driver : null, params: errors.params?.message}"
+            :test-prefix="testPrefix"
+            :readonly="readonly"
+        />
+        <UAlert
+            v-if="unknownParams?.length"
+            :description="formatText(t.paramsUnknown, {names: unknownParams.join(', ')})"
+            color="warning"
+            variant="subtle"
+            icon="i-bi-exclamation-triangle"
+            :data-testid="`${testPrefix}-unknown-params`"
+        />
     </FormSection>
+    <PropertyFields
+        v-if="def"
+        :def="def"
+        :path="[]"
+        :model-value="params"
+        :errors="paramErrors"
+        :sections-title="t.params"
+        @update:model-value="set('params', $event)"
+    />
     <FormSection
         v-if="!hideForceEnabled"
-        :flat="!sectioned"
         :title="t.sections.advanced.title"
         :description="t.sections.advanced.description"
     >
@@ -95,4 +127,10 @@ function set<K extends keyof PeripheralFormValues>(key: K, value: PeripheralForm
             />
         </UFormField>
     </FormSection>
+    <EntryPanel
+        v-model:open="panelOpen"
+        :steps="entrySteps"
+        @show="openEntry"
+        @change="changeEntry"
+    />
 </template>

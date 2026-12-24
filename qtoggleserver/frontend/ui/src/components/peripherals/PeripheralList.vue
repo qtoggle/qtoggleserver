@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref} from 'vue'
+import {computed} from 'vue'
 import {useRouter} from 'vue-router'
 
 import CardGrid from '@/components/CardGrid.vue'
@@ -7,27 +7,20 @@ import LinkCard from '@/components/LinkCard.vue'
 import ListToolbar from '@/components/ListToolbar.vue'
 import PageContainer from '@/components/PageContainer.vue'
 import StatusDot from '@/components/ports/StatusDot.vue'
-import {peripheralRows, rowSearchText} from '@/peripherals/peripherals'
+import {ADD_PATH, peripheralRows, rowSearchText} from '@/peripherals/peripherals'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {useListState} from '@/utils/list-state'
 import {usePageActions} from '@/utils/page-actions'
 import {searchRegExp} from '@/utils/search'
-import {useDialogHistory} from '@/utils/dialog-history'
-
-import AddPeripheralForm from './AddPeripheralForm.vue'
 
 const t = strings.peripherals
 
 const data = useDataStore()
 const router = useRouter()
 const search = useListState('peripherals:search', '')
-const addOpen = ref(false)
-useDialogHistory(() => addOpen.value, () => {
-    addOpen.value = false
-})
 function openAdd(): void {
-    addOpen.value = true
+    void router.push(ADD_PATH)
 }
 usePageActions(() => [
     {label: t.add, icon: 'i-bi-plus', button: 'primary', clearIcon: true, testid: 'add-peripheral', onSelect: openAdd}
@@ -38,11 +31,6 @@ const rows = computed(() => {
 
     return peripheralRows(Object.values(data.peripherals)).filter(row => !re || re.test(rowSearchText(row)))
 })
-
-function added(id: string): void {
-    addOpen.value = false
-    void router.push(`/peripherals/${encodeURIComponent(id)}`)
-}
 </script>
 
 <template>
@@ -58,11 +46,6 @@ function added(id: string): void {
                 />
             </template>
         </ListToolbar>
-        <UModal v-model:open="addOpen" :title="t.add">
-            <template #body>
-                <AddPeripheralForm @added="added" @cancel="addOpen = false" />
-            </template>
-        </UModal>
         <p v-if="!Object.keys(data.peripherals).length" class="py-8 text-muted" data-testid="no-peripherals">
             {{ t.none }}
         </p>

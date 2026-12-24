@@ -1,3 +1,5 @@
+import type {Attrdef} from '@/attrdefs/types'
+
 import {apiCall, DEFAULT_TIMEOUT} from './client'
 import type {Method, Query} from './client'
 import type {
@@ -95,6 +97,23 @@ export function patchDiscoveredDevice(name: string, attrs: Record<string, unknow
 
 export function getPeripherals(): Promise<Peripheral[]> {
     return apiCall({path: '/peripherals'})
+}
+
+/** A driver that peripherals can use. */
+export interface PeripheralDriver {
+    /** The path of its class. */
+    driver: string
+    display_name: string
+    description: string | null
+    /** The definition of the params, as an object, or null if the driver could not be loaded. */
+    params: Attrdef | null
+    /** Why the driver could not be loaded. */
+    error?: string
+}
+
+/** The drivers that peripherals can use. The first call may take seconds, since the server loads all of them. */
+export function getPeripheralDrivers(): Promise<PeripheralDriver[]> {
+    return apiCall({path: '/peripherals/drivers', timeout: LONG_TIMEOUT})
 }
 
 /** Add a peripheral; the answer is the new one, and the server announces it with a `peripheral-add` event. */
