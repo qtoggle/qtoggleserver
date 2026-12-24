@@ -24,8 +24,8 @@ const t = strings.peripherals.form
 const items = computed(() => [
     ...props.drivers
         .map(({driver, display_name, description, error}) => ({
-            // The name of a driver that failed to load is only that of its class, so the path tells more.
-            value: driver, label: display_name, description: (error ? driver : description) ?? undefined
+            // All have a second line. The path tells more about a driver that failed to load or says nothing itself.
+            value: driver, label: display_name, description: (!error && description) || driver
         }))
         .sort((a, b) => collator.compare(a.label, b.label) || collator.compare(a.value, b.value)),
     {value: CUSTOM, label: t.driverCustom, description: t.driverPathDescription}
