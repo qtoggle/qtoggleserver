@@ -3,12 +3,14 @@ import {deepEqual} from '@/utils/deep-equal'
 import {capitalizeWords, formatText} from '@/utils/format'
 
 import type {MapEntry} from './nested'
-import {isLarge, isMasked, isNested, nestedFromUI, nestedToUI, resolveUnion, variantDefs} from './nested'
+import {
+    isJSON, isLarge, isMasked, isNested, nestedFromUI, nestedToUI, parseJSON, resolveUnion, variantDefs
+} from './nested'
 import type {Attrdef, Attrdefs, FieldErrors, OrderedAttrdef, TickMark} from './types'
 
 export type FieldKind =
     'select' | 'combo' | 'checkbox' | 'buttons' | 'slider' | 'meter' | 'number' | 'text' | 'textarea' | 'password'
-    | 'multiselect' | 'list' | 'map' | 'group' | 'entries' | 'union' | 'network' | 'wifi'
+    | 'multiselect' | 'list' | 'map' | 'group' | 'entries' | 'union' | 'json' | 'network' | 'wifi'
 
 /** Sliders only make sense for a few steps. */
 const MAX_SLIDER_STEPS = 101
@@ -210,7 +212,7 @@ export function fieldKind(def: Attrdef): FieldKind {
         case 'union':
             return 'union'
         default:
-            return 'text'
+            return isJSON(def) ? 'json' : def.sensitive ? 'password' : 'text'
     }
 }
 
@@ -286,7 +288,7 @@ export function hasOwnNull(def: Attrdef, clearable?: boolean): boolean {
 
 /** What the picker of a union calls a variant. */
 export function variantLabel(def: Attrdef): string {
-    return def.display_name || strings.attrdefs.types[def.type as keyof typeof strings.attrdefs.types]
+    return def.display_name || strings.attrdefs.types[def.type ?? 'json']
 }
 
 /** What a field shows when there is no value. */
@@ -297,6 +299,7 @@ export function emptyValue(kind: FieldKind): unknown {
         case 'text':
         case 'textarea':
         case 'password':
+        case 'json':
             return ''
         default:
             return null
@@ -305,7 +308,7 @@ export function emptyValue(kind: FieldKind): unknown {
 
 /** The value as the field shows and edits it. */
 export function valueToUI(def: Attrdef, value: unknown): unknown {
-    if (isNested(def) || (def.sensitive && typeof value === 'string')) {
+    if (isNested(def) || isJSON(def) || (def.sensitive && typeof value === 'string')) {
         return nestedToUI(def, value)
     }
     if (def.nullable && value == null) {
@@ -327,7 +330,7 @@ export function valueToUI(def: Attrdef, value: unknown): unknown {
 }
 
 export function valueFromUI(def: Attrdef, value: unknown): unknown {
-    if (isNested(def)) {
+    if (isNested(def) || isJSON(def)) {
         return nestedFromUI(def, value)
     }
 
@@ -417,7 +420,7 @@ const MAP_KEY_DEF: Attrdef = {type: 'string', min: 1, max: 256}
 /** Check a simple value inside a list or an object, by the same rules as the server. */
 function validateSimple(def: Attrdef, value: unknown): string | null {
     const messages = strings.attrdefs.validation
-    if (typeof value !== def.type) {
+    if (def.type && typeof value !== def.type) {
         return messages.required
     }
 
@@ -437,6 +440,14 @@ function validateSimple(def: Attrdef, value: unknown): string | null {
     }
 
     return error ?? validateExcluded(def, value)
+}
+
+function validateJSON(value: unknown): string | null {
+    if (value === undefined || value === '') {
+        return strings.attrdefs.validation.required
+    }
+
+    return parseJSON(value) === undefined ? strings.attrdefs.validation.json : null
 }
 
 function validateCount(def: Attrdef, count: number): string | null {
@@ -519,6 +530,9 @@ function nestedErrors(def: Attrdef, value: unknown): FieldErrors | null {
 
         return collect(validateCount(def, entries.length), mapErrors(def, entries))
     }
+    if (isJSON(def)) {
+        return collect(validateJSON(value), {})
+    }
 
     return collect(validateSimple(def, value), {})
 }
@@ -533,6 +547,8 @@ function hasType(def: Attrdef, value: unknown): boolean {
                 (!def.properties || Object.keys(value).every(key => Object.hasOwn(def.properties!, key)))
         case 'union':
             return variantDefs(def).some(variant => hasType(variant, value))
+        case undefined:
+            return true
         default:
             return typeof value === def.type
     }
@@ -567,5 +583,5 @@ export function validateAttr(def: Attrdef, value: unknown, values: Record<string
 
 /** What is wrong with the value of a field and with what it holds, or null when all is valid. */
 export function fieldErrors(def: Attrdef, value: unknown, values: Record<string, unknown> = {}): FieldErrors | null {
-    return isNested(def) ? nestedErrors(def, value) : collect(validateAttr(def, value, values), {})
+    return isNested(def) || isJSON(def) ? nestedErrors(def, value) : collect(validateAttr(def, value, values), {})
 }

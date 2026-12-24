@@ -3,7 +3,7 @@ import {formatText} from '@/utils/format'
 
 import {attrLabel, choiceItems, innerDef} from './build'
 import type {MapEntry, UnionValue} from './nested'
-import {resolveUnion, variantDefs} from './nested'
+import {isJSON, resolveUnion, variantDefs} from './nested'
 import type {Attrdef, Attrdefs, FieldErrors} from './types'
 
 /** Leads to a value inside an attribute: the attribute's name, then property names and positions in lists and maps. */
@@ -48,7 +48,7 @@ export function entryTitle(def: Attrdef, list: unknown[], i: number): string {
     const {def: itemDef, value: item} = resolveUnion(def.items ?? {}, list[i])
     for (const [name, property] of Object.entries(itemDef.properties ?? {})) {
         const {def: inner, value} = resolveUnion(property, (item as Record<string, unknown> | null)?.[name])
-        if (inner.sensitive) {
+        if (inner.sensitive || isJSON(inner)) {
             continue
         }
         if ((typeof value === 'string' && value) || typeof value === 'number') {
