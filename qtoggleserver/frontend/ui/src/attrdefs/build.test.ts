@@ -128,7 +128,7 @@ describe('orderedAttrdefs', () => {
 describe('fieldKind', () => {
     it('uses a combo for choices that allow a custom value', () => {
         expect(fieldKind({choices: [{value: 'a'}], allowCustom: true})).toBe('combo')
-        expect(fieldKind({allowCustom: true})).toBe('text')
+        expect(fieldKind({type: 'string', allowCustom: true})).toBe('text')
     })
 
     it('picks the kind from the type and the rest', () => {
@@ -323,6 +323,31 @@ describe('fieldErrors', () => {
         expect(fieldErrors(def, [{}, {tags: ['a', 'bc']}])).toEqual({
             inside: {1: {inside: {tags: {inside: {1: {message: 'Enter a text of at most 1 characters.'}}}}}}
         })
+    })
+})
+
+describe('values without a type', () => {
+    it('are edited as JSON, unless the definition says how', () => {
+        expect(fieldKind({})).toBe('json')
+        expect(fieldKind({sensitive: true})).toBe('password')
+        expect(fieldKind({choices: [{value: 'a'}]})).toBe('select')
+        expect(fieldKind({widget: 'text'})).toBe('text')
+    })
+
+    it('must be valid JSON', () => {
+        expect(fieldErrors({}, '{"a": 1}')).toBeNull()
+        expect(fieldErrors({}, 'null')).toBeNull()
+        expect(fieldErrors({}, '{')).toEqual({message: 'Enter valid JSON.'})
+        expect(fieldErrors({}, '')).toEqual({message: 'This field is required.'})
+        const def: Attrdef = {type: 'object', properties: {body: {}}}
+        expect(fieldErrors(def, {body: '['})).toEqual({inside: {body: {message: 'Enter valid JSON.'}}})
+        expect(fieldErrors(def, {})).toBeNull()
+    })
+
+    it('turn into text and back', () => {
+        expect(valueToUI({}, {a: 1})).toBe('{\n    "a": 1\n}')
+        expect(valueFromUI({}, '{"a": 1}')).toEqual({a: 1})
+        expect(variantLabel({})).toBe('JSON')
     })
 })
 
