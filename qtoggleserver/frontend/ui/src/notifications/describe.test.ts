@@ -17,7 +17,7 @@ function slave(name: string, extra: Partial<SlaveDevice> = {}): SlaveDevice {
 function peripheral(id: string, extra: Partial<Peripheral> = {}): Peripheral {
     return {id, name: id, display_name: '', driver: 'a.B', driver_display_name: 'B',
         params: {}, force_enabled: null, enabled: true, online: true,
-        static: false, ports: [], ...extra}
+        ports: [], ...extra}
 }
 
 function texts(

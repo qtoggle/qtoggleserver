@@ -19,29 +19,35 @@ __all__ = ["Peripheral", "PeripheralPort"]
 
 logger = logging.getLogger(__name__)
 
+_CONFIG_IMPORTED_KEY = "peripherals_config_imported"
 
-def _make_static_id(peripheral_class: type[Peripheral], args: dict[str, Any]) -> str:
-    """Derive an id from the params. Peripherals from the config file aren't saved, so a random id wouldn't last."""
+
+def _make_config_id(args: dict[str, Any]) -> str:
+    """Derive the id of an unnamed peripheral from the config file. Importing it again must give the same one."""
 
     def reorder(d: dict) -> tuple:
         return tuple((k, reorder(v)) if isinstance(v, dict) else v for k, v in sorted(d.items()))
 
-    _, params = peripheral_class.split_args(args)
-    to_hash = f"{peripheral_class.__module__}.{peripheral_class.__name__}:None:{reorder(params)}"
-    return f"{peripheral_class.ID_PREFIX}_{hashlib.sha256(to_hash.encode()).hexdigest()[:8]}"
+    driver = args["driver"]
+    try:
+        driver_class = PeripheralManager.load_driver(driver)
+        driver = f"{driver_class.__module__}.{driver_class.__name__}"
+    except Exception as e:
+        logger.debug('using the path of driver "%s" as it is: %s', driver, e)  # its add-on may be missing for now
+
+    _, params = Peripheral.split_args(args)
+    to_hash = f"{driver}:None:{reorder(params)}"
+    return f"{Peripheral.ID_PREFIX}_{hashlib.sha256(to_hash.encode()).hexdigest()[:8]}"
 
 
 class PeripheralManager(DriverManager[Peripheral]):
-    def create_instance(self, driver_class: type[Peripheral], args: dict[str, Any], static: bool = False) -> Peripheral:
-        # Config and persisted data skip the API schema, so check the name here too
+    def create_instance(self, driver_class: type[Peripheral], args: dict[str, Any]) -> Peripheral:
+        # Persisted data skips the API schema, so check the name here too
         name = args.get("name")
         if name and not re.match(NAME_PATTERN, name):
             raise InvalidPeripheralName(f"Invalid peripheral name {name}")
 
-        if static:
-            args = args | {"id": _make_static_id(driver_class, args)}
-
-        return super().create_instance(driver_class, args, static=static)
+        return super().create_instance(driver_class, args)
 
     async def init_instance(self, p: Peripheral) -> None:
         p.debug("initializing")
@@ -52,17 +58,40 @@ class PeripheralManager(DriverManager[Peripheral]):
         await p.handle_cleanup()
         await p.stop_ports_update()
 
-    async def update(self, p: Peripheral) -> None:
-        if not p.is_static():
-            await super().update(p)
-
     async def load(self) -> None:
-        logger.debug("loading static peripherals")
-        for args in settings.peripherals:
-            await self.try_add(args, static=True)
+        if settings.peripherals:
+            await self._import_from_config()
 
-        logger.debug("loading dynamic peripherals")
         await super().load()
+
+    async def _import_from_config(self) -> None:
+        """Save the peripherals of the config file, where older versions had them. This happens only once, so that
+        those removed later don't come back."""
+
+        if await persist.get_value(_CONFIG_IMPORTED_KEY):
+            logger.warning("ignoring the peripherals in the config file, since they have already been imported")
+            return
+
+        records = {}
+        for args in settings.peripherals:
+            try:
+                fields, params = Peripheral.split_args(args)
+                id_ = fields.get("name") or _make_config_id(args)
+                record = {"driver": args["driver"], "params": params} | fields
+            except Exception:
+                logger.exception("failed to import a peripheral from the config file")
+                continue
+
+            if id_ in records:
+                logger.error('ignoring peripheral "%s", which is more than once in the config file', id_)
+                continue
+            records[id_] = record
+
+        for id_, record in records.items():
+            await persist.replace(self._persist_collection, id_, record)
+
+        await persist.set_value(_CONFIG_IMPORTED_KEY, True)
+        logger.info("imported %d peripherals from the config file, which can be removed from there", len(records))
 
 
 _manager = PeripheralManager("peripherals", entry_point_group="qtoggleserver.peripherals")

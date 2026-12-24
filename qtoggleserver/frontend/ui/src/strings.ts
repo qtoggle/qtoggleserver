@@ -919,8 +919,6 @@ export const strings = {
             pageTitle: 'Ports of %(peripheral)s',
             none: 'This peripheral has no ports.'
         },
-        static: 'Static',
-        staticTip: 'Defined in the server configuration',
         statuses: {
             online: 'Online',
             offline: 'Offline',
@@ -963,7 +961,6 @@ export const strings = {
             forceEnabled: 'Force Enabled',
             forceEnabledDescription: 'Override the automatic enabled state. Auto follows the ports.',
             forceEnabledChoices: {disabled: 'Disabled', auto: 'Auto', enabled: 'Enabled'},
-            static: 'This peripheral is defined in the server configuration, so it cannot be changed or removed.',
             remove: 'Remove Peripheral',
             removeTitle: 'Remove peripheral %(name)s?',
             removeText: 'The peripheral stops working, and its ports disappear.',

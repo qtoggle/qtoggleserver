@@ -27,7 +27,6 @@ const props = defineProps<{
     unknownParams?: string[]
     /** Prefix of the fields' test ids. */
     testPrefix: string
-    readonly?: boolean
     hideForceEnabled?: boolean
 }>()
 const values = defineModel<PeripheralFormValues>({required: true})
@@ -50,7 +49,7 @@ async function showView(json: boolean): Promise<void> {
 const def = computed(() => {
     const def = paramsDef(values.value, props.drivers)
 
-    return def.type ? {...def, modifiable: !props.readonly} : null
+    return def.type ? {...def, modifiable: true} : null
 })
 const params = computed(() => values.value.params as Record<string, unknown>)
 const paramErrors = computed((): Record<string, FieldErrors> => (
@@ -72,7 +71,7 @@ const problems = computed(() => {
 
 const {open: dialogOpen, steps: entrySteps, show: openEntry, change: changeEntry} = useEntryDialog({
     defs: () => Object.fromEntries(Object.entries(def.value?.properties ?? {})
-        .map(([name, inner]) => [name, innerDef(inner, !props.readonly)])),
+        .map(([name, inner]) => [name, innerDef(inner, true)])),
     values: () => params.value,
     errors: () => paramErrors.value,
     update: (name, value) => set('params', {...params.value, [name]: value})
@@ -108,7 +107,6 @@ function set<K extends keyof PeripheralFormValues>(key: K, value: PeripheralForm
         :drivers="drivers"
         :problems="problems"
         :test-prefix="testPrefix"
-        :readonly="readonly"
     />
     <template v-else>
         <FormSection
@@ -121,7 +119,6 @@ function set<K extends keyof PeripheralFormValues>(key: K, value: PeripheralForm
                 <UInput
                     :model-value="values.name"
                     :placeholder="t.namePlaceholder"
-                    :disabled="props.readonly"
                     class="w-full"
                     autocomplete="off"
                     :data-testid="`${testPrefix}-name`"
@@ -132,7 +129,6 @@ function set<K extends keyof PeripheralFormValues>(key: K, value: PeripheralForm
                 <UInput
                     :model-value="values.displayName"
                     :maxlength="MAX_DISPLAY_NAME"
-                    :disabled="props.readonly"
                     class="w-full"
                     autocomplete="off"
                     :data-testid="`${testPrefix}-display-name`"
@@ -146,7 +142,6 @@ function set<K extends keyof PeripheralFormValues>(key: K, value: PeripheralForm
                 :drivers="drivers"
                 :errors="{driver: showMissing ? errors.driver : null, params: errors.params?.message}"
                 :test-prefix="testPrefix"
-                :readonly="readonly"
             />
         </FormSection>
         <PropertyFields
@@ -167,7 +162,6 @@ function set<K extends keyof PeripheralFormValues>(key: K, value: PeripheralForm
                 <SegmentedControl
                     :model-value="values.forceEnabled"
                     :items="choices"
-                    :disabled="props.readonly"
                     :data-testid="`${testPrefix}-force-enabled`"
                     @update:model-value="set('forceEnabled', $event as ForceEnabledChoice)"
                 />

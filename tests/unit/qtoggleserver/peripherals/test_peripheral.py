@@ -15,7 +15,7 @@ class TestBaseFields:
         """A field missing from the list would be taken as a driver param."""
         signature = inspect.signature(Peripheral.__init__)
         fields = {p.name for p in signature.parameters.values() if p.kind is inspect.Parameter.KEYWORD_ONLY}
-        assert set(Peripheral.BASE_FIELDS) == fields - {"static"}
+        assert set(Peripheral.BASE_FIELDS) == fields
 
 
 class TestPeripheralID:
@@ -886,8 +886,8 @@ class TestPeripheralToPersisted:
         assert result["params"]["dummy_param"] == "special_value"
 
     def test_excludes_transient_fields(self):
-        """to_persisted should not include transient fields like enabled, online, id, static."""
-        p = MockPeripheral(name="test", dummy_param="value1", static=True)
+        """to_persisted should not include transient fields like enabled, online, id."""
+        p = MockPeripheral(name="test", dummy_param="value1")
         p._enabled = True
         p._online = True
 
@@ -897,7 +897,6 @@ class TestPeripheralToPersisted:
         assert "enabled" not in result
         assert "online" not in result
         assert "id" not in result
-        assert "static" not in result
 
     def test_with_none_name(self):
         """to_persisted should handle None name correctly."""
@@ -917,7 +916,7 @@ class TestPeripheralToPersisted:
 
     def test_different_from_to_json(self):
         """to_persisted should include different fields than to_json."""
-        p = MockPeripheral(name="test", dummy_param="value1", static=True, force_enabled=True)
+        p = MockPeripheral(name="test", dummy_param="value1", force_enabled=True)
         p._enabled = True
         p._online = True
 
@@ -928,13 +927,11 @@ class TestPeripheralToPersisted:
         assert "enabled" in json_data
         assert "online" in json_data
         assert "id" in json_data
-        assert "static" in json_data
 
         # to_persisted does NOT include these
         assert "enabled" not in persisted
         assert "online" not in persisted
         assert "id" not in persisted
-        assert "static" not in persisted
 
         # Both include these
         assert "driver" in persisted and "driver" in json_data

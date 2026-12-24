@@ -12,7 +12,6 @@ const props = defineProps<{
     drivers: PeripheralDriver[]
     problems: Problem[]
     testPrefix: string
-    readonly?: boolean
 }>()
 const values = defineModel<PeripheralFormValues>({required: true})
 
@@ -29,7 +28,6 @@ const text = computed({
         <UTextarea
             v-model="text"
             :rows="16"
-            :disabled="readonly"
             :color="problems.length ? 'error' : undefined"
             :highlight="!!problems.length"
             :aria-label="strings.peripherals.form.views.json"

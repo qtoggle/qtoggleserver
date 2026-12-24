@@ -62,7 +62,6 @@ export interface Peripheral {
     enabled: boolean
     online: boolean
     /** Defined in the server configuration: cannot be changed or removed. */
-    static: boolean
     /** Full ids of its ports. */
     ports: string[]
 }

@@ -18,8 +18,8 @@ def _is_slave_prefix(name: str | None) -> bool:
 
 
 # Fields of `Peripheral.to_json()` that a client may send back, as a restored backup does. They must not reach the
-# driver, whose own params may use the same names (e.g. `ports`).
-_OUTPUT_ONLY_FIELDS = ("id", "driver_display_name", "enabled", "online", "ports")
+# driver, whose own params may use the same names (e.g. `ports`). Backups made by older versions have `static`.
+_OUTPUT_ONLY_FIELDS = ("id", "driver_display_name", "static", "enabled", "online", "ports")
 
 
 def _without_output_fields(args: GenericJSONDict) -> GenericJSONDict:
@@ -96,8 +96,6 @@ async def delete_peripheral(request: core_api.APIRequest, peripheral_id: str) ->
     p = peripherals.get(peripheral_id)
     if not p:
         raise core_api.APIError(404, "no-such-peripheral")
-    if p.is_static():
-        raise core_api.APIError(400, "peripheral-not-removable")
 
     await p.cleanup_ports(persisted_data=True)
     await peripherals.remove(peripheral_id, persisted_data=True)
@@ -125,8 +123,6 @@ async def patch_peripheral(
     p = peripherals.get(peripheral_id)
     if not p:
         raise core_api.APIError(404, "no-such-peripheral")
-    if p.is_static():
-        raise core_api.APIError(400, "peripheral-not-removable")
 
     # Clients send back secrets as they got them, hidden
     if "params" in params:
@@ -225,8 +221,6 @@ async def put_peripherals(request: core_api.APIRequest, params: GenericJSONList)
 
     old_params = {p.get_id(): p.get_params() for p in peripherals.get_all()}
     for p in list(peripherals.get_all()):
-        if p.is_static():
-            continue
         await p.cleanup_ports(persisted_data=True)
         await peripherals.remove(p.get_id(), persisted_data=True)
         await p.trigger_remove()
@@ -235,8 +229,6 @@ async def put_peripherals(request: core_api.APIRequest, params: GenericJSONList)
     for args in params:
         # Peripherals without a name keep the id they had
         args = _without_output_fields(args) | {"id": args.get("id")}
-        if args.pop("static", None):
-            continue
         args.setdefault("params", {})
 
         # A named peripheral calls its ports `<name>.<port id>`, and a slave's name is reserved for its own ports

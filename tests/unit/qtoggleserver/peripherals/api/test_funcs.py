@@ -21,7 +21,6 @@ MOCK_PERIPHERAL1_DATA = {
     "name": "peripheral1",
     "display_name": "",
     "id": "peripheral1",
-    "static": False,
     "enabled": False,
     "force_enabled": None,
     "online": False,
@@ -35,7 +34,6 @@ MOCK_PERIPHERAL2_DATA = {
     "name": "peripheral2",
     "display_name": "",
     "id": "peripheral2",
-    "static": False,
     "enabled": False,
     "force_enabled": None,
     "online": False,
@@ -49,7 +47,6 @@ MOCK_PERIPHERAL3_DATA = {
     "name": "peripheral3",
     "display_name": "",
     "id": "peripheral3",
-    "static": False,
     "enabled": False,
     "force_enabled": None,
     "online": False,
@@ -95,7 +92,6 @@ class TestPostPeripherals:
         )
 
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         payload.pop("id")
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
 
@@ -112,7 +108,6 @@ class TestPostPeripherals:
         mock_peripheral2 = make_mock_peripheral(params=MOCK_PERIPHERAL2_DATA["params"])
 
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         payload.pop("name")
         payload.pop("id")
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
@@ -125,11 +120,10 @@ class TestPostPeripherals:
         spy_init_ports.assert_called_once_with()
 
         assert result.pop("id")
-        assert result == dict(payload, name=None, static=False, enabled=False, force_enabled=None, online=False)
+        assert result == dict(payload, name=None, enabled=False, force_enabled=None, online=False)
 
     async def test_no_such_driver(self, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         payload["driver"] = "does.not.exist"
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
 
@@ -148,7 +142,6 @@ class TestPostPeripherals:
 
     async def test_duplicate_peripheral(self, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL1_DATA.copy()
-        payload.pop("static")
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
 
         with pytest.raises(core_api.APIError, match="duplicate-peripheral") as e:
@@ -157,7 +150,6 @@ class TestPostPeripherals:
 
     async def test_invalid_name(self, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         payload["name"] = "bad name"
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
 
@@ -168,7 +160,6 @@ class TestPostPeripherals:
 
     async def test_display_name_must_be_string(self, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         payload["display_name"] = None
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
 
@@ -184,7 +175,6 @@ class TestPostPeripherals:
             params=MOCK_PERIPHERAL2_DATA["params"],
         )
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
 
         mocker.patch("qtoggleserver.peripherals.add", return_value=mock_peripheral2)
@@ -229,7 +219,6 @@ class TestPostPeripherals:
             **MOCK_PERIPHERAL2_DATA,
             "display_name": "Peripheral Two",
         }
-        payload.pop("static")
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
 
         spy_add = mocker.patch("qtoggleserver.peripherals.add", return_value=mock_peripheral2)
@@ -242,7 +231,6 @@ class TestPostPeripherals:
 
     async def test_normal_user_permissions(self, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_NORMAL)
 
         with pytest.raises(core_api.APIError, match="forbidden") as e:
@@ -251,7 +239,6 @@ class TestPostPeripherals:
 
     async def test_viewonly_user_permissions(self, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_VIEWONLY)
 
         with pytest.raises(core_api.APIError, match="forbidden") as e:
@@ -260,7 +247,6 @@ class TestPostPeripherals:
 
     async def test_anonymous_user_permissions(self, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_NONE)
 
         with pytest.raises(core_api.APIError, match="authentication-required") as e:
@@ -320,7 +306,6 @@ class TestPatchPeripheral:
             params=MOCK_PERIPHERAL2_DATA["params"],
         )
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
 
         request = mock_api_request_maker(
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
@@ -341,7 +326,6 @@ class TestPatchPeripheral:
     async def test_preserves_persisted_data(self, mock_api_request_maker, mock_peripheral1, mocker):
         # The ports are only taken down, since they come back with the new peripheral
         payload = MOCK_PERIPHERAL1_DATA.copy()
-        payload.pop("static")
         # Change params to trigger structural change path
         payload["params"] = {"dummy_param": "new_value"}
 
@@ -426,7 +410,6 @@ class TestPatchPeripheral:
 
     async def test_no_such_peripheral(self, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         request = mock_api_request_maker(
             "PATCH", "/api/peripherals/nonexistent", access_level=core_api.ACCESS_LEVEL_ADMIN
         )
@@ -434,20 +417,8 @@ class TestPatchPeripheral:
             await peripherals_api_funcs.patch_peripheral(request, "nonexistent", payload)
         assert e.value.status == 404
 
-    async def test_static_peripheral_not_removable(self, mock_api_request_maker, mock_peripheral1, mocker):
-        mocker.patch.object(mock_peripheral1, "is_static", return_value=True)
-        payload = MOCK_PERIPHERAL1_DATA.copy()
-        payload.pop("static")
-        request = mock_api_request_maker(
-            "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
-        )
-        with pytest.raises(core_api.APIError, match="peripheral-not-removable") as e:
-            await peripherals_api_funcs.patch_peripheral(request, mock_peripheral1.get_id(), payload)
-        assert e.value.status == 400
-
     async def test_no_such_driver(self, mock_api_request_maker, mock_peripheral1, mocker):
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         payload["driver"] = "does.not.exist"
         request = mock_api_request_maker(
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
@@ -460,7 +431,6 @@ class TestPatchPeripheral:
 
     async def test_failure_restores_old_peripheral(self, mock_api_request_maker, mock_peripheral1, mocker):
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         mocker.patch.object(MockPeripheral, "handle_init", side_effect=[RuntimeError("broken"), None])
         spy_init_ports = mocker.patch.object(MockPeripheral, "init_ports")
         request = mock_api_request_maker(
@@ -490,7 +460,6 @@ class TestPatchPeripheral:
             params=MOCK_PERIPHERAL2_DATA["params"],
         )
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
 
         request = mock_api_request_maker(
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
@@ -510,7 +479,6 @@ class TestPatchPeripheral:
 
     async def test_normal_user_permissions(self, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         request = mock_api_request_maker(
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_NORMAL
         )
@@ -520,7 +488,6 @@ class TestPatchPeripheral:
 
     async def test_viewonly_user_permissions(self, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         request = mock_api_request_maker(
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_VIEWONLY
         )
@@ -530,7 +497,6 @@ class TestPatchPeripheral:
 
     async def test_anonymous_user_permissions(self, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         request = mock_api_request_maker(
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_NONE
         )
@@ -617,7 +583,6 @@ class TestPatchPeripheral:
         spy_prepare = mocker.patch("qtoggleserver.peripherals.prepare_migration")
         spy_cleanup = mocker.patch("qtoggleserver.peripherals.cleanup_migration")
         payload = MOCK_PERIPHERAL1_DATA.copy()
-        payload.pop("static")
         request = mock_api_request_maker(
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
         )
@@ -639,7 +604,6 @@ class TestPatchPeripheral:
             params=MOCK_PERIPHERAL2_DATA["params"],
         )
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         request = mock_api_request_maker(
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
         )
@@ -665,8 +629,6 @@ class TestPutPeripherals:
         )
         payload2 = MOCK_PERIPHERAL2_DATA.copy()
         payload3 = MOCK_PERIPHERAL3_DATA.copy()
-        payload2.pop("static")
-        payload3.pop("static")
 
         request = mock_api_request_maker("PUT", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
         spy_cleanup_ports = mocker.patch.object(mock_peripheral1, "cleanup_ports")
@@ -728,8 +690,6 @@ class TestPutPeripherals:
         )
         payload2 = MOCK_PERIPHERAL2_DATA.copy()
         payload3 = MOCK_PERIPHERAL3_DATA.copy()
-        payload2.pop("static")
-        payload3.pop("static")
 
         request = mock_api_request_maker("PUT", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
         mocker.patch.object(mock_peripheral1, "cleanup_ports")
@@ -787,7 +747,6 @@ class TestPeripheralSlaveNameClash:
 
     async def test_post_refused(self, slave_peripheral2, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
 
         with pytest.raises(core_api.APIError, match="duplicate-peripheral") as e:
@@ -797,7 +756,6 @@ class TestPeripheralSlaveNameClash:
     async def test_post_dotted_name_refused(self, slave_peripheral2, mock_api_request_maker, mock_peripheral1):
         """Test that a dotted name is refused when its first part is a slave's name."""
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         payload["name"] = f"{MOCK_PERIPHERAL2_DATA['name']}.extra"
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
 
@@ -806,7 +764,6 @@ class TestPeripheralSlaveNameClash:
 
     async def test_rename_refused(self, slave_peripheral2, mock_api_request_maker, mock_peripheral1):
         payload = MOCK_PERIPHERAL2_DATA.copy()
-        payload.pop("static")
         request = mock_api_request_maker(
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
         )
@@ -820,7 +777,6 @@ class TestPeripheralSlaveNameClash:
 
     async def test_unrelated_name_allowed(self, slave_peripheral2, mock_api_request_maker, mock_peripheral1, mocker):
         payload = MOCK_PERIPHERAL3_DATA.copy()
-        payload.pop("static")
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
         mocker.patch.object(MockPeripheral, "init_ports")
 
@@ -832,9 +788,7 @@ class TestPeripheralSlaveNameClash:
     async def test_restore_skips_clashing_peripheral(self, slave_peripheral2, mock_api_request_maker, mocker):
         """Test that a backup written before the rule does not put a peripheral back into a slave's namespace."""
         payload2 = MOCK_PERIPHERAL2_DATA.copy()
-        payload2.pop("static")
         payload3 = MOCK_PERIPHERAL3_DATA.copy()
-        payload3.pop("static")
         request = mock_api_request_maker("PUT", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
         mocker.patch.object(MockPeripheral, "init_ports")
 
@@ -1050,6 +1004,14 @@ class TestUnnamedPeripheralID:
 
         assert peripherals.get(peripheral.get_id()) not in (None, peripheral)
         assert await self.saved_ids() == [peripheral.get_id()]
+
+    async def test_restore_backup_of_older_version(self, mock_api_request_maker, peripheral):
+        """It marks peripherals from the config file as static. They are like any other now."""
+        request = mock_api_request_maker("PUT", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
+        backup = peripheral.to_json() | {"static": True}
+        await peripherals_api_funcs.put_peripherals(request, [backup])
+
+        assert [p.to_json() for p in peripherals.get_all()] == [peripheral.to_json()]
 
     async def test_restore_invalid_id(self, mock_api_request_maker, peripheral):
         request = mock_api_request_maker("PUT", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
