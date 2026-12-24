@@ -415,6 +415,13 @@ class TestSensitive:
         stored = {"key": "k", "pin": 5, "name": "n", "auth": {"user": "u", "password": "p"}}
         assert core_attrdefs.restore_hidden(self.ATTRDEFS, attrs, stored) == attrs
 
+    @pytest.mark.parametrize("stored", [{}, {"key": "", "auth": {"password": ""}}, {"auth": None}])
+    def test_restore_hidden_not_stored(self, stored):
+        """Should leave out what can't be restored, or "set" would become the actual value."""
+
+        hidden = {"key": "set", "name": "set", "auth": {"user": "u", "password": "set"}}
+        assert core_attrdefs.restore_hidden(self.ATTRDEFS, hidden, stored) == {"name": "set", "auth": {"user": "u"}}
+
     def test_drop_hidden_nested_empty(self):
         """Should keep an attribute whose sensitive values inside are missing or empty."""
 

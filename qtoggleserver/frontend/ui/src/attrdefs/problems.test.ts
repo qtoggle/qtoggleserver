@@ -21,6 +21,17 @@ describe('shapeProblem', () => {
         expect(shapeProblem(DEF, {address: '0x1', read: null}, 'p')).toBeNull()
     })
 
+    it('finds hidden secrets only where nothing is saved', () => {
+        const secret: Attrdef = {type: 'string', sensitive: true}
+        const def: Attrdef = {type: 'object', properties: {
+            name: {type: 'string'}, auth: {type: 'object', properties: {token: secret}}
+        }}
+        const value = {name: 'set', auth: {token: 'set'}}
+        expect(shapeProblem(def, value, 'p')).toBeNull()
+        expect(shapeProblem(def, value, 'p', 'set')).toMatchObject({path: 'p.auth.token'})
+        expect(shapeProblem(def, {...value, auth: {token: 'typed'}}, 'p', 'set')).toBeNull()
+    })
+
     it('finds unknown keys and wrong types, at any depth', () => {
         expect(shapeProblem(DEF, {read: {ulr: 'x'}}, 'p')).toMatchObject({path: 'p.read.ulr'})
         expect(shapeProblem(DEF, {toString: 1}, 'p')).toMatchObject({path: 'p.toString'})

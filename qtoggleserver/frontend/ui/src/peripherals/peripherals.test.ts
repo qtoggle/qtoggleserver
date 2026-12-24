@@ -268,6 +268,16 @@ describe('the JSON view', () => {
         expect(edit({driver: 'b.Other', params: {a: 1}})).toMatchObject({custom: true, params: '{\n    "a": 1\n}'})
     })
 
+    it('asks for the secrets of a copy, since they only show as set', () => {
+        const copy = withJSON(emptyFormValues(), view.json!, DRIVERS)
+        expect(problems(copy)).toMatchObject([{path: 'params.password'}])
+        expect(formErrors(copy, {}, DRIVERS).valid).toBe(false)
+
+        const typed = withJSON(copy, view.json!.replace('"set"', '"mine"'), DRIVERS)
+        expect(formErrors(typed, {}, DRIVERS)).toMatchObject({problems: [], valid: true})
+        expect(addBody(typed, DRIVERS).params).toMatchObject({password: 'mine'})
+    })
+
     it('keeps the last good fields while the text has errors', () => {
         const broken = withJSON(view, view.json!.slice(0, -1), DRIVERS)
         expect(broken).toMatchObject({params: base.params, name: 'p'})

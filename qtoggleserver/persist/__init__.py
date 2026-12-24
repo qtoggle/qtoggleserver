@@ -120,8 +120,7 @@ async def set_value(name: str, value: Any) -> None:
     """Set the value of object with name `name` by inserting into or updating the collection with the same name and
     considering the fist (and only) record."""
 
-    if logger.getEffectiveLevel() <= logging.DEBUG:
-        logger.debug("setting %s to %s", name, json_utils.dumps(value, extra_types=json_utils.ExtraTypes.EXTENDED))
+    logger.debug("setting %s", name)  # the value may hold passwords, as records may, too
 
     driver = await _get_driver()
     record = {"value": value}
@@ -149,10 +148,7 @@ async def insert(collection: str, record: Record) -> Id:
 
     Return the associated record ID."""
 
-    if logger.getEffectiveLevel() <= logging.DEBUG:
-        logger.debug(
-            "inserting %s into %s", json_utils.dumps(record, extra_types=json_utils.ExtraTypes.EXTENDED), collection
-        )
+    logger.debug("inserting record with fields %s into %s", list(record), collection)
 
     driver = await _get_driver()
     return await driver.insert(collection, record)
@@ -168,10 +164,10 @@ async def update(collection: str, record_part: Record, filt: dict[str, Any] | No
 
     if logger.getEffectiveLevel() <= logging.DEBUG:
         logger.debug(
-            "updating %s where %s with %s",
+            "updating fields %s in %s where %s",
+            list(record_part),
             collection,
             json_utils.dumps(filt or {}, extra_types=json_utils.ExtraTypes.EXTENDED),
-            json_utils.dumps(record_part, extra_types=json_utils.ExtraTypes.EXTENDED),
         )
 
     driver = await _get_driver()
@@ -187,13 +183,7 @@ async def replace(collection: str, id_: Id, record: Record) -> bool:
 
     Return `True` if matched and replaced."""
 
-    if logger.getEffectiveLevel() <= logging.DEBUG:
-        logger.debug(
-            "replacing record with id %s with %s in %s",
-            id_,
-            json_utils.dumps(record, extra_types=json_utils.ExtraTypes.EXTENDED),
-            collection,
-        )
+    logger.debug("replacing record with id %s with fields %s in %s", id_, list(record), collection)
 
     record = dict(record, id=id_)  # make sure the new record contains the id field
     driver = await _get_driver()

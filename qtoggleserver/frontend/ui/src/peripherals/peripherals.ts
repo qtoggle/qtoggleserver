@@ -102,6 +102,8 @@ export interface PeripheralFormValues {
     forceEnabled: ForceEnabledChoice
     /** The text of the JSON view, or null in the form view. While it has errors, the rest is as it was before them. */
     json: string | null
+    /** The peripheral is not on the server yet, so it has no saved secrets. */
+    isNew: boolean
 }
 
 /** What the server shows instead of a sensitive param; sending it back keeps the saved value. */
@@ -123,7 +125,8 @@ export function paramsDef(
 
 export function emptyFormValues(): PeripheralFormValues {
     return {
-        name: '', displayName: '', driver: '', custom: false, params: '', kept: {}, forceEnabled: 'auto', json: null
+        name: '', displayName: '', driver: '', custom: false, params: '', kept: {}, forceEnabled: 'auto', json: null,
+        isNew: true
     }
 }
 
@@ -139,7 +142,8 @@ export function formValuesFrom(peripheral: Peripheral, drivers: PeripheralDriver
         params: nestedToUI(paramsDef({driver, custom}, drivers), peripheral.params ?? {}),
         kept: {},
         forceEnabled: toChoice(peripheral.force_enabled),
-        json: null
+        json: null,
+        isNew: false
     }
 }
 
@@ -245,7 +249,7 @@ function sameParams(a: PeripheralFormValues, b: PeripheralFormValues, drivers: P
 export function formValuesEqual(
     a: PeripheralFormValues, b: PeripheralFormValues, drivers: PeripheralDriver[]
 ): boolean {
-    if (a.json !== null && 'problems' in readJSON(a.json, drivers)) {
+    if (a.json !== null && 'problems' in readJSON(a.json, drivers, a.isNew)) {
         return deepEqual(parseJSON(a.json), toJSON(b, drivers))
     }
 
@@ -298,8 +302,8 @@ function syntaxProblem(text: string): Problem {
 
 /** The values that the text of the JSON view stands for, or what keeps the form from showing them. */
 function readJSON(
-    text: string, drivers: PeripheralDriver[]
-): {values: Omit<PeripheralFormValues, 'kept' | 'json'>} | {problems: Problem[]} {
+    text: string, drivers: PeripheralDriver[], isNew: boolean
+): {values: Omit<PeripheralFormValues, 'kept' | 'json' | 'isNew'>} | {problems: Problem[]} {
     const json = parseJSON(text) as Record<string, unknown> | undefined
     if (json === undefined) {
         return {problems: [syntaxProblem(text)]}
@@ -310,7 +314,7 @@ function readJSON(
     const problem = shapeProblem({type: 'object', properties: {
         name: {type: 'string', nullable: true}, display_name: {type: 'string'}, driver: {type: 'string'},
         params: def.type ? def : {type: 'object', values: {}}, force_enabled: {type: 'boolean', nullable: true}
-    }}, json, '')
+    }}, json, '', isNew ? HIDDEN : undefined)
     if (problem) {
         return {problems: [problem]}
     }
@@ -329,7 +333,7 @@ function readJSON(
 export function withJSON(
     values: PeripheralFormValues, json: string, drivers: PeripheralDriver[]
 ): PeripheralFormValues {
-    const read = readJSON(json, drivers)
+    const read = readJSON(json, drivers, values.isNew)
 
     return 'values' in read ? {...values, ...read.values, json} : {...values, json}
 }
@@ -345,7 +349,7 @@ export function inView(
 export function hasBrokenJSON(values: PeripheralFormValues, drivers: PeripheralDriver[]): boolean {
     return values.json === null
         ? paramsFrom(paramsDef(values, drivers), values.params) === undefined
-        : 'problems' in readJSON(values.json, drivers)
+        : 'problems' in readJSON(values.json, drivers, values.isNew)
 }
 
 /** An error text, or null for an empty or valid name. A slave's name can't start it, as ports are named after it. */
@@ -392,7 +396,7 @@ export function formErrors(
         params = 'error' in parsed ? {message: parsed.error} : null
     }
     const displayName = validateAttr({type: 'string', max: MAX_DISPLAY_NAME}, values.displayName)
-    const read = values.json === null ? null : readJSON(values.json, drivers)
+    const read = values.json === null ? null : readJSON(values.json, drivers, values.isNew)
     if (read && 'problems' in read) {
         return {name, driver, params, problems: read.problems, valid: false}
     }

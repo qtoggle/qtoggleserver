@@ -318,6 +318,25 @@ test('leaves the JSON text alone when the server has nothing new', async ({page,
     await expect(field(page, 'json')).toHaveValue(text)
 })
 
+test('asks for the password when a peripheral is copied as JSON', async ({page, request}) => {
+    await addPeripheral(request, 'e2e_meter', {driver: METER, params: {host: 'h', password: 'secret', ports: {}}})
+    await page.goto('/ui/peripherals/e2e_meter')
+    await field(page, 'view').getByRole('tab', {name: 'JSON'}).click()
+    const copy = (await field(page, 'json').inputValue()).replace('e2e_meter', 'e2e_copy')
+
+    await page.goto('/ui/peripherals/add/new')
+    await page.getByTestId('add-peripheral-view').getByRole('tab', {name: 'JSON'}).click()
+    const json = page.getByTestId('add-peripheral-json')
+    await json.fill(copy)
+    await expect(page.getByTestId('add-peripheral-problems')).toHaveText(/^params\.password: This only tells/)
+    await json.fill(copy.replace('"set"', '"mine"'))
+    await page.getByTestId('add-peripheral-submit').click()
+    await expect(page).toHaveURL(/\/ui\/peripherals\/e2e_copy$/)
+
+    const saved = await (await request.get('/api/peripherals?secrets=true')).json() as PeripheralInfo[]
+    expect(saved.map(p => p.params.password).sort()).toEqual(['mine', 'secret'])
+})
+
 test('adds a peripheral from JSON', async ({page, request}) => {
     await page.goto('/ui/peripherals/add/new')
     await page.getByTestId('add-peripheral-view').getByRole('tab', {name: 'JSON'}).click()
