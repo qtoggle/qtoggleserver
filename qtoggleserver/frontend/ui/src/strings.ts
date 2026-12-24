@@ -931,7 +931,7 @@ export const strings = {
                 'They go away once you change any other parameter.',
             paramsNotObject: 'Enter a JSON object, such as {"key": "value"}.',
             sections: {
-                general: {title: 'General', description: 'How this peripheral is named.'},
+                general: {title: 'General', description: 'Basic information about this peripheral.'},
                 driver: {title: 'Driver', description: 'The code that runs this peripheral.'},
                 advanced: {title: 'Advanced', description: 'Control whether the peripheral runs.'}
             },
