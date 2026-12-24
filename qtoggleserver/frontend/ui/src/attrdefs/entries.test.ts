@@ -37,6 +37,11 @@ describe('entryTitle', () => {
         expect(entryTitle(def, [{token: 'typed'}], 0)).toBe('Item 1')
     })
 
+    it('never shows JSON', () => {
+        const def: Attrdef = {type: 'list', items: {type: 'object', properties: {body: {}, name: {type: 'string'}}}}
+        expect(entryTitle(def, [{body: '{"a": 1}', name: 'x'}], 0)).toBe('x')
+    })
+
     it('is the key of a map entry', () => {
         const entries = [{key: 'a', value: {}}, {key: '', value: {}}]
         expect(entries.map((_, i) => entryTitle(PORTS, entries, i))).toEqual(['a', 'Item 2'])
