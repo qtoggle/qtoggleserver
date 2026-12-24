@@ -51,6 +51,11 @@ async def get_peripherals(request: core_api.APIRequest) -> GenericJSONList:
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+async def get_peripheral_drivers(request: core_api.APIRequest) -> GenericJSONList:
+    return await peripherals.get_drivers()
+
+
+@core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
 async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict) -> GenericJSONDict:
     core_api_schema.validate(params, peripherals_api_schema.POST_PERIPHERALS)
     args = _without_output_fields(params)

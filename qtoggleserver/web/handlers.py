@@ -208,6 +208,13 @@ class PeripheralHandler(APIHandler):
         )
 
 
+class PeripheralDriversHandler(PeripheralHandler):
+    """Lists the drivers. It extends `PeripheralHandler` because a peripheral may be named `drivers`, too."""
+
+    async def get(self, peripheral_id: str) -> None:
+        await self.call_api_func(peripherals_api_funcs.get_peripheral_drivers)
+
+
 class DashboardPanelsHandler(APIHandler):
     async def get(self) -> None:
         await self.call_api_func(frontend_api_funcs.get_panels)
