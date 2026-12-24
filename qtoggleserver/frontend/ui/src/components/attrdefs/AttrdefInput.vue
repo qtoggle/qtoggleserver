@@ -216,6 +216,19 @@ function setTick(index: number | number[] | undefined): void {
         autoresize
         class="w-full"
     />
+    <UTextarea
+        v-else-if="kind === 'json'"
+        v-bind="$attrs"
+        v-model="textModel"
+        :rows="4"
+        :placeholder="placeholder"
+        autocomplete="off"
+        spellcheck="false"
+        autoresize
+        class="w-full"
+        :ui="{base: 'font-mono text-sm'}"
+        :data-testid="`attr-${name}-json`"
+    />
     <UInput
         v-else
         v-bind="$attrs"

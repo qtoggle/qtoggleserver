@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {nestedFromUI, nestedToUI, newUIValue} from './nested'
+import {isLarge, nestedFromUI, nestedToUI, newUIValue} from './nested'
 import type {Attrdef} from './types'
 
 const PORTS: Attrdef = {type: 'object', values: {type: 'object', properties: {
@@ -37,6 +37,33 @@ describe('nestedToUI and nestedFromUI', () => {
         expect(ui).toEqual({user: 'me', password: '*****', pin: ''})
         expect(nestedFromUI(def, ui)).toEqual({user: 'me', pin: ''})
         expect(nestedFromUI(def, {...ui, password: 'new'})).toEqual({user: 'me', password: 'new', pin: ''})
+    })
+
+    it('can say that sensitive texts stay the same, at any depth', () => {
+        const secret: Attrdef = {type: 'string', sensitive: true}
+        const def: Attrdef = {type: 'object', properties: {
+            password: secret, pin: secret, auth: {type: 'object', properties: {token: secret}},
+            key: {type: 'union', sensitive: true, variants: [{type: 'number'}, {type: 'string'}]}
+        }}
+        const ui = nestedToUI(def, {password: 'set', pin: '', auth: {token: 'set'}, key: 'set'})
+        expect(nestedFromUI(def, ui, 'set')).toEqual({password: 'set', pin: '', auth: {token: 'set'}, key: 'set'})
+        expect(nestedFromUI(def, {...ui as object, password: 'new'}, 'set')).toMatchObject({password: 'new'})
+    })
+
+    it('turn values without a type into JSON texts and back', () => {
+        const def: Attrdef = {type: 'object', properties: {
+            body: {}, body2: {}, other: {type: 'union', variants: [{type: 'string'}, {}]}
+        }}
+        const value = {body: {a: [1, null]}, body2: 'text', other: {b: true}}
+        const ui = nestedToUI(def, value)
+        expect(ui).toEqual({
+            body: '{\n    "a": [\n        1,\n        null\n    ]\n}', body2: '"text"',
+            other: {variant: 1, value: '{\n    "b": true\n}'}
+        })
+        expect(nestedFromUI(def, ui)).toEqual(value)
+        expect(nestedToUI(def, {other: 'x'})).toEqual({other: {variant: 0, value: 'x'}})
+        expect(newUIValue({})).toBe('')
+        expect(isLarge({})).toBe(true)
     })
 
     it('keep null where it is a value', () => {
