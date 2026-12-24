@@ -326,7 +326,7 @@ test('edits an attribute that holds an object, with widgets at every level', asy
         await page.keyboard.press('Escape')
 
         // An invalid value deep inside keeps the form from being sent.
-        await inner('auth-add').click()
+        await inner('auth-switch').click()
         await expect(inner('username')).toContainText('This field is required.')
         await page.getByTestId('port-apply').click()
         await inner('username').locator('input').fill('me')
@@ -340,7 +340,13 @@ test('edits an attribute that holds an object, with widgets at every level', asy
         await expect(page.getByTestId('port-apply')).toBeHidden()
 
         // Optional values that are cleared or removed are left out.
-        await inner('auth-remove').click()
+        await inner('auth-switch').click()
+        await expect(inner('username')).toHaveCount(0)
+        // Turning it on again brings back what it had
+        await inner('auth-switch').click()
+        await expect(inner('username').locator('input')).toHaveValue('me')
+        await expect(page.getByTestId('port-apply')).toBeHidden()
+        await inner('auth-switch').click()
         await choose('method', 'Not Set')
         await inner('codes').getByTestId('nested-row-remove').click()
         await page.getByTestId('port-apply').click()
@@ -394,7 +400,7 @@ test('tells null, a default and a value apart', async ({page, request}) => {
         await timeout.fill('5')
         await timeout.blur()
         await choose('method', 'POST')
-        await inner('auth').getByTestId('attr-auth-add').click()
+        await inner('auth').getByTestId('attr-auth-switch').click()
         await inner('username').locator('input').fill('me')
         await apply()
         expect(await limits()).toEqual({
@@ -408,7 +414,7 @@ test('tells null, a default and a value apart', async ({page, request}) => {
         await expect(timeout).toHaveAttribute('placeholder', 'Default (10)')
         await choose('method', 'Default (Get)')
         await inner('codes').getByTestId('none-button').click()
-        await inner('auth').getByTestId('attr-auth-remove').click()
+        await inner('auth').getByTestId('attr-auth-switch').click()
         await apply()
         expect(await limits()).toEqual({proxy: null, auth: null})
     }
@@ -532,7 +538,7 @@ test('edits the entries of an attribute in a side panel, at any depth', async ({
         await row.getByTestId('nested-open').click()
         await inner('type').getByRole('combobox').click()
         await page.getByRole('option', {name: 'Number', exact: true}).click()
-        await panel.getByTestId('attr-read-add').click()
+        await panel.getByTestId('attr-read-switch').click()
         await inner('url').locator('input').fill('http://c')
         await panel.getByTestId('attr-headers-add').click()
         await inner('headers').getByTestId('nested-key').locator('input').fill('Accept')

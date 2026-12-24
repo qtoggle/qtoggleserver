@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, useId} from 'vue'
+import {computed, ref, useId} from 'vue'
 
 import {choiceItems, fieldKind, hasOwnNull, notSetLabel, simpleText} from '@/attrdefs/build'
 import type {EntryPath} from '@/attrdefs/entries'
@@ -22,7 +22,7 @@ const props = defineProps<{
     label: string
     error?: string | null
     inside?: Record<string, FieldErrors>
-    /** The value may be missing. An object that may be missing or null has buttons to add and remove it. */
+    /** The value may be missing. An object that may be missing or null has a switch that turns it on and off. */
     clearable?: boolean
     warning?: string | null
     /** Without the label and the description, for a union that shows its own. */
@@ -39,16 +39,16 @@ const list = computed(() => (Array.isArray(model.value) ? model.value as unknown
 const object = computed(() => model.value as Record<string, unknown> | undefined)
 const missing = computed(() => model.value == null)
 const empty = computed(() => Object.keys(model.value ?? {}).length === 0)
-/** An object that may be missing or null comes and goes as a whole. */
-const removable = computed(() => (
+/** An object that may be missing or null is on or off as a whole. */
+const switchable = computed(() => (
     (props.clearable || props.def.nullable) && !readonly.value && kind.value === 'group'
 ))
 /** An empty list counts as missing, but an empty object doesn't. */
 const unset = computed(() => (kind.value === 'group' ? missing.value : empty.value))
 const ownNull = computed(() => !readonly.value && hasOwnNull(props.def, props.clearable))
-/** Tells what an empty list or a missing object stands for. */
+/** Tells what an empty list or a missing object stands for. For most objects, the switch says enough. */
 const hint = computed(() => {
-    if (readonly.value || !unset.value) {
+    if (readonly.value || !unset.value || (switchable.value && !ownNull.value)) {
         return undefined
     }
     if (model.value === null) {
@@ -56,6 +56,23 @@ const hint = computed(() => {
     }
 
     return props.clearable && props.def.default != null ? notSetLabel(props.def) : undefined
+})
+
+// What the object was before it was turned off or on, so that going back changes nothing.
+const lastObject = ref<unknown>()
+const lastMissing = ref<undefined | null>(props.clearable ? undefined : null)
+const on = computed({
+    get: () => !missing.value,
+    set: (value: boolean) => {
+        if (value) {
+            lastMissing.value = model.value as undefined | null
+            model.value = lastObject.value ?? newUIValue(props.def)
+        }
+        else {
+            lastObject.value = model.value
+            model.value = lastMissing.value
+        }
+    }
 })
 
 /** The choices, and any value that is not among them, so that the user can see it and remove it. */
@@ -88,21 +105,17 @@ const badges = computed(() => list.value.map(value => simpleText(props.def.items
             >
                 {{ label }}
             </span>
-            <UButton
-                v-if="removable && !missing"
-                :label="n.remove"
-                :aria-label="`${n.remove} ${label}`"
-                color="neutral"
-                variant="link"
-                size="xs"
-                :data-testid="`attr-${name}-remove`"
-                @click="model = clearable ? undefined : null"
-            />
             <NoneButton
                 v-if="ownNull && unset"
                 v-model="model"
                 :field="label"
                 size="xs"
+            />
+            <USwitch
+                v-if="switchable"
+                v-model="on"
+                :aria-label="label"
+                :data-testid="`attr-${name}-switch`"
             />
         </div>
         <p v-if="def.description && !bare" class="text-muted">
@@ -113,20 +126,9 @@ const badges = computed(() => list.value.map(value => simpleText(props.def.items
             {{ hint }}
         </p>
 
-        <div class="mt-1">
-            <UButton
-                v-if="removable && missing"
-                :label="n.add"
-                :aria-label="`${n.add} ${label}`"
-                icon="i-bi-plus-lg"
-                color="neutral"
-                variant="subtle"
-                size="sm"
-                :data-testid="`attr-${name}-add`"
-                @click="model = newUIValue(def)"
-            />
+        <div v-if="!(switchable && missing)" class="mt-1">
             <PropertyFields
-                v-else-if="kind === 'group' && object && !(readonly && empty)"
+                v-if="kind === 'group' && object && !(readonly && empty)"
                 class="border-s-2 border-default ps-4"
                 :def="def"
                 :path="path"
