@@ -71,7 +71,7 @@ function rowError(i: number): string | undefined {
         <UButton
             :label="n.add"
             :aria-label="`${n.add} ${label}`"
-            icon="i-bi-plus-lg"
+            icon="i-bi-plus"
             color="neutral"
             variant="subtle"
             size="sm"

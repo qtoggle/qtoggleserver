@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useMediaQuery} from '@vueuse/core'
 import {computed, useTemplateRef, watch} from 'vue'
 
 import {fieldKind} from '@/attrdefs/build'
@@ -11,7 +12,7 @@ import {useDialogHistory} from '@/utils/dialog-history'
 import AttrdefField from './AttrdefField.vue'
 import PropertyFields from './PropertyFields.vue'
 
-/** A side panel that edits an entry of a list or a map. Entries inside it open in the same panel. */
+/** A dialog that edits an entry of a list or a map. Entries inside it open in the same dialog. */
 const props = defineProps<{
     /** The values that lead to the entry, which comes last. */
     steps: PathStep[] | null
@@ -19,6 +20,8 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', {required: true})
 const emit = defineEmits<{show: [path: EntryPath], change: [path: EntryPath, change: Partial<MapEntry>]}>()
 
+// Below Tailwind's `sm`
+const phone = useMediaQuery('(max-width: 639.98px)')
 const step = computed(() => props.steps?.at(-1))
 const keyName = computed(() => {
     const holder = props.steps?.at(-2)
@@ -55,7 +58,12 @@ function change(value: Partial<MapEntry>): void {
 </script>
 
 <template>
-    <USlideover v-model:open="open">
+    <!-- It stays at the top, so that nothing moves away from the mouse when the height changes. -->
+    <UModal
+        v-model:open="open"
+        :fullscreen="phone"
+        :ui="{content: phone ? undefined : 'mt-8! mb-auto! max-w-2xl', footer: 'justify-end'}"
+    >
         <template #title>
             <span class="flex flex-wrap items-center gap-1" data-testid="entry-path">
                 <template v-for="(item, i) in steps" :key="i">
@@ -80,7 +88,7 @@ function change(value: Partial<MapEntry>): void {
                 ref="content"
                 :key="pathKey"
                 class="flex flex-col gap-4"
-                data-testid="entry-panel"
+                data-testid="entry-dialog"
             >
                 <AttrdefField
                     v-if="step.entry?.key !== undefined && step.def.modifiable"
@@ -116,5 +124,9 @@ function change(value: Partial<MapEntry>): void {
                 />
             </div>
         </template>
-    </USlideover>
+        <template v-if="step?.def.modifiable" #footer>
+            <!-- Changes are already in the form, which sends them later. -->
+            <UButton :label="strings.attrdefs.nested.done" data-testid="entry-done" @click="open = false" />
+        </template>
+    </UModal>
 </template>
