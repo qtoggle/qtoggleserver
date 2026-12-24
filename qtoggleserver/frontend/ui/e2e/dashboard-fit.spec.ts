@@ -120,6 +120,24 @@ test('uses the padding of the screen shape', async ({page, request}) => {
     }).toBeLessThan(16)
 })
 
+test('keeps the closed side panel out of the way until it is gone', async ({page, request}) => {
+    await page.setViewportSize({width: 1200, height: 700})
+    await open(page, request)
+    await page.getByTestId('edit-toggle').click()
+    await page.locator('[data-widget="w0"] [data-testid="widget-edit"]').click()
+    await expect(page.getByTestId('widget-config')).toBeVisible()
+    // Back in its open place, it would take a click that is meant for a button of the page.
+    const left = page.getByRole('dialog').evaluate(panel => new Promise<number>((resolve) => {
+        panel.addEventListener('animationend', () => {
+            if (panel.dataset.state === 'closed') {
+                resolve(panel.getBoundingClientRect().left)
+            }
+        }, {capture: true})
+    }))
+    await page.getByTestId('widget-config-done').click()
+    expect(await left).toBeGreaterThanOrEqual(1200)
+})
+
 test('saves the fit choices and the padding, and keeps them when a widget changes', async ({page, request}) => {
     await page.setViewportSize({width: 1200, height: 700})
     await open(page, request)
