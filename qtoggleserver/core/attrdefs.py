@@ -44,6 +44,8 @@ RESERVED_NAMES = [
 # What reading a sensitive string gives when it is not empty
 HIDDEN_VALUE = "set"
 
+_MISSING = object()
+
 # The Python types of values, by attrdef type; values of the other types may be anything
 _VALUE_TYPES = {"boolean": bool, "number": (int, float), "string": str, "list": list, "object": dict}
 
@@ -174,24 +176,27 @@ def hide_sensitive(attrdefs: AttributeDefinitions, attrs: Attributes) -> Attribu
 
 def _restore_hidden(attrdef: AttributeDefinition, value: Any, stored: Any) -> Any:
     if attrdef.get("sensitive"):
-        return stored if value == _hide(attrdef, stored) else value
+        if stored is not _MISSING and value == _hide(attrdef, stored):
+            return stored
+        return _MISSING if value == HIDDEN_VALUE else value
 
     for variant in attrdef.get("variants", []):
         type_ = _VALUE_TYPES.get(variant.get("type"), object)
-        if isinstance(value, type_) and isinstance(stored, type_):
-            value = _restore_hidden(variant, value, stored)
+        if isinstance(value, type_):
+            value = _restore_hidden(variant, value, stored if isinstance(stored, type_) else _MISSING)
 
-    if isinstance(value, dict) and isinstance(stored, dict) and "properties" in attrdef:
-        return restore_hidden(attrdef["properties"], value, stored)
+    if isinstance(value, dict) and "properties" in attrdef:
+        return restore_hidden(attrdef["properties"], value, stored if isinstance(stored, dict) else {})
 
     return value
 
 
 def restore_hidden(attrdefs: AttributeDefinitions, attrs: Attributes, stored: Attributes) -> Attributes:
-    """Return a copy of `attrs` whose hidden values are replaced with the ones in `stored`. It doesn't look inside lists
-    and maps, where an entry can't be told from a renamed or removed one."""
+    """Return a copy of `attrs` whose hidden values are replaced with the ones in `stored`, or left out if they aren't
+    there. It doesn't look inside lists and maps, where an entry can't be told from a renamed or removed one."""
 
-    return {n: _restore_hidden(attrdefs.get(n, {}), v, stored[n]) if n in stored else v for n, v in attrs.items()}
+    restored = {n: _restore_hidden(attrdefs.get(n, {}), v, stored.get(n, _MISSING)) for n, v in attrs.items()}
+    return {n: v for n, v in restored.items() if v is not _MISSING}
 
 
 def fill_defaults(attrdef: AttributeDefinition, value: Any) -> Any:

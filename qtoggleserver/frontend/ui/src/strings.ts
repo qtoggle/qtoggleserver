@@ -211,6 +211,7 @@ export const strings = {
             syntax: 'This is not valid JSON.',
             line: 'Line %(line)s',
             unknown: 'There is no such field.',
+            hidden: 'This only tells that a password was set. Type the password itself, or remove this line.',
             type: 'This must be %(type)s.',
             types: {
                 boolean: 'true or false',

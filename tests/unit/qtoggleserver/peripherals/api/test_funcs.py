@@ -1157,6 +1157,19 @@ class TestSecrets:
         assert result["params"] == self.HIDDEN
         assert peripherals.get("p2").get_params() == self.PARAMS
 
+    async def test_copy(self, call, peripheral):
+        """The secrets of a copy are unknown, and must not become "set"."""
+        await call("POST", peripherals_api_funcs.post_peripherals, peripheral.to_json() | {"name": "p2"})
+
+        assert peripherals.get("p2").get_params() == {"pin": None, "auth": {"user": "u"}, "options": {"a": 1}}
+
+    async def test_restore_hidden_elsewhere(self, call):
+        backup = await call("GET", peripherals_api_funcs.get_peripherals)
+        await peripherals.remove("p1")
+        await call("PUT", peripherals_api_funcs.put_peripherals, backup)
+
+        assert "password" not in peripherals.get("p1").get_params()
+
     async def patch(self, call, params):
         return await call("PATCH", peripherals_api_funcs.patch_peripheral, "p1", {"driver": self.DRIVER, **params})
 

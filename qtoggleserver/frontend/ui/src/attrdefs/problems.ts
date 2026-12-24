@@ -31,19 +31,27 @@ function firstProblem<T>(items: T[], check: (item: T) => Problem | null): Proble
     return null
 }
 
-/** The first thing that keeps the fields from showing a value: something of the wrong type, or an unknown key. */
-export function shapeProblem(def: Attrdef, value: unknown, path: string): Problem | null {
+/**
+ * The first thing that keeps the fields from showing a value: something of the wrong type, or an unknown key. With
+ * `hidden`, also a sensitive text that is hidden, where there is no saved one that it could stand for.
+ */
+export function shapeProblem(def: Attrdef, value: unknown, path: string, hidden?: string): Problem | null {
+    if (def.sensitive && hidden !== undefined && value === hidden) {
+        return {path, message: t.hidden}
+    }
     if (isJSON(def) || (def.nullable && value === null)) {
         return null
     }
     if (def.type === 'union') {
-        const problems = variantDefs(def).map(variant => shapeProblem(variant, value, path))
+        const problems = variantDefs(def).map(variant => shapeProblem(variant, value, path, hidden))
         // One that is deeper inside comes from a variant of the right type
         return problems.includes(null) ? null : problems.find(p => p?.path !== path) ?? wrongType(def, path)
     }
     if (def.type === 'list') {
         return Array.isArray(value)
-            ? firstProblem([...value.entries()], ([i, item]) => shapeProblem(def.items ?? {}, item, inList(path, i)))
+            ? firstProblem([...value.entries()], ([i, item]) => (
+                    shapeProblem(def.items ?? {}, item, inList(path, i), hidden)
+                ))
             : wrongType(def, path)
     }
     if (def.type === 'object') {
@@ -55,7 +63,7 @@ export function shapeProblem(def: Attrdef, value: unknown, path: string): Proble
             const inner = def.properties ? def.properties[name] : def.values ?? {}
 
             return inner && (!def.properties || Object.hasOwn(def.properties, name))
-                ? shapeProblem(inner, item, inObject(path, name))
+                ? shapeProblem(inner, item, inObject(path, name), hidden)
                 : {path: inObject(path, name), message: t.unknown}
         })
     }
