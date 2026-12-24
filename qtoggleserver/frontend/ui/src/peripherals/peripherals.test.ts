@@ -5,9 +5,9 @@ import type {Peripheral, SlaveDevice} from '@/api/types'
 import type {Attrdef, Attrdefs} from '@/attrdefs/types'
 
 import {
-    addBody, emptyFormValues, formErrors, formValuesEqual, formValuesFrom, fromChoice, parseParams, patchBody,
-    peripheralRows, peripheralsByPort, peripheralStatus, rowSearchText, shortDriver, toChoice, unknownParams,
-    validateName, withDriver
+    addBody, emptyFormValues, formErrors, formValuesEqual, formValuesFrom, fromChoice, hasBrokenJSON, inView,
+    parseParams, patchBody, peripheralRows, peripheralsByPort, peripheralStatus, rowSearchText, shortDriver,
+    toChoice, unknownParams, validateName, withDriver, withJSON
 } from './peripherals'
 import type {PeripheralFormValues} from './peripherals'
 
@@ -224,7 +224,8 @@ describe('request bodies', () => {
     it('say that an untouched password stays the same', () => {
         const values = saved({host: 'h', password: 'set', ports: {}})
         const params = {...values.params as object, host: 'g'}
-        expect(patchBody({...values, params}, values, DRIVERS).params).toEqual({host: 'g', password: 'set', ports: {}})
+        expect(patchBody({...values, params}, values, DRIVERS).params)
+            .toEqual({host: 'g', password: 'set', ports: {}})
         expect(patchBody({...values, params: {host: 'h', password: 'new'}}, values, DRIVERS).params)
             .toEqual({host: 'h', password: 'new'})
     })
@@ -234,5 +235,64 @@ describe('request bodies', () => {
         expect(patchBody({...values, displayName: 'x'}, values, DRIVERS)).toEqual({
             driver: 'a.Tcp', name: 'p', display_name: 'x', force_enabled: null
         })
+    })
+})
+
+describe('the JSON view', () => {
+    const base = saved({host: 'h', password: 'set', ports: {x: {reg: 1}}})
+    const view = inView(base, true, DRIVERS)
+    const edit = (change: Record<string, unknown>) => (
+        withJSON(view, JSON.stringify({...JSON.parse(view.json!) as object, ...change}), DRIVERS)
+    )
+    const problems = (values: PeripheralFormValues) => formErrors(values, {}, DRIVERS).problems
+
+    it('shows all values, and is no change by itself', () => {
+        expect(JSON.parse(view.json!)).toEqual({
+            name: 'p', display_name: '', driver: 'a.Tcp', force_enabled: null,
+            params: {host: 'h', password: 'set', ports: {x: {reg: 1}}}
+        })
+        expect(formValuesEqual(view, base, DRIVERS)).toBe(true)
+        expect(formErrors(view, {}, DRIVERS)).toMatchObject({problems: [], valid: true})
+        expect(inView(view, false, DRIVERS)).toEqual(base)
+    })
+
+    it('changes the fields as the text changes', () => {
+        const values = edit({name: 'q', force_enabled: false, params: {host: 'g', password: 'new', ports: {}}})
+        expect(values).toMatchObject({name: 'q', forceEnabled: 'disabled'})
+        expect(values.params).toEqual({host: 'g', password: 'new', ports: []})
+        expect(patchBody(values, base, DRIVERS).params).toEqual({host: 'g', password: 'new', ports: {}})
+        expect(edit({params: {host: 'g', password: 'set', ports: {}}}).params).toMatchObject({password: '*****'})
+    })
+
+    it('changes the driver too', () => {
+        expect(edit({driver: 'a.Http', params: {port: 'x'}})).toMatchObject({custom: false, params: {port: 'x'}})
+        expect(edit({driver: 'b.Other', params: {a: 1}})).toMatchObject({custom: true, params: '{\n    "a": 1\n}'})
+    })
+
+    it('keeps the last good fields while the text has errors', () => {
+        const broken = withJSON(view, view.json!.slice(0, -1), DRIVERS)
+        expect(broken).toMatchObject({params: base.params, name: 'p'})
+        expect(hasBrokenJSON(broken, DRIVERS)).toBe(true)
+        expect(formValuesEqual(broken, base, DRIVERS)).toBe(false)
+        expect(formErrors(broken, {}, DRIVERS)).toMatchObject({
+            problems: [{message: 'This is not valid JSON.'}], valid: false
+        })
+        expect(inView(broken, false, DRIVERS)).toEqual(base)
+    })
+
+    it('says where the errors are', () => {
+        expect(problems(edit({params: {hots: 'h'}}))).toEqual([
+            {path: 'params.hots', message: 'There is no such field.'}
+        ])
+        expect(problems(edit({params: {host: 'h', port: 'x', ports: {}}}))).toEqual([
+            {path: 'params.port', message: 'This must be a number.'}
+        ])
+        expect(problems(edit({params: {host: 'h', ports: {x: {reg: 'y'}}}}))).toEqual([
+            {path: 'params.ports.x.reg', message: 'This must be a number.'}
+        ])
+        expect(problems(edit({more: 1}))).toEqual([{path: 'more', message: 'There is no such field.'}])
+        expect(problems(edit({name: 'a b', params: {host: '', ports: {}}})).map(({path}) => path))
+            .toEqual(['name', 'params.host'])
+        expect(problems(withJSON(view, '[1]', DRIVERS))).toEqual([{path: '', message: 'This must be an object.'}])
     })
 })

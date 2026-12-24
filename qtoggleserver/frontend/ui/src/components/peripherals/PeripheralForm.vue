@@ -8,7 +8,10 @@ import {APIError} from '@/api/errors'
 import type {Peripheral} from '@/api/types'
 import FormActionBar from '@/components/FormActionBar.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
-import {formErrors, formValuesEqual, formValuesFrom, patchBody, unknownParams} from '@/peripherals/peripherals'
+import {
+    formErrors, formValuesEqual, formValuesFrom, inView, patchBody, unknownParams
+} from '@/peripherals/peripherals'
+import type {PeripheralFormValues} from '@/peripherals/peripherals'
 import {portCountText} from '@/ports/ports'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
@@ -55,10 +58,15 @@ usePageActions(() => readonly.value
     ? null
     : [{label: t.remove, icon: 'i-bi-trash', danger: true, testid: 'peripheral-remove', onSelect: confirmRemove}])
 
+/** Show other values without changing the view. */
+function show(next: PeripheralFormValues): void {
+    values.value = values.value.json === null ? next : inView(next, true, props.drivers)
+}
+
 // Changes from the server show up, unless the user is in the middle of editing.
 watch(() => formValuesFrom(props.peripheral, props.drivers), (next) => {
     if (!dirty.value) {
-        values.value = next
+        show(next)
     }
     base.value = next
 }, {deep: true})
@@ -93,7 +101,7 @@ async function apply(): Promise<void> {
             await props.reloadDrivers()
         }
         base.value = formValuesFrom(peripheral, props.drivers)
-        values.value = base.value
+        show(base.value)
         tried.value = false
         if (peripheral.id !== props.peripheral.id) {
             await router.replace(`/peripherals/${encodeURIComponent(peripheral.id)}`)
@@ -111,7 +119,7 @@ async function apply(): Promise<void> {
 }
 
 function discard(): void {
-    values.value = base.value
+    show(base.value)
     tried.value = false
     apiError.value = null
 }

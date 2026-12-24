@@ -206,6 +206,21 @@ export const strings = {
             duplicateKey: 'This name is already used.',
             json: 'Enter valid JSON.'
         },
+        // What is wrong with a value in a JSON text
+        problems: {
+            syntax: 'This is not valid JSON.',
+            line: 'Line %(line)s',
+            unknown: 'There is no such field.',
+            type: 'This must be %(type)s.',
+            types: {
+                boolean: 'true or false',
+                number: 'a number',
+                string: 'a text',
+                list: 'a list',
+                object: 'an object',
+                union: 'of another type'
+            }
+        },
         // The kinds of values that a union may hold
         types: {
             boolean: 'Yes/No',
@@ -919,6 +934,13 @@ export const strings = {
             nameReserved: 'This name is reserved for the ports of device "%(device)s".',
             displayName: 'Display Name',
             driver: 'Driver',
+            view: 'View',
+            views: {form: 'Form', json: 'JSON'},
+            viewBroken: {
+                title: 'Switch the view?',
+                description: 'This JSON has errors, so the other view can only show it as it was before them.',
+                action: 'Switch'
+            },
             loadingDrivers: 'Loading the drivers...',
             driverPick: 'Pick a driver',
             driverCustom: 'Custom',

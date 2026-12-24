@@ -63,16 +63,16 @@ function isObject(value: unknown): value is JSONObject {
 
 /**
  * A value as its field edits it: objects with free keys become lists of entries, values of unions come with their
- * variant, and sensitive texts become a mask.
+ * variant, and sensitive texts become a mask. With `hidden`, only that text does, as the others are new ones.
  */
-export function nestedToUI(def: Attrdef, value: unknown): unknown {
+export function nestedToUI(def: Attrdef, value: unknown, hidden?: string): unknown {
     if (def.type === 'union' && !(def.nullable && value === null)) {
         const variant = variantOf(def, value)
 
-        return {variant, value: nestedToUI(variantDefs(def)[variant] ?? {}, value)}
+        return {variant, value: nestedToUI(variantDefs(def)[variant] ?? {}, value, hidden)}
     }
     if (def.sensitive && typeof value === 'string') {
-        return value ? PASSWORD_MASK : ''
+        return value && (hidden === undefined || value === hidden) ? PASSWORD_MASK : value
     }
     if (def.nullable && value === null) {
         return null
@@ -81,7 +81,7 @@ export function nestedToUI(def: Attrdef, value: unknown): unknown {
         return value === undefined ? undefined : JSON.stringify(value, null, 4)
     }
     if (def.type === 'list') {
-        return Array.isArray(value) ? value.map(item => nestedToUI(def.items ?? {}, item)) : []
+        return Array.isArray(value) ? value.map(item => nestedToUI(def.items ?? {}, item, hidden)) : []
     }
     if (def.type !== 'object') {
         return value
@@ -91,10 +91,11 @@ export function nestedToUI(def: Attrdef, value: unknown): unknown {
     if (def.properties) {
         return Object.fromEntries(Object.entries(def.properties)
             .filter(([key]) => Object.hasOwn(object, key))
-            .map(([key, inner]) => [key, nestedToUI(inner, object[key])]))
+            .map(([key, inner]) => [key, nestedToUI(inner, object[key], hidden)]))
     }
 
-    return Object.entries(object).map(([key, item]): MapEntry => ({key, value: nestedToUI(def.values ?? {}, item)}))
+    return Object.entries(object)
+        .map(([key, item]): MapEntry => ({key, value: nestedToUI(def.values ?? {}, item, hidden)}))
 }
 
 /** The value behind a JSON text, or undefined when the text is not valid. */

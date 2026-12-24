@@ -61,6 +61,7 @@ declare module 'vue' {
     PanelView: typeof import('./src/components/dashboard/PanelView.vue')['default']
     PeripheralFields: typeof import('./src/components/peripherals/PeripheralFields.vue')['default']
     PeripheralForm: typeof import('./src/components/peripherals/PeripheralForm.vue')['default']
+    PeripheralJSON: typeof import('./src/components/peripherals/PeripheralJSON.vue')['default']
     PeripheralList: typeof import('./src/components/peripherals/PeripheralList.vue')['default']
     PortChips: typeof import('./src/components/ports/PortChips.vue')['default']
     PortEntryList: typeof import('./src/components/ports/PortEntryList.vue')['default']

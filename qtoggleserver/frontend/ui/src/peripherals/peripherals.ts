@@ -1,7 +1,9 @@
 import type {PeripheralDriver} from '@/api/endpoints'
 import type {Peripheral, SlaveDevice} from '@/api/types'
-import {fieldErrors} from '@/attrdefs/build'
+import {fieldErrors, validateAttr} from '@/attrdefs/build'
 import {nestedFromUI, nestedToUI, newUIValue, parseJSON} from '@/attrdefs/nested'
+import type {Problem} from '@/attrdefs/problems'
+import {fieldProblems, shapeProblem} from '@/attrdefs/problems'
 import type {Attrdef, FieldErrors} from '@/attrdefs/types'
 import {collator} from '@/ports/devices'
 import type {DeviceStatus} from '@/ports/devices'
@@ -16,6 +18,8 @@ const F = strings.peripherals.form
 
 /** What the server accepts as a name. */
 const NAME_RE = /^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$/
+
+export const MAX_DISPLAY_NAME = 64
 
 export type PeripheralStatus = Extract<DeviceStatus, 'online' | 'offline' | 'disabled'>
 
@@ -102,6 +106,8 @@ export interface PeripheralFormValues {
     /** The params of drivers picked before that this one doesn't take, in case that another one does. */
     kept: Record<string, KeptParam>
     forceEnabled: ForceEnabledChoice
+    /** The text of the JSON view, or null in the form view. While it has errors, the rest is as it was before them. */
+    json: string | null
 }
 
 /** What the server shows instead of a sensitive param; sending it back keeps the saved value. */
@@ -122,7 +128,9 @@ export function paramsDef(
 }
 
 export function emptyFormValues(): PeripheralFormValues {
-    return {name: '', displayName: '', driver: '', custom: false, params: '', kept: {}, forceEnabled: 'auto'}
+    return {
+        name: '', displayName: '', driver: '', custom: false, params: '', kept: {}, forceEnabled: 'auto', json: null
+    }
 }
 
 export function formValuesFrom(peripheral: Peripheral, drivers: PeripheralDriver[]): PeripheralFormValues {
@@ -136,7 +144,8 @@ export function formValuesFrom(peripheral: Peripheral, drivers: PeripheralDriver
         custom,
         params: nestedToUI(paramsDef({driver, custom}, drivers), peripheral.params ?? {}),
         kept: {},
-        forceEnabled: toChoice(peripheral.force_enabled)
+        forceEnabled: toChoice(peripheral.force_enabled),
+        json: null
     }
 }
 
@@ -242,6 +251,10 @@ function sameParams(a: PeripheralFormValues, b: PeripheralFormValues, drivers: P
 export function formValuesEqual(
     a: PeripheralFormValues, b: PeripheralFormValues, drivers: PeripheralDriver[]
 ): boolean {
+    if (a.json !== null && 'problems' in readJSON(a.json, drivers)) {
+        return deepEqual(parseJSON(a.json), toJSON(b, drivers))
+    }
+
     return a.name === b.name && a.displayName === b.displayName && a.driver === b.driver && a.custom === b.custom &&
         a.forceEnabled === b.forceEnabled && sameParams(a, b, drivers)
 }
@@ -263,6 +276,84 @@ export function parseParams(text: string): ParamsResult {
         : {error: F.paramsNotObject}
 }
 
+/** All the values as one object, as the JSON view shows them. */
+function toJSON(values: PeripheralFormValues, drivers: PeripheralDriver[]): Record<string, unknown> {
+    return {
+        name: values.name || null,
+        display_name: values.displayName,
+        driver: values.driver.trim(),
+        params: paramsFrom(paramsDef(values, drivers), values.params) ?? {},
+        force_enabled: fromChoice(values.forceEnabled)
+    }
+}
+
+/** Where a JSON text is broken, for browsers that tell. */
+function syntaxProblem(text: string): Problem {
+    let line = ''
+    try {
+        JSON.parse(text)
+    }
+    catch (e) {
+        const [, found, position] = /line (\d+)|position (\d+)/.exec(String(e)) ?? []
+        line = found ?? (position ? String(text.slice(0, Number(position)).split('\n').length) : '')
+    }
+    const {syntax, line: lineText} = strings.attrdefs.problems
+
+    return {path: line && formatText(lineText, {line}), message: syntax}
+}
+
+/** The values that the text of the JSON view stands for, or what keeps the form from showing them. */
+function readJSON(
+    text: string, drivers: PeripheralDriver[]
+): {values: Omit<PeripheralFormValues, 'kept' | 'json'>} | {problems: Problem[]} {
+    const json = parseJSON(text) as Record<string, unknown> | undefined
+    if (json === undefined) {
+        return {problems: [syntaxProblem(text)]}
+    }
+    const driver = typeof json?.driver === 'string' ? json.driver : ''
+    const custom = !!driver && !findDriver(drivers, driver)
+    const def = paramsDef({driver, custom}, drivers)
+    const problem = shapeProblem({type: 'object', properties: {
+        name: {type: 'string', nullable: true}, display_name: {type: 'string'}, driver: {type: 'string'},
+        params: def.type ? def : {type: 'object', values: {}}, force_enabled: {type: 'boolean', nullable: true}
+    }}, json, '')
+    if (problem) {
+        return {problems: [problem]}
+    }
+
+    return {values: {
+        name: json.name as string | null ?? '',
+        displayName: json.display_name as string | undefined ?? '',
+        driver,
+        custom,
+        params: nestedToUI(def, json.params ?? {}, HIDDEN),
+        forceEnabled: toChoice(json.force_enabled as boolean | null | undefined)
+    }}
+}
+
+/** The values after the text of the JSON view changes. The fields follow it for as long as they can show it. */
+export function withJSON(
+    values: PeripheralFormValues, json: string, drivers: PeripheralDriver[]
+): PeripheralFormValues {
+    const read = readJSON(json, drivers)
+
+    return 'values' in read ? {...values, ...read.values, json} : {...values, json}
+}
+
+/** The same values in the JSON view or in the form view. */
+export function inView(
+    values: PeripheralFormValues, json: boolean, drivers: PeripheralDriver[]
+): PeripheralFormValues {
+    return {...values, json: json ? JSON.stringify(toJSON(values, drivers), null, 4) : null}
+}
+
+/** Whether another view can't show the values as they are, since their JSON has errors. */
+export function hasBrokenJSON(values: PeripheralFormValues, drivers: PeripheralDriver[]): boolean {
+    return values.json === null
+        ? paramsFrom(paramsDef(values, drivers), values.params) === undefined
+        : 'problems' in readJSON(values.json, drivers)
+}
+
 /** An error text, or null for an empty or valid name. A slave's name can't start it, as ports are named after it. */
 export function validateName(name: string, slaves: Record<string, SlaveDevice>): string | null {
     if (!name) {
@@ -282,6 +373,8 @@ export interface PeripheralFormErrors {
     name: string | null
     driver: string | null
     params: FieldErrors | null
+    /** All of the above one by one, and those of a JSON text that the fields can't show. */
+    problems: Problem[]
     valid: boolean
 }
 
@@ -304,20 +397,25 @@ export function formErrors(
         const parsed = parseParams(String(values.params))
         params = 'error' in parsed ? {message: parsed.error} : null
     }
+    const displayName = validateAttr({type: 'string', max: MAX_DISPLAY_NAME}, values.displayName)
+    const read = values.json === null ? null : readJSON(values.json, drivers)
+    if (read && 'problems' in read) {
+        return {name, driver, params, problems: read.problems, valid: false}
+    }
+    const problems = [
+        ...fieldProblems({}, null, name ? {message: name} : null, 'name'),
+        ...fieldProblems({}, null, displayName ? {message: displayName} : null, 'display_name'),
+        ...fieldProblems({}, null, driver ? {message: driver} : null, 'driver'),
+        ...fieldProblems(def, values.params, params, 'params')
+    ]
     const unchanged = !!saved && saved.driver === values.driver && sameParams(values, saved, drivers)
 
-    return {name, driver, params, valid: !name && !driver && (!params || unchanged)}
+    return {name, driver, params, problems, valid: !name && !displayName && !driver && (!params || unchanged)}
 }
 
 /** The body for adding a peripheral, with values that passed `formErrors()`. */
 export function addBody(values: PeripheralFormValues, drivers: PeripheralDriver[]): Record<string, unknown> {
-    return {
-        driver: values.driver.trim(),
-        name: values.name || null,
-        display_name: values.displayName,
-        force_enabled: fromChoice(values.forceEnabled),
-        params: paramsFrom(paramsDef(values, drivers), values.params)
-    }
+    return toJSON(values, drivers)
 }
 
 /** The body for changing a peripheral. Params that stay the same are left out, as the form may not show all of them. */

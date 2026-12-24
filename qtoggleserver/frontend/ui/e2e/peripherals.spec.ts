@@ -236,6 +236,73 @@ test('asks before leaving a peripheral that was not added', async ({page}) => {
     await expect(page).toHaveURL(/\/ui\/peripherals$/)
 })
 
+test('edits everything as JSON, in step with the form', async ({page, request}) => {
+    const params = {host: 'h', password: 'old', ports: {a: {reg: 'r1'}}}
+    await addPeripheral(request, 'e2e_lamp', {driver: METER, display_name: 'Lamp', params})
+    await page.goto('/ui/peripherals/e2e_lamp')
+    const view = (name: string) => field(page, 'view').getByRole('tab', {name}).click()
+    const json = field(page, 'json')
+    const shown = async () => JSON.parse(await json.inputValue())
+
+    // What the form changes shows in the JSON, and the other way around
+    await param(page, 'host').fill('g')
+    await view('JSON')
+    expect(await shown()).toEqual({
+        name: 'e2e_lamp', display_name: 'Lamp', driver: METER, force_enabled: null,
+        params: {host: 'g', password: 'set', ports: {a: {reg: 'r1'}}}
+    })
+    const changed = {...await shown(), display_name: 'Big Lamp', params: {...params, password: 'set', tcp_port: 99}}
+    await json.fill(JSON.stringify(changed))
+    await view('Form')
+    await expect(field(page, 'display-name')).toHaveValue('Big Lamp')
+    await expect(param(page, 'tcp_port')).toHaveValue('99')
+    await expect(param(page, 'host')).toHaveValue('h')
+
+    // Errors come with their place, and keep the changes from being applied
+    await view('JSON')
+    await json.fill(JSON.stringify({...changed, params: {...params, tcp_port: 'x'}}))
+    await expect(field(page, 'problems')).toHaveText('params.tcp_port: This must be a number.')
+    await field(page, 'apply').click()
+    expect((await peripherals(request)).find(p => p.id === 'e2e_lamp')?.display_name).toBe('Lamp')
+    await json.fill(JSON.stringify({...changed, params: {...params, host: ''}}))
+    await expect(field(page, 'problems')).toHaveText('params.host: This field is required.')
+    await json.fill(JSON.stringify(changed))
+    await json.fill('{\n  "name": "x"\n  "driver": "y"\n}')
+    await expect(field(page, 'problems')).toHaveText('Line 3: This is not valid JSON.')
+
+    // Going back to the form with errors needs a confirmation, and shows the last good values
+    await view('Form')
+    await page.getByTestId('confirm-cancel').click()
+    await expect(json).toBeVisible()
+    await view('Form')
+    await page.getByTestId('confirm-yes').click()
+    await expect(param(page, 'tcp_port')).toHaveValue('99')
+
+    // Applying and discarding stay in the JSON view
+    await view('JSON')
+    await field(page, 'apply').click()
+    await expect(field(page, 'apply')).toBeHidden()
+    expect(await shown()).toEqual(changed)
+    await json.fill('{}')
+    await field(page, 'discard').click()
+    expect(await shown()).toEqual(changed)
+    const saved = (await (await request.get('/api/peripherals?secrets=true')).json() as PeripheralInfo[])
+        .find(p => p.id === 'e2e_lamp')
+    expect(saved).toMatchObject({display_name: 'Big Lamp', params: {...params, tcp_port: 99}})
+})
+
+test('adds a peripheral from JSON', async ({page, request}) => {
+    await page.goto('/ui/peripherals/add/new')
+    await page.getByTestId('add-peripheral-view').getByRole('tab', {name: 'JSON'}).click()
+    await expect(page.getByTestId('add-peripheral-problems')).toHaveCount(0)
+    await page.getByTestId('add-peripheral-submit').click()
+    await expect(page.getByTestId('add-peripheral-problems')).toHaveText('driver: This field is required.')
+    await page.getByTestId('add-peripheral-json').fill(JSON.stringify({name: 'e2e_new', driver: DRIVER}))
+    await page.getByTestId('add-peripheral-submit').click()
+    await expect(page).toHaveURL(/\/ui\/peripherals\/e2e_new$/)
+    expect((await peripherals(request)).find(p => p.id === 'e2e_new')).toMatchObject({driver: DRIVER, params: {}})
+})
+
 test('keeps an untouched password, and takes a new one', async ({page, request}) => {
     const secret = async () => (await (await request.get('/api/peripherals?secrets=true')).json() as PeripheralInfo[])
         .find(p => p.id === 'e2e_lamp')?.params
@@ -338,6 +405,9 @@ test('shows a peripheral from the configuration as read-only', async ({page}) =>
         await expect(field(page, name)).toBeDisabled()
     }
     await expect(page.getByTestId('attr-dummy').locator('[data-static]')).toBeVisible()
+    await field(page, 'view').getByRole('tab', {name: 'JSON'}).click()
+    await expect(field(page, 'json')).toBeDisabled()
+    await field(page, 'view').getByRole('tab', {name: 'Form'}).click()
     await expect(param(page, 'dummy')).toHaveCount(0)
     await expect(field(page, 'force-enabled').getByRole('tab', {name: 'Enabled'})).toBeDisabled()
     await expect(field(page, 'apply')).toBeHidden()
