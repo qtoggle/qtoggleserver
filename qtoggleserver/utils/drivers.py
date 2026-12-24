@@ -6,6 +6,7 @@ import secrets
 
 from annotationlib import Format
 from collections.abc import Mapping, ValuesView
+from importlib import metadata
 from types import NoneType
 from typing import Any, Self, TypeAliasType, Union, get_args, get_origin
 
@@ -73,6 +74,10 @@ def _hint_to_attrdef(hint: Any) -> dict[str, Any]:
 
 class DriverMixin:
     """What all configurable drivers share: an id, and the driver path and params they were created with."""
+
+    # What users see when they choose a driver. Subclasses don't inherit these; the name defaults to the class name.
+    DISPLAY_NAME: str | None = None
+    DESCRIPTION: str | None = None
 
     # Starts the random ids
     ID_PREFIX = "driver"
@@ -207,8 +212,9 @@ class DriverMixin:
 class DriverManager[T: DriverMixin]:
     """Creates, saves and loads the instances of one kind of driver, such as peripherals."""
 
-    def __init__(self, persist_collection: str) -> None:
+    def __init__(self, persist_collection: str, entry_point_group: str | None = None) -> None:
         self._persist_collection: str = persist_collection
+        self._entry_point_group: str | None = entry_point_group
         self._instances: dict[str, T] = {}
 
     def get_all(self) -> ValuesView[T]:
@@ -240,6 +246,36 @@ class DriverManager[T: DriverMixin]:
             await self.update(instance)
 
         return instance
+
+    async def get_drivers(self) -> list[dict[str, Any]]:
+        """Describe the drivers that installed packages list as entry points, if there is a group for them, and the
+        other ones in use."""
+
+        used = {instance.get_driver() for instance in self._instances.values()}
+
+        # Loading all addons may take seconds
+        return await asyncio.to_thread(self._describe_drivers, used)
+
+    def _describe_drivers(self, used: set[str]) -> list[dict[str, Any]]:
+        entry_points = metadata.entry_points(group=self._entry_point_group) if self._entry_point_group else ()
+        listed = {ep.value.replace(":", ".") for ep in entry_points}
+
+        drivers = []
+        for driver in sorted(listed | used):
+            info = {"driver": driver, "display_name": driver.rpartition(".")[-1], "description": None}
+            try:
+                driver_class = self.load_driver(driver)
+                own_attrs = vars(driver_class)  # leaves out what the parents define
+                info["display_name"] = own_attrs.get("DISPLAY_NAME") or info["display_name"]
+                info["description"] = own_attrs.get("DESCRIPTION")
+                info["params"] = core_attrdefs.to_json(driver_class.get_params_attrdef())
+                json_utils.dumps(info)  # one driver with an odd default must not break the whole list
+            except Exception as e:
+                logger.warning('failed to describe driver "%s"', driver, exc_info=True)
+                info = info | {"params": None, "error": str(e)}
+            drivers.append(info)
+
+        return drivers
 
     def check_params(self, args: dict[str, Any]) -> None:
         driver_class = self.load_driver(args["driver"])

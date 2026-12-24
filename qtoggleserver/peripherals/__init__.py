@@ -65,10 +65,11 @@ class PeripheralManager(DriverManager[Peripheral]):
         await super().load()
 
 
-_manager = PeripheralManager("peripherals")
+_manager = PeripheralManager("peripherals", entry_point_group="qtoggleserver.peripherals")
 
 get_all = _manager.get_all
 get = _manager.get
+get_drivers = _manager.get_drivers
 add = _manager.add
 check_params = _manager.check_params
 restore_hidden_params = _manager.restore_hidden_params

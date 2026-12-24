@@ -258,6 +258,21 @@ class TestToJSON:
         }
         assert core_attrdefs.to_json(attrdef) == {"type": "number", "modifiable": False}
 
+    @pytest.mark.parametrize(
+        "wrap",
+        [
+            lambda d: {"type": "list", "items": d},
+            lambda d: {"type": "object", "keys": d, "values": d},
+            lambda d: {"type": "object", "properties": {"_name": d}},
+            lambda d: {"type": "union", "variants": [d, {"type": "list", "items": d}]},
+        ],
+    )
+    def test_nested(self, wrap):
+        """Should drop the fields of inner definitions too, but no property."""
+
+        inner = {"type": "number", "integer": False, "_schema": {"multipleOf": 2}, "min": 0}
+        assert core_attrdefs.to_json(wrap(inner)) == wrap({"type": "number", "min": 0})
+
     def test_copies(self):
         """Should return a copy that shares nothing with the given definition."""
 

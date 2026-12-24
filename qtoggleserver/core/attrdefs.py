@@ -130,11 +130,20 @@ def to_schema(attrdef: AttributeDefinition) -> GenericJSONDict:
 
 
 def to_json(attrdef: AttributeDefinition) -> AttributeDefinition:
-    """Return `attrdef` as clients see it, without server-only fields and false boolean fields."""
+    """Return `attrdef` as clients see it, at any depth, without server-only fields and false boolean fields."""
 
-    return copy.deepcopy(
+    result = copy.deepcopy(
         {k: v for k, v in attrdef.items() if not k.startswith("_") and (v or k not in _FALSE_BY_DEFAULT_FIELDS)}
     )
+    for field in ("items", "keys", "values"):
+        if field in result:
+            result[field] = to_json(result[field])
+    if "properties" in result:
+        result["properties"] = {name: to_json(d) for name, d in result["properties"].items()}
+    if "variants" in result:
+        result["variants"] = [to_json(d) for d in result["variants"]]
+
+    return result
 
 
 def _hide(attrdef: AttributeDefinition, value: Any) -> Any:

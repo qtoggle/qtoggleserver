@@ -312,3 +312,17 @@ test('says when a peripheral has no ports, and leaves its ports page when it goe
     await request.delete('/api/peripherals/e2e_gone')
     await expect(page).toHaveURL(/\/ui\/peripherals$/)
 })
+
+test('describes the available drivers, even when a peripheral is named like that call', async ({request}) => {
+    await addPeripheral(request, 'drivers')
+
+    const drivers = await (await request.get('/api/peripherals/drivers')).json()
+    expect(drivers).toContainEqual(expect.objectContaining({driver: DRIVER, params: expect.objectContaining({
+        type: 'object', properties: expect.objectContaining({password: {type: 'string', sensitive: true, default: ''}})
+    })}))
+
+    const data = {driver: DRIVER, params: {dummy: 'y'}}
+    expect((await request.patch('/api/peripherals/drivers', {data})).ok()).toBe(true)
+    expect((await request.delete('/api/peripherals/drivers')).ok()).toBe(true)
+    expect((await peripherals(request)).map(p => p.id)).not.toContain('drivers')
+})
