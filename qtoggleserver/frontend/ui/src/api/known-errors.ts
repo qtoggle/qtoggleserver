@@ -20,7 +20,6 @@ export const KNOWN_ERRORS: {status?: number, code: string, text: string}[] = [
     {status: 400, code: 'port-disabled', text: 'Requested operation needs the port to be enabled.'},
     {status: 400, code: 'read-only-port', text: 'Requested operation needs the port to be writable.'},
     {status: 400, code: 'duplicate-peripheral', text: 'The peripheral already exists, or its name is already in use.'},
-    {status: 400, code: 'peripheral-not-removable', text: 'This peripheral is defined in the server configuration.'},
     {status: 400, code: 'forbidden', text: 'The supplied credentials are incorrect.'},
     {status: 400, code: 'duplicate-device', text: 'The device is already added, or its name is already in use.'},
     {status: 400, code: 'no-listen-support', text: 'The device does not support listening.'},

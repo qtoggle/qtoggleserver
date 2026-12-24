@@ -152,17 +152,92 @@ class TestInit:
 
         assert [p.get_id() for p in peripherals.get_all()] == [p.get_id()]
 
-    async def test_static_peripheral_id_stays_the_same(self, mocker):
-        """It isn't saved, so the id must come out the same at each start."""
-        args = {"driver": self.DRIVER, "dummy_param": "value1", "config": {"b": 1, "a": {"d": 1, "c": 2}}}
-        reordered_args = {"config": {"a": {"c": 2, "d": 1}, "b": 1}, "dummy_param": "value1", "driver": self.DRIVER}
 
-        ids = []
-        for a in (args, reordered_args, {"driver": self.DRIVER, "dummy_param": "value1"}):
-            mocker.patch.object(settings, "peripherals", [a])
+class TestConfigImport:
+    DRIVER = "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral"
+
+    @pytest.fixture(autouse=True)
+    async def cleanup(self, mock_persist_driver):
+        yield
+        for p in list(peripherals.get_all()):
+            await peripherals.remove(p.get_id())
+
+    @pytest.fixture
+    def start(self, mocker):
+        """Start as if the server had just been restarted, with some peripherals in the config file."""
+
+        async def start(*config: dict) -> list:
+            for p in list(peripherals.get_all()):
+                await peripherals.remove(p.get_id(), persisted_data=False)
+            mocker.patch.object(settings, "peripherals", list(config))
             await peripherals.init()
-            ids += [p.get_id() for p in peripherals.get_all()]
-            await peripherals.remove(ids[-1], persisted_data=False)
+            return list(peripherals.get_all())
 
-        assert ids[0] == ids[1]
-        assert ids[2] == "peripheral_b0a4ab4c"
+        return start
+
+    async def test_saves_them(self, start):
+        flat = {"driver": self.DRIVER, "name": "p1", "display_name": "P1", "force_enabled": False, "dummy_param": "v1"}
+        nested = {"driver": self.DRIVER, "name": "p2", "params": {"dummy_param": "v2"}}
+
+        for ps in (await start(flat, nested), await start()):  # they are still there without the config
+            assert [p.to_persisted() for p in ps] == [
+                {
+                    "driver": self.DRIVER,
+                    "name": "p1",
+                    "display_name": "P1",
+                    "force_enabled": False,
+                    "params": {"dummy_param": "v1"},
+                },
+                {
+                    "driver": self.DRIVER,
+                    "name": "p2",
+                    "display_name": "",
+                    "force_enabled": None,
+                    "params": {"dummy_param": "v2"},
+                },
+            ]
+
+    async def test_only_once(self, start):
+        """Peripherals that were removed or changed must stay that way."""
+        config = [{"driver": self.DRIVER, "name": f"p{i}", "dummy_param": "v"} for i in (1, 2)]
+        await start(*config)
+        await peripherals.remove("p1")
+        await peripherals.replace("p2", {"driver": self.DRIVER, "name": "p2", "params": {"dummy_param": "new"}})
+
+        ps = await start(*config)
+
+        assert [(p.get_id(), p.get_params()) for p in ps] == [("p2", {"dummy_param": "new"})]
+
+    async def test_keeps_the_ids_of_unnamed_ones(self, start):
+        """Older versions made the ids from the params, in any order."""
+        config = {"b": 1, "a": {"d": 1, "c": 2}}
+        reordered_config = {"a": {"c": 2, "d": 1}, "b": 1}
+
+        ps = await start(
+            {"driver": self.DRIVER, "dummy_param": "value1"},
+            {"driver": self.DRIVER, "dummy_param": "value1", "config": config},
+            {"config": reordered_config, "dummy_param": "value1", "driver": self.DRIVER},
+        )
+
+        assert [p.get_id() for p in ps] == ["peripheral_b0a4ab4c", "peripheral_f1ad9ffe"]
+
+    async def test_keeps_the_saved_ones(self, start):
+        await peripherals.add({"driver": self.DRIVER, "name": "saved", "params": {"dummy_param": "v"}})
+
+        ps = await start({"driver": self.DRIVER, "name": "p1", "dummy_param": "v"})
+
+        assert {p.get_id() for p in ps} == {"saved", "p1"}
+
+    async def test_bad_entries(self, start):
+        """They must stop neither the server nor the others. One whose add-on is missing is saved for later."""
+        ps = await start(
+            {"name": "no_driver"},
+            {"driver": "no_dot", "dummy_param": "v"},
+            {"driver": self.DRIVER, "params": None},
+            {"driver": "no.such.Driver", "name": "p1", "dummy_param": "v"},
+            {"driver": self.DRIVER, "name": "p2", "dummy_param": "v"},
+            {"driver": self.DRIVER, "name": "p2", "dummy_param": "duplicate"},
+        )
+
+        assert [(p.get_id(), p.get_params()) for p in ps] == [("p2", {"dummy_param": "v"})]
+        assert await persist.get("peripherals", "p1") is not None

@@ -46,17 +46,16 @@ const busy = ref(false)
 const leaving = ref(false)
 const apiError = ref<string | null>(null)
 
-const readonly = computed(() => props.peripheral.static)
 const portCount = computed(() => {
     const count = props.peripheral.ports.length
     return count ? portCountText(count) : strings.peripherals.ports.none
 })
 const errors = computed(() => formErrors(values.value, data.slaves, props.drivers, base.value))
-const dirty = computed(() => !readonly.value && !formValuesEqual(values.value, base.value, props.drivers))
+const dirty = computed(() => !formValuesEqual(values.value, base.value, props.drivers))
 
-usePageActions(() => readonly.value
-    ? null
-    : [{label: t.remove, icon: 'i-bi-trash', danger: true, testid: 'peripheral-remove', onSelect: confirmRemove}])
+usePageActions(() => [
+    {label: t.remove, icon: 'i-bi-trash', danger: true, testid: 'peripheral-remove', onSelect: confirmRemove}
+])
 
 /** Show other values without changing the view. */
 function show(next: PeripheralFormValues): void {
@@ -156,15 +155,6 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
         data-testid="peripheral-form"
         @submit.prevent="apply"
     >
-        <UAlert
-            v-if="readonly"
-            :description="t.static"
-            color="info"
-            variant="subtle"
-            icon="i-bi-lock"
-            class="mb-6"
-            data-testid="peripheral-static"
-        />
         <PeripheralFields
             v-model="values"
             :drivers="drivers"
@@ -172,7 +162,6 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
             :show-missing="tried"
             :unknown-params="unknownParams(peripheral, drivers)"
             test-prefix="peripheral"
-            :readonly="readonly"
         >
             <template #general>
                 <!-- The id comes from the server, so it shows as text, like the other forms' read-only fields. -->

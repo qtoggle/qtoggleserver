@@ -83,7 +83,7 @@ describe('data store', () => {
         const store = useDataStore()
         const peripheral = {id: 'p', name: 'p', display_name: '', driver: 'a.B', driver_display_name: 'B',
             params: {}, force_enabled: null,
-            enabled: true, online: true, static: false, ports: []}
+            enabled: true, online: true, ports: []}
         store.applyEvent({type: 'peripheral-add', params: peripheral})
         expect(store.peripherals.p).toEqual(peripheral)
         store.applyEvent({type: 'peripheral-update', params: {...peripheral, online: false}})
@@ -98,7 +98,7 @@ describe('data store', () => {
         const store = useDataStore()
         const peripheral = {id: 'p', name: 'p', display_name: '', driver: 'a.B', driver_display_name: 'B',
             params: {}, force_enabled: null,
-            enabled: true, online: true, static: false, ports: []}
+            enabled: true, online: true, ports: []}
         store.applyEvent({type: 'peripheral-add', params: peripheral})
         expect(store.portPeripherals.get('p.a')).toBeUndefined()
         store.applyEvent({type: 'peripheral-update', params: {...peripheral, ports: ['p.a', 'p.b']}})

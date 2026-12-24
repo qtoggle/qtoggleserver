@@ -39,7 +39,7 @@ npm run icons          # rebuild public/icons/ from icons/launcher-icon.svg (nee
 qToggleServer is a [qToggle protocol](https://github.com/qtoggle/docs) server. The HTTP API implementation derives largely from the [qToggle API 1.4 spec](https://github.com/qtoggle/docs/wiki/The-qToggle-API-1.4). The main concepts:
 
 - **Ports** (`qtoggleserver/core/ports.py`) — the central abstraction. A port has a boolean or number value and a set of attributes. `BasePort` is the base class; hardware drivers subclass it.
-- **Peripherals** (`qtoggleserver/peripherals/`) — hardware devices that own one or more ports. Subclass `Peripheral` and implement `make_port_args()` to declare ports. Peripherals may run blocking I/O in a `ThreadedRunner`.
+- **Peripherals** (`qtoggleserver/peripherals/`) — hardware devices that own one or more ports. Subclass `Peripheral` and implement `make_port_args()` to declare ports. Peripherals are saved, not configured: those in the config file of an older version are imported once. Peripherals may run blocking I/O in a `ThreadedRunner`.
 - **Configurable drivers** (`qtoggleserver/utils/drivers.py`) — `DriverMixin` gives a driver instance its id, driver path and params. `DriverManager` creates, replaces, saves and loads the instances of one kind of driver; peripherals use it.
 - **Device** (`qtoggleserver/core/device/`) — represents the local device. Attributes are module-level variables in `device/attrs.py`; `device/__init__.py` loads/saves/resets them via `persist`.
 - **Slaves** (`qtoggleserver/slaves/`) — remote qToggle devices proxied over HTTP. Master discovers and manages slave ports alongside local ports.
@@ -54,7 +54,7 @@ qToggleServer is a [qToggle protocol](https://github.com/qtoggle/docs) server. T
 Most peripheral drivers, lib handlers (MQTT, webhooks templates, etc.) and protocol integrations are **not** in this repo. Each lives in its own sibling repo alongside this one, named `qtoggleserver-<addon>` (e.g. `../qtoggleserver-mqtt`, `../qtoggleserver-modbus`, `../qtoggleserver-zigbee2mqtt`), plus `../actions-common`. Each addon:
 - Is an independently versioned pip package with its own `pyproject.toml`, `.venv`, and pre-commit config.
 - Extends the `qtoggleserver` namespace package (e.g. `qtoggleserver/mqtt/`, `qtoggleserver/modbus/`) rather than nesting under a separate top-level package name.
-- Is referenced only by dotted Python path from HOCON config (e.g. `driver = "qtoggleserver.drivers.persist.JSONDriver"`, or a peripheral/handler class path) and loaded at runtime via `dynload_utils.load_attr()` — this repo has no static import dependency on any addon.
+- Is referenced only by dotted Python path from HOCON config (e.g. `driver = "qtoggleserver.drivers.persist.JSONDriver"`, or a handler class path), or from saved peripherals, and loaded at runtime via `dynload_utils.load_attr()` — this repo has no static import dependency on any addon.
 
 The Docker container upgrades all installed addons when it first starts with a new server version (`docker/docker-entrypoint.sh`). When a change here breaks an addon, release the fixed addon before the server. The server itself must not know about specific addons.
 

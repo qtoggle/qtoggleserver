@@ -154,6 +154,7 @@ class reverse:
 
 event_handlers: list[dict[str, _Any]] = []
 
+# Peripherals are saved, not configured; these are only imported once
 peripherals: list[dict[str, _Any]] = []
 
 ports: list[dict[str, _Any]] = []

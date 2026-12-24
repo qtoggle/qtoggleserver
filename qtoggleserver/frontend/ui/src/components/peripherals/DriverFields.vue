@@ -13,7 +13,6 @@ const props = defineProps<{
     drivers: PeripheralDriver[]
     errors: {driver?: string | null, params?: string | null}
     testPrefix: string
-    readonly?: boolean
 }>()
 const values = defineModel<PeripheralFormValues>({required: true})
 
@@ -58,7 +57,6 @@ const asJSON = computed(() => (
             value-key="value"
             :filter-fields="['label', 'description', 'value']"
             :placeholder="t.driverPick"
-            :disabled="readonly"
             class="w-full"
             :data-testid="`${testPrefix}-driver`"
         />
@@ -73,7 +71,6 @@ const asJSON = computed(() => (
         <UInput
             :model-value="values.driver"
             :placeholder="t.driverPathPlaceholder"
-            :disabled="readonly"
             class="w-full"
             autocomplete="off"
             :data-testid="`${testPrefix}-driver-path`"
@@ -97,7 +94,6 @@ const asJSON = computed(() => (
         <UTextarea
             :model-value="String(values.params)"
             :rows="10"
-            :disabled="readonly"
             class="w-full"
             :ui="{base: 'font-mono text-sm'}"
             spellcheck="false"

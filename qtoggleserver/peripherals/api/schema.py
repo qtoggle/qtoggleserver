@@ -50,7 +50,6 @@ PUT_PERIPHERALS = {
             "display_name": {"type": "string", "maxLength": 64},
             "params": {"type": "object"},
             "force_enabled": {"oneOf": [{"type": "boolean"}, {"type": "null"}]},
-            "static": {"type": "boolean"},
         },
         "additionalProperties": True,
         "required": [

@@ -114,7 +114,7 @@ class DriverMixin:
     def create(cls, driver: str, fields: dict[str, Any], params: dict[str, Any], id_: str | None = None) -> Self:
         """Create an instance that knows its driver path and params. Without an `id_`, it gets a random one."""
 
-        reserved = params.keys() & {"id", "driver", *cls.BASE_FIELDS, *fields}
+        reserved = params.keys() & {"id", "driver", *cls.BASE_FIELDS}
         if reserved:
             raise ReservedParamError(reserved)
 
@@ -227,9 +227,8 @@ class DriverManager[T: DriverMixin]:
     def get(self, id_: str) -> T | None:
         return self._instances.get(id_)
 
-    async def add(self, args: dict[str, Any], persisted_data: bool = True, **extra_fields) -> T:
-        """Create an instance from `args`, which hold its driver, base fields and params, and its id if it had one.
-        The driver also gets the `extra_fields`, which aren't saved."""
+    async def add(self, args: dict[str, Any], persisted_data: bool = True) -> T:
+        """Create an instance from `args`, which hold its driver, base fields and params, and its id if it had one."""
 
         logger.debug('creating instance of driver "%s"', args["driver"])
         try:
@@ -238,7 +237,7 @@ class DriverManager[T: DriverMixin]:
             # Not a reason to refuse saved params: an upgrade of the driver may have changed what it takes
             logger.warning('driver "%s" got wrong params: %s', args["driver"], e)
 
-        instance = self.create_instance(self.load_driver(args["driver"]), args, **extra_fields)
+        instance = self.create_instance(self.load_driver(args["driver"]), args)
         id_ = instance.get_id()
         if id_ in self._instances:
             raise DuplicateDriverID(f"{instance} already exists")
@@ -329,15 +328,10 @@ class DriverManager[T: DriverMixin]:
 
     async def load(self) -> None:
         for args in await persist.query(self._persist_collection):
-            await self.try_add(args, persisted_data=False)
-
-    async def try_add(self, args: dict[str, Any], **options) -> None:
-        """Add an instance at startup, where a bad one must not stop the others from loading."""
-
-        try:
-            await self.add(args, **options)
-        except Exception:
-            logger.exception('failed to load "%s" from %s', args.get("driver"), self._persist_collection)
+            try:
+                await self.add(args, persisted_data=False)
+            except Exception:  # a bad one must not stop the others from loading
+                logger.exception('failed to load "%s" from %s', args.get("driver"), self._persist_collection)
 
     async def cleanup(self) -> None:
         tasks = [asyncio.create_task(self.remove(id_, persisted_data=False)) for id_ in self._instances]
@@ -351,10 +345,10 @@ class DriverManager[T: DriverMixin]:
         except dynload_utils.DynloadError as e:
             raise DriverLoadError(str(e)) from e
 
-    def create_instance(self, driver_class: type[T], args: dict[str, Any], **extra_fields) -> T:
+    def create_instance(self, driver_class: type[T], args: dict[str, Any]) -> T:
         fields, params = driver_class.split_args(args)
 
-        return driver_class.create(args["driver"], fields | extra_fields, params, args.get("id"))
+        return driver_class.create(args["driver"], fields, params, args.get("id"))
 
     async def init_instance(self, instance: T) -> None:
         pass

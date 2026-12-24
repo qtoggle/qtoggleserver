@@ -69,16 +69,6 @@ const rows = computed(() => {
                 <span class="flex items-center gap-2 text-sm text-toned">
                     <UIcon name="i-bi-cpu" class="size-4 shrink-0 text-muted" />
                     <span class="truncate" :title="row.driver" data-cell="driver">{{ row.driverName }}</span>
-                    <UBadge
-                        v-if="row.static"
-                        :label="t.static"
-                        :title="t.staticTip"
-                        color="neutral"
-                        variant="subtle"
-                        size="sm"
-                        class="ml-auto shrink-0"
-                        data-badge="static"
-                    />
                 </span>
             </LinkCard>
         </CardGrid>

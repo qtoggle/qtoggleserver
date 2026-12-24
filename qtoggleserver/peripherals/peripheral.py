@@ -41,7 +41,6 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
         name: str | None = None,
         display_name: str = "",
         force_enabled: bool | None = None,
-        static: bool = False,
         **kwargs,
     ) -> None:
         DriverMixin.__init__(self)
@@ -49,7 +48,6 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
         self._name: str | None = name
         self._display_name: str = display_name or ""
         self._force_enabled: bool | None = force_enabled
-        self._static: bool = static
 
         self._ports_by_id: dict[str, PeripheralPort] = {}
         self._enabled: bool = False
@@ -75,9 +73,6 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
     def set_display_name(self, display_name: str) -> None:
         self._display_name = display_name
 
-    def is_static(self) -> bool:
-        return self._static
-
     def get_force_enabled(self) -> bool | None:
         return self._force_enabled
 
@@ -89,7 +84,6 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
             "driver": self.get_driver(),
             "driver_display_name": self.get_driver_display_name(),
             "id": self.get_id(),
-            "static": self.is_static(),
             "name": self.get_name(),
             "display_name": self.get_display_name(),
             "enabled": self.is_enabled(),

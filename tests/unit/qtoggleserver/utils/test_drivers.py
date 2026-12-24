@@ -89,10 +89,10 @@ class TestCreate:
         d.options["a"].append(2)
         assert d.get_params() == params == {"host": "h", "options": {"a": [1]}}
 
-    @pytest.mark.parametrize("name", ["id", "driver", "name", "label", "extra_field"])
+    @pytest.mark.parametrize("name", ["id", "driver", "name", "label"])
     def test_reserved_param(self, name):
         with pytest.raises(ReservedParamError, match=name):
-            Driver.create("some.Driver", {"extra_field": 1}, {"host": "h", name: "x"})
+            Driver.create("some.Driver", {}, {"host": "h", name: "x"})
 
 
 class TestID:

@@ -13,7 +13,7 @@ import type {PeripheralFormValues} from './peripherals'
 
 function peripheral(id: string, extra: Partial<Peripheral> = {}): Peripheral {
     return {id, name: id, display_name: '', driver: 'pkg.mod.Driver', driver_display_name: 'Driver',
-        params: {}, force_enabled: null, enabled: true, online: true, static: false, ports: [], ...extra}
+        params: {}, force_enabled: null, enabled: true, online: true, ports: [], ...extra}
 }
 
 describe('peripheralsByPort', () => {
