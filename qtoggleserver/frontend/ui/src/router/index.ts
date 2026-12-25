@@ -11,6 +11,8 @@ import DashboardPage from '@/pages/DashboardPage.vue'
 import DiscoveredDevicesPage from '@/pages/DiscoveredDevicesPage.vue'
 import DevicePage from '@/pages/DevicePage.vue'
 import DevicesPage from '@/pages/DevicesPage.vue'
+import DuplicateEventHandlerPage from '@/pages/DuplicateEventHandlerPage.vue'
+import DuplicatePeripheralPage from '@/pages/DuplicatePeripheralPage.vue'
 import EventHandlerPage from '@/pages/EventHandlerPage.vue'
 import EventHandlersPage from '@/pages/EventHandlersPage.vue'
 import LoginPage from '@/pages/LoginPage.vue'
@@ -92,12 +94,22 @@ export const router = createRouter({
             meta: {title: strings.sections.peripherals, minLevel: AccessLevel.Admin}
         },
         {
+            path: '/peripherals/:peripheral/duplicate', name: 'peripherals-peripheral-duplicate',
+            component: DuplicatePeripheralPage,
+            meta: {title: strings.peripherals.form.duplicate, minLevel: AccessLevel.Admin}
+        },
+        {
             path: ADD_HANDLER_PATH, name: 'handlers-add', component: AddEventHandlerPage,
             meta: {title: strings.eventHandlers.add, minLevel: AccessLevel.Admin}
         },
         {
             path: '/event-handlers/:handler', name: 'handlers-handler', component: EventHandlerPage,
             meta: {title: strings.sections.eventHandlers, minLevel: AccessLevel.Admin}
+        },
+        {
+            path: '/event-handlers/:handler/duplicate', name: 'handlers-handler-duplicate',
+            component: DuplicateEventHandlerPage,
+            meta: {title: strings.eventHandlers.form.duplicate, minLevel: AccessLevel.Admin}
         },
         {path: '/:path(.*)*', name: 'not-found', component: NotFoundPage}
     ]

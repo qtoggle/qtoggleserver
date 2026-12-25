@@ -3,7 +3,7 @@ import asyncio
 import functools
 import logging
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any, cast
 
 from qtoggleserver.core import events as core_events
@@ -118,8 +118,15 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
     async def make_port_args(self) -> list[dict[str, Any] | type[PeripheralPort]]:
         raise NotImplementedError()
 
-    async def init_ports(self) -> None:
+    async def init_ports(
+        self, refuse_duplicates: bool = False, before_load: Callable[[], Awaitable[None]] | None = None
+    ) -> None:
+        """Load the ports. Those with an id that is taken are skipped, or raise `DuplicatePort` with
+        `refuse_duplicates`; `before_load` is called after that check."""
+
         if self._force_enabled is False:
+            if before_load:
+                await before_load()
             self.debug("peripheral is explicitly disabled, skipping port initialization")
             await self.disable()
             return
@@ -127,12 +134,16 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
         self._ports_by_id = {}
         port_args = await self.get_port_args()
         try:
-            async for port in core_ports.load_iter(port_args):
+            async for port in core_ports.load_iter(
+                port_args, refuse_duplicates=refuse_duplicates, before_load=before_load
+            ):
                 port = cast(PeripheralPort, port)
                 port_id = port.get_initial_id()
                 self._ports_by_id[port_id] = port
         except core_ports.PortLoadErrors as ple:
             for i, error in ple.errors.items():
+                if refuse_duplicates and isinstance(error, core_ports.DuplicatePort):
+                    raise error
                 args = port_args[i]
                 self.error(
                     "failed to load port from arguments: %s",

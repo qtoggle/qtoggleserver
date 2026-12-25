@@ -114,11 +114,15 @@ class TestPost:
         assert result == make_json(result["id"], params={})
 
     async def test_copy(self, call, handler):
-        """The secrets of a copy are unknown, and must not become "set"."""
+        """Should take the hidden secrets of a copy from the original, and drop them when that isn't known."""
 
-        await call("POST", make_json("b"))
+        await call("POST", make_json("b") | {"copy_of": "a"})
+        await call("POST", make_json("c", params={"api_key": "other"}) | {"copy_of": "a"})
+        await call("POST", make_json("d"))
 
-        assert event_handlers.get("b").get_params() == {"size": 1}
+        assert event_handlers.get("b").get_params() == PARAMS
+        assert event_handlers.get("c").get_params() == {"api_key": "other"}
+        assert event_handlers.get("d").get_params() == {"size": 1}
 
     @pytest.mark.parametrize(
         "params, status, code, error_params",
@@ -126,6 +130,7 @@ class TestPost:
             ({}, 400, "missing-field", {"field": "driver"}),
             ({"driver": "no.such.Driver"}, 404, "no-such-driver", {}),
             ({"driver": DRIVER, "id": "a"}, 400, "duplicate-event-handler", {}),
+            ({"driver": DRIVER, "copy_of": "gone"}, 404, "no-such-event-handler", {}),
             ({"driver": DRIVER, "id": "a b"}, 400, "invalid-field", {"field": "id"}),
             ({"driver": DRIVER, "id": "drivers"}, 400, "invalid-field", {"field": "id"}),
             ({"driver": DRIVER, "size": 1}, 400, "invalid-request", {"field": "size"}),

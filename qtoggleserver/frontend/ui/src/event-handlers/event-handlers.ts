@@ -1,7 +1,7 @@
 import type {Driver} from '@/api/endpoints'
 import type {EventHandler} from '@/api/types'
 import type {AttrChoice, Attrdef} from '@/attrdefs/types'
-import {ID_RE, driverFormLogic, driverValuesFrom, emptyDriverValues} from '@/drivers/form'
+import {ID_RE, copiedValues, driverFormLogic, driverValuesFrom, emptyDriverValues} from '@/drivers/form'
 import type {DriverFormErrors, DriverFormValues} from '@/drivers/form'
 import {sortRows} from '@/drivers/rows'
 import type {DriverRow, DriverSortKey} from '@/drivers/rows'
@@ -67,6 +67,11 @@ export function emptyFormValues(): HandlerFormValues {
 
 export function formValuesFrom(handler: EventHandler, drivers: Driver[]): HandlerFormValues {
     return {...driverValuesFrom(handler, drivers), id: handler.id, enabled: handler.enabled}
+}
+
+/** What the form for adding starts with to duplicate a handler. It has all but the id, which can't be the same. */
+export function copyOfHandler(handler: EventHandler, drivers: Driver[]): HandlerFormValues {
+    return {...copiedValues(formValuesFrom(handler, drivers), handler.id), id: ''}
 }
 
 export const handlerForm = driverFormLogic<HandlerFormValues>({

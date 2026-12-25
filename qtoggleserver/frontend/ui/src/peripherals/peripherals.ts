@@ -1,6 +1,6 @@
 import type {Driver} from '@/api/endpoints'
 import type {Peripheral, SlaveDevice} from '@/api/types'
-import {ID_RE, driverFormLogic, driverValuesFrom, emptyDriverValues} from '@/drivers/form'
+import {ID_RE, copiedValues, driverFormLogic, driverValuesFrom, emptyDriverValues} from '@/drivers/form'
 import type {DriverFormErrors, DriverFormValues} from '@/drivers/form'
 import {sortRows} from '@/drivers/rows'
 import type {DriverRow, DriverSortKey} from '@/drivers/rows'
@@ -87,6 +87,11 @@ export function formValuesFrom(peripheral: Peripheral, drivers: Driver[]): Perip
         name: peripheral.name ?? '',
         forceEnabled: toChoice(peripheral.force_enabled)
     }
+}
+
+/** What the form for adding starts with to duplicate a peripheral. */
+export function copyOfPeripheral(peripheral: Peripheral, drivers: Driver[]): PeripheralFormValues {
+    return copiedValues(formValuesFrom(peripheral, drivers), peripheral.id)
 }
 
 export const peripheralForm = driverFormLogic<PeripheralFormValues>({

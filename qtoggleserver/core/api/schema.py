@@ -130,7 +130,7 @@ _EVENT_HANDLER_PROPERTIES = {
 
 POST_EVENT_HANDLERS = {
     "type": "object",
-    "properties": _EVENT_HANDLER_PROPERTIES,
+    "properties": _EVENT_HANDLER_PROPERTIES | {"copy_of": {"type": "string"}},
     "additionalProperties": False,
     "required": ["driver"],
 }
