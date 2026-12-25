@@ -42,16 +42,6 @@ _NO_EVENT_DEVICE_ATTRS = ["uptime", "date"]
 # Events that may carry a port value, whose handlers need to know how old it is
 _VALUE_EVENT_TYPES = ("value-change", "port-update")
 _PORT_EVENT_TYPES = ("value-change", "port-update", "port-remove")
-# Events a slave may send that the master has no use for, e.g. about the slave's own slaves
-_UNUSED_EVENT_TYPES = (
-    "slave-device-add",
-    "slave-device-remove",
-    "slave-device-update",
-    "peripheral-add",
-    "peripheral-remove",
-    "peripheral-update",
-    "dashboard-update",
-)
 _DEFAULT_POLL_INTERVAL = 10
 _TEMP_RENAME_DNS_TIMEOUT = 120
 
@@ -1169,11 +1159,8 @@ class Slave(logging_utils.LoggableMixin):
         event_name = re.sub(r"[^\w]", "_", event["type"])
         method_name = f"_handle_{event_name}"
         method = getattr(self, method_name, None)
-        if not method:
-            if event["type"] in _UNUSED_EVENT_TYPES:
-                self.debug("ignoring event of type %s", event["type"])
-            else:
-                self.warning("ignoring event of type %s", event["type"])
+        if not method:  # the master has no use for it, such as for events about the slave's own slaves
+            self.debug("ignoring event of type %s", event["type"])
             return
 
         params = event.get("params", {})

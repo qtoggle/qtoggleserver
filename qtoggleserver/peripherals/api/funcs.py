@@ -2,11 +2,11 @@ import logging
 
 from qtoggleserver import peripherals
 from qtoggleserver.core import api as core_api
+from qtoggleserver.core.api import drivers as core_api_drivers
 from qtoggleserver.core.api import schema as core_api_schema
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
 from qtoggleserver.peripherals.api import schema as peripherals_api_schema
 from qtoggleserver.slaves import devices as slaves_devices
-from qtoggleserver.utils.drivers import DriverLoadError, DuplicateDriverID, InvalidParamError, ReservedParamError
 
 
 logger = logging.getLogger(__name__)
@@ -27,19 +27,7 @@ def _without_output_fields(args: GenericJSONDict) -> GenericJSONDict:
 
 
 def _to_api_error(e: Exception) -> core_api.APIError:
-    """Return the error to answer with when a peripheral can't be created."""
-
-    if isinstance(e, DriverLoadError):
-        return core_api.APIError(404, "no-such-driver")
-    if isinstance(e, DuplicateDriverID):
-        return core_api.APIError(400, "duplicate-peripheral")
-    if isinstance(e, InvalidParamError):
-        code = "missing-field" if e.reason == "missing" else "invalid-field"
-        return core_api.APIError(400, code, field=f"params.{e.name}" if e.name else "params")
-    if isinstance(e, ReservedParamError) or (isinstance(e, TypeError) and "arguments" in str(e)):
-        return core_api.APIError(400, "invalid-field", field="params")
-
-    return core_api.APIError(400, "invalid-request", details=str(e))
+    return core_api_drivers.to_api_error(e, duplicate_code="duplicate-peripheral")
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)

@@ -88,8 +88,21 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
     def get_display_name(self) -> str:
         return self._display_name
 
+    def set_display_name(self, display_name: str) -> None:
+        self._display_name = display_name
+
     def is_enabled(self) -> bool:
         return self._enabled
+
+    def to_json(self, hide_sensitive: bool = True) -> GenericJSONDict:
+        return {
+            "id": self.get_id(),
+            "driver": self.get_driver(),
+            "driver_display_name": self.get_driver_display_name(),
+            "display_name": self._display_name,
+            "enabled": self._enabled,
+            "params": self.get_params(hide_sensitive),
+        }
 
     def to_persisted(self) -> GenericJSONDict:
         return super().to_persisted() | {"display_name": self._display_name, "enabled": self._enabled}
