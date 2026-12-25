@@ -104,6 +104,12 @@ class TestID:
         assert len(ids) == 10
         assert all(re.fullmatch("root_[0-9a-f]{8}", i) for i in ids)
 
+    def test_set_by_class(self):
+        class OnlyOne(Root):
+            _id = "only-one"
+
+        assert OnlyOne().get_id() == "only-one"
+
 
 type JSONDict = dict[str, Any]
 

@@ -18,6 +18,8 @@ class AttrChangeHandler(core_events.Handler):
     - ``#name:``    — for "slave-device-add", "slave-device-remove", "slave-device-update"
     """
 
+    _id = "attribute-changes"
+
     FIRE_AND_FORGET = False
 
     def __init__(self) -> None:

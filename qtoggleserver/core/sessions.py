@@ -116,6 +116,8 @@ class Session(logging_utils.LoggableMixin):
 
 
 class SessionsEventHandler(core_events.Handler):
+    _id = "sessions"
+
     FIRE_AND_FORGET = False
 
     def __init__(self, sessions_by_id: dict[str, Session]) -> None:

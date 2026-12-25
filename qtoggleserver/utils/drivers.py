@@ -89,7 +89,7 @@ class DriverMixin:
     # is called with the driver class, and `None` instead of a definition leaves the param out.
     PARAMS: dict[str, dict[str, Any] | None] = {}
 
-    # Set by `create()`, before `__init__`
+    # Set by `create()`, before `__init__`; classes with a single instance may set their own `_id`
     _id: str | None = None
     _driver: str | None = None
     _params: dict[str, Any] | None = None
