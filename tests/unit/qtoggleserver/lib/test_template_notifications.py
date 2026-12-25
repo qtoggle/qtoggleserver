@@ -1,6 +1,11 @@
+from unittest import mock
+
+import pytest
+
 from qtoggleserver.core import events as core_events
 from qtoggleserver.lib.template_notifications import TemplateNotificationsHandler
 from qtoggleserver.utils import expressions as expressions_utils
+from qtoggleserver.utils.drivers import InvalidParamError
 
 
 class ConcreteTemplateNotificationsHandler(TemplateNotificationsHandler):
@@ -143,3 +148,81 @@ class TestTemplateNotificationsCommonContext:
         context = handler.push_template_message.call_args.args[1]
         assert context["new_attrs"] == {"name": "d"}
         assert context["device_attrs"] == {"name": "d"}
+
+
+class TestTemplateNotificationsTemplates:
+    async def test_by_event_type(self):
+        """Should replace the default templates only for the given event types, where null means no message."""
+
+        handler = ConcreteTemplateNotificationsHandler(
+            templates={"value-change": "changed", "port-add": {"title": "added"}, "port-remove": None}
+        )
+        context = {"port": mock.Mock(get_pretty_name=lambda: "Lamp")}
+
+        assert await handler.render("value-change", context) == "changed"
+        assert await handler.render("port-add", context) == {"title": "added"}
+        assert await handler.render("port-remove", context) is None
+        assert (await handler.render("port-update", context))["title"] == "Lamp has been updated"
+
+    async def test_one_for_all(self):
+        """Should use the single template for all event types, even if there are others by event type."""
+
+        handler = ConcreteTemplateNotificationsHandler(template="text", templates={"value-change": "changed"})
+
+        assert {await handler.render(t, {}) for t in handler.DEFAULT_TEMPLATES} == {"text"}
+
+
+class TestTemplateNotificationsSkipStartup:
+    @pytest.mark.parametrize(
+        "skip_startup, ready, uptime, accepted",
+        [
+            (True, False, 100, False),
+            (True, True, 0.5, True),
+            (60, True, 59, False),
+            (60, True, 61, True),
+            (False, False, 0.5, True),
+        ],
+    )
+    async def test_accepts(self, mocker, skip_startup, ready, uptime, accepted):
+        """Should wait for the server to be ready, and only for numbers also until that many seconds have passed."""
+
+        mocker.patch("qtoggleserver.core.main.is_ready", return_value=ready)
+        mocker.patch("qtoggleserver.core.main.uptime", return_value=uptime)
+        handler = ConcreteTemplateNotificationsHandler(skip_startup=skip_startup)
+
+        assert await handler.accepts(core_events.FullUpdate(), (None, None), {}, {}, {}, {}, {}) is accepted
+
+
+class TestTemplateNotificationsParams:
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {},
+            {"template": "{{port.get_id()}}", "skip_startup": 60, "filter": {"port": {"value": True}}},
+            {"template": {"title": "A title"}, "skip_startup": False},
+            {
+                "templates": {
+                    "value-change": {"title": "A title", "body": None},
+                    "port-add": "text",
+                    "port-remove": None,
+                }
+            },
+        ],
+    )
+    def test_ok(self, params):
+        ConcreteTemplateNotificationsHandler.check_params(params)
+
+    @pytest.mark.parametrize(
+        "params, name",
+        [
+            ({"template": {"body": "no title"}}, "template"),
+            ({"templates": {"value-changed": "text"}}, "templates"),
+            ({"skip_startup": -1}, "skip_startup"),
+            ({"filter": {"port_value": 5}}, "filter"),
+        ],
+    )
+    def test_wrong(self, params, name):
+        with pytest.raises(InvalidParamError) as e:
+            ConcreteTemplateNotificationsHandler.check_params(params)
+
+        assert e.value.name == name

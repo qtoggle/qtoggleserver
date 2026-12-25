@@ -152,7 +152,7 @@ async def put_slave_devices(request: core_api.APIRequest, params: GenericJSONLis
     core_api.logger.debug("restoring slave devices")
 
     # Disable event handling during the processing of this request, as we're going to trigger a full-update at the end
-    core_events.disable()
+    core_events.pause()
 
     # Temporarily disable core updating (port polling, expression evaluating and value-change handling)
     core_main.pause()
@@ -191,7 +191,7 @@ async def put_slave_devices(request: core_api.APIRequest, params: GenericJSONLis
 
     finally:
         core_main.resume()
-        core_events.enable()
+        core_events.resume()
 
     await core_events.trigger_full_update()
 
