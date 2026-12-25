@@ -1,5 +1,6 @@
 import asyncio
 import copy
+import hashlib
 import inspect
 import logging
 import secrets
@@ -324,6 +325,63 @@ class DriverManager[T: DriverMixin]:
             await persist.remove(self._persist_collection, filt={"id": id_})
 
         return instance
+
+    async def import_config(self, base_class: type[T], entries: list[dict[str, Any]]) -> None:
+        """Save the instances of the config file, where older versions had them. This happens only once, so that those
+        removed later don't come back."""
+
+        if not entries:
+            return
+
+        kind = self._persist_collection.replace("_", " ")
+        imported_key = f"{self._persist_collection}_config_imported"
+        if await persist.get_value(imported_key):
+            logger.warning("ignoring the %s in the config file, since they have already been imported", kind)
+            return
+
+        records = {}
+        for entry in entries:
+            try:
+                args = self.convert_config_args(entry)
+                fields, params = base_class.split_args(args)
+                id_ = args.get("id") or self._make_config_id(base_class, args["driver"], params)
+                record = {"driver": args["driver"], "params": params} | fields
+            except Exception:
+                logger.exception("failed to import one of the %s from the config file", kind)
+                continue
+
+            if id_ in records:
+                logger.error('ignoring "%s", which is more than once among the %s in the config file', id_, kind)
+                continue
+            records[id_] = record
+
+        for id_, record in records.items():
+            await persist.replace(self._persist_collection, id_, record)
+
+        await persist.set_value(imported_key, True)
+        logger.info("imported %d %s from the config file, which can be removed from there", len(records), kind)
+
+    def convert_config_args(self, args: dict[str, Any]) -> dict[str, Any]:
+        """Turn an entry of the config file into what `add()` takes. Its driver may be missing for now."""
+
+        return args
+
+    @classmethod
+    def _make_config_id(cls, base_class: type[T], driver: str, params: dict[str, Any]) -> str:
+        """Derive the id of an unnamed instance from the config file. Importing it again must give the same one."""
+
+        def reorder(d: dict) -> tuple:
+            return tuple((k, reorder(v)) if isinstance(v, dict) else v for k, v in sorted(d.items()))
+
+        try:
+            driver_class = cls.load_driver(driver)
+            driver = f"{driver_class.__module__}.{driver_class.__name__}"
+        except Exception as e:
+            logger.debug('using the path of driver "%s" as it is: %s', driver, e)
+
+        # Peripherals had the same ids before they were saved
+        to_hash = f"{driver}:None:{reorder(params)}"
+        return f"{base_class.ID_PREFIX}_{hashlib.sha256(to_hash.encode()).hexdigest()[:8]}"
 
     async def load(self) -> None:
         for args in await persist.query(self._persist_collection):

@@ -80,13 +80,6 @@ slaves = {
     retry_count = 3         # max number of retries upon failed API requests
 }
 
-event_handlers = [
-#    {
-#        driver = "qtoggleserver.my.events.EventHandler"
-#        param1 = "value1"
-#    }
-]
-
 ports = [
 #    {
 #        driver = "qtoggleserver.my.port.Driver"
