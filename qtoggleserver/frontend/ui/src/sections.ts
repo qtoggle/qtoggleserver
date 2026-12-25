@@ -22,6 +22,8 @@ export const SECTIONS: Section[] = [
         : []),
     {name: 'peripherals', path: '/peripherals', title: strings.sections.peripherals, icon: 'i-bi-cpu',
         minLevel: AccessLevel.Admin},
+    {name: 'handlers', path: '/event-handlers', title: strings.sections.eventHandlers, icon: 'i-bi-bell',
+        minLevel: AccessLevel.Admin},
     {name: 'settings', path: '/settings', title: strings.sections.settings, icon: 'i-bi-gear',
         minLevel: AccessLevel.Admin}
 ]

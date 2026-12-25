@@ -4,11 +4,15 @@ import {createRouter, createWebHistory} from 'vue-router'
 import {AccessLevel} from '@/api/access'
 import {config, uiBase} from '@/config'
 import {DISCOVER_PATH} from '@/devices/discover'
+import {ADD_PATH as ADD_HANDLER_PATH} from '@/event-handlers/event-handlers'
+import AddEventHandlerPage from '@/pages/AddEventHandlerPage.vue'
 import AddPeripheralPage from '@/pages/AddPeripheralPage.vue'
 import DashboardPage from '@/pages/DashboardPage.vue'
 import DiscoveredDevicesPage from '@/pages/DiscoveredDevicesPage.vue'
 import DevicePage from '@/pages/DevicePage.vue'
 import DevicesPage from '@/pages/DevicesPage.vue'
+import EventHandlerPage from '@/pages/EventHandlerPage.vue'
+import EventHandlersPage from '@/pages/EventHandlersPage.vue'
 import LoginPage from '@/pages/LoginPage.vue'
 import NotFoundPage from '@/pages/NotFoundPage.vue'
 import PeripheralPage from '@/pages/PeripheralPage.vue'
@@ -29,7 +33,8 @@ import {restoreScroll, trackScroll} from './scroll'
 
 /** The page of each section in `SECTIONS`. */
 const PAGES: Record<string, Component> = {
-    home: DashboardPage, ports: PortsPage, devices: DevicesPage, peripherals: PeripheralsPage, settings: SettingsPage
+    home: DashboardPage, ports: PortsPage, devices: DevicesPage, peripherals: PeripheralsPage,
+    handlers: EventHandlersPage, settings: SettingsPage
 }
 
 export const router = createRouter({
@@ -85,6 +90,14 @@ export const router = createRouter({
             path: '/peripherals/:peripheral/ports', name: 'peripherals-peripheral-ports',
             component: PeripheralPortsPage,
             meta: {title: strings.sections.peripherals, minLevel: AccessLevel.Admin}
+        },
+        {
+            path: ADD_HANDLER_PATH, name: 'handlers-add', component: AddEventHandlerPage,
+            meta: {title: strings.eventHandlers.add, minLevel: AccessLevel.Admin}
+        },
+        {
+            path: '/event-handlers/:handler', name: 'handlers-handler', component: EventHandlerPage,
+            meta: {title: strings.sections.eventHandlers, minLevel: AccessLevel.Admin}
         },
         {path: '/:path(.*)*', name: 'not-found', component: NotFoundPage}
     ]

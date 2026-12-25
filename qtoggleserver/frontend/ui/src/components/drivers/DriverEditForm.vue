@@ -1,0 +1,190 @@
+<script setup lang="ts" generic="I extends DriverItem & {id: string}, V extends DriverFormValues">
+import {computed, ref, useTemplateRef, watch} from 'vue'
+import type {Ref} from 'vue'
+import {useRouter} from 'vue-router'
+
+import type {Driver} from '@/api/endpoints'
+import {APIError} from '@/api/errors'
+import FormActionBar from '@/components/FormActionBar.vue'
+import LeaveModal from '@/components/LeaveModal.vue'
+import {unknownParams} from '@/drivers/form'
+import type {DriverFormLogic, DriverFormValues, DriverItem} from '@/drivers/form'
+import {useConnectionStore} from '@/stores/connection'
+import {usePageActions} from '@/utils/page-actions'
+import {showFirstError} from '@/utils/show-first-error'
+import {confirm} from '@/utils/use-confirm'
+import {useErrorToast} from '@/utils/use-error-toast'
+import {useLeaveGuard} from '@/utils/use-leave-guard'
+
+/** The form around the fields of something that a driver runs, which applies changes and can remove it. */
+const props = defineProps<{
+    item: I
+    drivers: Driver[]
+    reloadDrivers: () => Promise<void>
+    logic: DriverFormLogic<V>
+    valuesFrom: (item: I, drivers: Driver[]) => V
+    /** Whether the values can be sent, given those that the server has. */
+    isValid: (values: V, saved: V) => boolean
+    /** These three talk to the server. */
+    change: (body: Record<string, unknown>) => Promise<I>
+    remove: () => Promise<void>
+    /** Load everything again, after a change failed. */
+    refresh: () => Promise<void>
+    pathOf: (id: string) => string
+    listPath: string
+    texts: {remove: string, removeTitle: string, removeText: string}
+    testPrefix: string
+}>()
+const emit = defineEmits<{
+    leaving: [leaving: boolean]
+    /** A change gave it another id. */
+    renamed: [item: I]
+}>()
+
+const connection = useConnectionStore()
+const router = useRouter()
+const showError = useErrorToast()
+
+const form = useTemplateRef('form')
+const base = ref(props.valuesFrom(props.item, props.drivers)) as Ref<V>
+const values = ref(props.valuesFrom(props.item, props.drivers)) as Ref<V>
+const tried = ref(false)
+const busy = ref(false)
+const leaving = ref(false)
+const apiError = ref<string | null>(null)
+
+const dirty = computed(() => !props.logic.formValuesEqual(values.value, base.value, props.drivers))
+
+usePageActions(() => [{
+    label: props.texts.remove, icon: 'i-bi-trash', danger: true, testid: `${props.testPrefix}-remove`,
+    onSelect: confirmRemove
+}])
+
+/** Show other values without changing the view. */
+function show(next: V): void {
+    values.value = values.value.json === null ? next : props.logic.inView(next, true, props.drivers)
+}
+
+// Changes from the server show up, unless the user is in the middle of editing.
+watch(() => props.valuesFrom(props.item, props.drivers), (next) => {
+    // Events that change nothing here must not disturb a JSON text that is being edited
+    if (!dirty.value && !props.logic.formValuesEqual(values.value, next, props.drivers)) {
+        show(next)
+    }
+    base.value = next
+}, {deep: true})
+
+function setLeaving(value: boolean): void {
+    leaving.value = value
+    emit('leaving', value)
+}
+
+async function apply(): Promise<void> {
+    if (!dirty.value || busy.value) {
+        return
+    }
+    tried.value = true
+    if (!props.isValid(values.value, base.value)) {
+        await showFirstError(form.value)
+        return
+    }
+
+    busy.value = true
+    apiError.value = null
+    const sent = values.value
+    setLeaving(true)
+    try {
+        const item = await props.change(props.logic.patchBody(sent, base.value, props.drivers))
+        // The server's event shows the change, and tells the user about it; a renamed one needs its new place now.
+        const renamed = item.id !== props.item.id
+        if (renamed) {
+            emit('renamed', item)
+        }
+        // The server describes a driver that is not in the list once something uses it.
+        if (sent.custom) {
+            await props.reloadDrivers()
+        }
+        base.value = props.valuesFrom(item, props.drivers)
+        show(base.value)
+        tried.value = false
+        if (renamed) {
+            await router.replace(props.pathOf(item.id))
+        }
+    }
+    catch (e) {
+        apiError.value = e instanceof APIError ? e.pretty : String(e)
+        // The server may have rebuilt it before failing, so what the store holds can be out of date.
+        await props.refresh().catch(() => undefined)
+    }
+    finally {
+        busy.value = false
+        setLeaving(false)
+    }
+}
+
+function discard(): void {
+    show(base.value)
+    tried.value = false
+    apiError.value = null
+}
+
+async function confirmRemove(): Promise<void> {
+    const name = props.item.display_name || props.item.id
+    const {remove: action, removeTitle: title, removeText: description} = props.texts
+    if (await confirm({title, name, description, action, danger: true})) {
+        await removeItem()
+    }
+}
+
+async function removeItem(): Promise<void> {
+    setLeaving(true)
+    try {
+        await props.remove()
+        await router.replace(props.listPath)
+    }
+    catch (e) {
+        setLeaving(false)
+        showError(e)
+    }
+}
+
+const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
+</script>
+
+<template>
+    <form
+        ref="form"
+        autocomplete="off"
+        novalidate
+        class="flex flex-col"
+        :data-testid="`${testPrefix}-form`"
+        @submit.prevent="apply"
+    >
+        <slot
+            :values="values"
+            :update="(next: V) => values = next"
+            :saved="base"
+            :tried="tried"
+            :unknown-params="unknownParams(item, drivers)"
+        />
+        <UAlert
+            v-if="apiError"
+            :description="apiError"
+            color="error"
+            variant="subtle"
+            icon="i-bi-exclamation-triangle"
+            class="mb-6"
+            :data-testid="`${testPrefix}-error`"
+        />
+        <FormActionBar
+            :visible="dirty"
+            :can-apply="connection.canWrite"
+            :busy="busy"
+            :test-prefix="testPrefix"
+            submit
+            @discard="discard"
+            @apply="apply"
+        />
+        <LeaveModal :open="leaveGuard.pending()" @answer="leaveGuard.respond" />
+    </form>
+</template>

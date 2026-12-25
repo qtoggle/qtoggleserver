@@ -206,6 +206,11 @@ test('shows the port groups by their names in the port picker, and follows renam
         await page.getByPlaceholder('Search…').fill('ground floor armed')
         await expect(page.getByRole('option')).toHaveCount(1)
         await expect(option).toBeVisible()
+        await page.getByPlaceholder('Search…').fill('alarm.area1.zone1')
+        await expect(page.getByRole('option')).toHaveCount(1)
+        await expect(page.getByRole('option')).toContainText('alarm.area1.zone1')
+        await page.getByRole('option').click()
+        await expect(page.getByTestId('widget-config').getByTestId('port-field')).toContainText('alarm.area1.zone1')
     }
     finally {
         await api(request, 'PUT', '/frontend/settings', {})

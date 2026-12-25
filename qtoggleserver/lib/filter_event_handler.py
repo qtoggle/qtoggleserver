@@ -40,9 +40,14 @@ _EVENT_CLASSES = {
 
 
 def _one_or_more(attrdef: dict[str, Any], **fields) -> dict[str, Any]:
-    """Return the attrdef of a value, or of a list of accepted ones."""
+    """Return the attrdef of a value, or of a list of accepted ones. Values that may be of more types give a flat union,
+    whose types are easier to pick from."""
 
-    return {"type": "union", "variants": [attrdef, {"type": "list", "items": attrdef, "min": 1}]} | fields
+    several = {"type": "list", "items": attrdef, "min": 1, "display_name": "Several"}
+    if attrdef["type"] == "union":
+        return attrdef | {"variants": [*attrdef["variants"], several]} | fields
+
+    return {"type": "union", "variants": [attrdef | {"display_name": "One"}, several]} | fields
 
 
 def _transition(value_attrdef: dict[str, Any], **fields) -> dict[str, Any]:
@@ -71,7 +76,7 @@ def _attrs(**keys) -> dict[str, dict[str, Any]]:
             "keys": {"type": "string"} | keys,
             "values": _one_or_more(_ATTR_VALUE),
             "display_name": "Attributes",
-            "description": "The accepted values of attributes, by name.",
+            "description": "The accepted values of attributes, by name. None is for a missing one.",
         },
         "attr_transitions": {
             "type": "object",
@@ -98,9 +103,11 @@ FILTER_ATTRDEF = {
             "display_name": "Port",
             "description": "Handle only events about ports.",
             "properties": {
-                "id": _one_or_more({"type": "string"}, display_name="Port ID"),
+                "id": _one_or_more({"type": "string", "min": 1}, display_name="Port ID"),
                 "value": _one_or_more(
-                    _PORT_VALUE, display_name="Value", description="The accepted values of the port."
+                    _PORT_VALUE,
+                    display_name="Value",
+                    description="The accepted values. None is for an unavailable one.",
                 ),
                 "value_expression": {
                     "type": "string",
@@ -126,7 +133,7 @@ FILTER_ATTRDEF = {
             "display_name": "Slave Device",
             "description": "Handle only events about slave devices.",
             "properties": {
-                "name": _one_or_more({"type": "string"}, display_name="Name"),
+                "name": _one_or_more({"type": "string", "min": 1}, display_name="Name"),
                 **_attrs(exclude=["name"]),
             },
         },

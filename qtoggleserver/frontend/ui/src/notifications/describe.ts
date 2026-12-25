@@ -1,4 +1,5 @@
-import type {Peripheral, Port, ServerEvent, SlaveDevice} from '@/api/types'
+import type {EventHandler, Peripheral, Port, ServerEvent, SlaveDevice} from '@/api/types'
+import {handlerLabel} from '@/event-handlers/event-handlers'
 import {peripheralLabel} from '@/peripherals/peripherals'
 import {isExpectedEvent} from '@/sync/expected'
 import {strings} from '@/strings'
@@ -23,6 +24,7 @@ export interface MessageGroup {
 const IGNORED_PORT_ATTRS = new Set(['value'])
 const IGNORED_DEVICE_ATTRS = new Set(['uptime', 'date', 'battery_level'])
 const PERIPHERAL_STATE_FIELDS = new Set(['enabled', 'online'])
+const HANDLER_STATE_FIELDS = new Set(['enabled'])
 const IGNORED_SLAVE_FIELDS = new Set(['last_seen', 'attrs'])
 
 const E = strings.events
@@ -72,7 +74,7 @@ class PortGroups {
  */
 export function describeEvents(
     events: ServerEvent[], ports: Record<string, Port>, slaves: Record<string, SlaveDevice>,
-    peripherals: Record<string, Peripheral> = {}
+    peripherals: Record<string, Peripheral> = {}, eventHandlers: Record<string, EventHandler> = {}
 ): EventMessage[] {
     // Changes this session made itself are not news to the user.
     const relevant = events.filter(e => !(isExpectedEvent(e) &&
@@ -173,6 +175,25 @@ export function describeEvents(
                 }
                 else if (peripheral.online && !event.params.online) {
                     add(E.peripheralOffline, 'warning', {peripheral: label})
+                }
+                break
+            }
+            case 'event-handler-add':
+                add(E.eventHandlerAdded, 'info', {handler: handlerLabel(event.params)})
+                break
+            case 'event-handler-remove': {
+                const handler = eventHandlers[event.params.id]
+                add(E.eventHandlerRemoved, 'info', {handler: handler ? handlerLabel(handler) : event.params.id})
+                break
+            }
+            case 'event-handler-update': {
+                const old = eventHandlers[event.params.id]
+                const handler = handlerLabel(event.params)
+                if (!old || changedBesides(old, event.params, HANDLER_STATE_FIELDS)) {
+                    add(E.eventHandlerUpdated, 'info', {handler})
+                }
+                else if (old.enabled !== event.params.enabled) {
+                    add(event.params.enabled ? E.eventHandlerEnabled : E.eventHandlerDisabled, 'info', {handler})
                 }
                 break
             }
