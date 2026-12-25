@@ -135,6 +135,9 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
         finally:
             self._worker_task = None
 
+    async def prepare(self) -> None:
+        """Get ready for the first event. The server may have been running for a while."""
+
     async def stop(self) -> None:
         """Turn the handler off for good: take no more events, finish with those that it has, then clean up."""
 

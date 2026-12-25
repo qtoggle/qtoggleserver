@@ -8,6 +8,7 @@ from typing import Any
 from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import expressions as core_expressions
+from qtoggleserver.core import main as core_main
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.expressions import EvalContext
 from qtoggleserver.core.expressions import exceptions as expression_exceptions
@@ -220,6 +221,20 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
         )
 
         self.debug("filter prepared")
+
+    async def prepare(self) -> None:
+        """Learn the current attributes, so that the first event about something tells what has changed."""
+
+        events = [
+            *(core_events.PortAdd(port) for port in core_ports.get_all()),
+            *(slaves_events.SlaveDeviceAdd(slave) for slave in slaves_devices.get_all()),
+        ]
+        if core_main.is_ready():  # handlers are loaded before the device
+            events.append(core_events.DeviceUpdate())
+
+        for event in events:
+            await event.init_params()
+            await self._update_from_event(event)
 
     def _parse_expression(self, sexpression: str | None) -> core_expressions.Expression | None:
         if sexpression is None:

@@ -1,9 +1,12 @@
+import asyncio
+
 from unittest import mock
 
 import pytest
 
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import expressions as core_expressions
+from qtoggleserver.core.events import handlers as event_handlers
 from qtoggleserver.core.expressions import EvalContext, Role
 from qtoggleserver.core.expressions import exceptions as expression_exceptions
 from qtoggleserver.core.expressions.ports import PortValue, PortValueKind
@@ -1239,3 +1242,67 @@ class TestFilterEventHandlerNullFilterValues(FilterEventHandlerTestBase):
 
         assert await handler.accepts_port_value(self.make_dummy_event(), (None, 5)) is True
         assert await handler.accepts_device(self.make_dummy_event(), {}, {"unit": "C"}) is True
+
+
+class RecordingFilterEventHandler(FilterEventHandler):
+    accepted: list[str] = []
+
+    async def on_event(self, event: core_events.Event) -> None:
+        self.accepted.append(str(event))
+
+
+class TestFilterEventHandlerAddedWhileRunning(FilterEventHandlerTestBase):
+    """Handlers can be added or changed at any time, long after the ports and the devices they are about."""
+
+    @pytest.fixture
+    def add(self, mock_persist_driver, monkeypatch):
+        manager = event_handlers.HandlerManager("event_handlers")
+        monkeypatch.setattr(event_handlers, "_handlers", [])
+        monkeypatch.setattr(RecordingFilterEventHandler, "accepted", [])
+
+        async def add(part: str, **transition) -> list[str]:
+            driver = f"{__name__}.RecordingFilterEventHandler"
+            await manager.add({"driver": driver, "params": {"filter": {part: {"attr_transitions": transition}}}})
+            return RecordingFilterEventHandler.accepted
+
+        return add
+
+    @staticmethod
+    async def trigger(event: core_events.Event) -> None:
+        await core_events.trigger(event)
+        await asyncio.sleep(0.01)
+
+    async def test_port(self, mock_num_port1, add):
+        """An attribute that was already so has not changed when another one does."""
+        await mock_num_port1.enable()
+        accepted = await add("port", enabled={"to": True})
+
+        await mock_num_port1.set_attr("display_name", "Other")
+        await self.trigger(core_events.PortUpdate(mock_num_port1))
+        assert accepted == []
+
+        await mock_num_port1.disable()
+        await self.trigger(core_events.PortUpdate(mock_num_port1))
+        await mock_num_port1.enable()
+        await self.trigger(core_events.PortUpdate(mock_num_port1))
+        assert accepted == ["port-update(nid1) event"]
+
+    async def test_device(self, add, mocker):
+        attrs = {"name": "d", "low_battery": True}
+        mocker.patch("qtoggleserver.core.device.attrs.to_json", side_effect=lambda: dict(attrs))
+        mocker.patch("qtoggleserver.core.main.is_ready", return_value=True)
+        accepted = await add("device", low_battery={"to": True})
+
+        attrs["name"] = "other"
+        await self.trigger(core_events.DeviceUpdate())
+        assert accepted == []
+
+    async def test_slave(self, add, mocker):
+        json = {"name": "s1", "online": True, "attrs": {}}
+        slave = self.make_mock_slave(mocker, json)
+        mocker.patch("qtoggleserver.slaves.devices.get_all", return_value=[slave])
+        accepted = await add("slave", online={"to": True})
+
+        json["poll_interval"] = 5
+        await self.trigger(slaves_events.SlaveDeviceUpdate(slave))
+        assert accepted == []
