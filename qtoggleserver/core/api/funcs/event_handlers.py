@@ -1,0 +1,139 @@
+import asyncio
+import logging
+
+from qtoggleserver.core import api as core_api
+from qtoggleserver.core import events as core_events
+from qtoggleserver.core.api import drivers as core_api_drivers
+from qtoggleserver.core.api import schema as core_api_schema
+from qtoggleserver.core.events import handlers as event_handlers
+from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
+from qtoggleserver.utils import json as json_utils
+
+
+logger = logging.getLogger(__name__)
+
+# What `Handler.to_json()` gives besides these, a client may send back, but it changes nothing
+_FIELDS = ("id", "driver", "display_name", "enabled", "params")
+
+# Stopping a handler may take a while, so changes wait for each other
+_lock = asyncio.Lock()
+
+
+def _to_args(params: GenericJSONDict) -> GenericJSONDict:
+    return {"params": {}} | {k: v for k, v in params.items() if k in _FIELDS}
+
+
+def _to_api_error(e: Exception) -> core_api.APIError:
+    return core_api_drivers.to_api_error(e, duplicate_code="duplicate-event-handler")
+
+
+def _get_handler(handler_id: str) -> core_events.Handler:
+    handler = event_handlers.get(handler_id)
+    if not handler:
+        raise core_api.APIError(404, "no-such-event-handler")
+
+    return handler
+
+
+def _is_same(value1: GenericJSONDict, value2: GenericJSONDict) -> bool:
+    # Python takes 1, 1.0 and true as equal
+    return json_utils.dumps(value1, sort_keys=True) == json_utils.dumps(value2, sort_keys=True)
+
+
+@core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+async def get_event_handlers(request: core_api.APIRequest) -> GenericJSONList:
+    # Backups need the actual secrets, or restoring them on a new device would lose them
+    hide_sensitive = request.query.get("secrets") != "true"
+
+    return [h.to_json(hide_sensitive) for h in event_handlers.get_all()]
+
+
+@core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+async def get_event_handler_drivers(request: core_api.APIRequest) -> GenericJSONList:
+    return await event_handlers.get_drivers()
+
+
+@core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+async def post_event_handlers(request: core_api.APIRequest, params: GenericJSONDict) -> GenericJSONDict:
+    core_api_schema.validate(params, core_api_schema.POST_EVENT_HANDLERS)
+
+    async with _lock:
+        try:
+            # Secrets copied from another handler come hidden, so they are left out
+            args = event_handlers.restore_hidden_params(_to_args(params), {})
+            event_handlers.check_params(args)
+            handler = await event_handlers.add(args)
+        except Exception as e:
+            raise _to_api_error(e)
+
+    await core_events.trigger(core_events.HandlerAdd(handler))
+
+    return handler.to_json()
+
+
+@core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+async def patch_event_handler(
+    request: core_api.APIRequest, handler_id: str, params: GenericJSONDict
+) -> GenericJSONDict:
+    core_api_schema.validate(params, core_api_schema.PATCH_EVENT_HANDLER)
+
+    async with _lock:
+        handler = _get_handler(handler_id)
+        if params.get("id", handler_id) != handler_id:
+            raise core_api.APIError(400, "invalid-field", field="id")
+
+        old_args = handler.to_persisted() | {"id": handler_id}
+        args = old_args | {k: v for k, v in params.items() if k in _FIELDS}
+        try:
+            # Clients send back secrets as they got them, hidden
+            if "params" in params:
+                args = event_handlers.restore_hidden_params(args, handler.get_params())
+
+            # Unchanged params may be wrong since an upgrade of the driver
+            if args["driver"] != old_args["driver"] or not _is_same(args["params"], old_args["params"]):
+                event_handlers.check_params(args)
+
+            if _is_same(args | {"display_name": old_args["display_name"]}, old_args):
+                handler.set_display_name(args["display_name"])
+                await event_handlers.update(handler)
+            else:
+                handler = await event_handlers.replace(handler_id, args)
+        except Exception as e:
+            raise _to_api_error(e)
+
+    await core_events.trigger(core_events.HandlerUpdate(handler))
+
+    return handler.to_json()
+
+
+@core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+async def delete_event_handler(request: core_api.APIRequest, handler_id: str) -> None:
+    async with _lock:
+        handler = _get_handler(handler_id)
+        await event_handlers.remove(handler_id)
+
+    await core_events.trigger(core_events.HandlerRemove(handler))
+
+
+@core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+async def put_event_handlers(request: core_api.APIRequest, params: GenericJSONList) -> None:
+    core_api_schema.validate(params, core_api_schema.PUT_EVENT_HANDLERS)
+
+    logger.debug("restoring event handlers")
+
+    async with _lock:
+        old_handlers = {h.get_id(): h for h in event_handlers.get_all()}
+        await asyncio.gather(*(event_handlers.remove(id_) for id_ in old_handlers))
+        for handler in old_handlers.values():
+            await core_events.trigger(core_events.HandlerRemove(handler))
+
+        for args in params:
+            try:
+                # A backup may have hidden secrets, which only this device still knows
+                old_handler = old_handlers.get(args.get("id"))
+                stored_params = old_handler.get_params() if old_handler else {}
+                handler = await event_handlers.add(event_handlers.restore_hidden_params(_to_args(args), stored_params))
+            except Exception:
+                logger.exception('failed to restore event handler "%s"', args.get("id") or args["driver"])
+                continue
+            await core_events.trigger(core_events.HandlerAdd(handler))

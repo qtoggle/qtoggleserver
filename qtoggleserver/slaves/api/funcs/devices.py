@@ -30,6 +30,10 @@ _LONG_TIMEOUT_API_CALLS = [
     ("PATCH", re.compile(r"/ports/[^/]+/value/?")),
     ("POST", re.compile(r"/devices/?")),
     ("PATCH", re.compile(r"/devices/[^/]+/?")),
+    # These wait for handlers to finish with their events
+    ("PUT", re.compile(r"/event-handlers/?")),
+    ("PATCH", re.compile(r"/event-handlers/[^/]+/?")),
+    ("DELETE", re.compile(r"/event-handlers/[^/]+/?")),
 ]
 
 
