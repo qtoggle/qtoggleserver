@@ -73,11 +73,15 @@ class HandlerManager(DriverManager[Handler]):
         if isinstance(params.get("filter"), dict):
             params["filter"] = convert_filter(params["filter"])
 
-        # Names were only used in logs, so they could be any text
+        # Names were only used in logs, so they could be any text, and the same for several handlers
         name = params.pop("name", None)
-        id_ = name if name and re.match(ID_PATTERN, name) else None
-        if name and not id_:
-            fields.setdefault("display_name", name)
+        id_ = None
+        if name:
+            unique = sum(entry.get("name") == name for entry in settings.event_handlers) == 1
+            if unique and re.match(ID_PATTERN, name):
+                id_ = name
+            else:
+                fields.setdefault("display_name", name)
 
         return {"id": id_, "driver": args["driver"], "params": params} | fields
 

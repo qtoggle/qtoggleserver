@@ -389,6 +389,12 @@ class TestConfigImport:
 
         assert [args["id"] for args in await start(*config)] == ["b"]
 
+    async def test_shared_name(self, start):
+        """Names were only used in logs, so handlers could share one."""
+        handlers = await start(*({"driver": DRIVER, "name": "a", "size": size} for size in (1, 2)))
+
+        assert [(args["display_name"], args["params"]) for args in handlers] == [("a", {"size": 1}), ("a", {"size": 2})]
+
     async def test_bad_entries(self, start):
         """They must not stop the others. One whose add-on is missing is saved for later, with its filter converted."""
         handlers = await start(
