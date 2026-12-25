@@ -10,7 +10,7 @@ import type {Attrdef, Attrdefs, FieldErrors, OrderedAttrdef, TickMark} from './t
 
 export type FieldKind =
     'select' | 'combo' | 'checkbox' | 'buttons' | 'slider' | 'meter' | 'number' | 'text' | 'textarea' | 'password'
-    | 'multiselect' | 'list' | 'map' | 'group' | 'entries' | 'union' | 'json' | 'network' | 'wifi'
+    | 'list' | 'map' | 'group' | 'entries' | 'union' | 'json' | 'network' | 'wifi'
 
 /** Sliders only make sense for a few steps. */
 const MAX_SLIDER_STEPS = 101
@@ -206,7 +206,7 @@ export function fieldKind(def: Attrdef): FieldKind {
         case 'string':
             return def.sensitive ? 'password' : 'text'
         case 'list':
-            return def.items?.choices ? 'multiselect' : isLarge(def.items ?? {}) ? 'entries' : 'list'
+            return isLarge(def.items ?? {}) ? 'entries' : 'list'
         case 'object':
             return def.properties ? 'group' : isLarge(def.values ?? {}) ? 'entries' : 'map'
         case 'union':

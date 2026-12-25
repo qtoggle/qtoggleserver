@@ -321,9 +321,8 @@ test('edits an attribute that holds an object, with widgets at every level', asy
         await expect(inner('codes').getByTestId('nested-row').nth(1)).toContainText('Same as item 1.')
         await inner('codes').getByTestId('nested-row-remove').nth(1).click()
 
-        await inner('events').getByRole('button').click()
-        await page.getByRole('option', {name: 'B', exact: true}).click()
-        await page.keyboard.press('Escape')
+        await inner('events').getByTestId('attr-events-add').click()
+        await choose('events', 'B')
 
         // An invalid value deep inside keeps the form from being sent.
         await inner('auth-switch').click()

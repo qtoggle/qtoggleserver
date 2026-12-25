@@ -79,6 +79,8 @@ const choiceModel = computed({
         model.value = value === NOT_SET ? undefined : value === NONE ? null : value
     }
 })
+/** A value that is not among the choices still shows, so that the user knows what is wrong. */
+const choicePlaceholder = computed(() => (model.value == null ? strings.attrdefs.choose : String(model.value)))
 const boolModel = computed({
     get: () => !!model.value,
     set: (value: boolean) => {
@@ -157,6 +159,7 @@ function setTick(index: number | number[] | undefined): void {
         v-bind="$attrs"
         v-model="choiceModel"
         :items="items"
+        :placeholder="choicePlaceholder"
     />
     <ComboField
         v-else-if="kind === 'combo'"

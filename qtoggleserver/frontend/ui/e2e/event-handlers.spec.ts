@@ -119,19 +119,52 @@ test('gives a random ID to an event handler added without one', async ({page, re
     expect(await handlers(request)).toHaveLength(1)
 })
 
-test('picks several ports, and keeps one that is gone', async ({page, request}) => {
+test('lists several ports one per row, picked or typed', async ({page, request}) => {
     await addHandler(request, 'h', {params: {api_key: 'k', filter: {port: {id: ['e2e_smoke', 'gone']}}}})
     await page.goto('/ui/event-handlers/h')
-    const ids = attr(page, 'id').getByRole('button', {name: 'Port ID'})
-    await expect(ids).toContainText('Kitchen Smoke (e2e_smoke), gone')
-    await ids.click()
+    const ids = attr(page, 'id')
+    const rows = ids.getByTestId('nested-row')
+    await expect(rows).toHaveCount(2)
+    await expect(ids.getByRole('combobox', {name: 'Port ID 1'})).toContainText('Kitchen Smoke (e2e_smoke)')
+    await expect(ids.getByRole('textbox', {name: 'Port ID 2'})).toHaveValue('gone')
+
+    await page.getByTestId('attr-id-add').click()
+    await rows.nth(2).getByRole('combobox').click()
     await page.getByRole('option', {name: 'Garage Door'}).click()
-    await page.keyboard.press('Escape')
+    await page.getByTestId('attr-id-add').click()
+    await rows.nth(3).getByRole('combobox').click()
+    await page.getByRole('option', {name: 'Custom'}).click()
+    await rows.nth(3).getByRole('textbox').fill('not.there.yet')
+
+    // Each row that moves up takes its own look along
+    await rows.first().getByTestId('nested-row-remove').click()
+    await expect(rows.nth(0).getByTestId('combo-custom')).toHaveValue('gone')
+    await expect(rows.nth(1).getByTestId('combo-custom')).toHaveCount(0)
+    await expect(rows.nth(1).getByRole('combobox')).toContainText('Garage Door (e2e_door)')
+    await expect(rows.nth(2).getByTestId('combo-custom')).toHaveValue('not.there.yet')
     await page.getByTestId('handler-apply').click()
     await expect(page.getByTestId('handler-apply')).toBeHidden()
 
     expect((await handlers(request))[0]!.params).toEqual(
-        {api_key: 'k', filter: {port: {id: ['e2e_smoke', 'gone', 'e2e_door']}}}
+        {api_key: 'k', filter: {port: {id: ['gone', 'e2e_door', 'not.there.yet']}}}
+    )
+})
+
+test('lists several event types one per row, and refuses an empty one', async ({page, request}) => {
+    await addHandler(request, 'h', {params: {api_key: 'k', filter: {type: ['port-add', 'port-remove']}}})
+    await page.goto('/ui/event-handlers/h')
+    const types = attr(page, 'type')
+    await page.getByTestId('attr-type-add').click()
+    await expect(types.getByRole('combobox', {name: 'Event Types 3'})).toContainText('Choose...')
+    await page.getByTestId('handler-apply').click()
+    await expect(types.getByTestId('nested-row').nth(2)).toContainText('This field is required.')
+
+    await types.getByRole('combobox', {name: 'Event Types 3'}).click()
+    await page.getByRole('option', {name: 'Port Update'}).click()
+    await page.getByTestId('handler-apply').click()
+    await expect(page.getByTestId('handler-apply')).toBeHidden()
+    expect((await handlers(request))[0]!.params).toEqual(
+        {api_key: 'k', filter: {type: ['port-add', 'port-remove', 'port-update']}}
     )
 })
 

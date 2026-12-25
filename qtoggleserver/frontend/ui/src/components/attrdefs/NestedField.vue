@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed, ref, useId} from 'vue'
 
-import {choiceItems, fieldKind, hasOwnNull, notSetLabel, simpleText} from '@/attrdefs/build'
+import {fieldKind, hasOwnNull, notSetLabel, simpleText} from '@/attrdefs/build'
 import type {EntryPath} from '@/attrdefs/entries'
 import type {MapEntry} from '@/attrdefs/nested'
 import {newUIValue} from '@/attrdefs/nested'
@@ -75,16 +75,6 @@ const on = computed({
     }
 })
 
-/** The choices, and any value that is not among them, so that the user can see it and remove it. */
-const choices = computed(() => {
-    const items = choiceItems(props.def.items ?? {})
-    const unknown = list.value.filter(value => !items.some(item => item.value === value))
-
-    return [...items, ...unknown.map(value => ({label: String(value), value: value as string | number}))]
-})
-const choiceError = computed(() => (
-    kind.value === 'multiselect' ? Object.values(props.inside ?? {})[0]?.message : undefined
-))
 const mandatory = computed(() => props.def.required && !props.def.nullable && !readonly.value)
 const badges = computed(() => list.value.map(value => simpleText(props.def.items ?? {}, value)))
 </script>
@@ -168,19 +158,6 @@ const badges = computed(() => list.value.map(value => simpleText(props.def.items
                     variant="subtle"
                 />
             </div>
-            <USelectMenu
-                v-else-if="kind === 'multiselect'"
-                :model-value="list as (string | number)[]"
-                :items="choices"
-                value-key="value"
-                multiple
-                :placeholder="strings.attrdefs.choose"
-                :aria-labelledby="bare ? undefined : labelId"
-                :aria-label="bare ? label : undefined"
-                virtualize
-                class="w-full"
-                @update:model-value="model = $event"
-            />
             <MapRows
                 v-else-if="kind === 'map'"
                 :name="name"
@@ -201,8 +178,8 @@ const badges = computed(() => list.value.map(value => simpleText(props.def.items
             />
         </div>
 
-        <p v-if="error ?? choiceError" class="mt-2 text-error" data-testid="nested-error">
-            {{ error ?? choiceError }}
+        <p v-if="error" class="mt-2 text-error" data-testid="nested-error">
+            {{ error }}
         </p>
         <p v-if="warning" class="mt-1 flex items-start gap-1 text-warning" data-testid="attr-warning">
             <UIcon name="i-bi-exclamation-triangle" class="mt-0.5 size-4 shrink-0" />
