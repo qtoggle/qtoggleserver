@@ -115,17 +115,15 @@ class Session(logging_utils.LoggableMixin):
         return f"session {self.id}"
 
 
-class SessionsEventHandler(core_events.Handler):
+class SessionsEventHandler(core_events.ImmediateHandler):
     _id = "sessions"
-
-    FIRE_AND_FORGET = False
 
     def __init__(self, sessions_by_id: dict[str, Session]) -> None:
         self._sessions_by_id: dict[str, Session] = sessions_by_id
 
         super().__init__()
 
-    async def handle_event(self, event: core_events.Event) -> None:
+    def handle_event_now(self, event: core_events.Event) -> None:
         for session in self._sessions_by_id.values():
             if session.access_level < event.REQUIRED_ACCESS:
                 continue
