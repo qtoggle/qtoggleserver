@@ -8,7 +8,7 @@ from qtoggleserver import persist, system
 from qtoggleserver.conf import settings
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import ports as core_ports
-from qtoggleserver.core.typing import GenericJSONDict, PortValue
+from qtoggleserver.core.typing import GenericJSONDict, NullablePortValue, PortValue
 from qtoggleserver.utils import json as json_utils
 
 
@@ -31,13 +31,16 @@ _pending_remove_samples: list[tuple[core_ports.BasePort, int | None, int | None]
 class HistoryEventHandler(core_events.Handler):
     _id = "history"
 
-    FIRE_AND_FORGET = True
-
     async def handle_event(self, event: core_events.Event) -> None:
         if not isinstance(event, core_events.ValueChange):
             return  # we're only interested in port value changes
 
-        if not system.date.has_real_date_time():
+        if event.new_value is None:
+            return  # the port has become unavailable
+
+        # The event is some time old by now, so use its own time and value
+        timestamp = int(event.get_timestamp() * 1000)
+        if not timestamp:
             return  # don't record history unless we've got real date/time
 
         port = event.get_port()
@@ -45,10 +48,8 @@ class HistoryEventHandler(core_events.Handler):
         if history_interval != -1:
             return  # only consider ports with history interval set to special -1 (on value change)
 
-        now_ms = int(time.time() * 1000)
-
-        await save_sample(port, now_ms)
-        port.set_history_last_timestamp(now_ms)
+        await save_sample(port, timestamp, event.new_value)
+        port.set_history_last_timestamp(timestamp)
 
 
 async def sampling_task() -> None:
@@ -183,8 +184,11 @@ async def get_samples_by_timestamp(port: core_ports.BasePort, timestamps: list[i
     return ({"value": v, "timestamp": t} if v is not None else None for t, v in results.items())
 
 
-async def save_sample(port: core_ports.BasePort, timestamp: int) -> None:
-    value = port.get_last_read_value()
+async def save_sample(port: core_ports.BasePort, timestamp: int, value: NullablePortValue = None) -> None:
+    """Save a value of a port, by default the last one read."""
+
+    if value is None:
+        value = port.get_last_read_value()
     if value is None:
         logger.debug("skipping null sample of %s (timestamp = %s)", port, timestamp)
         return
@@ -226,7 +230,7 @@ async def init() -> None:
     global _sampling_task
     global _janitor_task
 
-    _history_event_handler = HistoryEventHandler(name="history")
+    _history_event_handler = HistoryEventHandler()
     core_events.register_handler(_history_event_handler)
 
     _sampling_task = asyncio.create_task(sampling_task())

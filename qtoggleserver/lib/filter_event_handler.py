@@ -157,6 +157,7 @@ def _is_transition(transition: dict[str, Attribute], old_value: Attribute, new_v
 
 @dataclasses.dataclass
 class _HandledEvent:
+    event: core_events.Event
     attrs: Attributes = dataclasses.field(default_factory=dict)
     eval_context: EvalContext | None = None
 
@@ -180,8 +181,8 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
         self._port_attrs: dict[str, Attributes] = {}
         self._slave_attrs: dict[str, Attributes] = {}
 
-        # The events being handled, with what the filter and the hooks share about them
-        self._handled_events: dict[core_events.Event, _HandledEvent] = {}
+        # The event being handled, with what the filter and the hooks share about it
+        self._handled_event: _HandledEvent | None = None
 
         super().__init__(**kwargs)
 
@@ -292,7 +293,6 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
                 changed_attrs, added_attrs, removed_attrs = self._make_changed_added_removed(old_attrs, new_attrs)
                 self._port_attrs[port.get_id()] = new_attrs
             elif isinstance(event, core_events.PortRemove):
-                # Stop tracking before awaiting anything, so that a port add handled meanwhile isn't dropped
                 removed_attrs = self._port_attrs.pop(port.get_id(), {})
                 new_attrs = old_attrs = dict(old_attrs) or await port.get_attrs()
             elif isinstance(event, core_events.ValueChange):
@@ -306,7 +306,6 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
             else:
                 new_attrs = _drop_password_hashes(await event.get_attrs())
 
-            # Read only after awaiting, so that a device update handled meanwhile isn't reported again
             old_attrs = self._device_attrs
             changed_attrs, added_attrs, removed_attrs = self._make_changed_added_removed(old_attrs, new_attrs)
             self._device_attrs = new_attrs
@@ -355,8 +354,8 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
     async def get_eval_context(self, event: core_events.Event) -> EvalContext:
         """Return the expression context for an event, the same one throughout its handling."""
 
-        handled = self._handled_events.get(event)
-        if handled is None:
+        handled = self._handled_event
+        if handled is None or handled.event is not event:
             return await self._build_eval_context(event)
 
         if handled.eval_context is None:
@@ -453,17 +452,17 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
 
     async def handle_event(self, event: core_events.Event) -> None:
         # Share one expression context between the filter and the hooks, so they all see the same values
-        self._handled_events[event] = _HandledEvent()
+        self._handled_event = _HandledEvent(event)
         try:
             await self._handle_event(event)
         finally:
-            self._handled_events.pop(event, None)
+            self._handled_event = None
 
     async def _handle_event(self, event: core_events.Event) -> None:
         (value_pair, old_attrs, new_attrs, changed_attrs, added_attrs, removed_attrs) = await self._update_from_event(
             event
         )
-        self._handled_events[event].attrs = new_attrs
+        self._handled_event.attrs = new_attrs
 
         accepted = await self.accepts(
             event, value_pair, old_attrs, new_attrs, changed_attrs, added_attrs, removed_attrs
