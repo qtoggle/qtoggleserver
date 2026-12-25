@@ -32,7 +32,7 @@ const props = defineProps<{
     refresh: () => Promise<void>
     pathOf: (id: string) => string
     listPath: string
-    texts: {remove: string, removeTitle: string, removeText: string}
+    texts: {duplicate: string, remove: string, removeTitle: string, removeText: string}
     testPrefix: string
 }>()
 const emit = defineEmits<{
@@ -55,10 +55,16 @@ const apiError = ref<string | null>(null)
 
 const dirty = computed(() => !props.logic.formValuesEqual(values.value, base.value, props.drivers))
 
-usePageActions(() => [{
-    label: props.texts.remove, icon: 'i-bi-trash', danger: true, testid: `${props.testPrefix}-remove`,
-    onSelect: confirmRemove
-}])
+usePageActions(() => [
+    {
+        label: props.texts.duplicate, icon: 'i-bi-copy', testid: `${props.testPrefix}-duplicate`,
+        to: `${props.pathOf(props.item.id)}/duplicate`
+    },
+    {
+        label: props.texts.remove, icon: 'i-bi-trash', danger: true, testid: `${props.testPrefix}-remove`,
+        onSelect: confirmRemove
+    }
+])
 
 /** Show other values without changing the view. */
 function show(next: V): void {

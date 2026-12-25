@@ -970,6 +970,7 @@ export const strings = {
             forceEnabled: 'Force Enabled',
             forceEnabledDescription: 'Override the automatic enabled state. Auto follows the ports.',
             forceEnabledChoices: {disabled: 'Disabled', auto: 'Auto', enabled: 'Enabled'},
+            duplicate: 'Duplicate Peripheral',
             remove: 'Remove Peripheral',
             removeTitle: 'Remove peripheral %(name)s?',
             removeText: 'The peripheral stops working, and its ports disappear.'
@@ -1004,6 +1005,7 @@ export const strings = {
             generalDescription: 'Basic information about this event handler.',
             driverDescription: 'The code that handles the events.',
             driverPathPlaceholder: 'qtoggleserver.mypackage.MyEventHandler',
+            duplicate: 'Duplicate Event Handler',
             remove: 'Remove Event Handler',
             removeTitle: 'Remove event handler %(name)s?',
             removeText: 'It stops working, and its settings are lost.'

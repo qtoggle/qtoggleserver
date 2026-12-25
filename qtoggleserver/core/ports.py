@@ -7,7 +7,7 @@ import re
 import time
 
 from collections import deque
-from collections.abc import AsyncIterator, Iterator, ValuesView
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, ValuesView
 from typing import Any, NamedTuple
 
 from qtoggleserver import persist
@@ -161,6 +161,13 @@ class PortError(Exception):
 
 class PortLoadError(PortError):
     pass
+
+
+class DuplicatePort(PortLoadError):
+    def __init__(self, port_id: str) -> None:
+        self.port_id: str = port_id
+
+        super().__init__(f"A port with id {port_id} already exists")
 
 
 class PortLoadErrors(Exception):
@@ -1391,8 +1398,15 @@ class Port(BasePort, metaclass=abc.ABCMeta):
     pass
 
 
-async def load_iter(port_args: list[dict[str, Any]], trigger_add: bool = True) -> AsyncIterator[BasePort]:
-    """Load ports from port arguments, yielding each port as it's loaded."""
+async def load_iter(
+    port_args: list[dict[str, Any]],
+    trigger_add: bool = True,
+    refuse_duplicates: bool = False,
+    before_load: Callable[[], Awaitable[None]] | None = None,
+) -> AsyncIterator[BasePort]:
+    """Load ports from port arguments, yielding each port as it's loaded. With `refuse_duplicates`, no port is loaded
+    if any id is taken; `before_load` is called after that check."""
+
     port_driver_classes = {}
     new_ports: dict[int, BasePort] = {}  # maps position in `port_args` to the new port instance
     errors: dict[int, Exception] = {}
@@ -1432,13 +1446,23 @@ async def load_iter(port_args: list[dict[str, Any]], trigger_add: bool = True) -
             continue
 
         if port_id in _ports_by_id:
-            errors[i] = PortLoadError(f"A port with id {port_id} already exists").with_traceback(stack_to_traceback())
+            errors[i] = DuplicatePort(port_id).with_traceback(stack_to_traceback())
             continue
 
         _ports_by_id[port.get_id()] = port
         new_ports[i] = port
 
         logger.debug("initialized %s (driver %s)", port, port_class_desc)
+
+    try:
+        if refuse_duplicates and any(isinstance(e, DuplicatePort) for e in errors.values()):
+            raise PortLoadErrors(errors)
+        if before_load:
+            await before_load()
+    except Exception:
+        for port in new_ports.values():
+            _ports_by_id.pop(port.get_id())
+        raise
 
     # Map IDs
     for port in new_ports.values():

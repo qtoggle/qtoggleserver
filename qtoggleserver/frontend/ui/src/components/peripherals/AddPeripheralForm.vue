@@ -3,18 +3,24 @@ import {computed, ref} from 'vue'
 
 import {postPeripheral} from '@/api/endpoints'
 import type {Driver} from '@/api/endpoints'
+import type {Peripheral} from '@/api/types'
 import DriverAddForm from '@/components/drivers/DriverAddForm.vue'
-import {emptyFormValues, formErrors, peripheralForm, peripheralPath} from '@/peripherals/peripherals'
+import {copyOfPeripheral, emptyFormValues, formErrors, peripheralForm, peripheralPath} from '@/peripherals/peripherals'
 import {useDataStore} from '@/stores/data'
 
 import PeripheralFields from './PeripheralFields.vue'
 
-const props = defineProps<{drivers: Driver[]}>()
+const props = defineProps<{
+    drivers: Driver[]
+    /** Start with a copy of this one. */
+    original?: Peripheral
+}>()
 
 const data = useDataStore()
-const values = ref(emptyFormValues())
+const initial = props.original ? copyOfPeripheral(props.original, props.drivers) : emptyFormValues()
+const values = ref(initial)
 const errors = computed(() => formErrors(values.value, data.slaves, props.drivers))
-const dirty = computed(() => !peripheralForm.formValuesEqual(values.value, emptyFormValues(), props.drivers))
+const dirty = computed(() => !peripheralForm.formValuesEqual(values.value, initial, props.drivers))
 
 async function add(): Promise<string> {
     const peripheral = await postPeripheral(peripheralForm.addBody(values.value, props.drivers))
@@ -31,7 +37,7 @@ async function add(): Promise<string> {
         :valid="errors.valid"
         :dirty="dirty"
         :add="add"
-        list-path="/peripherals"
+        :cancel-path="original ? peripheralPath(original.id) : '/peripherals'"
         test-prefix="add-peripheral"
     >
         <PeripheralFields
@@ -40,7 +46,7 @@ async function add(): Promise<string> {
             :errors="errors"
             :show-missing="tried"
             test-prefix="add-peripheral"
-            hide-force-enabled
+            :hide-force-enabled="!original"
         />
     </DriverAddForm>
 </template>
