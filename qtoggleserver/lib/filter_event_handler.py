@@ -3,6 +3,9 @@ import dataclasses
 import logging
 import time
 
+from typing import Any
+
+from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import expressions as core_expressions
 from qtoggleserver.core import ports as core_ports
@@ -13,11 +16,124 @@ from qtoggleserver.core.typing import Attribute, Attributes, NullablePortValue
 from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.slaves import events as slaves_events
 from qtoggleserver.utils import expressions as expressions_utils
+from qtoggleserver.utils import json as json_utils
 
 
-ANY_VALUE = "any"
+_EVENT_TYPE_CHOICES = [
+    {"value": core_events.ValueChange.TYPE, "display_name": "Port Value Change"},
+    {"value": core_events.PortUpdate.TYPE, "display_name": "Port Update"},
+    {"value": core_events.PortAdd.TYPE, "display_name": "Port Add"},
+    {"value": core_events.PortRemove.TYPE, "display_name": "Port Remove"},
+    {"value": core_events.DeviceUpdate.TYPE, "display_name": "Device Update"},
+    {"value": core_events.FullUpdate.TYPE, "display_name": "Full Update"},
+    {"value": slaves_events.SlaveDeviceUpdate.TYPE, "display_name": "Slave Device Update"},
+    {"value": slaves_events.SlaveDeviceAdd.TYPE, "display_name": "Slave Device Add"},
+    {"value": slaves_events.SlaveDeviceRemove.TYPE, "display_name": "Slave Device Remove"},
+]
 
-AnyNullablePortValue = str | NullablePortValue
+# The events that each part of the filter is about
+_EVENT_CLASSES = {
+    "port": core_events.PortEvent,
+    "device": core_events.DeviceEvent,
+    "slave": slaves_events.SlaveDeviceEvent,
+}
+
+
+def _one_or_more(attrdef: dict[str, Any], **fields) -> dict[str, Any]:
+    """Return the attrdef of a value, or of a list of accepted ones."""
+
+    return {"type": "union", "variants": [attrdef, {"type": "list", "items": attrdef, "min": 1}]} | fields
+
+
+def _transition(value_attrdef: dict[str, Any], **fields) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": {
+            "from": value_attrdef | {"display_name": "From", "description": "The old value. Leave it out for any."},
+            "to": value_attrdef | {"display_name": "To", "description": "The new value. Leave it out for any."},
+        },
+    } | fields
+
+
+# Null stands for an unavailable value or for a missing attribute
+_PORT_VALUE = {"type": "union", "variants": [{"type": "boolean"}, {"type": "number"}], "nullable": True}
+_ATTR_VALUE = {
+    "type": "union",
+    "variants": [{"type": "boolean"}, {"type": "number"}, {"type": "string"}],
+    "nullable": True,
+}
+
+
+def _attrs(**keys) -> dict[str, dict[str, Any]]:
+    return {
+        "attrs": {
+            "type": "object",
+            "keys": {"type": "string"} | keys,
+            "values": _one_or_more(_ATTR_VALUE),
+            "display_name": "Attributes",
+            "description": "The accepted values of attributes, by name.",
+        },
+        "attr_transitions": {
+            "type": "object",
+            "values": _transition(_ATTR_VALUE),
+            "display_name": "Attribute Transitions",
+            "description": "Attributes that must have changed, by name.",
+        },
+    }
+
+
+FILTER_ATTRDEF = {
+    "type": "object",
+    "display_name": "Filter",
+    "description": "The events to handle. They must meet all the conditions; without any, all events are handled.",
+    "properties": {
+        "type": _one_or_more({"type": "string", "choices": _EVENT_TYPE_CHOICES}, display_name="Event Types"),
+        "expression": {
+            "type": "string",
+            "display_name": "Expression",
+            "description": "An expression that must be true when the event is handled.",
+        },
+        "port": {
+            "type": "object",
+            "display_name": "Port",
+            "description": "Handle only events about ports.",
+            "properties": {
+                "id": _one_or_more({"type": "string"}, display_name="Port ID"),
+                "value": _one_or_more(
+                    _PORT_VALUE, display_name="Value", description="The accepted values of the port."
+                ),
+                "value_expression": {
+                    "type": "string",
+                    "display_name": "Value Expression",
+                    "description": "An expression that must give the value of the port.",
+                },
+                "value_transition": _transition(
+                    _PORT_VALUE,
+                    display_name="Value Transition",
+                    description="The change that the value must have gone through.",
+                ),
+                **_attrs(exclude=["id"]),
+            },
+        },
+        "device": {
+            "type": "object",
+            "display_name": "Device",
+            "description": "Handle only events about this device.",
+            "properties": _attrs(),
+        },
+        "slave": {
+            "type": "object",
+            "display_name": "Slave Device",
+            "description": "Handle only events about slave devices.",
+            "properties": {
+                "name": _one_or_more({"type": "string"}, display_name="Name"),
+                **_attrs(exclude=["name"]),
+            },
+        },
+    },
+}
+
+_FILTER_SCHEMA = core_attrdefs.to_schema(FILTER_ATTRDEF)
 
 logger = logging.getLogger(__package__)
 
@@ -25,6 +141,18 @@ logger = logging.getLogger(__package__)
 def _drop_password_hashes(attrs: Attributes) -> Attributes:
     # They must not reach filters, hooks or templates, which may publish them. Sensitive attributes are already hidden.
     return {n: v for n, v in attrs.items() if not n.endswith("_password_hash")}
+
+
+def _is_accepted(accepted: Attribute | list[Attribute], value: Attribute) -> bool:
+    return value in accepted if isinstance(accepted, list) else value == accepted
+
+
+def _is_transition(transition: dict[str, Attribute], old_value: Attribute, new_value: Attribute) -> bool:
+    return (
+        old_value != new_value
+        and transition.get("from", old_value) == old_value
+        and transition.get("to", new_value) == new_value
+    )
 
 
 @dataclasses.dataclass
@@ -40,26 +168,13 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
         self._filter: dict = filter or {}
 
         self._filter_event_types: set[str] | None = None
-
-        self._filter_device_attrs: Attributes = {}
-        self._filter_device_attr_transitions: dict[str, tuple[Attribute, Attribute]] = {}
-        self._filter_device_attr_names: set[str] = set()
-
-        self._filter_port_value: list[NullablePortValue] | core_expressions.Expression | None = None
-        self._filter_port_value_transition: tuple[AnyNullablePortValue, AnyNullablePortValue] | None = None
-        self._filter_port_attrs: Attributes | dict[str, list[Attribute]] = {}
-        self._filter_port_attr_transitions: dict[str, tuple[Attribute, Attribute]] = {}
-        self._filter_port_attr_names: set[str] = set()
-
-        self._filter_slave_attrs: Attributes | dict[str, list[Attribute]] = {}
-        self._filter_slave_attr_transitions: dict[str, tuple[Attribute, Attribute]] = {}
-        self._filter_slave_attr_names: set[str] = set()
-
+        self._filter_event_classes: list[type[core_events.Event]] = []
+        self._filter_attrs: dict[str, dict[str, Attribute | list[Attribute]]] = {}
         self._filter_expression: core_expressions.Expression | None = None
-        self._filter_event_classes: set[type[core_events.Event]] = set()
+        self._filter_port_value_expression: core_expressions.Expression | None = None
 
         # Maintain an internal "last" state for all objects, so we can detect changes in attributes
-        self._device_attrs: Attributes | dict[str, list[Attribute]] = {}
+        self._device_attrs: Attributes = {}
         self._port_attrs: dict[str, Attributes] = {}
         self._slave_attrs: dict[str, Attributes] = {}
 
@@ -72,100 +187,39 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
         self._prepare_filter()
 
     def _prepare_filter(self) -> None:
-        for name, transition in self._filter.items():
-            if name.endswith("_transition") and not (isinstance(transition, (list, tuple)) and len(transition) == 2):
-                self.error("%s must be a [<from>, <to>] pair, not %s", name, transition)
-                raise ValueError(f"invalid {name}")
+        error = json_utils.find_schema_error(self._filter, _FILTER_SCHEMA)
+        if error:
+            reason, name = error
+            raise ValueError(f"{reason} filter field {name}" if name else "invalid filter")
 
-        event_types = self._filter.get("type")
-        if event_types:
-            if not isinstance(event_types, (list, tuple)):
-                event_types = (event_types,)
-            self._filter_event_types = set(event_types)
+        if "type" in self._filter:
+            types = self._filter["type"]
+            self._filter_event_types = set(types if isinstance(types, list) else [types])
 
-        # A null port_value is a filter too: it matches an unavailable value
-        if "port_value" in self._filter:
-            port_value = self._filter["port_value"]
-            if isinstance(port_value, str):  # an expression
-                try:
-                    self.debug('using value expression "%s"', port_value)
-                    self._filter_port_value = core_expressions.parse(
-                        self_port_id=None, sexpression=port_value, role=core_expressions.Role.FILTER
-                    )
-                except expression_exceptions.ExpressionParseError as e:
-                    self.error('failed to parse port expression "%s": %s', port_value, e)
+        for part_name, event_class in _EVENT_CLASSES.items():
+            if part_name in self._filter:
+                part = self._filter[part_name]
+                self._filter_event_classes.append(event_class)
+                # The port's id and the slave's name are also among the attrs of their events
+                own = {n: part[n] for n in ("id", "name") if n in part}
+                self._filter_attrs[part_name] = part.get("attrs", {}) | own
 
-                    raise
-            else:
-                if not isinstance(port_value, (list, tuple)):
-                    port_value = (port_value,)
-
-                self._filter_port_value = port_value
-
-        self._filter_port_value_transition = self._filter.get("port_value_transition")
-
-        self._filter_device_attrs = {
-            n[7:]: v for n, v in self._filter.items() if n.startswith("device_") and not n.endswith("_transition")
-        }
-
-        self._filter_device_attr_transitions = {
-            n[7:-11]: v for n, v in self._filter.items() if n.startswith("device_") and n.endswith("_transition")
-        }
-
-        self._filter_port_attrs = {
-            n[5:]: v
-            for n, v in self._filter.items()
-            if n.startswith("port_") and n != "port_value" and not n.endswith("_transition")
-        }
-
-        self._filter_port_attr_transitions = {
-            n[5:-11]: v
-            for n, v in self._filter.items()
-            if n.startswith("port_") and n != "port_value_transition" and n.endswith("_transition")
-        }
-
-        self._filter_slave_attrs = {
-            n[6:]: v for n, v in self._filter.items() if n.startswith("slave_") and not n.endswith("_transition")
-        }
-
-        self._filter_slave_attr_transitions = {
-            n[6:-11]: v for n, v in self._filter.items() if n.startswith("slave_") and n.endswith("_transition")
-        }
-
-        self._filter_device_attr_names.update(self._filter_device_attrs.keys())
-        self._filter_device_attr_names.update(self._filter_device_attr_transitions.keys())
-
-        self._filter_port_attr_names.update(self._filter_port_attrs.keys())
-        self._filter_port_attr_names.update(self._filter_port_attr_transitions.keys())
-
-        self._filter_slave_attr_names.update(self._filter_slave_attrs.keys())
-        self._filter_slave_attr_names.update(self._filter_slave_attr_transitions.keys())
-
-        # Port, device and slave filters only accept events about their kind of object
-        if (
-            self._filter_port_attr_names
-            or self._filter_port_value is not None
-            or self._filter_port_value_transition is not None
-        ):
-            self._filter_event_classes.add(core_events.PortEvent)
-        if self._filter_device_attr_names:
-            self._filter_event_classes.add(core_events.DeviceEvent)
-        if self._filter_slave_attr_names:
-            self._filter_event_classes.add(slaves_events.SlaveDeviceEvent)
-
-        filter_sexpression = self._filter.get("expression")
-        if isinstance(filter_sexpression, str):
-            try:
-                self.debug('using filter expression "%s"', filter_sexpression)
-                self._filter_expression = core_expressions.parse(
-                    self_port_id=None, sexpression=filter_sexpression, role=core_expressions.Role.FILTER
-                )
-            except expression_exceptions.ExpressionParseError as e:
-                self.error('failed to parse filter expression "%s": %s', filter_sexpression, e)
-
-                raise
+        self._filter_expression = self._parse_expression(self._filter.get("expression"))
+        self._filter_port_value_expression = self._parse_expression(
+            self._filter.get("port", {}).get("value_expression")
+        )
 
         self.debug("filter prepared")
+
+    def _parse_expression(self, sexpression: str | None) -> core_expressions.Expression | None:
+        if sexpression is None:
+            return None
+
+        try:
+            return core_expressions.parse(self_port_id=None, sexpression=sexpression, role=core_expressions.Role.FILTER)
+        except expression_exceptions.ExpressionParseError as e:
+            self.error('failed to parse filter expression "%s": %s', sexpression, e)
+            raise
 
     @staticmethod
     def _make_changed_added_removed(
@@ -308,75 +362,35 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
 
         return handled.eval_context
 
-    @staticmethod
-    def _accepts_attrs(
-        attr_names: set[str],
-        filter_attrs: Attributes,
-        filter_attr_transitions: dict[str, tuple[Attribute, Attribute]],
-        old_attrs: Attributes,
-        new_attrs: Attributes,
-    ) -> bool:
-        for name in attr_names:
-            old_value = old_attrs.get(name)
-            new_value = new_attrs.get(name)
+    def _accepts_attrs(self, part_name: str, old_attrs: Attributes, new_attrs: Attributes) -> bool:
+        attrs = self._filter_attrs.get(part_name, {})
+        transitions = self._filter.get(part_name, {}).get("attr_transitions", {})
 
-            filter_transition = filter_attr_transitions.get(name)
-            if filter_transition is not None:
-                old_filter_value, new_filter_value = filter_transition
-                if (
-                    (old_filter_value != old_value and old_filter_value != ANY_VALUE)
-                    or (new_filter_value != new_value and new_filter_value != ANY_VALUE)
-                    or (old_value == new_value)
-                ):
-                    return False
-
-            # A null filter value is a filter too: it matches a missing attr
-            if name in filter_attrs:
-                filter_value = filter_attrs[name]
-                if isinstance(filter_value, (list, tuple)):  # a list of accepted values
-                    if new_value not in filter_value:
-                        return False
-                elif new_value != filter_value:  # a single value
-                    return False
-
-        return True
+        return all(_is_accepted(accepted, new_attrs.get(n)) for n, accepted in attrs.items()) and all(
+            _is_transition(transition, old_attrs.get(n), new_attrs.get(n)) for n, transition in transitions.items()
+        )
 
     async def accepts_device(self, event: core_events.Event, old_attrs: Attributes, new_attrs: Attributes) -> bool:
-        return self._accepts_attrs(
-            self._filter_device_attr_names,
-            self._filter_device_attrs,
-            self._filter_device_attr_transitions,
-            old_attrs,
-            new_attrs,
-        )
+        return self._accepts_attrs("device", old_attrs, new_attrs)
 
     async def accepts_port_value(
         self, event: core_events.Event, value_pair: tuple[NullablePortValue, NullablePortValue]
     ) -> bool:
-        old_value, new_value = value_pair
+        port_filter = self._filter.get("port", {})
+        new_value = value_pair[1]
 
-        if self._filter_port_value_transition is not None:
-            old_filter_value, new_filter_value = self._filter_port_value_transition
-            if (
-                (old_filter_value != old_value and old_filter_value != ANY_VALUE)
-                or (new_filter_value != new_value and new_filter_value != ANY_VALUE)
-                or (old_value == new_value)
-            ):
-                return False
+        if "value_transition" in port_filter and not _is_transition(port_filter["value_transition"], *value_pair):
+            return False
 
-        if self._filter_port_value is not None:
-            if isinstance(self._filter_port_value, (list, tuple)):  # a list of accepted values
-                if new_value not in self._filter_port_value:
-                    return False
-            elif isinstance(self._filter_port_value, core_expressions.Expression):  # an expression
-                eval_context = await self.get_eval_context(event)
-                try:
-                    if new_value != await self._filter_port_value.eval(context=eval_context):
-                        return False
-                except ExpressionEvalException as e:
-                    self.warning('Expression evaluation failed for "%s": %s', self._filter_port_value, e)
-                    return False
-            elif new_value != self._filter_port_value:
+        if "value" in port_filter and not _is_accepted(port_filter["value"], new_value):
+            return False
+
+        if self._filter_port_value_expression:
+            eval_context = await self.get_eval_context(event)
+            try:
+                return new_value == await self._filter_port_value_expression.eval(context=eval_context)
+            except ExpressionEvalException as e:
+                self.warning('Expression evaluation failed for "%s": %s', self._filter_port_value_expression, e)
                 return False
 
         return True
@@ -391,22 +405,10 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
         if not await self.accepts_port_value(event, value_pair):
             return False
 
-        return self._accepts_attrs(
-            self._filter_port_attr_names,
-            self._filter_port_attrs,
-            self._filter_port_attr_transitions,
-            old_attrs,
-            new_attrs,
-        )
+        return self._accepts_attrs("port", old_attrs, new_attrs)
 
     async def accepts_slave(self, event: core_events.Event, old_attrs: Attributes, new_attrs: Attributes) -> bool:
-        return self._accepts_attrs(
-            self._filter_slave_attr_names,
-            self._filter_slave_attrs,
-            self._filter_slave_attr_transitions,
-            old_attrs,
-            new_attrs,
-        )
+        return self._accepts_attrs("slave", old_attrs, new_attrs)
 
     async def accepts(
         self,
@@ -418,7 +420,7 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
         added_attrs: Attributes,
         removed_attrs: Attributes,
     ) -> bool:
-        if self._filter_event_types and event.get_type() not in self._filter_event_types:
+        if self._filter_event_types is not None and event.get_type() not in self._filter_event_types:
             return False
 
         if not all(isinstance(event, cls) for cls in self._filter_event_classes):
