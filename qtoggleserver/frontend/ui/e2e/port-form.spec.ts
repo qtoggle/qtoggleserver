@@ -305,7 +305,6 @@ test('edits an attribute that holds an object, with widgets at every level', asy
         await choose('method', 'POST')
         await choose('verify', 'No')
         await inner('timeout').locator('input').fill('5')
-        await inner('timeout').locator('input').blur()
 
         await inner('headers').getByTestId('attr-headers-add').click()
         const header = inner('headers').getByTestId('nested-row').nth(1)
@@ -319,7 +318,6 @@ test('edits an attribute that holds an object, with widgets at every level', asy
         for (const [i, code] of ['200', '200'].entries()) {
             await inner('codes').getByTestId('attr-codes-add').click()
             await inner('codes').getByTestId('nested-row').nth(i).locator('input').fill(code)
-            await inner('codes').getByTestId('nested-row').nth(i).locator('input').blur()
         }
         await expect(inner('codes').getByTestId('nested-row').nth(1)).toContainText('Same as item 1.')
         await inner('codes').getByTestId('nested-row-remove').nth(1).click()
@@ -400,7 +398,6 @@ test('tells null, a default and a value apart', async ({page, request}) => {
         // Values
         await proxy.fill('host')
         await timeout.fill('5')
-        await timeout.blur()
         await choose('method', 'POST')
         await inner('auth').getByTestId('attr-auth-switch').click()
         await inner('username').locator('input').fill('me')
@@ -412,7 +409,6 @@ test('tells null, a default and a value apart', async ({page, request}) => {
         // Back to the defaults, and to null where the key must be there
         await proxy.fill('')
         await timeout.fill('')
-        await timeout.blur()
         await expect(timeout).toHaveAttribute('placeholder', 'Default (10)')
         await choose('method', 'Default (Get)')
         await inner('codes').getByTestId('none-button').click()
@@ -460,7 +456,6 @@ test('edits values that may be of more than one type', async ({page, request}) =
         await expect(skip.getByRole('tab', {name: 'Default (Yes)'})).toHaveAttribute('aria-selected', 'true')
         await pick(skip, 'Seconds')
         await skip.locator('input').fill('30')
-        await skip.locator('input').blur()
 
         // In a list, each row has its type.
         const codes = inner('codes')
@@ -471,7 +466,6 @@ test('edits values that may be of more than one type', async ({page, request}) =
         await first.locator('input').fill('5')
         await chooseType(second, 'Number')
         await second.locator('input').fill('5')
-        await second.locator('input').blur()
 
         // A value that may be a list opens in a dialog.
         await inner('filter').getByTestId('attr-filter-add').click()
@@ -495,7 +489,6 @@ test('edits values that may be of more than one type', async ({page, request}) =
         await pick(skip, 'Default (Yes)')
         await pick(address, 'Number')
         await address.locator('input').fill('7')
-        await address.locator('input').blur()
         await apply()
         expect(await mixed()).toEqual({address: 7, codes: ['5', 5], filter: {enabled: true, id: ['lamp']}})
     }
@@ -553,7 +546,6 @@ test('edits the entries of an attribute in a dialog, at any depth', async ({page
         await expect(path).toHaveText(/Steps\s*\/a/)
         await dialog.getByTestId('attr-codes-add').click()
         await inner('codes').locator('input').fill('200')
-        await inner('codes').locator('input').blur()
         await path.getByRole('button', {name: 'state'}).click()
         await expect(inner('steps').getByTestId('nested-open')).toHaveText(['/a'])
         await expect(inner('url').locator('input')).toHaveValue('http://c')
