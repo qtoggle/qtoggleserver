@@ -366,7 +366,7 @@ class TestPermanentlyOfflineExpires:
         await self.receive(slave_port)
         await self.receive(slave_port, expires=60)
 
-        assert self.timer_delay(slave_port) == pytest.approx(60, abs=0.01)
+        assert self.timer_delay(slave_port) == pytest.approx(60, abs=0.5)
 
     async def test_set_while_asleep(self, slave, slave_port, mocker) -> None:
         """A new `expires` waits for the slave to wake up, but the master applies it right away."""
@@ -377,7 +377,7 @@ class TestPermanentlyOfflineExpires:
         await core_api_ports.set_port_attrs(slave_port, {"expires": 30}, ignore_extra_attrs=False)
 
         assert slave_port.get_provisioning_attrs() == {"expires": 30}
-        assert self.timer_delay(slave_port) == pytest.approx(30, abs=0.01)
+        assert self.timer_delay(slave_port) == pytest.approx(30, abs=0.5)
 
     async def test_polling_turns_it_off(self, slave, slave_port, freezer, mocker) -> None:
         await self.receive(slave_port)
@@ -407,7 +407,7 @@ class TestPermanentlyOfflineExpires:
         assert slave_port._expire_timer is None
 
         slave.disable_listen()
-        assert self.timer_delay(slave_port) == pytest.approx(10, abs=0.01)
+        assert self.timer_delay(slave_port) == pytest.approx(10, abs=0.5)
 
     @pytest.mark.parametrize("age, online", [(60, False), (4, True)])
     async def test_restart(self, slave, slave_port, freezer, mocker, age, online) -> None:

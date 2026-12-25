@@ -40,11 +40,11 @@ qToggleServer is a [qToggle protocol](https://github.com/qtoggle/docs) server. T
 
 - **Ports** (`qtoggleserver/core/ports.py`) — the central abstraction. A port has a boolean or number value and a set of attributes. `BasePort` is the base class; hardware drivers subclass it.
 - **Peripherals** (`qtoggleserver/peripherals/`) — hardware devices that own one or more ports. Subclass `Peripheral` and implement `make_port_args()` to declare ports. Peripherals are saved, not configured: those in the config file of an older version are imported once. Peripherals may run blocking I/O in a `ThreadedRunner`.
-- **Configurable drivers** (`qtoggleserver/utils/drivers.py`) — `DriverMixin` gives a driver instance its id, driver path and params. `DriverManager` creates, replaces, saves and loads the instances of one kind of driver; peripherals use it.
+- **Configurable drivers** (`qtoggleserver/utils/drivers.py`) — `DriverMixin` gives a driver instance its id, driver path and params. `DriverManager` creates, replaces, saves and loads the instances of one kind of driver; peripherals and event handlers use it.
 - **Device** (`qtoggleserver/core/device/`) — represents the local device. Attributes are module-level variables in `device/attrs.py`; `device/__init__.py` loads/saves/resets them via `persist`.
 - **Slaves** (`qtoggleserver/slaves/`) — remote qToggle devices proxied over HTTP. Master discovers and manages slave ports alongside local ports.
 - **Expressions** (`qtoggleserver/core/expressions/`) — expression language evaluated per-port. Ports can have `expression`, `transform_read`, and `transform_write` fields.
-- **Events / Webhooks** (`qtoggleserver/core/events/`, `qtoggleserver/core/webhooks.py`) — internal event bus; webhooks deliver events to external URLs.
+- **Events / Webhooks** (`qtoggleserver/core/events/`, `qtoggleserver/core/webhooks.py`) — internal event bus; webhooks deliver events to external URLs. Event handlers that users add are saved, and can be off. The server stops a handler, with `cleanup()`, when it is removed, changed or off, so `cleanup()` must release whatever the handler has started.
 - **Persistence** (`qtoggleserver/persist/`) — async, pluggable storage. Drivers: JSON (default), MongoDB, PostgreSQL, Redis. Never access a driver directly; use `persist.query/insert/update/remove/get_value/set_value`.
 - **Web layer** (`qtoggleserver/web/`) — Tornado HTTP server. API handlers live in `qtoggleserver/core/api/funcs/`.
 - **Config** (`qtoggleserver/conf/`) — HOCON format (pyhocon). Settings accessed as `settings.<section>.<key>`.

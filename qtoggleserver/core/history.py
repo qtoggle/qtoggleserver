@@ -29,6 +29,8 @@ _pending_remove_samples: list[tuple[core_ports.BasePort, int | None, int | None]
 
 
 class HistoryEventHandler(core_events.Handler):
+    _id = "history"
+
     FIRE_AND_FORGET = True
 
     async def handle_event(self, event: core_events.Event) -> None:

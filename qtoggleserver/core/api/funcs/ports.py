@@ -223,7 +223,7 @@ async def put_ports(request: core_api.APIRequest, params: GenericJSONList) -> No
     core_api.logger.debug("restoring ports")
 
     # Disable event handling during the processing of this request, as we're going to trigger a full-update at the end
-    core_events.disable()
+    core_events.pause()
 
     # Temporarily disable core updating (port polling, expression evaluating and value-change handling)
     core_main.pause()
@@ -273,7 +273,7 @@ async def put_ports(request: core_api.APIRequest, params: GenericJSONList) -> No
 
     finally:
         core_main.resume()
-        core_events.enable()
+        core_events.resume()
 
     await core_events.trigger_full_update()
 
@@ -291,7 +291,7 @@ async def patch_ports(request: core_api.APIRequest, params: GenericJSONList) -> 
     core_api.logger.debug("patching ports")
 
     # Disable event handling during the processing of this request, as we're going to trigger a full-update at the end
-    core_events.disable()
+    core_events.pause()
 
     # Temporarily disable core updating (port polling, expression evaluating and value-change handling)
     core_main.pause()
@@ -334,7 +334,7 @@ async def patch_ports(request: core_api.APIRequest, params: GenericJSONList) -> 
 
     finally:
         core_main.resume()
-        core_events.enable()
+        core_events.resume()
 
     await core_events.trigger_full_update()
 

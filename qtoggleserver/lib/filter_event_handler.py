@@ -19,7 +19,7 @@ from qtoggleserver.utils import expressions as expressions_utils
 from qtoggleserver.utils import json as json_utils
 
 
-_EVENT_TYPE_CHOICES = [
+EVENT_TYPE_CHOICES = [
     {"value": core_events.ValueChange.TYPE, "display_name": "Port Value Change"},
     {"value": core_events.PortUpdate.TYPE, "display_name": "Port Update"},
     {"value": core_events.PortAdd.TYPE, "display_name": "Port Add"},
@@ -87,7 +87,7 @@ FILTER_ATTRDEF = {
     "display_name": "Filter",
     "description": "The events to handle. They must meet all the conditions; without any, all events are handled.",
     "properties": {
-        "type": _one_or_more({"type": "string", "choices": _EVENT_TYPE_CHOICES}, display_name="Event Types"),
+        "type": _one_or_more({"type": "string", "choices": EVENT_TYPE_CHOICES}, display_name="Event Types"),
         "expression": {
             "type": "string",
             "display_name": "Expression",
@@ -162,9 +162,11 @@ class _HandledEvent:
 
 
 class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
+    PARAMS = {"filter": FILTER_ATTRDEF}
+
     logger = logger
 
-    def __init__(self, *, filter: dict | None = None, name: str | None = None) -> None:
+    def __init__(self, *, filter: dict | None = None, **kwargs) -> None:
         self._filter: dict = filter or {}
 
         self._filter_event_types: set[str] | None = None
@@ -181,7 +183,7 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
         # The events being handled, with what the filter and the hooks share about them
         self._handled_events: dict[core_events.Event, _HandledEvent] = {}
 
-        super().__init__(name=name)
+        super().__init__(**kwargs)
 
         # Prepared here, so that a broken filter fails the handler once at load time, rather than every event
         self._prepare_filter()

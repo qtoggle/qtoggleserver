@@ -2,7 +2,7 @@ import pytest
 
 from qtoggleserver import peripherals, persist
 from qtoggleserver.conf import settings
-from qtoggleserver.utils.drivers import DriverLoadError
+from qtoggleserver.utils.drivers import DriverLoadError, DuplicateDriverID
 
 
 class TestAdd:
@@ -40,6 +40,16 @@ class TestAdd:
             assert peripheral.get_name() == "tablet.led"
         finally:
             await peripherals.remove(peripheral.get_id(), persisted_data=True)
+
+    async def test_duplicate_name(self, mock_persist_driver):
+        args = {"driver": "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral", "dummy_param": "v", "name": "p1"}
+        peripheral = await peripherals.add(args)
+        try:
+            with pytest.raises(DuplicateDriverID):
+                await peripherals.add(args)
+            assert peripherals.get("p1") is peripheral
+        finally:
+            await peripherals.remove("p1")
 
     async def test_persists_display_name(self, mock_persist_driver):
         peripheral = await peripherals.add(
