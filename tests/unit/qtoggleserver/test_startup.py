@@ -177,7 +177,7 @@ class TestCleanup:
     @pytest.fixture(autouse=True)
     def restore_events(self):
         yield
-        event_handlers.enable()
+        event_handlers.resume()
 
     async def test_triggers_no_events(self, mocker, mock_num_port1):
         handler = mocker.MagicMock()

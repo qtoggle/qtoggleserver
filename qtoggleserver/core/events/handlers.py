@@ -12,21 +12,23 @@ logger = logging.getLogger(__name__)
 
 # All handlers: the server's own ones and those that users add
 _handlers: list[Handler] = []
-_enabled: bool = True
+_paused: bool = False
 
 
-def enable() -> None:
-    global _enabled
+def pause() -> None:
+    """Drop all events that are triggered from now on, until `resume()`."""
 
-    logger.debug("enabling event handling")
-    _enabled = True
+    global _paused
+
+    logger.debug("pausing event handling")
+    _paused = True
 
 
-def disable() -> None:
-    global _enabled
+def resume() -> None:
+    global _paused
 
-    logger.debug("disabling event handling")
-    _enabled = False
+    logger.debug("resuming event handling")
+    _paused = False
 
 
 def register_handler(handler: Handler) -> None:
@@ -34,7 +36,7 @@ def register_handler(handler: Handler) -> None:
 
 
 async def trigger(event: Event) -> None:
-    if not _enabled:
+    if _paused:
         return
 
     logger.debug("%s triggered", event)
