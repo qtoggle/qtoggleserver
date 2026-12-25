@@ -6,7 +6,6 @@ from qtoggleserver import persist
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core.events import handlers as event_handlers
 from qtoggleserver.lib.filter_event_handler import FilterEventHandler
-from qtoggleserver.utils.drivers import DuplicateDriverID
 
 
 DRIVER = f"{__name__}.RecordingHandler"
@@ -107,16 +106,6 @@ class TestAdd:
         assert manager.get("a") is handler
         assert handler.calls == ["cleanup"]
         assert (await persist.get("event_handlers", "a"))["enabled"] is False
-
-    async def test_duplicate(self, manager):
-        """Should refuse an id that is in use, before creating a handler that nothing would clean up."""
-
-        handler = await manager.add(make_args())
-
-        with pytest.raises(DuplicateDriverID):
-            await manager.add(make_args())
-
-        assert RecordingHandler.created == [handler]
 
 
 class TestRemove:

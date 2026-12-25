@@ -420,12 +420,16 @@ class TestManagerAdd:
         assert manager.get("a")
         assert await get_saved() == {}
 
-    async def test_duplicate(self, manager):
-        instance = await manager.add(make_args(size=1))
+    async def test_duplicate(self, manager, mocker):
+        """Should refuse an id that is in use, before creating an instance that nothing would clean up."""
 
-        with pytest.raises(DuplicateDriverID):
+        instance = await manager.add(make_args(size=1))
+        create = mocker.spy(ManagedDriver, "create")
+
+        with pytest.raises(DuplicateDriverID, match="test a already exists"):
             await manager.add(make_args(size=2))
 
+        create.assert_not_called()
         assert manager.get("a") is instance
         assert manager.calls == [("init", "a")]
         assert await get_saved() == {"a": {"size": 1}}

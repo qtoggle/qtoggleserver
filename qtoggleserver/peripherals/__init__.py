@@ -44,8 +44,10 @@ class PeripheralManager(DriverManager[Peripheral]):
     def create_instance(self, driver_class: type[Peripheral], args: dict[str, Any]) -> Peripheral:
         # Persisted data skips the API schema, so check the name here too
         name = args.get("name")
-        if name and not re.match(NAME_PATTERN, name):
-            raise InvalidPeripheralName(f"Invalid peripheral name {name}")
+        if name:
+            if not re.match(NAME_PATTERN, name):
+                raise InvalidPeripheralName(f"Invalid peripheral name {name}")
+            args = args | {"id": name}  # a peripheral goes by its name, if it has one
 
         return super().create_instance(driver_class, args)
 
