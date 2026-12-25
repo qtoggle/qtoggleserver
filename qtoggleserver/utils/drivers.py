@@ -89,7 +89,7 @@ class DriverMixin:
     # is called with the driver class, and `None` instead of a definition leaves the param out.
     PARAMS: dict[str, dict[str, Any] | None] = {}
 
-    # Set by `create()`, before `__init__`
+    # Set by `create()`, before `__init__`; classes with a single instance may set their own `_id`
     _id: str | None = None
     _driver: str | None = None
     _params: dict[str, Any] | None = None
@@ -238,12 +238,8 @@ class DriverManager[T: DriverMixin]:
             logger.warning('driver "%s" got wrong params: %s', args["driver"], e)
 
         instance = self.create_instance(self.load_driver(args["driver"]), args)
-        id_ = instance.get_id()
-        if id_ in self._instances:
-            raise DuplicateDriverID(f"{instance} already exists")
-
         await self.init_instance(instance)
-        self._instances[id_] = instance
+        self._instances[instance.get_id()] = instance
 
         if persisted_data:
             await self.update(instance)
@@ -346,9 +342,14 @@ class DriverManager[T: DriverMixin]:
             raise DriverLoadError(str(e)) from e
 
     def create_instance(self, driver_class: type[T], args: dict[str, Any]) -> T:
+        # Checked before creating it, since some drivers open connections as soon as they are created
+        id_ = args.get("id")
+        if id_ in self._instances:
+            raise DuplicateDriverID(f"{driver_class.ID_PREFIX} {id_} already exists")
+
         fields, params = driver_class.split_args(args)
 
-        return driver_class.create(args["driver"], fields, params, args.get("id"))
+        return driver_class.create(args["driver"], fields, params, id_)
 
     async def init_instance(self, instance: T) -> None:
         pass

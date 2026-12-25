@@ -1,8 +1,8 @@
 from .base import Event, Handler
 from .device import DeviceEvent, DeviceUpdate, FullUpdate
 from .handlers import cleanup as cleanup_handlers
-from .handlers import disable, enable, register_handler, trigger
 from .handlers import init as init_handlers
+from .handlers import pause, register_handler, resume, trigger
 from .port import PortAdd, PortEvent, PortRemove, PortUpdate, ValueChange
 
 
@@ -17,9 +17,9 @@ __all__ = [
     "PortRemove",
     "PortUpdate",
     "ValueChange",
-    "disable",
-    "enable",
+    "pause",
     "register_handler",
+    "resume",
 ]
 
 

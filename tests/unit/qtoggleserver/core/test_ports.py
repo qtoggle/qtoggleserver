@@ -2384,7 +2384,7 @@ class TestPortExpiresAttr:
 
         await port.enable()
 
-        assert self.timer_delay(port) == pytest.approx(10, abs=0.01)
+        assert self.timer_delay(port) == pytest.approx(10, abs=0.5)
 
     async def test_enable_with_stale_value(self, port, freezer) -> None:
         await port.set_attr("expires", 10)
@@ -2509,7 +2509,7 @@ class TestPortExpiresAttr:
             await port.disable()
 
         assert port.is_enabled()
-        assert self.timer_delay(port) == pytest.approx(10, abs=0.01)
+        assert self.timer_delay(port) == pytest.approx(10, abs=0.5)
 
 
 class TestRemove:

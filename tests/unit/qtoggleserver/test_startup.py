@@ -177,13 +177,13 @@ class TestCleanup:
     @pytest.fixture(autouse=True)
     def restore_events(self):
         yield
-        event_handlers.enable()
+        event_handlers.resume()
 
     async def test_triggers_no_events(self, mocker, mock_num_port1):
         handler = mocker.MagicMock()
         handler.is_fire_and_forget.return_value = False
         handler.handle_event = mocker.AsyncMock()
-        mocker.patch.object(event_handlers, "_registered_handlers", [handler])
+        mocker.patch.object(event_handlers, "_handlers", [handler])
 
         for name in dir(startup):
             if name.startswith("cleanup_"):

@@ -1,76 +1,71 @@
 import asyncio
 import logging
 
-from qtoggleserver.conf import settings
-from qtoggleserver.utils import dynload as dynload_utils
+from qtoggleserver.utils.drivers import DriverManager
 
 from .base import Event, Handler
 
 
 logger = logging.getLogger(__name__)
 
-_registered_handlers: list[Handler] = []
-_active_handle_tasks: set[asyncio.Task] = set()
-_enabled: bool = True
+# All handlers: the server's own ones and those that users add
+_handlers: list[Handler] = []
+_paused: bool = False
 
 
-def enable() -> None:
-    global _enabled
+def pause() -> None:
+    """Drop all events that are triggered from now on, until `resume()`."""
 
-    logger.debug("enabling event handling")
-    _enabled = True
+    global _paused
+
+    logger.debug("pausing event handling")
+    _paused = True
 
 
-def disable() -> None:
-    global _enabled
+def resume() -> None:
+    global _paused
 
-    logger.debug("disabling event handling")
-    _enabled = False
+    logger.debug("resuming event handling")
+    _paused = False
 
 
 def register_handler(handler: Handler) -> None:
-    _registered_handlers.append(handler)
+    _handlers.append(handler)
 
 
 async def trigger(event: Event) -> None:
-    if not _enabled:
+    if _paused:
         return
 
     logger.debug("%s triggered", event)
 
     await event.init_params()
 
-    for handler in _registered_handlers:
-        if handler.is_fire_and_forget():
-            task = asyncio.create_task(handler.handle_event(event))
-            task.add_done_callback(_active_handle_tasks.discard)
-            _active_handle_tasks.add(task)
-        else:
-            # Synchronously call non-fire-and-forget handlers, shielding the loop from any exception
-            try:
-                await handler.handle_event(event)
-            except Exception:
-                logger.exception("event handling failed")
+    for handler in _handlers.copy():  # it may change in the meantime
+        if handler.is_enabled():
+            await handler.dispatch_event(event)
 
 
-async def init() -> None:
-    for handler_args in settings.event_handlers:
-        handler_class_path = handler_args.pop("driver")
+class HandlerManager(DriverManager[Handler]):
+    """Creates, saves and loads the handlers that users add. The server's own ones are only in `_handlers`."""
 
-        try:
-            logger.debug("loading event handler %s", handler_class_path)
-            handler_class = dynload_utils.load_attr(handler_class_path)
-            handler = handler_class(**handler_args)
-        except Exception:
-            logger.exception("failed to load event handler %s", handler_class_path)
-        else:
-            _registered_handlers.append(handler)
+    async def init_instance(self, handler: Handler) -> None:
+        register_handler(handler)
+        if not handler.is_enabled():
+            await handler.stop()  # what its constructor may have started
+
+    async def cleanup_instance(self, handler: Handler) -> None:
+        if handler.is_enabled():
+            await handler.stop()
+        _handlers.remove(handler)
+
+
+_manager = HandlerManager("event_handlers", entry_point_group="qtoggleserver.event_handlers")
+
+init = _manager.load
 
 
 async def cleanup() -> None:
-    if _active_handle_tasks:
-        await asyncio.wait(_active_handle_tasks)
-
-    handler_cleanup_tasks = [asyncio.create_task(handler.cleanup()) for handler in _registered_handlers]
-    if handler_cleanup_tasks:
-        await asyncio.wait(handler_cleanup_tasks)
+    await _manager.cleanup()
+    await asyncio.gather(*(handler.stop() for handler in _handlers))
+    _handlers.clear()
