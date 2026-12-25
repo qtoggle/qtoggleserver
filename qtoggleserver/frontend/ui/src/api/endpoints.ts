@@ -99,8 +99,8 @@ export function getPeripherals(): Promise<Peripheral[]> {
     return apiCall({path: '/peripherals'})
 }
 
-/** A driver that peripherals can use. */
-export interface PeripheralDriver {
+/** A driver that users can pick, such as for a peripheral. */
+export interface Driver {
     /** The path of its class. */
     driver: string
     display_name: string
@@ -112,7 +112,7 @@ export interface PeripheralDriver {
 }
 
 /** The drivers that peripherals can use. The first call may take seconds, since the server loads all of them. */
-export function getPeripheralDrivers(): Promise<PeripheralDriver[]> {
+export function getPeripheralDrivers(): Promise<Driver[]> {
     return apiCall({path: '/peripherals/drivers', timeout: LONG_TIMEOUT})
 }
 

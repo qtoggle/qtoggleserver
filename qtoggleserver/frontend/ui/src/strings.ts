@@ -913,6 +913,33 @@ export const strings = {
             day: '1 day'
         }
     },
+    /** The forms of everything that a driver runs, such as peripherals. */
+    drivers: {
+        id: 'ID',
+        displayName: 'Display Name',
+        driver: 'Driver',
+        view: 'View',
+        views: {form: 'Form', json: 'JSON'},
+        viewBroken: {
+            title: 'Switch the view?',
+            description: 'This JSON has errors, so the other view can only show it as it was before them.',
+            action: 'Switch'
+        },
+        loadingDrivers: 'Loading the drivers...',
+        driverPick: 'Pick a driver',
+        driverCustom: 'Custom',
+        driverPath: 'Driver Path',
+        driverPathDescription: 'The full path of a driver that is not in the list.',
+        driverError: 'This driver could not be loaded: %(error)s',
+        params: 'Parameters',
+        paramsDescription: 'A JSON object with the driver\'s settings.',
+        paramsUnknown: 'The driver no longer takes these saved parameters: %(names)s. ' +
+            'They go away once you change any other parameter.',
+        paramsNotObject: 'Enter a JSON object, such as {"key": "value"}.',
+        sections: {general: 'General'},
+        cancel: 'Cancel',
+        add: 'Add'
+    },
     peripherals: {
         search: 'Search Peripherals...',
         add: 'Add Peripheral',
@@ -930,37 +957,14 @@ export const strings = {
             disabled: 'Disabled'
         },
         form: {
-            id: 'ID',
             name: 'Name',
             namePlaceholder: 'my_peripheral',
             nameInvalid: 'Only letters, digits, hyphens, underscores and dots are permitted.',
             nameReserved: 'This name is reserved for the ports of device "%(device)s".',
-            displayName: 'Display Name',
-            driver: 'Driver',
-            view: 'View',
-            views: {form: 'Form', json: 'JSON'},
-            viewBroken: {
-                title: 'Switch the view?',
-                description: 'This JSON has errors, so the other view can only show it as it was before them.',
-                action: 'Switch'
-            },
-            loadingDrivers: 'Loading the drivers...',
-            driverPick: 'Pick a driver',
-            driverCustom: 'Custom',
-            driverPath: 'Driver Path',
-            driverPathDescription: 'The full path of a driver that is not in the list.',
+            generalDescription: 'Basic information about this peripheral.',
+            driverDescription: 'The code that runs this peripheral.',
             driverPathPlaceholder: 'qtoggleserver.mypackage.MyPeripheral',
-            driverError: 'This driver could not be loaded: %(error)s',
-            params: 'Parameters',
-            paramsDescription: 'A JSON object with the driver\'s settings.',
-            paramsUnknown: 'The driver no longer takes these saved parameters: %(names)s. ' +
-                'They go away once you change any other parameter.',
-            paramsNotObject: 'Enter a JSON object, such as {"key": "value"}.',
-            sections: {
-                general: {title: 'General', description: 'Basic information about this peripheral.'},
-                driver: {title: 'Driver', description: 'The code that runs this peripheral.'},
-                advanced: {title: 'Advanced', description: 'Control whether the peripheral runs.'}
-            },
+            advanced: {title: 'Advanced', description: 'Control whether the peripheral runs.'},
             ports: 'Ports',
             showPorts: 'Show Ports',
             forceEnabled: 'Force Enabled',
@@ -968,10 +972,7 @@ export const strings = {
             forceEnabledChoices: {disabled: 'Disabled', auto: 'Auto', enabled: 'Enabled'},
             remove: 'Remove Peripheral',
             removeTitle: 'Remove peripheral %(name)s?',
-            removeText: 'The peripheral stops working, and its ports disappear.',
-            removeAction: 'Remove Peripheral',
-            cancel: 'Cancel',
-            add: 'Add'
+            removeText: 'The peripheral stops working, and its ports disappear.'
         }
     },
     form: {

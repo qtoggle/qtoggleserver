@@ -1,24 +1,26 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="V extends DriverFormValues">
 import {computed} from 'vue'
 
-import type {PeripheralDriver} from '@/api/endpoints'
-import {findDriver, paramsDef, withDriver} from '@/peripherals/peripherals'
-import type {PeripheralFormValues} from '@/peripherals/peripherals'
+import type {Driver} from '@/api/endpoints'
+import {findDriver, paramsDef, withDriver} from '@/drivers/form'
+import type {DriverFormValues} from '@/drivers/form'
 import {strings} from '@/strings'
 import {collator} from '@/ports/devices'
 import {formatText} from '@/utils/format'
 
 /** Picks the driver. One that the UI has no definitions for also gets a JSON field for its params. */
 const props = defineProps<{
-    drivers: PeripheralDriver[]
+    drivers: Driver[]
     errors: {driver?: string | null, params?: string | null}
+    /** An example of a path. */
+    pathPlaceholder: string
     testPrefix: string
 }>()
-const values = defineModel<PeripheralFormValues>({required: true})
+const values = defineModel<V>({required: true})
 
 const CUSTOM = '__custom__'
 
-const t = strings.peripherals.form
+const t = strings.drivers
 
 const items = computed(() => [
     ...props.drivers
@@ -70,7 +72,7 @@ const asJSON = computed(() => (
     >
         <UInput
             :model-value="values.driver"
-            :placeholder="t.driverPathPlaceholder"
+            :placeholder="pathPlaceholder"
             class="w-full"
             autocomplete="off"
             :data-testid="`${testPrefix}-driver-path`"

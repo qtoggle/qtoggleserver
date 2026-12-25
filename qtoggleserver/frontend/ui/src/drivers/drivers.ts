@@ -1,18 +1,19 @@
 import type {Ref} from 'vue'
 import {ref} from 'vue'
 
-import {getPeripheralDrivers} from '@/api/endpoints'
-import type {PeripheralDriver} from '@/api/endpoints'
+import type {Driver} from '@/api/endpoints'
 import {useErrorToast} from '@/utils/use-error-toast'
 
 /** The available drivers, or null until they are loaded. If that fails, drivers can still be given by their path. */
-export function usePeripheralDrivers(): {drivers: Ref<PeripheralDriver[] | null>, reload: () => Promise<void>} {
-    const drivers = ref<PeripheralDriver[] | null>(null)
+export function useDrivers(
+    load: () => Promise<Driver[]>
+): {drivers: Ref<Driver[] | null>, reload: () => Promise<void>} {
+    const drivers = ref<Driver[] | null>(null)
     const showError = useErrorToast()
 
     async function reload(): Promise<void> {
         try {
-            drivers.value = await getPeripheralDrivers()
+            drivers.value = await load()
         }
         catch (e) {
             showError(e)

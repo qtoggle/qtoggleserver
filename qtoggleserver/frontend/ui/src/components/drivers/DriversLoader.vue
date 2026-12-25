@@ -10,6 +10,6 @@ const slow = useTimeout(300)
 <template>
     <div v-if="slow" class="flex items-center justify-center gap-2 py-16 text-muted" data-testid="loading-drivers">
         <UIcon name="i-bi-arrow-repeat" class="animate-spin" />
-        {{ strings.peripherals.form.loadingDrivers }}
+        {{ strings.drivers.loadingDrivers }}
     </div>
 </template>
