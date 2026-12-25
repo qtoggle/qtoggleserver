@@ -36,7 +36,7 @@ watch(() => props.items, () => {
 })
 
 const selected = computed(() => custom.value ? CUSTOM : known(model.value) ? model.value : undefined)
-const allItems = computed(() => [...props.items, {label: strings.attrdefs.custom, value: CUSTOM}])
+const allItems = computed(() => [...props.items, {label: strings.attrdefs.custom, value: CUSTOM, pinned: true}])
 
 function select(value: string | number | undefined): void {
     if (value === undefined) {

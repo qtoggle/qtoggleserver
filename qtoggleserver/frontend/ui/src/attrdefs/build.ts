@@ -6,7 +6,7 @@ import type {MapEntry} from './nested'
 import {
     isJSON, isLarge, isMasked, isNested, nestedFromUI, nestedToUI, parseJSON, resolveUnion, variantDefs
 } from './nested'
-import type {Attrdef, Attrdefs, FieldErrors, OrderedAttrdef, TickMark} from './types'
+import type {Attrdef, Attrdefs, ChoiceDetails, FieldErrors, OrderedAttrdef, TickMark} from './types'
 
 export type FieldKind =
     'select' | 'combo' | 'checkbox' | 'buttons' | 'slider' | 'meter' | 'number' | 'text' | 'textarea' | 'password'
@@ -233,9 +233,11 @@ export function attrLabel(name: string, def: Attrdef): string {
     return def.display_name || words.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
 }
 
-export interface ChoiceItem {
+export interface ChoiceItem extends ChoiceDetails {
     label: string
     value: number | string
+    /** Offered whatever the search. */
+    pinned?: boolean
 }
 
 export function choiceItems(def: Attrdef): ChoiceItem[] {
@@ -245,10 +247,9 @@ export function choiceItems(def: Attrdef): ChoiceItem[] {
             return {label: String(choice), value: choice as number | string}
         }
 
-        return {
-            label: choice.display_name || attrLabel(String(choice.value), {}),
-            value: choice.value
-        }
+        const {display_name: name, value, ...details} = choice
+
+        return {...details, label: name || attrLabel(String(value), {}), value}
     })
 }
 

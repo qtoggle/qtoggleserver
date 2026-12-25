@@ -1,32 +1,27 @@
 <script setup lang="ts">
-import {computed, inject, ref} from 'vue'
+import {computed, inject} from 'vue'
 
 import type {Port} from '@/api/types'
-import {config as serverConfig} from '@/config'
+import ChoiceSelect from '@/components/attrdefs/ChoiceSelect.vue'
 import {useDataStore} from '@/stores/data'
+import {usePortChoices} from '@/ports/port-choices'
 import {portPath} from '@/ports/ports'
 import {strings} from '@/strings'
-import {searchRegExp} from '@/utils/search'
 
 import {PORT_PICKED} from './context'
-import {portChoices} from './port-choices'
 
 const props = defineProps<{filter?: (port: Port) => boolean}>()
 const model = defineModel<string>({required: true})
 
 const data = useDataStore()
 const portPicked = inject(PORT_PICKED, undefined)
-const search = ref('')
+const portChoices = usePortChoices(port => props.filter?.(port) ?? true)
 
 const choices = computed(() => {
-    const all = portChoices(Object.values(data.ports), data.slaves, data.mainDevice, serverConfig.slaves_enabled,
-        data.settings, props.filter)
     // A port that is gone, or no longer passes the filter, still shows by its id.
-    if (model.value && !all.some(c => c.value === model.value)) {
-        all.unshift({value: model.value, label: model.value, device: '', phrase: model.value})
-    }
-    const re = searchRegExp(search.value)
-    return re ? all.filter(c => re.test(c.phrase)) : all
+    const known = !model.value || portChoices.value.some(c => c.value === model.value)
+
+    return known ? portChoices.value : [{value: model.value, label: model.value}, ...portChoices.value]
 })
 
 // Only for a port that exists; one that is gone has no page.
@@ -34,7 +29,8 @@ const portLink = computed(() => model.value && data.ports[model.value]
     ? portPath(model.value, data.slaves, data.mainDevice?.name ?? '')
     : null)
 
-function pick(id: string): void {
+function pick(value: string | number | undefined): void {
+    const id = String(value ?? '')
     model.value = id
     const port = data.ports[id]
     if (port) {
@@ -45,15 +41,10 @@ function pick(id: string): void {
 
 <template>
     <div class="flex flex-col gap-1">
-        <USelectMenu
-            v-model:search-term="search"
+        <ChoiceSelect
             :model-value="model || undefined"
             :items="choices"
-            value-key="value"
-            description-key="device"
             :placeholder="strings.widgets.pickPort"
-            ignore-filter
-            class="w-full"
             data-testid="port-field"
             @update:model-value="pick"
         />

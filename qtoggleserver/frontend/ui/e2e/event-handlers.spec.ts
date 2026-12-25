@@ -93,8 +93,8 @@ test('adds an event handler that reacts to a port', async ({page, request}) => {
     await page.getByRole('option', {name: 'Port Value Change'}).click()
     await page.getByTestId('attr-port-switch').click()
     await attr(page, 'id').getByText('One', {exact: true}).click()
-    await attr(page, 'id').getByRole('combobox').click()
-    await page.getByRole('option', {name: 'Kitchen Smoke (e2e_smoke)'}).click()
+    await attr(page, 'id').getByTestId('combo-select').click()
+    await page.getByRole('option', {name: 'Kitchen Smoke'}).click()
     await attr(page, 'value').getByRole('combobox').click()
     await page.getByRole('option', {name: 'Yes/No'}).click()
     await attr(page, 'value').getByRole('switch').click()
@@ -125,14 +125,14 @@ test('lists several ports one per row, picked or typed', async ({page, request})
     const ids = attr(page, 'id')
     const rows = ids.getByTestId('nested-row')
     await expect(rows).toHaveCount(2)
-    await expect(ids.getByRole('combobox', {name: 'Port ID 1'})).toContainText('Kitchen Smoke (e2e_smoke)')
+    await expect(ids.getByRole('button', {name: 'Port ID 1'})).toContainText(/Kitchen Smoke\s*e2e_smoke/)
     await expect(ids.getByRole('textbox', {name: 'Port ID 2'})).toHaveValue('gone')
 
     await page.getByTestId('attr-id-add').click()
-    await rows.nth(2).getByRole('combobox').click()
+    await rows.nth(2).getByTestId('combo-select').click()
     await page.getByRole('option', {name: 'Garage Door'}).click()
     await page.getByTestId('attr-id-add').click()
-    await rows.nth(3).getByRole('combobox').click()
+    await rows.nth(3).getByTestId('combo-select').click()
     await page.getByRole('option', {name: 'Custom'}).click()
     await rows.nth(3).getByRole('textbox').fill('not.there.yet')
 
@@ -140,7 +140,7 @@ test('lists several ports one per row, picked or typed', async ({page, request})
     await rows.first().getByTestId('nested-row-remove').click()
     await expect(rows.nth(0).getByTestId('combo-custom')).toHaveValue('gone')
     await expect(rows.nth(1).getByTestId('combo-custom')).toHaveCount(0)
-    await expect(rows.nth(1).getByRole('combobox')).toContainText('Garage Door (e2e_door)')
+    await expect(rows.nth(1).getByTestId('combo-select')).toContainText(/Garage Door\s*e2e_door/)
     await expect(rows.nth(2).getByTestId('combo-custom')).toHaveValue('not.there.yet')
     await page.getByTestId('handler-apply').click()
     await expect(page.getByTestId('handler-apply')).toBeHidden()
@@ -148,6 +148,30 @@ test('lists several ports one per row, picked or typed', async ({page, request})
     expect((await handlers(request))[0]!.params).toEqual(
         {api_key: 'k', filter: {port: {id: ['gone', 'e2e_door', 'not.there.yet']}}}
     )
+})
+
+test('finds a port by separate words and by its full ID', async ({page, request}) => {
+    const id = 'office_light_1.relay_1'
+    await request.post('/api/ports', {data: {id, type: 'boolean'}})
+    try {
+        await request.patch(`/api/ports/${id}`, {data: {display_name: 'State'}})
+        await addHandler(request, 'h', {params: {api_key: 'k', filter: {port: {id: 'e2e_smoke'}}}})
+        await page.goto('/ui/event-handlers/h')
+        await attr(page, 'id').getByTestId('combo-select').click()
+        const search = page.getByPlaceholder('Search…')
+        for (const text of ['office relay', 'light state', id]) {
+            await search.fill(text)
+            await expect(page.getByRole('option')).toHaveCount(2)
+            await expect(page.getByRole('option').first()).toContainText(id)
+            // The way to type an ID stays, whatever the search
+            await expect(page.getByRole('option').last()).toHaveText('custom...')
+        }
+        await page.getByRole('option').first().click()
+        await expect(attr(page, 'id').getByTestId('combo-select')).toContainText(id)
+    }
+    finally {
+        await request.delete(`/api/ports/${id}`)
+    }
 })
 
 test('lists several event types one per row, and refuses an empty one', async ({page, request}) => {

@@ -2,6 +2,7 @@
 import {computed} from 'vue'
 
 import type {Driver} from '@/api/endpoints'
+import ChoiceSelect from '@/components/attrdefs/ChoiceSelect.vue'
 import {findDriver, paramsDef, withDriver} from '@/drivers/form'
 import type {DriverFormValues} from '@/drivers/form'
 import {strings} from '@/strings'
@@ -26,17 +27,19 @@ const items = computed(() => [
     ...props.drivers
         .map(({driver, display_name, description, error}) => ({
             // All have a second line. The path tells more about a driver that failed to load or says nothing itself.
-            value: driver, label: display_name, description: (!error && description) || driver
+            value: driver, label: display_name, description: (!error && description) || driver,
+            phrase: [display_name, description, driver].filter(Boolean).join(' ')
         }))
         .sort((a, b) => collator.compare(a.label, b.label) || collator.compare(a.value, b.value)),
-    {value: CUSTOM, label: t.driverCustom, description: t.driverPathDescription}
+    {value: CUSTOM, label: t.driverCustom, description: t.driverPathDescription, pinned: true}
 ])
 const picked = computed({
     get: () => values.value.custom ? CUSTOM : values.value.driver || undefined,
-    set: (value: string | undefined) => {
+    set: (value: string | number | undefined) => {
         if (value && value !== picked.value) {
             const custom = value === CUSTOM
-            values.value = withDriver(values.value, custom ? values.value.driver : value, custom, props.drivers)
+            const driver = custom ? values.value.driver : String(value)
+            values.value = withDriver(values.value, driver, custom, props.drivers)
         }
     }
 })
@@ -53,13 +56,10 @@ const asJSON = computed(() => (
         :error="!values.custom && errors.driver || undefined"
         required
     >
-        <USelectMenu
+        <ChoiceSelect
             v-model="picked"
             :items="items"
-            value-key="value"
-            :filter-fields="['label', 'description', 'value']"
             :placeholder="t.driverPick"
-            class="w-full"
             :data-testid="`${testPrefix}-driver`"
         />
     </UFormField>
