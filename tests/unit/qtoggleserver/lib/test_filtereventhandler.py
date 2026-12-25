@@ -7,7 +7,7 @@ from qtoggleserver.core import expressions as core_expressions
 from qtoggleserver.core.expressions import EvalContext, Role
 from qtoggleserver.core.expressions import exceptions as expression_exceptions
 from qtoggleserver.core.expressions.ports import PortValue, PortValueKind
-from qtoggleserver.lib.filter_event_handler import ANY_VALUE, FilterEventHandler
+from qtoggleserver.lib.filter_event_handler import FilterEventHandler
 from qtoggleserver.slaves import events as slaves_events
 from qtoggleserver.utils import expressions as expressions_utils
 
@@ -48,49 +48,49 @@ class TestFilterEventHandlerAcceptsDevice(FilterEventHandlerTestBase):
     async def test_attr_match_passes(self):
         """Should accept when the device attribute matches the filter value."""
 
-        handler = self.make_dummy_handler({"device_name": "mydevice"})
+        handler = self.make_dummy_handler({"device": {"attrs": {"name": "mydevice"}}})
         assert await handler.accepts_device(self.make_dummy_event(), {}, {"name": "mydevice"}) is True
 
     async def test_attr_mismatch_blocks(self):
         """Should reject when the device attribute does not match the filter value."""
 
-        handler = self.make_dummy_handler({"device_name": "mydevice"})
+        handler = self.make_dummy_handler({"device": {"attrs": {"name": "mydevice"}}})
         assert await handler.accepts_device(self.make_dummy_event(), {}, {"name": "other"}) is False
 
     async def test_attr_list_match_passes(self):
         """Should accept when the device attribute value appears in the filter list."""
 
-        handler = self.make_dummy_handler({"device_name": ["d1", "d2"]})
+        handler = self.make_dummy_handler({"device": {"attrs": {"name": ["d1", "d2"]}}})
         assert await handler.accepts_device(self.make_dummy_event(), {}, {"name": "d1"}) is True
 
     async def test_attr_list_mismatch_blocks(self):
         """Should reject when the device attribute value does not appear in the filter list."""
 
-        handler = self.make_dummy_handler({"device_name": ["d1", "d2"]})
+        handler = self.make_dummy_handler({"device": {"attrs": {"name": ["d1", "d2"]}}})
         assert await handler.accepts_device(self.make_dummy_event(), {}, {"name": "d3"}) is False
 
     async def test_transition_match_passes(self):
         """Should accept when old and new attribute values match the transition filter."""
 
-        handler = self.make_dummy_handler({"device_name_transition": ("old", "new")})
+        handler = self.make_dummy_handler({"device": {"attr_transitions": {"name": {"from": "old", "to": "new"}}}})
         assert await handler.accepts_device(self.make_dummy_event(), {"name": "old"}, {"name": "new"}) is True
 
     async def test_transition_mismatch_blocks(self):
         """Should reject when old or new attribute values do not match the transition filter."""
 
-        handler = self.make_dummy_handler({"device_name_transition": ("old", "new")})
+        handler = self.make_dummy_handler({"device": {"attr_transitions": {"name": {"from": "old", "to": "new"}}}})
         assert await handler.accepts_device(self.make_dummy_event(), {"name": "old"}, {"name": "other"}) is False
 
     async def test_transition_any_old_value_passes(self):
-        """Should accept any old value when the transition filter uses ANY_VALUE for the old side."""
+        """Should accept any old value when the transition filter leaves out the old side."""
 
-        handler = self.make_dummy_handler({"device_name_transition": (ANY_VALUE, "new")})
+        handler = self.make_dummy_handler({"device": {"attr_transitions": {"name": {"to": "new"}}}})
         assert await handler.accepts_device(self.make_dummy_event(), {"name": "anything"}, {"name": "new"}) is True
 
     async def test_transition_no_change_blocks(self):
         """Should reject when old and new values are identical (no actual transition occurred)."""
 
-        handler = self.make_dummy_handler({"device_name_transition": (ANY_VALUE, "same")})
+        handler = self.make_dummy_handler({"device": {"attr_transitions": {"name": {"to": "same"}}}})
         assert await handler.accepts_device(self.make_dummy_event(), {"name": "same"}, {"name": "same"}) is False
 
 
@@ -104,72 +104,72 @@ class TestFilterEventHandlerAcceptsPortValue(FilterEventHandlerTestBase):
     async def test_exact_value_match_passes(self):
         """Should accept when the new port value matches the filter value exactly."""
 
-        handler = self.make_dummy_handler({"port_value": 42})
+        handler = self.make_dummy_handler({"port": {"value": 42}})
         assert await handler.accepts_port_value(self.make_dummy_event(), (None, 42)) is True
 
     async def test_exact_value_mismatch_blocks(self):
         """Should reject when the new port value does not match the filter value."""
 
-        handler = self.make_dummy_handler({"port_value": 42})
+        handler = self.make_dummy_handler({"port": {"value": 42}})
         assert await handler.accepts_port_value(self.make_dummy_event(), (None, 99)) is False
 
     async def test_list_value_match_passes(self):
         """Should accept when the new port value appears in the filter value list."""
 
-        handler = self.make_dummy_handler({"port_value": [1, 2, 3]})
+        handler = self.make_dummy_handler({"port": {"value": [1, 2, 3]}})
         assert await handler.accepts_port_value(self.make_dummy_event(), (None, 2)) is True
 
     async def test_list_value_mismatch_blocks(self):
         """Should reject when the new port value does not appear in the filter value list."""
 
-        handler = self.make_dummy_handler({"port_value": [1, 2, 3]})
+        handler = self.make_dummy_handler({"port": {"value": [1, 2, 3]}})
         assert await handler.accepts_port_value(self.make_dummy_event(), (None, 99)) is False
 
     async def test_transition_match_passes(self):
         """Should accept when old and new values match the port_value_transition filter."""
 
-        handler = self.make_dummy_handler({"port_value_transition": (10, 20)})
+        handler = self.make_dummy_handler({"port": {"value_transition": {"from": 10, "to": 20}}})
         assert await handler.accepts_port_value(self.make_dummy_event(), (10, 20)) is True
 
     async def test_transition_mismatch_blocks(self):
         """Should reject when old or new values do not match the port_value_transition filter."""
 
-        handler = self.make_dummy_handler({"port_value_transition": (10, 20)})
+        handler = self.make_dummy_handler({"port": {"value_transition": {"from": 10, "to": 20}}})
         assert await handler.accepts_port_value(self.make_dummy_event(), (10, 99)) is False
 
     async def test_transition_any_old_value_passes(self):
-        """Should accept any old value when the transition filter uses ANY_VALUE for the old side."""
+        """Should accept any old value when the transition filter leaves out the old side."""
 
-        handler = self.make_dummy_handler({"port_value_transition": (ANY_VALUE, 20)})
+        handler = self.make_dummy_handler({"port": {"value_transition": {"to": 20}}})
         assert await handler.accepts_port_value(self.make_dummy_event(), (999, 20)) is True
 
     async def test_transition_no_change_blocks(self):
         """Should reject when old and new values are identical (no actual value transition)."""
 
-        handler = self.make_dummy_handler({"port_value_transition": (ANY_VALUE, 20)})
+        handler = self.make_dummy_handler({"port": {"value_transition": {"to": 20}}})
         assert await handler.accepts_port_value(self.make_dummy_event(), (20, 20)) is False
 
     async def test_expression_match_passes(self, mocker):
         """Should accept when the new port value equals the result of the port_value expression."""
 
         mocker.patch("qtoggleserver.core.ports.get_all", return_value=[])
-        handler = self.make_dummy_handler({"port_value": "50"})
+        handler = self.make_dummy_handler({"port": {"value_expression": "50"}})
         assert await handler.accepts_port_value(self.make_dummy_event(), (None, 50)) is True
 
     async def test_expression_mismatch_blocks(self, mocker):
         """Should reject when the new port value differs from the result of the port_value expression."""
 
         mocker.patch("qtoggleserver.core.ports.get_all", return_value=[])
-        handler = self.make_dummy_handler({"port_value": "50"})
+        handler = self.make_dummy_handler({"port": {"value_expression": "50"}})
         assert await handler.accepts_port_value(self.make_dummy_event(), (None, 40)) is False
 
     async def test_expression_eval_error_blocks(self, mocker):
         """Should reject when port_value expression evaluation raises ExpressionEvalException."""
 
         mocker.patch("qtoggleserver.core.ports.get_all", return_value=[])
-        handler = self.make_dummy_handler({"port_value": "50"})
+        handler = self.make_dummy_handler({"port": {"value_expression": "50"}})
         mocker.patch.object(
-            handler._filter_port_value,
+            handler._filter_port_value_expression,
             "eval",
             new=mocker.AsyncMock(side_effect=expression_exceptions.ExpressionEvalException("eval error")),
         )
@@ -187,21 +187,21 @@ class TestFilterEventHandlerAcceptsPort(FilterEventHandlerTestBase):
     async def test_port_value_blocks(self, mock_num_port1):
         """Should reject when the port_value filter does not match the new value."""
 
-        handler = self.make_dummy_handler({"port_value": 99})
+        handler = self.make_dummy_handler({"port": {"value": 99}})
         event = core_events.ValueChange(None, 42, mock_num_port1)
         assert await handler.accepts_port(event, (None, 42), {}, {}) is False
 
     async def test_port_attr_blocks(self, mock_num_port1):
         """Should reject when a port attribute filter does not match."""
 
-        handler = self.make_dummy_handler({"port_tag": "expected-tag"})
+        handler = self.make_dummy_handler({"port": {"attrs": {"tag": "expected-tag"}}})
         event = core_events.PortUpdate(mock_num_port1)
         assert await handler.accepts_port(event, (None, None), {}, {"tag": "other-tag"}) is False
 
     async def test_port_value_and_attr_pass(self, mock_num_port1):
         """Should accept when both the port_value and port attribute filters match."""
 
-        handler = self.make_dummy_handler({"port_value": 42, "port_tag": "my-tag"})
+        handler = self.make_dummy_handler({"port": {"value": 42, "attrs": {"tag": "my-tag"}}})
         event = core_events.ValueChange(None, 42, mock_num_port1)
         assert await handler.accepts_port(event, (None, 42), {}, {"tag": "my-tag"}) is True
 
@@ -216,25 +216,25 @@ class TestFilterEventHandlerAcceptsSlave(FilterEventHandlerTestBase):
     async def test_attr_match_passes(self):
         """Should accept when the slave attribute matches the filter value."""
 
-        handler = self.make_dummy_handler({"slave_enabled": True})
+        handler = self.make_dummy_handler({"slave": {"attrs": {"enabled": True}}})
         assert await handler.accepts_slave(self.make_dummy_event(), {}, {"enabled": True}) is True
 
     async def test_attr_mismatch_blocks(self):
         """Should reject when the slave attribute does not match the filter value."""
 
-        handler = self.make_dummy_handler({"slave_enabled": True})
+        handler = self.make_dummy_handler({"slave": {"attrs": {"enabled": True}}})
         assert await handler.accepts_slave(self.make_dummy_event(), {}, {"enabled": False}) is False
 
     async def test_transition_match_passes(self):
         """Should accept when old and new slave attribute values match the transition filter."""
 
-        handler = self.make_dummy_handler({"slave_enabled_transition": (False, True)})
+        handler = self.make_dummy_handler({"slave": {"attr_transitions": {"enabled": {"from": False, "to": True}}}})
         assert await handler.accepts_slave(self.make_dummy_event(), {"enabled": False}, {"enabled": True}) is True
 
     async def test_transition_mismatch_blocks(self):
         """Should reject when old or new slave attribute values do not match the transition filter."""
 
-        handler = self.make_dummy_handler({"slave_enabled_transition": (False, True)})
+        handler = self.make_dummy_handler({"slave": {"attr_transitions": {"enabled": {"from": False, "to": True}}}})
         assert await handler.accepts_slave(self.make_dummy_event(), {"enabled": True}, {"enabled": True}) is False
 
 
@@ -306,13 +306,22 @@ class TestFilterEventHandlerAccepts(FilterEventHandlerTestBase):
 
         assert handler._filter_event_types == {"value-change"}
 
-    def test_invalid_transitions(self):
-        """Should fail to create the handler when a transition isn't a pair."""
+    def test_invalid_filters(self):
+        """Should fail to create the handler when the filter has unknown fields or wrong values."""
 
-        for transition in ([1], [1, 2, 3], 5, "any"):
-            for name in ("port_value_transition", "port_enabled_transition", "device_name_transition"):
-                with pytest.raises(ValueError, match=f"invalid {name}"):
-                    ConcreteFilterEventHandler(filter={name: transition})
+        for filter_dict, message in (
+            ({"port_value": 5}, "unexpected filter field port_value"),
+            ({"type": "value-changed"}, "invalid filter field type"),
+            ({"type": []}, "invalid filter field type"),
+            ({"port": {"valu": 5}}, "invalid filter field port"),
+            ({"port": {"value": "$nid1"}}, "invalid filter field port"),
+            ({"port": {"value_transition": [4, 5]}}, "invalid filter field port"),
+            ({"port": {"attrs": {"id": "nid1"}}}, "invalid filter field port"),
+            ({"slave": {"attrs": {"name": "s1"}}}, "invalid filter field slave"),
+            ({"device": {"attr_transitions": {"name": {"form": "a"}}}}, "invalid filter field device"),
+        ):
+            with pytest.raises(ValueError, match=message):
+                ConcreteFilterEventHandler(filter=filter_dict)
 
 
 class TestFilterEventHandlerHandleEvent(FilterEventHandlerTestBase):
@@ -446,7 +455,7 @@ class TestFilterEventHandlerEvalContext(FilterEventHandlerTestBase):
         mock_num_port1.set_read_value(50)
         mocker.patch("qtoggleserver.core.ports.get_all", return_value=[mock_num_port1])
 
-        handler = self.make_dummy_handler({"port_value": "$nid1"})
+        handler = self.make_dummy_handler({"port": {"value_expression": "$nid1"}})
         assert await handler.accepts_port_value(self.make_dummy_event(), (None, 50)) is True
 
 
@@ -458,7 +467,7 @@ class TestFilterEventHandlerEventValues(FilterEventHandlerTestBase):
         mocker.patch.object(mock_num_port1, "get_attrs", new=mocker.AsyncMock(return_value={}))
         mock_num_port1.set_read_value(9)  # changed back before the event is handled
 
-        handler = ConcreteFilterEventHandler(filter={"port_value": 10, "port_value_transition": [9, 10]})
+        handler = ConcreteFilterEventHandler(filter={"port": {"value": 10, "value_transition": {"from": 9, "to": 10}}})
         mocker.patch.object(handler, "on_value_change", new=mocker.AsyncMock())
         await handler.handle_event(core_events.ValueChange(9, 10, mock_num_port1))
 
@@ -495,7 +504,7 @@ class TestFilterEventHandlerEventValues(FilterEventHandlerTestBase):
         mock_num_port1.get_attrs.return_value = {"display_name": "B"}
         mock_num_port1.set_read_value(6)
 
-        handler = ConcreteFilterEventHandler(filter={"port_display_name": "A", "port_value": 5})
+        handler = ConcreteFilterEventHandler(filter={"port": {"value": 5, "attrs": {"display_name": "A"}}})
         handler.on_port_update = mocker.AsyncMock()
         await handler.handle_event(event)
 
@@ -516,7 +525,7 @@ class TestFilterEventHandlerEventValues(FilterEventHandlerTestBase):
         await event.init_params()
         to_json.return_value = {"name": "b"}
 
-        handler = ConcreteFilterEventHandler(filter={"device_name": "a"})
+        handler = ConcreteFilterEventHandler(filter={"device": {"attrs": {"name": "a"}}})
         handler.on_device_update = mocker.AsyncMock()
         await handler.handle_event(event)
 
@@ -527,7 +536,7 @@ class TestFilterEventHandlerEventValues(FilterEventHandlerTestBase):
         """Should give a value change the attrs from the port's last update, not the ones at handling time."""
 
         mocker.patch.object(mock_num_port1, "get_attrs", new=mocker.AsyncMock(return_value={"display_name": "A"}))
-        handler = ConcreteFilterEventHandler(filter={"port_display_name": "A"})
+        handler = ConcreteFilterEventHandler(filter={"port": {"attrs": {"display_name": "A"}}})
         update_event = core_events.PortUpdate(mock_num_port1)
         await update_event.init_params()
         await handler.handle_event(update_event)
@@ -545,7 +554,7 @@ class TestFilterEventHandlerEventValues(FilterEventHandlerTestBase):
         """Should give a value change the port's current attrs when the handler has seen no update for that port."""
 
         mocker.patch.object(mock_num_port1, "get_attrs", new=mocker.AsyncMock(return_value={"display_name": "A"}))
-        handler = ConcreteFilterEventHandler(filter={"port_display_name": "A"})
+        handler = ConcreteFilterEventHandler(filter={"port": {"attrs": {"display_name": "A"}}})
         handler.on_value_change = mocker.AsyncMock()
         await handler.handle_event(core_events.ValueChange(9, 10, mock_num_port1))
 
@@ -668,7 +677,7 @@ class TestFilterEventHandlerUpdateFromEvent(FilterEventHandlerTestBase):
         """Should not let an attr transition filter accept a value change for an untracked port."""
 
         mocker.patch.object(mock_num_port1, "get_attrs", new=mocker.AsyncMock(return_value={"enabled": True}))
-        handler = ConcreteFilterEventHandler(filter={"port_enabled_transition": [ANY_VALUE, True]})
+        handler = ConcreteFilterEventHandler(filter={"port": {"attr_transitions": {"enabled": {"to": True}}}})
         handler.on_value_change = mocker.AsyncMock()
 
         await handler.handle_event(core_events.ValueChange(9, 10, mock_num_port1))
@@ -797,59 +806,49 @@ class TestFilterEventHandlerUpdateFromEvent(FilterEventHandlerTestBase):
 
 
 class TestFilterEventHandlerPrepareFilter(FilterEventHandlerTestBase):
-    def test_splits_filter_keys(self):
-        """Should split the filter into event types, attrs and attr transitions per object, keeping port_value and
-        port_value_transition out of the port attrs."""
+    def test_all_fields(self):
+        """Should accept a filter with all fields."""
 
+        attrs = {
+            "attrs": {"enabled": True, "unit": [None, "C", 1]},
+            "attr_transitions": {"enabled": {"from": False, "to": True}, "unit": {"from": None}, "tag": {}},
+        }
         handler = self.make_dummy_handler(
             {
-                "type": "value-change",
-                "device_name": "d",
-                "device_online_transition": [False, True],
-                "port_display_name": "p",
-                "port_enabled_transition": [True, False],
-                "port_value": 5,
-                "port_value_transition": [4, 5],
-                "slave_name": ["s1", "s2"],
-                "slave_online_transition": [True, ANY_VALUE],
+                "type": ["value-change", "port-update"],
+                "expression": "true",
+                "port": {
+                    "id": ["nid1", "nid2"],
+                    "value": [True, 5, None],
+                    "value_expression": "5",
+                    "value_transition": {"from": None, "to": 5},
+                    **attrs,
+                },
+                "device": attrs,
+                "slave": {"name": "s1", **attrs},
             }
         )
 
-        assert handler._filter_event_types == {"value-change"}
-        assert handler._filter_device_attrs == {"name": "d"}
-        assert handler._filter_device_attr_transitions == {"online": [False, True]}
-        assert handler._filter_device_attr_names == {"name", "online"}
-        assert handler._filter_port_attrs == {"display_name": "p"}
-        assert handler._filter_port_attr_transitions == {"enabled": [True, False]}
-        assert handler._filter_port_attr_names == {"display_name", "enabled"}
-        assert handler._filter_port_value == (5,)
-        assert handler._filter_port_value_transition == [4, 5]
-        assert handler._filter_slave_attrs == {"name": ["s1", "s2"]}
-        assert handler._filter_slave_attr_transitions == {"online": [True, ANY_VALUE]}
-        assert handler._filter_slave_attr_names == {"name", "online"}
-        assert handler._filter_expression is None
-
-    def test_list_values(self):
-        """Should keep lists of event types and port values as they are."""
-
-        handler = self.make_dummy_handler({"type": ["port-add", "port-remove"], "port_value": [1, 2]})
-
-        assert handler._filter_event_types == {"port-add", "port-remove"}
-        assert handler._filter_port_value == [1, 2]
+        assert handler._filter_event_types == {"value-change", "port-update"}
+        assert handler._filter_attrs == {
+            "port": attrs["attrs"] | {"id": ["nid1", "nid2"]},
+            "device": attrs["attrs"],
+            "slave": attrs["attrs"] | {"name": "s1"},
+        }
 
     def test_port_value_expression(self):
-        """Should parse a string port_value as an expression."""
+        """Should parse the value expression."""
 
-        handler = self.make_dummy_handler({"port_value": "ADD($nid1, 1)"})
+        handler = self.make_dummy_handler({"port": {"value_expression": "ADD($nid1, 1)"}})
 
-        assert isinstance(handler._filter_port_value, core_expressions.Expression)
-        assert str(handler._filter_port_value) == "ADD($nid1, 1)"
+        assert isinstance(handler._filter_port_value_expression, core_expressions.Expression)
+        assert str(handler._filter_port_value_expression) == "ADD($nid1, 1)"
 
     def test_invalid_port_value_expression(self):
         """Should raise ExpressionParseError when the port_value expression is invalid."""
 
         with pytest.raises(expression_exceptions.ExpressionParseError):
-            self.make_dummy_handler({"port_value": "ADD("})
+            self.make_dummy_handler({"port": {"value_expression": "ADD("}})
 
 
 class TestFilterEventHandlerMakeChangedAddedRemoved:
@@ -872,20 +871,24 @@ class TestFilterEventHandlerAcceptsEventKinds(FilterEventHandlerTestBase):
     async def test_port_filters_reject_other_events(self, mock_num_port1):
         """Should accept only port events when filtering on port values or attrs."""
 
-        for filter_dict in ({"port_value": 5}, {"port_value_transition": [4, 5]}, {"port_display_name": "p"}):
+        for filter_dict in (
+            {"port": {"value": 5}},
+            {"port": {"value_transition": {"from": 4, "to": 5}}},
+            {"port": {"attrs": {"display_name": "p"}}},
+        ):
             handler = self.make_dummy_handler(filter_dict)
 
             assert await handler.accepts(core_events.DeviceUpdate(), (None, None), {}, {}, {}, {}, {}) is False
             assert await handler.accepts(self.make_dummy_event(), (None, None), {}, {}, {}, {}, {}) is False
 
-        handler = self.make_dummy_handler({"port_value": 5})
+        handler = self.make_dummy_handler({"port": {"value": 5}})
         event = core_events.ValueChange(4, 5, mock_num_port1)
         assert await handler.accepts(event, (4, 5), {}, {}, {}, {}, {}) is True
 
     async def test_device_filters_reject_other_events(self, mock_num_port1):
         """Should accept only device events when filtering on device attrs."""
 
-        handler = self.make_dummy_handler({"device_name": "d"})
+        handler = self.make_dummy_handler({"device": {"attrs": {"name": "d"}}})
         event = core_events.ValueChange(None, 5, mock_num_port1)
 
         assert await handler.accepts(event, (None, 5), {}, {}, {}, {}, {}) is False
@@ -894,14 +897,16 @@ class TestFilterEventHandlerAcceptsEventKinds(FilterEventHandlerTestBase):
     async def test_slave_filters_reject_other_events(self):
         """Should accept only slave device events when filtering on slave attrs."""
 
-        handler = self.make_dummy_handler({"slave_name": "s1"})
+        handler = self.make_dummy_handler({"slave": {"name": "s1"}})
 
         assert await handler.accepts(core_events.DeviceUpdate(), (None, None), {}, {"name": "s1"}, {}, {}, {}) is False
 
     async def test_filters_of_two_kinds_match_nothing(self, mock_num_port1):
         """Should accept no event when filtering on both port and device attrs."""
 
-        handler = self.make_dummy_handler({"port_display_name": "p", "device_name": "d"})
+        handler = self.make_dummy_handler(
+            {"port": {"attrs": {"display_name": "p"}}, "device": {"attrs": {"name": "d"}}}
+        )
         event = core_events.PortUpdate(mock_num_port1)
 
         assert await handler.accepts(event, (None, None), {}, {"display_name": "p"}, {}, {}, {}) is False
@@ -920,7 +925,7 @@ class TestFilterEventHandlerAcceptsEventKinds(FilterEventHandlerTestBase):
         """Should apply slave filters to slave events."""
 
         slave = self.make_mock_slave(mocker, {"name": "s1", "attrs": {}})
-        handler = self.make_dummy_handler({"slave_name": "s2"})
+        handler = self.make_dummy_handler({"slave": {"name": "s2"}})
         event = slaves_events.SlaveDeviceUpdate(slave)
 
         assert await handler.accepts(event, (None, None), {}, {"name": "s1"}, {}, {}, {}) is False
@@ -929,10 +934,28 @@ class TestFilterEventHandlerAcceptsEventKinds(FilterEventHandlerTestBase):
     async def test_port_value_transition_to_any(self):
         """Should accept a port value transition to any value, as long as the value changes."""
 
-        handler = self.make_dummy_handler({"port_value_transition": [4, ANY_VALUE]})
+        handler = self.make_dummy_handler({"port": {"value_transition": {"from": 4}}})
 
         assert await handler.accepts_port_value(self.make_dummy_event(), (4, 7)) is True
         assert await handler.accepts_port_value(self.make_dummy_event(), (5, 7)) is False
+
+    async def test_empty_part_accepts_its_events(self, mock_num_port1):
+        """Should accept all events about ports, and only those, when the port filter is empty."""
+
+        handler = self.make_dummy_handler({"port": {}})
+        event = core_events.ValueChange(4, 5, mock_num_port1)
+
+        assert await handler.accepts(event, (4, 5), {}, {}, {}, {}, {}) is True
+        assert await handler.accepts(core_events.DeviceUpdate(), (None, None), {}, {}, {}, {}, {}) is False
+
+    async def test_port_id(self, mock_num_port1):
+        """Should accept only events about the ports with the given ids."""
+
+        event = core_events.PortUpdate(mock_num_port1)
+        for port_id, accepted in (("nid1", True), ("nid2", False), (["nid2", "nid1"], True), (["nid2"], False)):
+            handler = self.make_dummy_handler({"port": {"id": port_id}})
+
+            assert await handler.accepts_port(event, (None, None), {}, {"id": "nid1"}) is accepted
 
 
 class TestFilterEventHandlerBuildEvalContext:
@@ -1093,7 +1116,9 @@ class TestFilterEventHandlerSharedEvalContext(FilterEventHandlerTestBase):
         build_context = mocker.patch(
             "qtoggleserver.utils.expressions.build_context", wraps=expressions_utils.build_context
         )
-        handler = ConcreteFilterEventHandler(filter={"port_value": "$nid1", "expression": "EQ($nid1, 10)"})
+        handler = ConcreteFilterEventHandler(
+            filter={"port": {"value_expression": "$nid1"}, "expression": "EQ($nid1, 10)"}
+        )
         handler.on_value_change = mocker.AsyncMock()
 
         mock_num_port1.set_read_value(10)
@@ -1122,7 +1147,7 @@ class TestFilterEventHandlerSharedEvalContext(FilterEventHandlerTestBase):
         await event.init_params()
         mock_num_port1.set_read_value(6)
 
-        handler = ConcreteFilterEventHandler(filter={"port_value": 5})
+        handler = ConcreteFilterEventHandler(filter={"port": {"value": 5}})
         handler.on_port_add = mocker.AsyncMock()
         await handler.handle_event(event)
 
@@ -1190,7 +1215,7 @@ class TestFilterEventHandlerNullFilterValues(FilterEventHandlerTestBase):
     async def test_port_attr(self, mock_num_port1):
         """Should accept only ports without the attr when a port attr filter is null."""
 
-        handler = self.make_dummy_handler({"port_unit": None})
+        handler = self.make_dummy_handler({"port": {"attrs": {"unit": None}}})
         event = core_events.PortUpdate(mock_num_port1)
 
         assert await handler.accepts_port(event, (None, None), {}, {"display_name": "p"}) is True
@@ -1199,7 +1224,7 @@ class TestFilterEventHandlerNullFilterValues(FilterEventHandlerTestBase):
     async def test_attr_list(self):
         """Should accept a missing attr when a filter's list of values holds null."""
 
-        handler = self.make_dummy_handler({"device_unit": [None, "C"]})
+        handler = self.make_dummy_handler({"device": {"attrs": {"unit": [None, "C"]}}})
 
         assert await handler.accepts_device(self.make_dummy_event(), {}, {}) is True
         assert await handler.accepts_device(self.make_dummy_event(), {}, {"unit": "C"}) is True
@@ -1208,8 +1233,8 @@ class TestFilterEventHandlerNullFilterValues(FilterEventHandlerTestBase):
     async def test_device_and_slave_attrs(self):
         """Should accept only a device or slave without the attr when its attr filter is null."""
 
-        for filter_name, accepts in (("device_x", "accepts_device"), ("slave_x", "accepts_slave")):
-            handler = self.make_dummy_handler({filter_name: None})
+        for part_name, accepts in (("device", "accepts_device"), ("slave", "accepts_slave")):
+            handler = self.make_dummy_handler({part_name: {"attrs": {"x": None}}})
 
             assert await getattr(handler, accepts)(self.make_dummy_event(), {}, {}) is True
             assert await getattr(handler, accepts)(self.make_dummy_event(), {}, {"x": 1}) is False
@@ -1217,7 +1242,7 @@ class TestFilterEventHandlerNullFilterValues(FilterEventHandlerTestBase):
     async def test_port_value(self):
         """Should accept only unavailable values when port_value is null."""
 
-        handler = self.make_dummy_handler({"port_value": None})
+        handler = self.make_dummy_handler({"port": {"value": None}})
 
         assert await handler.accepts_port_value(self.make_dummy_event(), (5, None)) is True
         assert await handler.accepts_port_value(self.make_dummy_event(), (None, 5)) is False
