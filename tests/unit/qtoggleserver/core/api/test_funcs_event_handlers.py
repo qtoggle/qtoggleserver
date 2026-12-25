@@ -1,0 +1,319 @@
+import asyncio
+
+import pytest
+
+from qtoggleserver import persist
+from qtoggleserver.core import api as core_api
+from qtoggleserver.core import events as core_events
+from qtoggleserver.core.api.funcs import backup as backup_api_funcs
+from qtoggleserver.core.api.funcs import event_handlers as event_handlers_api_funcs
+from qtoggleserver.core.events import handlers as event_handlers
+
+
+DRIVER = f"{__name__}.SomeHandler"
+PARAMS = {"api_key": "secret", "size": 1}
+HIDDEN = {"api_key": "set", "size": 1}
+
+
+class SomeHandler(core_events.Handler):
+    DISPLAY_NAME = "Some Handler"
+    PARAMS = {"api_key": {"sensitive": True}}
+
+    def __init__(self, *, api_key: str = "", size: int | bool = 1, **kwargs) -> None:
+        super().__init__(**kwargs)
+        if size == 13:
+            raise ValueError("bad luck")
+
+    async def handle_event(self, event: core_events.Event) -> None:
+        pass
+
+
+class EventRecorder(core_events.ImmediateHandler):
+    def __init__(self) -> None:
+        super().__init__()
+        self.events: list[tuple[str, dict]] = []
+
+    def handle_event_now(self, event: core_events.Event) -> None:
+        self.events.append((event.get_type(), event.get_params()))
+
+
+def make_json(id_: str = "a", **fields) -> dict:
+    return {
+        "id": id_,
+        "driver": DRIVER,
+        "driver_display_name": "Some Handler",
+        "display_name": "",
+        "enabled": True,
+        "params": HIDDEN,
+    } | fields
+
+
+@pytest.fixture(autouse=True)
+async def recorder(mock_persist_driver, monkeypatch) -> EventRecorder:
+    recorder = EventRecorder()
+    monkeypatch.setattr(event_handlers, "_handlers", [recorder])
+    monkeypatch.setattr(event_handlers_api_funcs, "_lock", asyncio.Lock())  # each test has its own event loop
+    yield recorder
+    for handler in list(event_handlers.get_all()):
+        await event_handlers.remove(handler.get_id())
+
+
+@pytest.fixture
+async def handler() -> core_events.Handler:
+    return await event_handlers.add({"id": "a", "driver": DRIVER, "params": PARAMS})
+
+
+@pytest.fixture
+def call(mock_api_request_maker):
+    async def call(method: str, *args, level: int = core_api.ACCESS_LEVEL_ADMIN, **kwargs):
+        name = {
+            "GET": "get_event_handlers",
+            "POST": "post_event_handlers",
+            "PUT": "put_event_handlers",
+            "PATCH": "patch_event_handler",
+            "DELETE": "delete_event_handler",
+        }[method]
+        request = mock_api_request_maker(method, "/api/event-handlers", access_level=level, **kwargs)
+        return await getattr(event_handlers_api_funcs, name)(request, *args)
+
+    return call
+
+
+class TestGet:
+    async def test_ok(self, call, handler):
+        assert await call("GET") == [make_json()]
+
+    async def test_secrets(self, call, handler):
+        """Should show the secrets to backups."""
+
+        assert await call("GET", query={"secrets": "true"}) == [make_json(params=PARAMS)]
+
+    async def test_drivers(self, mock_api_request_maker, handler):
+        request = mock_api_request_maker("GET", "/", access_level=core_api.ACCESS_LEVEL_ADMIN)
+        drivers = await event_handlers_api_funcs.get_event_handler_drivers(request)
+
+        driver = next(d for d in drivers if d["driver"] == DRIVER)
+        assert driver["display_name"] == "Some Handler"
+        assert driver["params"]["properties"]["api_key"]["sensitive"] is True
+
+
+class TestPost:
+    async def test_ok(self, call, recorder):
+        params = {"id": "a", "driver": DRIVER, "display_name": "A", "enabled": False, "params": PARAMS}
+
+        result = await call("POST", params)
+
+        assert result == make_json(display_name="A", enabled=False)
+        assert await persist.get("event_handlers", "a") == params
+        assert recorder.events == [("event-handler-add", result)]
+
+    async def test_defaults(self, call):
+        result = await call("POST", {"driver": DRIVER})
+
+        assert result["id"].startswith("handler_")
+        assert result == make_json(result["id"], params={})
+
+    async def test_copy(self, call, handler):
+        """The secrets of a copy are unknown, and must not become "set"."""
+
+        await call("POST", make_json("b"))
+
+        assert event_handlers.get("b").get_params() == {"size": 1}
+
+    @pytest.mark.parametrize(
+        "params, status, code, error_params",
+        [
+            ({}, 400, "missing-field", {"field": "driver"}),
+            ({"driver": "no.such.Driver"}, 404, "no-such-driver", {}),
+            ({"driver": DRIVER, "id": "a"}, 400, "duplicate-event-handler", {}),
+            ({"driver": DRIVER, "id": "a b"}, 400, "invalid-field", {"field": "id"}),
+            ({"driver": DRIVER, "id": "drivers"}, 400, "invalid-field", {"field": "id"}),
+            ({"driver": DRIVER, "size": 1}, 400, "invalid-request", {"field": "size"}),
+            ({"driver": DRIVER, "params": {"size": "1"}}, 400, "invalid-field", {"field": "params.size"}),
+            ({"driver": DRIVER, "params": {"seize": 1}}, 400, "invalid-field", {"field": "params.seize"}),
+            ({"driver": DRIVER, "params": {"enabled": True}}, 400, "invalid-field", {"field": "params.enabled"}),
+            ({"driver": DRIVER, "params": {"size": 13}}, 400, "invalid-request", {"details": "bad luck"}),
+        ],
+    )
+    async def test_refused(self, call, handler, recorder, params, status, code, error_params):
+        with pytest.raises(core_api.APIError, match=code) as e:
+            await call("POST", params)
+
+        assert (e.value.status, e.value.params) == (status, error_params)
+        assert list(event_handlers.get_all()) == [handler]
+        assert recorder.events == []
+
+
+class TestPatch:
+    async def test_turn_off(self, call, handler, recorder):
+        """Should keep all else, including the secrets."""
+
+        result = await call("PATCH", "a", {"enabled": False})
+
+        assert result == make_json(enabled=False)
+        assert event_handlers.get("a").get_params() == PARAMS
+        assert not handler.is_enabled()
+        assert (await persist.get("event_handlers", "a"))["enabled"] is False
+        assert recorder.events == [("event-handler-update", result)]
+
+    async def test_display_name(self, call, handler, recorder):
+        """Should not restart the handler when only its display name changes, even if all else is sent back."""
+
+        result = await call("PATCH", "a", make_json(display_name="A"))
+
+        assert result == make_json(display_name="A")
+        assert event_handlers.get("a") is handler
+        assert (await persist.get("event_handlers", "a"))["display_name"] == "A"
+        assert recorder.events == [("event-handler-update", result)]
+
+    async def test_params(self, call, handler):
+        await call("PATCH", "a", {"params": HIDDEN | {"size": 2}})
+
+        assert event_handlers.get("a") is not handler
+        assert event_handlers.get("a").get_params() == {"api_key": "secret", "size": 2}
+
+    async def test_param_of_another_type(self, call, handler):
+        """Should notice that `true` replaces 1, although Python takes them as equal."""
+
+        await call("PATCH", "a", {"params": HIDDEN | {"size": True}})
+
+        assert event_handlers.get("a").get_params()["size"] is True
+
+    async def test_wrong_saved_params(self, call):
+        """Should let other fields change when the saved params are wrong, such as after an upgrade of the driver."""
+
+        await event_handlers.add({"id": "b", "driver": DRIVER, "params": {"old": 1}})
+
+        assert (await call("PATCH", "b", {"enabled": False, "params": {"old": 1}}))["enabled"] is False
+
+    @pytest.mark.parametrize(
+        "params, status, code, error_params",
+        [
+            ({"id": "b"}, 400, "invalid-field", {"field": "id"}),
+            ({"driver": "no.such.Driver"}, 404, "no-such-driver", {}),
+            ({"params": {"size": "1"}, "display_name": "A"}, 400, "invalid-field", {"field": "params.size"}),
+        ],
+    )
+    async def test_refused(self, call, handler, recorder, params, status, code, error_params):
+        """Should not even stop the handler."""
+
+        with pytest.raises(core_api.APIError, match=code) as e:
+            await call("PATCH", "a", params)
+
+        assert (e.value.status, e.value.params) == (status, error_params)
+        assert event_handlers.get("a") is handler
+        assert handler.is_enabled()
+        assert handler.get_display_name() == ""
+        assert recorder.events == []
+
+    async def test_failure_puts_old_one_back(self, call, handler):
+        with pytest.raises(core_api.APIError, match="invalid-request"):
+            await call("PATCH", "a", {"params": {"size": 13}})
+
+        assert event_handlers.get("a").get_params() == PARAMS
+        assert event_handlers.get("a").is_enabled()
+
+    async def test_no_such_handler(self, call):
+        with pytest.raises(core_api.APIError, match="no-such-event-handler") as e:
+            await call("PATCH", "b", {"enabled": False})
+
+        assert e.value.status == 404
+
+    async def test_at_the_same_time(self, call, handler, mocker):
+        """Should make one change after the other, since stopping a handler may take a while."""
+
+        async def cleanup() -> None:
+            await asyncio.sleep(0.01)
+
+        mocker.patch.object(SomeHandler, "cleanup", side_effect=cleanup)
+
+        await asyncio.gather(
+            call("PATCH", "a", {"enabled": False}),
+            call("PATCH", "a", {"params": HIDDEN | {"size": 2}}),
+            call("PATCH", "a", {"display_name": "A"}),
+        )
+
+        assert await call("GET") == [make_json(display_name="A", enabled=False, params=HIDDEN | {"size": 2})]
+        assert len(event_handlers._handlers) == 2  # with the recorder
+
+
+class TestDelete:
+    async def test_ok(self, call, handler, recorder):
+        await call("DELETE", "a")
+
+        assert await call("GET") == []
+        assert await persist.query("event_handlers") == []
+        assert recorder.events == [("event-handler-remove", {"id": "a"})]
+
+    async def test_twice(self, call, handler, mocker):
+        async def cleanup() -> None:
+            await asyncio.sleep(0.01)
+
+        mocker.patch.object(SomeHandler, "cleanup", side_effect=cleanup)
+        results = await asyncio.gather(call("DELETE", "a"), call("DELETE", "a"), return_exceptions=True)
+
+        assert results[0] is None
+        assert results[1].code == "no-such-event-handler"
+
+
+class TestPut:
+    async def test_restore(self, call, handler, recorder):
+        """Should replace all handlers with those of the backup, and skip the ones that can't be created."""
+
+        backup = [
+            make_json("b", params=PARAMS, enabled=False),
+            make_json("c", params={"size": 13}),
+            make_json("d", from_a_newer_version=1),
+        ]
+
+        await call("PUT", backup)
+
+        assert await call("GET") == [make_json("b", enabled=False), make_json("d", params={"size": 1})]
+        assert event_handlers.get("b").get_params() == PARAMS
+        assert [(t, p["id"]) for t, p in recorder.events] == [
+            ("event-handler-remove", "a"),
+            ("event-handler-add", "b"),
+            ("event-handler-add", "d"),
+        ]
+
+    async def test_stops_at_the_same_time(self, call, handler, mocker):
+        """Should not wait for the old handlers one after the other."""
+
+        await event_handlers.add({"id": "b", "driver": DRIVER, "params": {}})
+        stopping = asyncio.Barrier(2)
+        mocker.patch.object(SomeHandler, "cleanup", side_effect=stopping.wait)
+
+        async with asyncio.timeout(1):
+            await call("PUT", [])
+
+        assert await call("GET") == []
+
+    async def test_hidden_secrets(self, call, handler):
+        """A backup with hidden secrets keeps the ones that the device still has."""
+
+        await call("PUT", await call("GET"))
+
+        assert event_handlers.get("a").get_params() == PARAMS
+
+
+class TestPermissions:
+    @pytest.mark.parametrize("level", [core_api.ACCESS_LEVEL_NORMAL, core_api.ACCESS_LEVEL_VIEWONLY])
+    @pytest.mark.parametrize(
+        "method, args",
+        [("GET", ()), ("POST", ({},)), ("PUT", ([],)), ("PATCH", ("a", {})), ("DELETE", ("a",))],
+    )
+    async def test_only_admins(self, call, handler, method, args, level):
+        with pytest.raises(core_api.APIError, match="forbidden"):
+            await call(method, *args, level=level)
+
+    def test_events(self):
+        for event_class in (core_events.HandlerAdd, core_events.HandlerUpdate, core_events.HandlerRemove):
+            assert event_class.REQUIRED_ACCESS == core_api.ACCESS_LEVEL_ADMIN
+
+
+class TestBackup:
+    async def test_restored_last(self, mock_api_request_maker):
+        request = mock_api_request_maker("GET", "/", access_level=core_api.ACCESS_LEVEL_ADMIN)
+        endpoints = await backup_api_funcs.get_backup_endpoints(request)
+
+        assert max(endpoints, key=lambda e: e["order"])["path"] == "/event-handlers"

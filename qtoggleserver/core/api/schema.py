@@ -5,6 +5,7 @@ from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.typing import GenericJSONDict
 from qtoggleserver.utils import json as json_utils
+from qtoggleserver.utils.drivers import ID_PATTERN
 
 from . import APIError
 
@@ -114,6 +115,40 @@ POST_INTROSPECT = {
     "properties": {"imports": {"type": "array", "items": {"type": "string"}}, "code": {"type": "string"}},
     "additionalProperties": False,
     "required": ["code"],
+}
+
+
+_EVENT_HANDLER_PROPERTIES = {
+    # `drivers` would hide behind the call that lists the drivers
+    "id": {"type": "string", "pattern": ID_PATTERN, "not": {"enum": ["drivers"]}},
+    "driver": {"type": "string"},
+    "driver_display_name": {},  # clients may send it back
+    "display_name": {"type": "string", "maxLength": 64},
+    "enabled": {"type": "boolean"},
+    "params": {"type": "object"},
+}
+
+POST_EVENT_HANDLERS = {
+    "type": "object",
+    "properties": _EVENT_HANDLER_PROPERTIES,
+    "additionalProperties": False,
+    "required": ["driver"],
+}
+
+PATCH_EVENT_HANDLER = {
+    "type": "object",
+    "properties": _EVENT_HANDLER_PROPERTIES,
+    "additionalProperties": False,
+}
+
+PUT_EVENT_HANDLERS = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": _EVENT_HANDLER_PROPERTIES,
+        "additionalProperties": True,  # a newer version may have made the backup
+        "required": ["driver"],
+    },
 }
 
 

@@ -146,7 +146,8 @@ class BackupForm extends PageForm {
             return BaseAPI.apiCall({
                 method: endpoint.backupMethod,
                 path: endpoint.path,
-                query: endpoint.path === '/peripherals' ? {secrets: true} : null, /* Otherwise they come hidden */
+                /* Otherwise they come hidden */
+                query: ['/peripherals', '/event-handlers'].includes(endpoint.path) ? {secrets: true} : null,
                 timeout: BACKUP_API_CALL_TIMEOUT
             })
 

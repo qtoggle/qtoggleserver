@@ -1,5 +1,6 @@
 from .base import Event, Handler, ImmediateHandler
 from .device import DeviceEvent, DeviceUpdate, FullUpdate
+from .handler import HandlerAdd, HandlerRemove, HandlerUpdate
 from .handlers import cleanup as cleanup_handlers
 from .handlers import init as init_handlers
 from .handlers import pause, register_handler, resume, trigger
@@ -12,6 +13,9 @@ __all__ = [
     "Event",
     "FullUpdate",
     "Handler",
+    "HandlerAdd",
+    "HandlerRemove",
+    "HandlerUpdate",
     "ImmediateHandler",
     "PortAdd",
     "PortEvent",

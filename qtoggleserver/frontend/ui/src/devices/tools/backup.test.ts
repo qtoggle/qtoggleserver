@@ -40,12 +40,17 @@ describe('allEndpoints', () => {
     it('puts the listed endpoints among the standard ones, by order', () => {
         const listed = [
             {path: '/peripherals', display_name: 'Peripherals', restore_method: 'PUT', order: 15},
+            {path: '/event-handlers', display_name: 'Event Handlers', restore_method: 'PUT', order: 50},
             {path: '/system', display_name: 'System Configuration', restore_method: 'PATCH', order: 5}
         ]
         const endpoints = allEndpoints(['backup'], listed)
-        expect(endpoints.map(e => e.path)).toEqual(['/system', '/device', '/peripherals', '/ports'])
+        expect(endpoints.map(e => e.path)).toEqual([
+            '/system', '/device', '/peripherals', '/ports', '/event-handlers'
+        ])
         expect(endpoints[0]).toMatchObject({displayName: 'System Configuration', restoreMethod: 'PATCH'})
-        expect(endpoints.map(e => e.backupQuery)).toEqual([undefined, undefined, {secrets: true}, undefined])
+        expect(endpoints.map(e => e.backupQuery)).toEqual([
+            undefined, undefined, {secrets: true}, undefined, {secrets: true}
+        ])
     })
 })
 

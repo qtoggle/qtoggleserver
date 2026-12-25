@@ -18,6 +18,9 @@ from qtoggleserver.utils import json as json_utils
 
 logger = logging.getLogger(__name__)
 
+# What users may choose as an id
+ID_PATTERN = r"^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$"
+
 _SIMPLE_ATTRDEFS = {
     bool: {"type": "boolean"},
     int: {"type": "number", "integer": True},
