@@ -74,7 +74,10 @@ class TemplateNotificationsHandler(FilterEventHandler, metaclass=abc.ABCMeta):
             "keys": {"type": "string", "choices": EVENT_TYPE_CHOICES},
             "values": _TEMPLATE_ATTRDEF | {"nullable": True},
             "display_name": "Templates by Event Type",
-            "description": "The templates of messages, by event type. Used only without a template for all messages.",
+            "description": (
+                "The templates of messages, by event type, instead of the default ones. Ignored when there is a "
+                "template for all messages."
+            ),
         },
         "skip_startup": {
             "type": "union",
@@ -101,8 +104,7 @@ class TemplateNotificationsHandler(FilterEventHandler, metaclass=abc.ABCMeta):
         # "template" has the highest precedence; then comes "templates" and then comes "DEFAULT_TEMPLATES"
         if template is not None:
             templates = {k: template for k in self.DEFAULT_TEMPLATES}
-        if templates is None:
-            templates = self.DEFAULT_TEMPLATES
+        templates = self.DEFAULT_TEMPLATES | (templates or {})
 
         # Convert template strings to templates
         self._templates: dict[str, template_utils.Template | dict[str, template_utils.Template | None] | None] = {}

@@ -1,3 +1,5 @@
+from unittest import mock
+
 import pytest
 
 from qtoggleserver.core import events as core_events
@@ -146,6 +148,28 @@ class TestTemplateNotificationsCommonContext:
         context = handler.push_template_message.call_args.args[1]
         assert context["new_attrs"] == {"name": "d"}
         assert context["device_attrs"] == {"name": "d"}
+
+
+class TestTemplateNotificationsTemplates:
+    async def test_by_event_type(self):
+        """Should replace the default templates only for the given event types, where null means no message."""
+
+        handler = ConcreteTemplateNotificationsHandler(
+            templates={"value-change": "changed", "port-add": {"title": "added"}, "port-remove": None}
+        )
+        context = {"port": mock.Mock(get_pretty_name=lambda: "Lamp")}
+
+        assert await handler.render("value-change", context) == "changed"
+        assert await handler.render("port-add", context) == {"title": "added"}
+        assert await handler.render("port-remove", context) is None
+        assert (await handler.render("port-update", context))["title"] == "Lamp has been updated"
+
+    async def test_one_for_all(self):
+        """Should use the single template for all event types, even if there are others by event type."""
+
+        handler = ConcreteTemplateNotificationsHandler(template="text", templates={"value-change": "changed"})
+
+        assert {await handler.render(t, {}) for t in handler.DEFAULT_TEMPLATES} == {"text"}
 
 
 class TestTemplateNotificationsSkipStartup:
