@@ -135,6 +135,15 @@ test('picks several ports, and keeps one that is gone', async ({page, request}) 
     )
 })
 
+test('refuses a port without an ID, which would match nothing', async ({page, request}) => {
+    await addHandler(request, 'h', {params: {api_key: 'k', filter: {port: {id: 'typed'}}}})
+    await page.goto('/ui/event-handlers/h')
+    await attr(page, 'id').getByTestId('combo-custom').fill('')
+    await page.getByTestId('handler-apply').click()
+    await expect(attr(page, 'id')).toContainText('This field is required.')
+    expect((await handlers(request))[0]!.params).toEqual({api_key: 'k', filter: {port: {id: 'typed'}}})
+})
+
 test('turns an event handler off and on', async ({page, request}) => {
     await addHandler(request, 'h', {display_name: 'Alarm'})
     await page.goto('/ui/event-handlers/h')

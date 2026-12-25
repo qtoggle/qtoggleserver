@@ -103,7 +103,7 @@ FILTER_ATTRDEF = {
             "display_name": "Port",
             "description": "Handle only events about ports.",
             "properties": {
-                "id": _one_or_more({"type": "string"}, display_name="Port ID"),
+                "id": _one_or_more({"type": "string", "min": 1}, display_name="Port ID"),
                 "value": _one_or_more(
                     _PORT_VALUE,
                     display_name="Value",
@@ -133,7 +133,7 @@ FILTER_ATTRDEF = {
             "display_name": "Slave Device",
             "description": "Handle only events about slave devices.",
             "properties": {
-                "name": _one_or_more({"type": "string"}, display_name="Name"),
+                "name": _one_or_more({"type": "string", "min": 1}, display_name="Name"),
                 **_attrs(exclude=["name"]),
             },
         },
