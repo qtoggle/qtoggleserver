@@ -3,8 +3,8 @@ import type {Attrdef} from '@/attrdefs/types'
 import {apiCall, DEFAULT_TIMEOUT} from './client'
 import type {Method, Query} from './client'
 import type {
-    BackupEndpointInfo, DashboardNode, DeviceAttrs, FirmwareInfo, FrontendSettings, Peripheral, Port, PortValue, Prefs,
-    ServerEvent, SlaveDevice
+    BackupEndpointInfo, DashboardNode, DeviceAttrs, EventHandler, FirmwareInfo, FrontendSettings, Peripheral, Port,
+    PortValue, Prefs, ServerEvent, SlaveDevice
 } from './types'
 import {roundPortValue} from './values'
 
@@ -99,8 +99,8 @@ export function getPeripherals(): Promise<Peripheral[]> {
     return apiCall({path: '/peripherals'})
 }
 
-/** A driver that peripherals can use. */
-export interface PeripheralDriver {
+/** A driver that users can pick, such as for a peripheral. */
+export interface Driver {
     /** The path of its class. */
     driver: string
     display_name: string
@@ -112,7 +112,7 @@ export interface PeripheralDriver {
 }
 
 /** The drivers that peripherals can use. The first call may take seconds, since the server loads all of them. */
-export function getPeripheralDrivers(): Promise<PeripheralDriver[]> {
+export function getPeripheralDrivers(): Promise<Driver[]> {
     return apiCall({path: '/peripherals/drivers', timeout: LONG_TIMEOUT})
 }
 
@@ -128,6 +128,31 @@ export function patchPeripheral(id: string, body: Record<string, unknown>): Prom
 
 export function deletePeripheral(id: string): Promise<void> {
     return apiCall({method: 'DELETE', path: `/peripherals/${encodeURIComponent(id)}`, timeout: LONG_TIMEOUT})
+}
+
+export function getEventHandlers(): Promise<EventHandler[]> {
+    return apiCall({path: '/event-handlers'})
+}
+
+/** The drivers that event handlers can use. The first call may take seconds, as for peripherals. */
+export function getEventHandlerDrivers(): Promise<Driver[]> {
+    return apiCall({path: '/event-handlers/drivers', timeout: LONG_TIMEOUT})
+}
+
+/** Add an event handler; the server also announces it, as it does with changes. */
+export function postEventHandler(body: Record<string, unknown>): Promise<EventHandler> {
+    return apiCall({method: 'POST', path: '/event-handlers', body, timeout: LONG_TIMEOUT})
+}
+
+/** Change an event handler. The server first lets it finish with the events that it is working on. */
+export function patchEventHandler(id: string, body: Record<string, unknown>): Promise<EventHandler> {
+    return apiCall({
+        method: 'PATCH', path: `/event-handlers/${encodeURIComponent(id)}`, body, timeout: LONG_TIMEOUT
+    })
+}
+
+export function deleteEventHandler(id: string): Promise<void> {
+    return apiCall({method: 'DELETE', path: `/event-handlers/${encodeURIComponent(id)}`, timeout: LONG_TIMEOUT})
 }
 
 export function getPrefs(): Promise<Prefs> {

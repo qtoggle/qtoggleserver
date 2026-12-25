@@ -140,7 +140,7 @@ describe('fieldKind', () => {
     it('picks the kind of lists and objects from what they hold', () => {
         const object: Attrdef = {type: 'object', properties: {a: {type: 'string'}}}
         expect(fieldKind({type: 'list', items: {type: 'string'}})).toBe('list')
-        expect(fieldKind({type: 'list', items: {type: 'string', choices: [{value: 'a'}]}})).toBe('multiselect')
+        expect(fieldKind({type: 'list', items: {type: 'string', choices: [{value: 'a'}]}})).toBe('list')
         expect(fieldKind({type: 'list', items: object})).toBe('entries')
         expect(fieldKind(object)).toBe('group')
         expect(fieldKind({type: 'object', values: {type: 'string'}})).toBe('map')
@@ -289,6 +289,7 @@ describe('fieldErrors', () => {
         expect(error({type: 'string', pattern: '^a+$'}, '')).toBe('Value has an invalid format.')
         expect(error({type: 'string', choices: [{value: 'a'}]}, 'a')).toBeUndefined()
         expect(error({type: 'string', choices: [{value: 'a'}]}, 'c')).toBe('Value is not among the available choices.')
+        expect(error({type: 'string', choices: [{value: 'a'}], allowCustom: true}, 'c')).toBeUndefined()
     })
 
     it('wants the required properties of an object', () => {

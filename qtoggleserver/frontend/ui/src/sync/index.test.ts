@@ -3,7 +3,8 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {AccessLevel} from '@/api/access'
 import {
-    getDashboardPanels, getDevice, getFrontendSettings, getPeripherals, getPorts, getPrefs, getSlaveDevices, listen
+    getDashboardPanels, getDevice, getEventHandlers, getFrontendSettings, getPeripherals, getPorts, getPrefs,
+    getSlaveDevices, listen
 } from '@/api/endpoints'
 import {APIError} from '@/api/errors'
 import type {Peripheral, Port, ServerEvent} from '@/api/types'
@@ -23,6 +24,7 @@ vi.mock('@/api/endpoints', () => ({
     getPorts: vi.fn(),
     getSlaveDevices: vi.fn(),
     getPeripherals: vi.fn(),
+    getEventHandlers: vi.fn(),
     getPrefs: vi.fn(),
     getDashboardPanels: vi.fn(),
     getFrontendSettings: vi.fn()
@@ -54,6 +56,7 @@ describe('sync', () => {
         vi.mocked(getPorts).mockResolvedValue([makePort('a')])
         vi.mocked(getSlaveDevices).mockResolvedValue([])
         vi.mocked(getPeripherals).mockResolvedValue([])
+        vi.mocked(getEventHandlers).mockResolvedValue([])
         vi.mocked(getPrefs).mockResolvedValue({theme: 'dark'})
         vi.mocked(getDashboardPanels).mockResolvedValue([{type: 'panel', name: 'Lights'}])
         vi.mocked(getFrontendSettings).mockResolvedValue({port_groups: {}})
@@ -86,6 +89,16 @@ describe('sync', () => {
         expect(data.panels).toEqual([{type: 'panel', name: 'Lights'}])
         expect(data.settings).toEqual({port_groups: {}})
         expect(getSlaveDevices).toHaveBeenCalledOnce()
+    })
+
+    it('loads event handlers', async () => {
+        const handler = {
+            id: 'h', driver: 'a.B', driver_display_name: 'B', display_name: '', enabled: true, params: {}
+        }
+        vi.mocked(getEventHandlers).mockResolvedValueOnce([handler])
+        startSync(AccessLevel.Admin)
+        await answerListen()
+        expect(useDataStore().eventHandlers).toEqual({h: handler})
     })
 
     it('loads peripherals, and reloads them after an update under an unknown id', async () => {

@@ -2,7 +2,17 @@ import type {MeterKind} from '@/devices/stats'
 
 export type AttrType = 'boolean' | 'number' | 'string' | 'list' | 'object' | 'union'
 
-export interface AttrChoice {
+/** What a picker with a search shows and finds, besides the label of a choice. */
+export interface ChoiceDetails {
+    /** A second line, such as where a port belongs. */
+    description?: string
+    /** Shown in full, also when the picker is closed, for labels that don't say enough. */
+    id?: string
+    /** The searched text, if not only the label. */
+    phrase?: string
+}
+
+export interface AttrChoice extends ChoiceDetails {
     value: number | string
     display_name?: string
 }

@@ -49,6 +49,15 @@ export interface SlaveDevice {
     [field: string]: unknown
 }
 
+export interface EventHandler {
+    id: string
+    driver: string
+    driver_display_name: string
+    display_name: string
+    enabled: boolean
+    params: Record<string, unknown>
+}
+
 export interface Peripheral {
     /** The name, or one made from the driver and params when there is no name. */
     id: string
@@ -138,5 +147,7 @@ export type ServerEvent =
     | {type: 'slave-device-remove', params: {name: string}}
     | {type: 'peripheral-add' | 'peripheral-update', params: Peripheral}
     | {type: 'peripheral-remove', params: {id: string}}
+    | {type: 'event-handler-add' | 'event-handler-update', params: EventHandler}
+    | {type: 'event-handler-remove', params: {id: string}}
     | {type: 'dashboard-update', params: {panels: DashboardNode[]}, session_id?: string}
     | {type: 'frontend-settings-update', params: {settings: FrontendSettings}, session_id?: string}

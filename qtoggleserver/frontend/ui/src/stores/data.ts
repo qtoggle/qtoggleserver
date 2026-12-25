@@ -4,7 +4,7 @@ import {computed, ref, toRaw} from 'vue'
 import {sessionId} from '@/api/client'
 import {putDashboardPanels, putFrontendSettings, putPrefs} from '@/api/endpoints'
 import type {
-    DashboardNode, DeviceAttrs, FrontendSettings, Peripheral, Port, Prefs, ServerEvent, SlaveDevice
+    DashboardNode, DeviceAttrs, EventHandler, FrontendSettings, Peripheral, Port, Prefs, ServerEvent, SlaveDevice
 } from '@/api/types'
 import {peripheralsByPort} from '@/peripherals/peripherals'
 import {debounce} from '@/utils/debounce'
@@ -66,6 +66,7 @@ export interface LoadedData {
     ports: Port[]
     slaves: SlaveDevice[]
     peripherals: Peripheral[]
+    eventHandlers?: EventHandler[]
     prefs: Prefs
     panels: DashboardNode[]
     settings: FrontendSettings
@@ -90,6 +91,8 @@ export const useDataStore = defineStore('data', () => {
     const peripherals = ref<Record<string, Peripheral>>({})
     /** The peripheral of each port that has one, by port id; empty for non-admins. */
     const portPeripherals = computed(() => peripheralsByPort(Object.values(peripherals.value)))
+    /** Only loaded for admins. */
+    const eventHandlers = ref<Record<string, EventHandler>>({})
     const prefs = ref<Prefs>({})
     /** Counts dashboard changes made by other clients, so edits in progress can be dropped. */
     const externalDashboardChanges = ref(0)
@@ -136,6 +139,7 @@ export const useDataStore = defineStore('data', () => {
         reconcile(ports.value, data.ports, port => port.id)
         reconcile(slaves.value, data.slaves, slave => slave.name)
         reconcile(peripherals.value, data.peripherals ?? [], peripheral => peripheral.id)
+        reconcile(eventHandlers.value, data.eventHandlers ?? [], handler => handler.id)
         if (!deepEqual(toRaw(prefs.value), data.prefs)) {
             prefs.value = data.prefs
         }
@@ -159,6 +163,7 @@ export const useDataStore = defineStore('data', () => {
             ports: Object.values(toRaw(ports.value)),
             slaves: Object.values(toRaw(slaves.value)),
             peripherals: Object.values(toRaw(peripherals.value)),
+            eventHandlers: Object.values(toRaw(eventHandlers.value)),
             prefs: toRaw(prefs.value),
             panels: toRaw(panels.value),
             settings: toRaw(settings.value)
@@ -172,6 +177,7 @@ export const useDataStore = defineStore('data', () => {
         ports.value = {}
         slaves.value = {}
         peripherals.value = {}
+        eventHandlers.value = {}
         prefs.value = {}
         panels.value = []
         settings.value = {}
@@ -210,6 +216,13 @@ export const useDataStore = defineStore('data', () => {
             case 'peripheral-remove':
                 delete peripherals.value[event.params.id]
                 break
+            case 'event-handler-add':
+            case 'event-handler-update':
+                eventHandlers.value[event.params.id] = event.params
+                break
+            case 'event-handler-remove':
+                delete eventHandlers.value[event.params.id]
+                break
             case 'dashboard-update':
                 panels.value = event.params.panels
                 if (event.session_id !== sessionId) {
@@ -233,6 +246,16 @@ export const useDataStore = defineStore('data', () => {
     /** Replace all peripherals with a fresh list. */
     function setPeripherals(items: Peripheral[]): void {
         reconcile(peripherals.value, items, peripheral => peripheral.id)
+    }
+
+    /** Put in what the server answered to a change, ahead of its event. */
+    function setEventHandler(handler: EventHandler): void {
+        eventHandlers.value[handler.id] = handler
+    }
+
+    /** Replace all event handlers with a fresh list. */
+    function setEventHandlers(items: EventHandler[]): void {
+        reconcile(eventHandlers.value, items, handler => handler.id)
     }
 
     /** Read a pref by path, as in the old UI's `dashboard.default_panel`. */
@@ -305,8 +328,8 @@ export const useDataStore = defineStore('data', () => {
 
     return {
         loaded, fromServer, loadCount, externalDashboardChanges, savePanels, mainDevice, ports, slaves, peripherals,
-        portPeripherals, prefs, panels, settings,
-        setPeripheral, setPeripherals, setLoaded, toLoadedData, clear, applyEvent, getPref, setPref,
-        removePref, getSetting, saveSetting, onFlush, flushSaves
+        portPeripherals, eventHandlers, prefs, panels, settings,
+        setPeripheral, setPeripherals, setEventHandler, setEventHandlers, setLoaded, toLoadedData, clear, applyEvent,
+        getPref, setPref, removePref, getSetting, saveSetting, onFlush, flushSaves
     }
 })

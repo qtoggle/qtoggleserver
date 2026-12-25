@@ -1,24 +1,24 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="V extends DriverFormValues">
 import {computed} from 'vue'
 
-import type {PeripheralDriver} from '@/api/endpoints'
+import type {Driver} from '@/api/endpoints'
 import type {Problem} from '@/attrdefs/problems'
-import {withJSON} from '@/peripherals/peripherals'
-import type {PeripheralFormValues} from '@/peripherals/peripherals'
+import type {DriverFormLogic, DriverFormValues} from '@/drivers/form'
 import {strings} from '@/strings'
 
-/** All the values of a peripheral as one JSON text, with what is wrong with it below. */
+/** All the values as one JSON text, with what is wrong with it below. */
 const props = defineProps<{
-    drivers: PeripheralDriver[]
+    drivers: Driver[]
+    logic: DriverFormLogic<V>
     problems: Problem[]
     testPrefix: string
 }>()
-const values = defineModel<PeripheralFormValues>({required: true})
+const values = defineModel<V>({required: true})
 
 const text = computed({
     get: () => values.value.json ?? '',
     set: (json: string) => {
-        values.value = withJSON(values.value, json, props.drivers)
+        values.value = props.logic.withJSON(values.value, json, props.drivers)
     }
 })
 </script>
@@ -30,7 +30,7 @@ const text = computed({
             :rows="16"
             :color="problems.length ? 'error' : undefined"
             :highlight="!!problems.length"
-            :aria-label="strings.peripherals.form.views.json"
+            :aria-label="strings.drivers.views.json"
             :ui="{base: 'font-mono text-sm'}"
             autoresize
             spellcheck="false"

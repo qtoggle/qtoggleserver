@@ -1,12 +1,13 @@
 <script setup lang="ts">
+import {getPeripheralDrivers} from '@/api/endpoints'
+import DriversLoader from '@/components/drivers/DriversLoader.vue'
 import PageContainer from '@/components/PageContainer.vue'
 import AddPeripheralForm from '@/components/peripherals/AddPeripheralForm.vue'
-import DriversLoader from '@/components/peripherals/DriversLoader.vue'
-import {usePeripheralDrivers} from '@/peripherals/drivers'
+import {useDrivers} from '@/drivers/drivers'
 import {strings} from '@/strings'
 import {usePageCrumbs} from '@/utils/page-crumbs'
 
-const {drivers} = usePeripheralDrivers()
+const {drivers} = useDrivers(getPeripheralDrivers)
 
 usePageCrumbs(() => [
     {label: strings.sections.peripherals, icon: 'i-bi-cpu', to: '/peripherals'}, {label: strings.peripherals.add}

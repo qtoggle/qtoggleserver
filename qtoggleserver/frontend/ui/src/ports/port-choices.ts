@@ -1,14 +1,18 @@
-import type {DeviceAttrs, FrontendSettings, Port, SlaveDevice} from '@/api/types'
-import {buildPortTree, findGroup, groupCrumbs, portGroupSettings, type PortTree} from '@/ports/groups'
-import {devicePorts, portSlave} from '@/ports/ports'
+import type {ComputedRef} from 'vue'
+import {computed} from 'vue'
 
-export interface PortChoice {
+import type {DeviceAttrs, FrontendSettings, Port, SlaveDevice} from '@/api/types'
+import type {ChoiceDetails} from '@/attrdefs/types'
+import {config as serverConfig} from '@/config'
+import {useDataStore} from '@/stores/data'
+
+import {buildPortTree, findGroup, groupCrumbs, portGroupSettings, type PortTree} from './groups'
+import {devicePorts, portSlave} from './ports'
+
+/** A port to pick. The description has its device and groups, and is empty for top-level local ports without slaves. */
+export interface PortChoice extends ChoiceDetails {
     value: string
     label: string
-    /** The device and groups of the port, shown under its name; empty for top-level local ports without slaves. */
-    device: string
-    /** Searched text: the device, the group names, the port name, then the id parts. */
-    phrase: string
 }
 
 /** The ports a port field offers, sorted by id, which already groups them by device. Internal ports are left out. */
@@ -38,9 +42,22 @@ export function portChoices(
                 ? [slave.attrs.display_name || slave.name, slave.name]
                 : slavesEnabled && mainDevice ? [mainDevice.display_name || mainDevice.name, mainDevice.name] : []
             const groups = groupCrumbs(findGroup(treeOf(slave), port.id), groupSettings).map(g => g.label)
-            const parts = port.id.split('.')
-            const label = port.display_name || parts.at(-1)!
-            const phrase = [...new Set([...device, ...groups, label, ...parts])].join(' ')
-            return {value: port.id, label, device: [device[0], ...groups].filter(Boolean).join(' › '), phrase}
+            const label = port.display_name || port.id.split('.').at(-1)!
+            return {
+                value: port.id,
+                label,
+                description: [device[0], ...groups].filter(Boolean).join(' › '),
+                id: label === port.id ? undefined : port.id,
+                phrase: [...new Set([...device, ...groups, label, port.id])].join(' ')
+            }
         })
+}
+
+/** The known ports that pass the filter, as choices that follow all changes. */
+export function usePortChoices(filter?: (port: Port) => boolean): ComputedRef<PortChoice[]> {
+    const data = useDataStore()
+
+    return computed(() => portChoices(
+        Object.values(data.ports), data.slaves, data.mainDevice, serverConfig.slaves_enabled, data.settings, filter
+    ))
 }

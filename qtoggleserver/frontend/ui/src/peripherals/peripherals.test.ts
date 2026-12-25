@@ -1,15 +1,18 @@
 import {describe, expect, it} from 'vitest'
 
-import type {PeripheralDriver} from '@/api/endpoints'
+import type {Driver} from '@/api/endpoints'
 import type {Peripheral, SlaveDevice} from '@/api/types'
 import type {Attrdef, Attrdefs} from '@/attrdefs/types'
+import {parseParams, unknownParams, withDriver} from '@/drivers/form'
+import {rowSearchText} from '@/drivers/rows'
 
 import {
-    addBody, emptyFormValues, formErrors, formValuesEqual, formValuesFrom, fromChoice, hasBrokenJSON, inView,
-    parseParams, patchBody, peripheralRows, peripheralsByPort, peripheralStatus, rowSearchText,
-    toChoice, unknownParams, validateName, withDriver, withJSON
+    emptyFormValues, formErrors, formValuesFrom, fromChoice, peripheralForm, peripheralRows, peripheralsByPort,
+    peripheralStatus, toChoice, validateName
 } from './peripherals'
 import type {PeripheralFormValues} from './peripherals'
+
+const {addBody, formValuesEqual, hasBrokenJSON, inView, patchBody, withJSON} = peripheralForm
 
 function peripheral(id: string, extra: Partial<Peripheral> = {}): Peripheral {
     return {id, name: id, display_name: '', driver: 'pkg.mod.Driver', driver_display_name: 'Driver',
@@ -116,7 +119,7 @@ describe('validateName', () => {
 const PORTS: Attrdef = {type: 'object', required: true, values: {type: 'object', properties: {reg: {type: 'number'}}}}
 const PASSWORD: Attrdef = {type: 'string', sensitive: true}
 
-function driver(path: string, properties: Attrdefs | null): PeripheralDriver {
+function driver(path: string, properties: Attrdefs | null): Driver {
     return {driver: path, display_name: path, description: null, params: properties && {type: 'object', properties}}
 }
 
