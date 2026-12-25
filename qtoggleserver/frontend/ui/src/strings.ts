@@ -35,6 +35,11 @@ export const strings = {
         expandSidebar: 'Expand Sidebar',
         more: 'More Actions'
     },
+    lists: {
+        sortBy: 'Sort by %(column)s',
+        showCards: 'Show as Cards',
+        showList: 'Show as a List'
+    },
     ports: {
         searchDevices: 'Search Devices...',
         searchPorts: 'Search Ports...',
@@ -55,7 +60,6 @@ export const strings = {
         columns: {
             status: 'Status', name: 'Name', peripheral: 'Peripheral', value: 'Value', type: 'Type', flags: 'Flags'
         },
-        sortBy: 'Sort by %(column)s',
         portCount: {one: '1 port', many: '%(count)s ports'},
         filtersButton: 'Filters',
         resetFilters: 'Reset Filters',
@@ -914,7 +918,7 @@ export const strings = {
         add: 'Add Peripheral',
         none: 'No peripherals yet.',
         noMatches: 'No peripherals match.',
-        columns: {peripheral: 'Peripheral', driver: 'Driver'},
+        columns: {status: 'Status', name: 'Name', driver: 'Driver', ports: 'Ports'},
         ports: {
             title: 'Ports',
             pageTitle: 'Ports of %(peripheral)s',

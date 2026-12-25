@@ -72,6 +72,38 @@ test('lists peripherals, also as they are added, with their status', async ({pag
     await expect(toast(page, 'Peripheral Lamp has been added.')).toBeVisible()
 })
 
+test('shows peripherals as cards or as a list, and remembers which', async ({page, request}) => {
+    await addPeripheral(request, 'e2e_a', {display_name: 'Attic Fan'})
+    await addPeripheral(request, 'e2e_b', {display_name: 'Boiler', force_enabled: false})
+    await page.goto('/ui/peripherals')
+    await expect(page.getByTestId('peripheral-cards')).toBeVisible()
+
+    await page.getByTestId('view-button').click()
+    await expect(page.getByTestId('peripheral-table')).toBeVisible()
+    await expect(row(page, 'e2e_a')).toContainText('Attic Fan')
+    await expect(row(page, 'e2e_a').locator('[data-cell="ports"]')).toHaveText('0 ports')
+    await expect(row(page, 'e2e_b').locator('[data-cell="ports"]')).toHaveText('')
+    const order = () => page.locator('[data-peripheral]').evaluateAll(
+        rows => rows.map(r => r.getAttribute('data-peripheral'))
+    )
+    await expect.poll(order).toEqual(['e2e_a', 'e2e_b'])
+    await page.getByTestId('sort-label').click()
+    await expect.poll(order).toEqual(['e2e_b', 'e2e_a'])
+
+    await page.reload()
+    await expect(page.getByTestId('peripheral-table')).toBeVisible()
+    await page.setViewportSize({width: 390, height: 844})
+    await expect(page.getByTestId('peripheral-cards')).toBeVisible()
+    await expect(page.getByTestId('view-button')).toHaveCount(0)
+    await page.setViewportSize({width: 1280, height: 800})
+
+    await row(page, 'e2e_a').locator('[data-cell="driver"]').click()
+    await expect(page).toHaveURL(/\/peripherals\/e2e_a$/)
+    await page.goBack()
+    await page.getByTestId('view-button').click()
+    await expect(page.getByTestId('peripheral-cards')).toBeVisible()
+})
+
 test('finds peripherals by their name, id or driver', async ({page, request}) => {
     await addPeripheral(request, 'e2e_lamp', {display_name: 'Kitchen Lamp'})
     await addPeripheral(request, 'e2e_fan', {display_name: 'Bath Fan'})

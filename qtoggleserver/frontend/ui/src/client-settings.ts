@@ -1,10 +1,11 @@
-// Per-browser settings. Apart from the theme, they use the old UI's local storage keys and JSON format, so both
-// UIs share them while they run side by side.
+// Per-browser settings. Those that the old UI has too, apart from the theme, use its local storage keys and JSON
+// format, so both UIs share them while they run side by side.
 import {useColorMode, useLocalStorage, useMediaQuery} from '@vueuse/core'
 import type {ComputedRef, Ref} from 'vue'
 import {computed, effectScope, watchEffect} from 'vue'
 
 export type MobileScreenMode = 'auto' | 'always' | 'never'
+export type ListView = 'cards' | 'list'
 export type ThemeChoice = 'light' | 'dark' | 'auto'
 
 export const SCALING_FACTORS = [0.5, 0.75, 1, 1.25, 1.5, 2]
@@ -22,6 +23,11 @@ export const scalingFactor: Ref<number> = useLocalStorage<number>('client-settin
 
 export const effectsDisabled: Ref<boolean> = useLocalStorage<boolean>(
     'client-settings.effects-disabled', false, {serializer: json}
+)
+
+/** How the list of peripherals shows on wide screens. */
+export const peripheralsView: Ref<ListView> = useLocalStorage<ListView>(
+    'client-settings.peripherals-view', 'cards', {serializer: json}
 )
 
 let themeStore: Ref<ThemeChoice> | null = null

@@ -5,7 +5,9 @@ import type {RouteLocationRaw} from 'vue-router'
 import {useRoute, useRouter} from 'vue-router'
 
 import type {Peripheral, Port, SlaveDevice} from '@/api/types'
+import LinkRow from '@/components/LinkRow.vue'
 import ListToolbar from '@/components/ListToolbar.vue'
+import SortHeader from '@/components/SortHeader.vue'
 import TipButton from '@/components/TipButton.vue'
 import {collator} from '@/ports/devices'
 import {
@@ -17,7 +19,6 @@ import {localId, portCountText, portEntry, sortEntries} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {useDialogHistory} from '@/utils/dialog-history'
-import {formatText} from '@/utils/format'
 import {useListState} from '@/utils/list-state'
 import {useErrorToast} from '@/utils/use-error-toast'
 import type {PageAction} from '@/utils/page-actions'
@@ -25,7 +26,6 @@ import {usePageActions} from '@/utils/page-actions'
 import type {PageCrumb} from '@/utils/page-crumbs'
 import {usePageCrumbs} from '@/utils/page-crumbs'
 import {searchRegExp} from '@/utils/search'
-import {pageScrolled} from '@/utils/top-bar'
 import {useVirtualList} from '@/utils/virtual-list'
 
 import GroupTrail from './GroupTrail.vue'
@@ -229,19 +229,6 @@ const columns = computed<{key: PortSortKey, label: string, class: string}[]>(() 
     {key: 'value', label: strings.ports.columns.value, class: 'w-40'},
     {key: 'type', label: strings.ports.columns.type, class: 'w-28'}
 ])
-
-function sortBy(key: PortSortKey): void {
-    descending.value = sortKey.value === key ? !descending.value : false
-    sortKey.value = key
-}
-
-function ariaSort(key: PortSortKey): 'ascending' | 'descending' | 'none' {
-    return sortKey.value !== key ? 'none' : descending.value ? 'descending' : 'ascending'
-}
-
-function open(item: Row): void {
-    void router.push(item.kind === 'group' ? groupLink(item.key) : props.portPath(item.id))
-}
 </script>
 
 <template>
@@ -283,77 +270,34 @@ function open(item: Row): void {
         class="w-full table-fixed text-left"
         data-testid="port-list"
     >
-        <thead
-            class="sticky z-4 text-xs font-medium text-muted after:absolute after:inset-y-0 after:-z-1
-                after:panel-wide after:border-b after:border-default after:bg-(--app-chrome)
-                after:transition-shadow"
-            :class="pageScrolled && 'after:shadow-[0_5px_8px_-5px_rgb(0_0_0/0.2)]'"
-            :style="{top: `${toolbarHeight}px`}"
+        <SortHeader
+            v-model:sort-key="sortKey"
+            v-model:descending="descending"
+            :columns="columns"
+            :top="toolbarHeight"
         >
-            <tr>
-                <th
-                    v-for="column in columns"
-                    :key="column.key"
-                    scope="col"
-                    class="p-0"
-                    :class="column.class"
-                    :aria-sort="ariaSort(column.key)"
-                >
-                    <button
-                        type="button"
-                        class="flex w-full cursor-pointer items-center gap-1 rounded px-3 py-2 text-left font-medium
-                            outline-0 outline-solid outline-primary/25 transition-[color,box-shadow,outline-width]
-                            hover:text-highlighted focus-visible:outline-3 focus-visible:ring
-                            focus-visible:ring-primary"
-                        :class="sortKey === column.key ? 'text-highlighted' : ''"
-                        :title="formatText(strings.ports.sortBy, {column: column.label})"
-                        :data-testid="`sort-${column.key}`"
-                        @click="sortBy(column.key)"
-                    >
-                        <span :class="column.key === 'status' ? 'sr-only' : ''">{{ column.label }}</span>
-                        <UIcon
-                            :name="sortKey !== column.key ? 'i-bi-arrow-down-up'
-                                : descending ? 'i-bi-arrow-down' : 'i-bi-arrow-up'"
-                            class="size-4"
-                            :class="sortKey === column.key ? '' : 'opacity-40'"
-                        />
-                    </button>
-                </th>
-                <th scope="col" class="w-24 px-3 py-2 font-medium">
-                    <span class="sr-only">{{ strings.ports.columns.flags }}</span>
-                </th>
-            </tr>
-        </thead>
+            <th scope="col" class="w-24 px-3 py-2 font-medium">
+                <span class="sr-only">{{ strings.ports.columns.flags }}</span>
+            </th>
+        </SortHeader>
         <tbody class="divide-y divide-default">
             <tr v-if="virtual.before.value" aria-hidden="true" :style="{height: `${virtual.before.value}px`}" />
             <template v-for="{item, index} in virtual.rows.value" :key="item.rowKey">
-                <tr
+                <LinkRow
                     v-if="item.kind === 'group'"
                     :ref="virtual.measure"
                     :data-index="index"
-                    class="row-interactive cursor-pointer"
+                    :to="groupLink(item.key)"
+                    :label="item.label"
+                    :sub-label="item.subLabel"
                     :data-group="item.key"
-                    @click="open(item)"
                 >
-                    <td class="px-3 py-3">
+                    <template #mark>
                         <UIcon name="i-bi-stack" class="block size-4 text-muted" />
-                    </td>
-                    <td class="min-w-0 px-3 py-3">
-                        <!-- A tighter line height for the name, so the gaps between the lines come out even. -->
-                        <div class="flex min-h-10 min-w-0 flex-col justify-center gap-1">
-                            <RouterLink
-                                :to="groupLink(item.key)"
-                                class="block truncate rounded leading-5 font-normal outline-0 outline-solid
-                                outline-primary/25 transition-[color,box-shadow,outline-width] focus-visible:outline-3
-                                focus-visible:ring focus-visible:ring-primary"
-                                @click.stop
-                            >
-                                {{ item.label }}
-                            </RouterLink>
-                            <span class="block truncate text-xs text-muted">{{ item.subLabel }}</span>
-                            <GroupTrail v-if="item.path" :path="item.path" />
-                        </div>
-                    </td>
+                    </template>
+                    <template #below>
+                        <GroupTrail v-if="item.path" :path="item.path" />
+                    </template>
                     <td v-if="showPeripherals" />
                     <td class="truncate px-3 py-3 text-muted" data-cell="value">
                         {{ item.countText }}
@@ -364,41 +308,22 @@ function open(item: Row): void {
                     <td class="px-3 py-3">
                         <UIcon name="i-bi-chevron-right" class="block size-4 text-muted" />
                     </td>
-                </tr>
-                <tr
+                </LinkRow>
+                <LinkRow
                     v-else
                     :ref="virtual.measure"
                     :data-index="index"
-                    class="row-interactive cursor-pointer"
+                    :to="portPath(item.id)"
+                    :label="item.label"
+                    :sub-label="item.subLabel"
                     :data-port="item.id"
-                    @click="open(item)"
                 >
-                    <td class="px-3 py-3">
-                        <!-- As wide as the group icon, so the dot lines up with it. -->
-                        <span class="flex size-4 items-center justify-center">
-                            <StatusDot :status="item.status" />
-                        </span>
-                    </td>
-                    <td class="min-w-0 px-3 py-3">
-                        <div class="flex items-center gap-2">
-                            <!-- A tighter line height for the name, so the gaps between the lines come out even. -->
-                            <div class="flex min-h-10 min-w-0 flex-col justify-center gap-1">
-                                <RouterLink
-                                    :to="portPath(item.id)"
-                                    class="block truncate rounded leading-5 font-normal outline-0 outline-solid
-                                    outline-primary/25 transition-[color,box-shadow,outline-width]
-                                    focus-visible:outline-3 focus-visible:ring focus-visible:ring-primary"
-                                    @click.stop
-                                >
-                                    {{ item.label }}
-                                </RouterLink>
-                                <span v-if="item.subLabel" class="block truncate text-xs text-muted">
-                                    {{ item.subLabel }}
-                                </span>
-                                <GroupTrail v-if="item.path" :path="item.path" />
-                            </div>
-                        </div>
-                    </td>
+                    <template #mark>
+                        <StatusDot :status="item.status" />
+                    </template>
+                    <template #below>
+                        <GroupTrail v-if="item.path" :path="item.path" />
+                    </template>
                     <td v-if="showPeripherals" class="truncate px-3 py-3" data-cell="peripheral">
                         <UButton
                             v-if="item.peripheralId"
@@ -420,7 +345,7 @@ function open(item: Row): void {
                             <PortChips :type="item.type" :writable="item.writable" :virtual="item.virtual" />
                         </span>
                     </td>
-                </tr>
+                </LinkRow>
             </template>
             <tr v-if="virtual.after.value" aria-hidden="true" :style="{height: `${virtual.after.value}px`}" />
         </tbody>

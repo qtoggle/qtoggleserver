@@ -47,6 +47,21 @@ describe('peripheralRows', () => {
         expect(rows.map(r => r.label)).toEqual(['Alpha', 'p2', 'p10'])
     })
 
+    it('sorts by a column, with ties by label', () => {
+        const all = [
+            peripheral('a', {driver_display_name: 'Meter', ports: ['a.1', 'a.2']}),
+            peripheral('b', {driver_display_name: 'Boiler', enabled: false}),
+            peripheral('c', {driver_display_name: 'Meter', online: false})
+        ]
+        const ids = (...args: [Parameters<typeof peripheralRows>[1], boolean?]): string[] =>
+            peripheralRows(all, ...args).map(r => r.id)
+        expect(ids('label', true)).toEqual(['c', 'b', 'a'])
+        expect(ids('driver')).toEqual(['b', 'a', 'c'])
+        expect(ids('driver', true)).toEqual(['a', 'c', 'b'])
+        expect(ids('ports')).toEqual(['b', 'c', 'a'])
+        expect(ids('status')).toEqual(['a', 'c', 'b'])
+    })
+
     it('searches the label, id, and the name and path of the driver', () => {
         const boiler = {driver: 'a.b.Boiler', driver_display_name: 'Big Boiler'}
         const row = peripheralRows([peripheral('p1', {display_name: 'Heater', ...boiler})])[0]!
