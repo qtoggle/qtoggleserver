@@ -55,6 +55,12 @@ class HandlerManager(DriverManager[Handler]):
     """Creates, saves and loads the handlers that users add. The server's own ones are only in `_handlers`."""
 
     async def init_instance(self, handler: Handler) -> None:
+        if handler.is_enabled():
+            try:
+                await handler.prepare()
+            except Exception:
+                handler.error("failed to prepare", exc_info=True)
+
         register_handler(handler)
         if not handler.is_enabled():
             await handler.stop()  # what its constructor may have started
