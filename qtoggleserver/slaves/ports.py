@@ -103,8 +103,8 @@ class SlavePort(core_ports.BasePort):
         "description": "Controls whether the port value is preserved when the device restarts.",
         "type": "boolean",
         "modifiable": True,
-        "group": "Details",
-        "order": 270,
+        "group": "General",
+        "order": 220,
     }
 
     def __init__(self, slave: Slave, attrs: Attributes) -> None:

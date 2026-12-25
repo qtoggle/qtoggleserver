@@ -177,7 +177,6 @@ export const strings = {
         groups: {
             value: {title: 'Value', description: 'The current value of the port.'},
             general: {title: 'General', description: 'Identity and state.'},
-            details: {title: 'Details', description: 'The name and the kind of this port.'},
             limits: {title: 'Limits', description: 'The values this port accepts.'},
             expressions: {title: 'Expressions', description: 'Work out the value, or change it on the way in or out.'},
             writing: {title: 'Writing', description: 'What to do when a write does not go through.'},
