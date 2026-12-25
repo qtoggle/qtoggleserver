@@ -54,16 +54,40 @@ export interface PeripheralRow {
     driver: string
     driverName: string
     status: PeripheralStatus
+    portCount: number
 }
 
-/** Rows sorted naturally by label, then id. */
-export function peripheralRows(peripherals: Peripheral[]): PeripheralRow[] {
+export type PeripheralSortKey = 'status' | 'label' | 'driver' | 'ports'
+
+const STATUS_ORDER: PeripheralStatus[] = ['online', 'offline', 'disabled']
+
+function compareByKey(a: PeripheralRow, b: PeripheralRow, key: PeripheralSortKey): number {
+    switch (key) {
+        case 'status':
+            return STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status)
+        case 'driver':
+            return collator.compare(a.driverName, b.driverName)
+        case 'ports':
+            return a.portCount - b.portCount
+        default:
+            return collator.compare(a.label, b.label)
+    }
+}
+
+/** Rows sorted by `key`; ties go naturally by label, then id. */
+export function peripheralRows(
+    peripherals: Peripheral[], key: PeripheralSortKey = 'label', descending = false
+): PeripheralRow[] {
+    const sign = descending ? -1 : 1
+
     return peripherals
         .map(p => ({
             id: p.id, label: peripheralLabel(p), driver: p.driver, driverName: p.driver_display_name,
-            status: peripheralStatus(p)
+            status: peripheralStatus(p), portCount: p.ports.length
         }))
-        .sort((a, b) => collator.compare(a.label, b.label) || collator.compare(a.id, b.id))
+        .sort((a, b) =>
+            sign * compareByKey(a, b, key) || collator.compare(a.label, b.label) || collator.compare(a.id, b.id)
+        )
 }
 
 /** The text a search is matched against, so a search can span several fields. */
