@@ -562,8 +562,7 @@ class TestFilterEventHandlerEventValues(FilterEventHandlerTestBase):
         assert handler.on_value_change.call_args.args[4] == {"display_name": "A"}
 
     async def test_port_remove_uses_tracked_attrs(self, mock_num_port1, mocker):
-        """Should give a port removal the attrs from the port's last update, and stop tracking them before awaiting
-        anything."""
+        """Should give a port removal the attrs from the port's last update, and stop tracking them."""
 
         mocker.patch.object(mock_num_port1, "get_attrs", new=mocker.AsyncMock(return_value={"display_name": "A"}))
         handler = ConcreteFilterEventHandler()
@@ -720,23 +719,6 @@ class TestFilterEventHandlerUpdateFromEvent(FilterEventHandlerTestBase):
 
         assert result == ((None, None), {"name": "b"}, {"name": "a"}, {"name": ("b", "a")}, {}, {})
         assert handler._device_attrs == {"name": "a"}
-
-    async def test_full_update_after_device_update_handled_meanwhile(self, mocker):
-        """Should compare a full update with the attrs tracked after its await, so that a device update handled
-        meanwhile isn't reported again."""
-
-        handler = ConcreteFilterEventHandler()
-        handler._device_attrs = {"name": "a"}
-
-        async def to_json() -> dict:
-            handler._device_attrs = {"name": "b"}  # a device update handled while the full update awaits
-            return {"name": "b"}
-
-        mocker.patch("qtoggleserver.core.device.attrs.to_json", new=to_json)
-
-        result = await handler._update_from_event(core_events.FullUpdate())
-
-        assert result == ((None, None), {"name": "b"}, {"name": "b"}, {}, {}, {})
 
     async def test_slave_device_add(self, mocker):
         """Should flatten a slave add's params into attrs, without changing them, and start tracking the attrs."""
@@ -1126,7 +1108,7 @@ class TestFilterEventHandlerSharedEvalContext(FilterEventHandlerTestBase):
 
         handler.on_value_change.assert_called_once()
         build_context.assert_called_once()
-        assert handler._handled_events == {}
+        assert handler._handled_event is None
 
     async def test_context_not_kept_outside_handling(self, mock_num_port1, mocker):
         """Should not keep a context built for an event that isn't being handled."""
@@ -1136,7 +1118,7 @@ class TestFilterEventHandlerSharedEvalContext(FilterEventHandlerTestBase):
 
         await handler.get_eval_context(core_events.ValueChange(9, 10, mock_num_port1))
 
-        assert handler._handled_events == {}
+        assert handler._handled_event is None
 
     async def test_port_hooks_get_event_value(self, mock_num_port1, mocker):
         """Should pass the value a port add carries to on_port_add, even if the port has been read again since."""

@@ -32,8 +32,21 @@ class RecordingHandler(core_events.Handler):
         self.calls.append("cleanup")
 
 
-class InlineHandler(RecordingHandler):
-    FIRE_AND_FORGET = False
+class SteppedHandler(core_events.Handler):
+    """Does something else for each event: sleeps for a number of seconds, or raises an exception."""
+
+    def __init__(self, *steps: float | Exception) -> None:
+        super().__init__()
+        self.steps: list[float | Exception] = list(steps)
+        self.handled: list[int] = []
+
+    async def handle_event(self, event: core_events.Event) -> None:
+        no = event.no
+        step = self.steps[no]
+        if isinstance(step, Exception):
+            raise step
+        await asyncio.sleep(step)
+        self.handled.append(no)
 
 
 class FilterHandler(FilterEventHandler):
@@ -42,6 +55,10 @@ class FilterHandler(FilterEventHandler):
 
 class DummyEvent(core_events.Event):
     TYPE = "dummy"
+
+    def __init__(self, no: int = 0) -> None:
+        super().__init__()
+        self.no: int = no
 
 
 def make_args(id_: str | None = "a", driver: str = DRIVER, **fields) -> dict:
@@ -87,6 +104,117 @@ class TestHandler:
         }
 
 
+class TestQueue:
+    @staticmethod
+    async def handle(handler: core_events.Handler, count: int) -> None:
+        core_events.register_handler(handler)
+        for no in range(count):
+            await core_events.trigger(DummyEvent(no))
+        await handler.stop()
+
+    async def test_order(self, manager):
+        """Should handle events in the order in which they came, whatever time each of them takes."""
+
+        handler = SteppedHandler(0.03, 0, 0.01, 0)
+
+        await self.handle(handler, 4)
+
+        assert handler.handled == [0, 1, 2, 3]
+
+    async def test_error(self, manager, caplog):
+        """Should log the error and go on with the next event."""
+
+        handler = SteppedHandler(0, RuntimeError("oops"), TimeoutError("server is slow"), 0)
+
+        await self.handle(handler, 4)
+
+        assert handler.handled == [0, 3]
+        errors = [r for r in caplog.records if r.levelname == "ERROR"]
+        assert [r.getMessage() for r in errors] == ["failed to handle dummy event"] * 2
+        assert all(r.name.endswith(handler.get_id()) and r.exc_info for r in errors)
+
+    async def test_timeout(self, manager, monkeypatch, caplog):
+        """Should give up on an event that takes too long and go on with the next one."""
+
+        monkeypatch.setattr(SteppedHandler, "HANDLE_TIMEOUT", 0.01)
+        handler = SteppedHandler(0, 10, 0)
+
+        await self.handle(handler, 3)
+
+        assert handler.handled == [0, 2]
+        assert "gave up on dummy event" in caplog.text
+
+    async def test_full(self, manager, monkeypatch, caplog):
+        """Should drop the oldest events when too many wait, and tell about it once."""
+
+        monkeypatch.setattr(SteppedHandler, "QUEUE_SIZE", 3)
+        handler = SteppedHandler(*[0] * 10)
+
+        await self.handle(handler, 10)
+
+        assert handler.handled == [7, 8, 9]
+        assert caplog.text.count("falling behind") == 1
+
+    async def test_slow_handler_delays_no_one_else(self, manager):
+        slow, fast = SteppedHandler(10, 10), SteppedHandler(0, 0)
+        core_events.register_handler(slow)
+
+        async with asyncio.timeout(1):
+            await self.handle(fast, 2)
+
+        assert (slow.handled, fast.handled) == ([], [0, 1])
+
+    async def test_others_get_their_turn(self, manager, mocker):
+        """Should let others run between events, even if handling them never waits for anything."""
+
+        handler = RecordingHandler()
+        mocker.patch.object(handler, "handle_event")
+        core_events.register_handler(handler)
+        for no in range(3):
+            await core_events.trigger(DummyEvent(no))
+
+        await asyncio.sleep(0)
+
+        assert handler.handle_event.call_count == 1
+
+    async def test_idle_handler_has_no_task(self, manager):
+        """Should run a task only while there are events, also for those that come later."""
+
+        handler = SteppedHandler(0, 0)
+        core_events.register_handler(handler)
+        for no in (0, 1):
+            await core_events.trigger(DummyEvent(no))
+            assert handler._worker_task
+            await asyncio.sleep(0.01)
+            assert handler.handled[-1] == no
+            assert handler._worker_task is None
+
+
+class TestImmediateHandler:
+    async def test_done_before_trigger_returns(self, manager, caplog):
+        """Should have handled the event once it is triggered, and not keep others from it when it fails."""
+
+        class Immediate(core_events.ImmediateHandler):
+            def __init__(self, fails: bool) -> None:
+                super().__init__()
+                self.fails: bool = fails
+                self.handled: int = 0
+
+            def handle_event_now(self, event: core_events.Event) -> None:
+                if self.fails:
+                    raise RuntimeError("oops")
+                self.handled += 1
+
+        failing, working = Immediate(True), Immediate(False)
+        core_events.register_handler(failing)
+        core_events.register_handler(working)
+
+        await core_events.trigger(DummyEvent())
+
+        assert working.handled == 1
+        assert "failed to handle dummy event" in caplog.text
+
+
 class TestAdd:
     async def test_enabled(self, manager):
         """Should save a new handler and give it events."""
@@ -128,18 +256,20 @@ class TestRemove:
         assert await persist.query("event_handlers") == []
 
     async def test_event_takes_too_long(self, manager, monkeypatch, caplog):
-        """Should stop waiting for a handler that is stuck."""
+        """Should give up on a handler that is stuck, together with the events that wait."""
 
         monkeypatch.setattr(RecordingHandler, "STOP_TIMEOUT", 0.01)
         handler = await manager.add(make_args())
         handler.release.clear()
         await trigger()
+        await trigger()
 
         await manager.remove("a")
+        handler.release.set()
+        await asyncio.sleep(0.01)
 
         assert handler.calls == ["start", "cleanup"]
-        assert "still working on 1 events" in caplog.text
-        handler.release.set()
+        assert "giving up on 2 events" in caplog.text
 
     async def test_disabled(self, manager):
         """Should not clean up a handler twice."""
@@ -160,38 +290,6 @@ class TestRemove:
         assert manager.get("a") is None
         assert "failed to clean up" in caplog.text
         assert event_handlers._handlers == []
-
-    async def test_while_another_one_handles_the_event(self, manager):
-        """Should not give an event to a handler that has been removed after the event was triggered."""
-
-        first = await manager.add(make_args("first", f"{__name__}.InlineHandler"))
-        second = await manager.add(make_args("second"))
-        first.release.clear()
-        task = asyncio.create_task(trigger())
-        await asyncio.sleep(0)
-
-        await manager.remove("second")
-        first.release.set()
-        await task
-
-        assert first.calls == ["start", "end"]
-        assert second.calls == ["cleanup"]
-
-    async def test_others_still_get_the_event(self, manager):
-        """Should give an event to all other handlers when one is removed while the event is being handled."""
-
-        first = await manager.add(make_args("first", f"{__name__}.InlineHandler"))
-        await manager.add(make_args("second", f"{__name__}.InlineHandler"))
-        third = await manager.add(make_args("third"))
-        first.release.clear()
-        task = asyncio.create_task(trigger())
-        await asyncio.sleep(0)
-
-        await manager.remove("first")
-        first.release.set()
-        await task
-
-        assert manager.get("second").calls == third.calls == ["start", "end"]
 
 
 class TestReplace:
