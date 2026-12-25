@@ -16,7 +16,7 @@ def with_attr_change_handler():
     main._pending_dep_changes.clear()
     main._attr_change_handler._last_availability.clear()
     yield
-    event_handlers._registered_handlers.pop(main._attr_change_handler, None)
+    event_handlers._handlers.remove(main._attr_change_handler)
     main._pending_dep_changes.clear()
     main._attr_change_handler._last_availability.clear()
 

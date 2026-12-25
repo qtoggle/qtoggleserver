@@ -60,7 +60,7 @@ async def trigger() -> None:
 def manager(mock_persist_driver, monkeypatch) -> event_handlers.HandlerManager:
     manager = event_handlers.HandlerManager("event_handlers")
     monkeypatch.setattr(event_handlers, "_manager", manager)
-    monkeypatch.setattr(event_handlers, "_registered_handlers", {})
+    monkeypatch.setattr(event_handlers, "_handlers", [])
     monkeypatch.setattr(RecordingHandler, "created", [])
     return manager
 
@@ -141,7 +141,7 @@ class TestRemove:
     async def test_event_takes_too_long(self, manager, monkeypatch, caplog):
         """Should stop waiting for a handler that is stuck."""
 
-        monkeypatch.setattr(event_handlers, "_STOP_TIMEOUT", 0.01)
+        monkeypatch.setattr(RecordingHandler, "STOP_TIMEOUT", 0.01)
         handler = await manager.add(make_args())
         handler.release.clear()
         await trigger()
@@ -149,7 +149,7 @@ class TestRemove:
         await manager.remove("a")
 
         assert handler.calls == ["start", "cleanup"]
-        assert "event handler a is still working on 1 events" in caplog.text
+        assert "still working on 1 events" in caplog.text
         handler.release.set()
 
     async def test_disabled(self, manager):
@@ -169,7 +169,8 @@ class TestRemove:
         await manager.remove("a")
 
         assert manager.get("a") is None
-        assert "failed to clean up event handler a" in caplog.text
+        assert "failed to clean up" in caplog.text
+        assert event_handlers._handlers == []
 
     async def test_while_another_one_handles_the_event(self, manager):
         """Should not give an event to a handler that has been removed after the event was triggered."""
@@ -186,6 +187,22 @@ class TestRemove:
 
         assert first.calls == ["start", "end"]
         assert second.calls == ["cleanup"]
+
+    async def test_others_still_get_the_event(self, manager):
+        """Should give an event to all other handlers when one is removed while the event is being handled."""
+
+        first = await manager.add(make_args("first", f"{__name__}.InlineHandler"))
+        await manager.add(make_args("second", f"{__name__}.InlineHandler"))
+        third = await manager.add(make_args("third"))
+        first.release.clear()
+        task = asyncio.create_task(trigger())
+        await asyncio.sleep(0)
+
+        await manager.remove("first")
+        first.release.set()
+        await task
+
+        assert manager.get("second").calls == third.calls == ["start", "end"]
 
 
 class TestReplace:
@@ -255,5 +272,5 @@ class TestCleanup:
         await event_handlers.cleanup()
 
         assert added.calls == own.calls == ["start", "end", "cleanup"]
-        assert event_handlers._registered_handlers == {}
+        assert event_handlers._handlers == []
         assert len(await persist.query("event_handlers")) == 1

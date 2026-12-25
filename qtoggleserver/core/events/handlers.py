@@ -10,11 +10,8 @@ from .base import Event, Handler
 
 logger = logging.getLogger(__name__)
 
-# How long to wait for a handler that is being stopped to finish with its events, in seconds
-_STOP_TIMEOUT = 10
-
-# The handlers that get events, each with the tasks of the events that it is working on
-_registered_handlers: dict[Handler, set[asyncio.Task]] = {}
+# All handlers: the server's own ones and those that users add
+_handlers: list[Handler] = []
 _enabled: bool = True
 
 
@@ -33,22 +30,7 @@ def disable() -> None:
 
 
 def register_handler(handler: Handler) -> None:
-    _registered_handlers[handler] = set()
-
-
-async def _stop_handler(handler: Handler) -> None:
-    """Give a handler no more events, let it finish with those that it is working on, then clean it up."""
-
-    tasks = _registered_handlers.pop(handler, None)
-    if tasks:
-        _, pending = await asyncio.wait(tasks, timeout=_STOP_TIMEOUT)
-        if pending:
-            logger.warning("%s is still working on %d events, not waiting for it any longer", handler, len(pending))
-
-    try:
-        await handler.cleanup()
-    except Exception:
-        logger.exception("failed to clean up %s", handler)
+    _handlers.append(handler)
 
 
 async def trigger(event: Event) -> None:
@@ -59,25 +41,13 @@ async def trigger(event: Event) -> None:
 
     await event.init_params()
 
-    for handler in list(_registered_handlers):
-        tasks = _registered_handlers.get(handler)
-        if tasks is None:  # stopped while another one was handling the event
-            continue
-
-        if handler.is_fire_and_forget():
-            task = asyncio.create_task(handler.handle_event(event))
-            task.add_done_callback(tasks.discard)
-            tasks.add(task)
-        else:
-            # Synchronously call non-fire-and-forget handlers, shielding the loop from any exception
-            try:
-                await handler.handle_event(event)
-            except Exception:
-                logger.exception("event handling failed")
+    for handler in _handlers.copy():  # it may change in the meantime
+        if handler.is_enabled():
+            await handler.dispatch_event(event)
 
 
 class HandlerManager(DriverManager[Handler]):
-    """Manages the handlers that users add. The server's own ones are only registered."""
+    """Creates, saves and loads the handlers that users add. The server's own ones are only in `_handlers`."""
 
     def create_instance(self, driver_class: type[Handler], args: dict[str, Any]) -> Handler:
         # Checked before creating it, since handlers may open connections as soon as they are created
@@ -88,14 +58,14 @@ class HandlerManager(DriverManager[Handler]):
         return super().create_instance(driver_class, args)
 
     async def init_instance(self, handler: Handler) -> None:
-        if handler.is_enabled():
-            register_handler(handler)
-        else:
-            await _stop_handler(handler)
+        register_handler(handler)
+        if not handler.is_enabled():
+            await handler.stop()  # what its constructor may have started
 
     async def cleanup_instance(self, handler: Handler) -> None:
-        if handler.is_enabled():  # otherwise it has been stopped from the beginning
-            await _stop_handler(handler)
+        if handler.is_enabled():
+            await handler.stop()
+        _handlers.remove(handler)
 
 
 _manager = HandlerManager("event_handlers", entry_point_group="qtoggleserver.event_handlers")
@@ -105,4 +75,5 @@ init = _manager.load
 
 async def cleanup() -> None:
     await _manager.cleanup()
-    await asyncio.gather(*(_stop_handler(handler) for handler in list(_registered_handlers)))
+    await asyncio.gather(*(handler.stop() for handler in _handlers))
+    _handlers.clear()
