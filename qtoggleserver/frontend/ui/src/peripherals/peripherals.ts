@@ -1,8 +1,9 @@
 import type {Driver} from '@/api/endpoints'
 import type {Peripheral, SlaveDevice} from '@/api/types'
-import {driverFormLogic, driverValuesFrom, emptyDriverValues} from '@/drivers/form'
+import {ID_RE, driverFormLogic, driverValuesFrom, emptyDriverValues} from '@/drivers/form'
 import type {DriverFormErrors, DriverFormValues} from '@/drivers/form'
-import {collator} from '@/ports/devices'
+import {sortRows} from '@/drivers/rows'
+import type {DriverRow, DriverSortKey} from '@/drivers/rows'
 import type {DeviceStatus} from '@/ports/devices'
 import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
@@ -15,9 +16,6 @@ export function peripheralPath(id: string): string {
 }
 
 const F = strings.peripherals.form
-
-/** What the server accepts as a name. */
-const NAME_RE = /^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$/
 
 export type PeripheralStatus = Extract<DeviceStatus, 'online' | 'offline' | 'disabled'>
 
@@ -46,51 +44,21 @@ export function peripheralsByPort(peripherals: Peripheral[]): Map<string, Periph
     return byPort
 }
 
-export interface PeripheralRow {
-    id: string
-    label: string
-    driver: string
-    driverName: string
-    status: PeripheralStatus
+export interface PeripheralRow extends DriverRow {
     portCount: number
 }
 
-export type PeripheralSortKey = 'status' | 'label' | 'driver' | 'ports'
+export type PeripheralSortKey = DriverSortKey | 'ports'
 
-const STATUS_ORDER: PeripheralStatus[] = ['online', 'offline', 'disabled']
-
-function compareByKey(a: PeripheralRow, b: PeripheralRow, key: PeripheralSortKey): number {
-    switch (key) {
-        case 'status':
-            return STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status)
-        case 'driver':
-            return collator.compare(a.driverName, b.driverName)
-        case 'ports':
-            return a.portCount - b.portCount
-        default:
-            return collator.compare(a.label, b.label)
-    }
-}
-
-/** Rows sorted by `key`; ties go naturally by label, then id. */
 export function peripheralRows(
     peripherals: Peripheral[], key: PeripheralSortKey = 'label', descending = false
 ): PeripheralRow[] {
-    const sign = descending ? -1 : 1
+    const rows = peripherals.map(p => ({
+        id: p.id, label: peripheralLabel(p), driver: p.driver, driverName: p.driver_display_name,
+        status: peripheralStatus(p), portCount: p.ports.length
+    }))
 
-    return peripherals
-        .map(p => ({
-            id: p.id, label: peripheralLabel(p), driver: p.driver, driverName: p.driver_display_name,
-            status: peripheralStatus(p), portCount: p.ports.length
-        }))
-        .sort((a, b) =>
-            sign * compareByKey(a, b, key) || collator.compare(a.label, b.label) || collator.compare(a.id, b.id)
-        )
-}
-
-/** The text a search is matched against, so a search can span several fields. */
-export function rowSearchText(row: PeripheralRow): string {
-    return [row.label, row.id, row.driverName, row.driver].filter(Boolean).join(' ')
+    return sortRows(rows, key, descending, (a, b) => a.portCount - b.portCount)
 }
 
 export type ForceEnabledChoice = 'disabled' | 'auto' | 'enabled'
@@ -137,8 +105,8 @@ export function validateName(name: string, slaves: Record<string, SlaveDevice>):
     if (!name) {
         return null
     }
-    if (!NAME_RE.test(name)) {
-        return F.nameInvalid
+    if (!ID_RE.test(name)) {
+        return strings.drivers.idInvalid
     }
 
     const prefix = name.split('.', 1)[0] ?? name

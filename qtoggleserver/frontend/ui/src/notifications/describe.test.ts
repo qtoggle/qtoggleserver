@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import type {Peripheral, Port, ServerEvent, SlaveDevice} from '@/api/types'
+import type {EventHandler, Peripheral, Port, ServerEvent, SlaveDevice} from '@/api/types'
 import {expectEvent, matchExpectedEvent} from '@/sync/expected'
 
 import {describeEvents} from './describe'
@@ -115,5 +115,30 @@ describe('describeEvents', () => {
         expect(texts([{type: 'peripheral-update', params: peripheral('p1')}], {}, {}, known)).toEqual([])
         expect(texts([{type: 'peripheral-update', params: peripheral('new')}], {}, {}, known))
             .toEqual(['info: Peripheral new has been updated.'])
+    })
+
+    it('tells about event handlers being added, changed and removed', () => {
+        const handler = (id: string, extra: Partial<EventHandler> = {}): EventHandler => (
+            {id, driver: 'a.B', driver_display_name: 'B', display_name: '', enabled: true, params: {}, ...extra}
+        )
+        const known = {h1: handler('h1'), h2: handler('h2', {display_name: 'Alarm', enabled: false})}
+        const messages = describeEvents([
+            {type: 'event-handler-add', params: handler('h3', {display_name: 'New'})},
+            {type: 'event-handler-update', params: handler('h1', {params: {a: 1}})},
+            {type: 'event-handler-update', params: handler('h1', {enabled: false})},
+            {type: 'event-handler-update', params: {...known.h2, enabled: true}},
+            {type: 'event-handler-update', params: handler('h1')},
+            {type: 'event-handler-remove', params: {id: 'h2'}},
+            {type: 'event-handler-remove', params: {id: 'unknown'}}
+        ], {}, {}, {}, known)
+
+        expect(messages.map(m => m.text)).toEqual([
+            'Event handler New has been added.',
+            'Event handler h1 has been updated.',
+            'Event handler h1 has been disabled.',
+            'Event handler Alarm has been enabled.',
+            'Event handler Alarm has been removed.',
+            'Event handler unknown has been removed.'
+        ])
     })
 })

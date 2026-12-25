@@ -1,0 +1,45 @@
+<script setup lang="ts">
+import {computed, ref} from 'vue'
+
+import {postEventHandler} from '@/api/endpoints'
+import type {Driver} from '@/api/endpoints'
+import DriverAddForm from '@/components/drivers/DriverAddForm.vue'
+import {emptyFormValues, formErrors, handlerForm, handlerPath} from '@/event-handlers/event-handlers'
+import {useDataStore} from '@/stores/data'
+
+import EventHandlerFields from './EventHandlerFields.vue'
+
+const props = defineProps<{drivers: Driver[]}>()
+
+const data = useDataStore()
+const values = ref(emptyFormValues())
+const errors = computed(() => formErrors(values.value, props.drivers))
+const dirty = computed(() => !handlerForm.formValuesEqual(values.value, emptyFormValues(), props.drivers))
+
+async function add(): Promise<string> {
+    const handler = await postEventHandler(handlerForm.addBody(values.value, props.drivers))
+    // The server's event comes soon after; the page of the handler must not wait for it.
+    data.setEventHandler(handler)
+
+    return handlerPath(handler.id)
+}
+</script>
+
+<template>
+    <DriverAddForm
+        v-slot="{tried}"
+        :valid="errors.valid"
+        :dirty="dirty"
+        :add="add"
+        list-path="/event-handlers"
+        test-prefix="add-handler"
+    >
+        <EventHandlerFields
+            v-model="values"
+            :drivers="drivers"
+            :errors="errors"
+            :show-missing="tried"
+            test-prefix="add-handler"
+        />
+    </DriverAddForm>
+</template>

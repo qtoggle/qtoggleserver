@@ -289,6 +289,7 @@ describe('fieldErrors', () => {
         expect(error({type: 'string', pattern: '^a+$'}, '')).toBe('Value has an invalid format.')
         expect(error({type: 'string', choices: [{value: 'a'}]}, 'a')).toBeUndefined()
         expect(error({type: 'string', choices: [{value: 'a'}]}, 'c')).toBe('Value is not among the available choices.')
+        expect(error({type: 'string', choices: [{value: 'a'}], allowCustom: true}, 'c')).toBeUndefined()
     })
 
     it('wants the required properties of an object', () => {

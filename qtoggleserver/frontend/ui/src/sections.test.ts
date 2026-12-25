@@ -19,13 +19,13 @@ describe('SECTIONS', () => {
 
     it('lists the sections in the old order, all but the dashboard admin-only', async () => {
         const {SECTIONS} = await loadSections(true)
-        expect(SECTIONS.map(s => s.name)).toEqual(['home', 'ports', 'devices', 'peripherals', 'settings'])
-        expect(SECTIONS.filter(s => s.minLevel === AccessLevel.Admin)).toHaveLength(4)
+        expect(SECTIONS.map(s => s.name)).toEqual(['home', 'ports', 'devices', 'peripherals', 'handlers', 'settings'])
+        expect(SECTIONS.filter(s => s.minLevel === AccessLevel.Admin)).toHaveLength(5)
     })
 
     it('leaves out Devices without slaves', async () => {
         const {SECTIONS} = await loadSections(false)
-        expect(SECTIONS.map(s => s.name)).toEqual(['home', 'ports', 'peripherals', 'settings'])
+        expect(SECTIONS.map(s => s.name)).toEqual(['home', 'ports', 'peripherals', 'handlers', 'settings'])
     })
 })
 
@@ -35,6 +35,7 @@ describe('sectionOfRoute', () => {
         ['ports', 'ports'], ['ports-device', 'ports'], ['ports-port', 'ports'], ['ports-port-history', 'ports'],
         ['devices', 'devices'], ['devices-discover', 'devices'], ['devices-device', 'devices'],
         ['peripherals', 'peripherals'], ['peripherals-peripheral', 'peripherals'],
+        ['handlers', 'handlers'], ['handlers-add', 'handlers'], ['handlers-handler', 'handlers'],
         ['settings', 'settings']
     ])('puts route %s in %s', async (route, section) => {
         const {sectionOfRoute} = await loadSections(true)

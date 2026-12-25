@@ -175,7 +175,9 @@ const badges = computed(() => list.value.map(value => simpleText(props.def.items
                 value-key="value"
                 multiple
                 :placeholder="strings.attrdefs.choose"
-                :aria-labelledby="labelId"
+                :aria-labelledby="bare ? undefined : labelId"
+                :aria-label="bare ? label : undefined"
+                virtualize
                 class="w-full"
                 @update:model-value="model = $event"
             />

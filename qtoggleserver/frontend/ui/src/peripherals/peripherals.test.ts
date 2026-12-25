@@ -4,10 +4,11 @@ import type {Driver} from '@/api/endpoints'
 import type {Peripheral, SlaveDevice} from '@/api/types'
 import type {Attrdef, Attrdefs} from '@/attrdefs/types'
 import {parseParams, unknownParams, withDriver} from '@/drivers/form'
+import {rowSearchText} from '@/drivers/rows'
 
 import {
     emptyFormValues, formErrors, formValuesFrom, fromChoice, peripheralForm, peripheralRows, peripheralsByPort,
-    peripheralStatus, rowSearchText, toChoice, validateName
+    peripheralStatus, toChoice, validateName
 } from './peripherals'
 import type {PeripheralFormValues} from './peripherals'
 

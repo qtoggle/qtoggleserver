@@ -435,7 +435,7 @@ function validateSimple(def: Attrdef, value: unknown): string | null {
             error = messages.pattern
         }
     }
-    if (!error && def.choices && !choiceItems(def).some(item => item.value === value)) {
+    if (!error && def.choices && !def.allowCustom && !choiceItems(def).some(item => item.value === value)) {
         error = messages.choice
     }
 

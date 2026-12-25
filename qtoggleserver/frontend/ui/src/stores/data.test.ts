@@ -79,6 +79,19 @@ describe('data store', () => {
         expect(store.slaves).toEqual({})
     })
 
+    it('applies event handler events and answers', () => {
+        const store = useDataStore()
+        const handler = {id: 'h', driver: 'a.B', driver_display_name: 'B', display_name: '', enabled: true, params: {}}
+        store.applyEvent({type: 'event-handler-add', params: handler})
+        store.applyEvent({type: 'event-handler-update', params: {...handler, enabled: false}})
+        expect(store.eventHandlers).toEqual({h: {...handler, enabled: false}})
+        store.setEventHandler({...handler, id: 'g'})
+        store.applyEvent({type: 'event-handler-remove', params: {id: 'h'}})
+        expect(store.toLoadedData().eventHandlers).toEqual([{...handler, id: 'g'}])
+        store.setEventHandlers([])
+        expect(store.eventHandlers).toEqual({})
+    })
+
     it('applies peripheral events and answers', () => {
         const store = useDataStore()
         const peripheral = {id: 'p', name: 'p', display_name: '', driver: 'a.B', driver_display_name: 'B',

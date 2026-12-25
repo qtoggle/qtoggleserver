@@ -5,7 +5,11 @@ import type {DeviceStatus} from '@/ports/devices'
 import type {PortStatus} from '@/ports/ports'
 import {strings} from '@/strings'
 
-const props = defineProps<{status: DeviceStatus | PortStatus}>()
+const props = defineProps<{
+    status: DeviceStatus | PortStatus
+    /** Shown on hover, instead of the usual name of the status. */
+    title?: string
+}>()
 
 const colors: Record<string, string> = {
     'main': 'bg-primary',
@@ -22,7 +26,7 @@ const color = computed(() => colors[props.status] ?? colors.offline)
     <span
         class="inline-block size-2.5 shrink-0 rounded-full"
         :class="color"
-        :title="strings.ports.statuses[status]"
+        :title="title ?? strings.ports.statuses[status]"
         :data-status="status"
     />
 </template>

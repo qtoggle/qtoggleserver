@@ -30,6 +30,11 @@ export const peripheralsView: Ref<ListView> = useLocalStorage<ListView>(
     'client-settings.peripherals-view', 'cards', {serializer: json}
 )
 
+/** The same for the list of event handlers. */
+export const eventHandlersView: Ref<ListView> = useLocalStorage<ListView>(
+    'client-settings.event-handlers-view', 'cards', {serializer: json}
+)
+
 let themeStore: Ref<ThemeChoice> | null = null
 
 /**

@@ -7,6 +7,7 @@ export const strings = {
         ports: 'Ports',
         devices: 'Devices',
         peripherals: 'Peripherals',
+        eventHandlers: 'Event Handlers',
         settings: 'Settings'
     },
     settings: {
@@ -916,6 +917,7 @@ export const strings = {
     /** The forms of everything that a driver runs, such as peripherals. */
     drivers: {
         id: 'ID',
+        idInvalid: 'Only letters, digits, hyphens, underscores and dots are permitted.',
         displayName: 'Display Name',
         driver: 'Driver',
         view: 'View',
@@ -959,7 +961,6 @@ export const strings = {
         form: {
             name: 'Name',
             namePlaceholder: 'my_peripheral',
-            nameInvalid: 'Only letters, digits, hyphens, underscores and dots are permitted.',
             nameReserved: 'This name is reserved for the ports of device "%(device)s".',
             generalDescription: 'Basic information about this peripheral.',
             driverDescription: 'The code that runs this peripheral.',
@@ -973,6 +974,40 @@ export const strings = {
             remove: 'Remove Peripheral',
             removeTitle: 'Remove peripheral %(name)s?',
             removeText: 'The peripheral stops working, and its ports disappear.'
+        }
+    },
+    eventHandlers: {
+        search: 'Search Event Handlers...',
+        add: 'Add Event Handler',
+        none: 'No event handlers yet. They react to what happens on this device, such as by sending notifications.',
+        noMatches: 'No event handlers match.',
+        columns: {status: 'Status', name: 'Name', driver: 'Driver', events: 'Events'},
+        statuses: {online: 'Enabled', offline: 'Enabled', disabled: 'Disabled'},
+        allEvents: 'All events',
+        eventTypes: {
+            'value-change': 'Port value change',
+            'port-update': 'Port update',
+            'port-add': 'Port add',
+            'port-remove': 'Port remove',
+            'device-update': 'Device update',
+            'full-update': 'Full update',
+            'slave-device-update': 'Slave device update',
+            'slave-device-add': 'Slave device add',
+            'slave-device-remove': 'Slave device remove'
+        } as Record<string, string>,
+        form: {
+            idPlaceholder: 'my_handler',
+            idDescription: 'It can\'t change later. Leave it empty to get a random one.',
+            idReserved: 'This ID is reserved.',
+            idFixed: 'The ID can\'t change.',
+            enabled: 'Enabled',
+            enabledDescription: 'A disabled event handler keeps its settings, but does nothing.',
+            generalDescription: 'Basic information about this event handler.',
+            driverDescription: 'The code that handles the events.',
+            driverPathPlaceholder: 'qtoggleserver.mypackage.MyEventHandler',
+            remove: 'Remove Event Handler',
+            removeTitle: 'Remove event handler %(name)s?',
+            removeText: 'It stops working, and its settings are lost.'
         }
     },
     form: {
@@ -1033,7 +1068,12 @@ export const strings = {
         peripheralEnabled: 'Peripheral %(peripheral)s has been enabled.',
         peripheralDisabled: 'Peripheral %(peripheral)s has been disabled.',
         peripheralOnline: 'Peripheral %(peripheral)s is now online.',
-        peripheralOffline: 'Peripheral %(peripheral)s is offline.'
+        peripheralOffline: 'Peripheral %(peripheral)s is offline.',
+        eventHandlerAdded: 'Event handler %(handler)s has been added.',
+        eventHandlerUpdated: 'Event handler %(handler)s has been updated.',
+        eventHandlerRemoved: 'Event handler %(handler)s has been removed.',
+        eventHandlerEnabled: 'Event handler %(handler)s has been enabled.',
+        eventHandlerDisabled: 'Event handler %(handler)s has been disabled.'
     },
     reconnecting: 'Reconnecting...',
     status: {

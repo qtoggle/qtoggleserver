@@ -1,0 +1,191 @@
+import type {APIRequestContext, Page} from '@playwright/test'
+
+import {expect, test} from './fixtures'
+import {chooseMenuAction} from './setup'
+
+const DRIVER = 'e2e_event_handlers.E2ENotifier'
+
+interface HandlerInfo {
+    id: string
+    display_name: string
+    driver: string
+    enabled: boolean
+    params: Record<string, unknown>
+}
+
+async function handlers(request: APIRequestContext): Promise<HandlerInfo[]> {
+    return (await request.get('/api/event-handlers?secrets=true')).json()
+}
+
+async function addHandler(
+    request: APIRequestContext, id: string, extra: Record<string, unknown> = {}
+): Promise<void> {
+    const response = await request.post('/api/event-handlers', {
+        data: {id, driver: DRIVER, params: {api_key: 'k'}, ...extra}
+    })
+    expect(response.ok(), `POST /event-handlers: ${response.status()}`).toBe(true)
+}
+
+async function removeAll(request: APIRequestContext): Promise<void> {
+    for (const {id} of await handlers(request)) {
+        await request.delete(`/api/event-handlers/${id}`)
+    }
+    await request.delete('/api/ports/e2e_smoke')
+    await request.delete('/api/ports/e2e_door')
+}
+
+const row = (page: Page, id: string) => page.locator(`[data-handler="${id}"]`)
+const attr = (page: Page, name: string) => page.getByTestId(`attr-${name}`)
+const toast = (page: Page, text: string) => page.getByText(text).first()
+
+test.beforeEach(async ({request}) => {
+    await removeAll(request)
+    for (const [id, name] of [['e2e_smoke', 'Kitchen Smoke'], ['e2e_door', 'Garage Door']]) {
+        await request.post('/api/ports', {data: {id, type: 'boolean'}})
+        await request.patch(`/api/ports/${id}`, {data: {display_name: name}})
+    }
+})
+
+test.afterEach(async ({request}) => {
+    await removeAll(request)
+})
+
+test('lists event handlers as cards or as a list, also as they are added', async ({page, request}) => {
+    await addHandler(request, 'smoke', {
+        display_name: 'Smoke Alarm', params: {api_key: 'k', filter: {type: 'value-change'}}
+    })
+    await page.goto('/ui/')
+    await page.getByRole('link', {name: 'Event Handlers'}).click()
+    await expect(page.getByTestId('handler-cards')).toBeVisible()
+    await expect(row(page, 'smoke')).toContainText('Smoke Alarm')
+    await expect(row(page, 'smoke')).toContainText('E2E Notifier')
+    await expect(row(page, 'smoke')).toContainText('Port value change')
+
+    await addHandler(request, 'door', {enabled: false})
+    await expect(row(page, 'door').locator('[data-status="disabled"]')).toBeVisible()
+    await expect(toast(page, 'Event handler door has been added.')).toBeVisible()
+
+    await page.getByTestId('view-button').click()
+    await expect(row(page, 'door').locator('[data-cell="events"]')).toHaveText('All events')
+    await page.reload()
+    await expect(page.getByTestId('handler-table')).toBeVisible()
+    await page.getByTestId('handler-search').fill('alarm')
+    await expect(row(page, 'door')).toBeHidden()
+    // The other list keeps its own view
+    await page.goto('/ui/peripherals')
+    await expect(page.getByTestId('peripheral-table')).toHaveCount(0)
+})
+
+test('adds an event handler that reacts to a port', async ({page, request}) => {
+    await page.goto('/ui/event-handlers')
+    await page.getByTestId('add-handler').click()
+    await page.getByTestId('add-handler-id').fill('my handler')
+    await expect(page.getByTestId('add-handler-form')).toContainText('Only letters, digits')
+    await page.getByTestId('add-handler-id').fill('smoke')
+    await page.getByTestId('add-handler-display-name').fill('Smoke Alarm')
+    await page.getByTestId('add-handler-driver').click()
+    await page.getByRole('option', {name: 'E2E Notifier'}).click()
+
+    await attr(page, 'api_key').locator('input').fill('secret')
+    await page.getByTestId('attr-filter-switch').click()
+    await attr(page, 'type').getByText('One', {exact: true}).click()
+    await attr(page, 'type').getByRole('combobox').click()
+    await page.getByRole('option', {name: 'Port Value Change'}).click()
+    await page.getByTestId('attr-port-switch').click()
+    await attr(page, 'id').getByText('One', {exact: true}).click()
+    await attr(page, 'id').getByRole('combobox').click()
+    await page.getByRole('option', {name: 'Kitchen Smoke (e2e_smoke)'}).click()
+    await attr(page, 'value').getByRole('combobox').click()
+    await page.getByRole('option', {name: 'Yes/No'}).click()
+    await attr(page, 'value').getByRole('switch').click()
+    await page.getByTestId('add-handler-submit').click()
+
+    await expect(page).toHaveURL(/\/ui\/event-handlers\/smoke$/)
+    await expect(page.getByTestId('handler-title')).toHaveText('Smoke Alarm')
+    expect(await handlers(request)).toMatchObject([{
+        id: 'smoke', display_name: 'Smoke Alarm', enabled: true,
+        params: {api_key: 'secret', filter: {type: 'value-change', port: {id: 'e2e_smoke', value: true}}}
+    }])
+})
+
+test('gives a random ID to an event handler added without one', async ({page, request}) => {
+    await page.goto('/ui/event-handlers/add/new')
+    await page.getByTestId('add-handler-driver').click()
+    await page.getByRole('option', {name: 'E2E Notifier'}).click()
+    await attr(page, 'api_key').locator('input').fill('k')
+    await page.getByTestId('add-handler-submit').click()
+
+    await expect(page).toHaveURL(/\/ui\/event-handlers\/handler_[0-9a-f]{8}$/)
+    expect(await handlers(request)).toHaveLength(1)
+})
+
+test('picks several ports, and keeps one that is gone', async ({page, request}) => {
+    await addHandler(request, 'h', {params: {api_key: 'k', filter: {port: {id: ['e2e_smoke', 'gone']}}}})
+    await page.goto('/ui/event-handlers/h')
+    const ids = attr(page, 'id').getByRole('button', {name: 'Port ID'})
+    await expect(ids).toContainText('Kitchen Smoke (e2e_smoke), gone')
+    await ids.click()
+    await page.getByRole('option', {name: 'Garage Door'}).click()
+    await page.keyboard.press('Escape')
+    await page.getByTestId('handler-apply').click()
+    await expect(page.getByTestId('handler-apply')).toBeHidden()
+
+    expect((await handlers(request))[0]!.params).toEqual(
+        {api_key: 'k', filter: {port: {id: ['e2e_smoke', 'gone', 'e2e_door']}}}
+    )
+})
+
+test('turns an event handler off and on', async ({page, request}) => {
+    await addHandler(request, 'h', {display_name: 'Alarm'})
+    await page.goto('/ui/event-handlers/h')
+    for (const enabled of [false, true]) {
+        await page.getByTestId('handler-enabled').click()
+        await page.getByTestId('handler-apply').click()
+        await expect(toast(page, `Event handler Alarm has been ${enabled ? 'enabled' : 'disabled'}.`)).toBeVisible()
+        expect((await handlers(request))[0]).toMatchObject({enabled, params: {api_key: 'k'}})
+    }
+})
+
+test('edits an event handler as JSON, except for its ID', async ({page, request}) => {
+    await addHandler(request, 'h')
+    await page.goto('/ui/event-handlers/h')
+    await page.getByTestId('handler-view').getByText('JSON').click()
+    const text = page.getByTestId('handler-json')
+    const json = JSON.parse(await text.inputValue())
+    expect(json).toMatchObject({id: 'h', enabled: true, params: {api_key: 'set'}})
+
+    await text.fill(JSON.stringify({...json, id: 'other'}))
+    await page.getByTestId('handler-apply').click()
+    await expect(page.getByTestId('handler-problems')).toContainText('The ID can\'t change.')
+
+    await text.fill(JSON.stringify({...json, display_name: 'Alarm', params: {...json.params, skip_startup: 60}}))
+    await page.getByTestId('handler-apply').click()
+    await expect(page.getByTestId('handler-title')).toHaveText('Alarm')
+    expect((await handlers(request))[0]!.params).toEqual({api_key: 'k', skip_startup: 60})
+})
+
+test('shows what the server refused, and keeps the event handler', async ({page, request}) => {
+    await addHandler(request, 'h')
+    await page.goto('/ui/event-handlers/h')
+    await page.getByTestId('attr-filter-switch').click()
+    await attr(page, 'expression').locator('input').fill('GT(')
+    await page.getByTestId('handler-apply').click()
+    await expect(page.getByTestId('handler-error')).toBeVisible()
+    expect(await handlers(request)).toMatchObject([{id: 'h', enabled: true, params: {api_key: 'k'}}])
+})
+
+test('removes an event handler after asking', async ({page, request}) => {
+    await addHandler(request, 'h', {display_name: 'Alarm'})
+    await page.goto('/ui/event-handlers/h')
+    await chooseMenuAction(page, 'handler-remove')
+    await expect(page.getByRole('dialog')).toContainText('Remove event handler Alarm?')
+    await page.getByTestId('confirm-yes').click()
+    await expect(page).toHaveURL(/\/ui\/event-handlers$/)
+    await expect(page.getByTestId('no-handlers')).toBeVisible()
+    expect(await handlers(request)).toHaveLength(0)
+})
+
+test('goes back to the list for an event handler that does not exist', async ({page}) => {
+    await page.goto('/ui/event-handlers/nothing')
+    await expect(page).toHaveURL(/\/ui\/event-handlers$/)
+})
