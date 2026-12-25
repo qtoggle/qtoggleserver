@@ -12,10 +12,24 @@ from qtoggleserver.core.typing import Attribute, Attributes, NullablePortValue
 from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.utils import template as template_utils
 
-from .filter_event_handler import FilterEventHandler
+from .filter_event_handler import EVENT_TYPE_CHOICES, FilterEventHandler
 
 
 logger = logging.getLogger(__name__)
+
+_TEMPLATE_ATTRDEF = {
+    "type": "union",
+    "variants": [
+        {"type": "string"},
+        {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "required": True, "display_name": "Title"},
+                "body": {"type": "string", "nullable": True, "display_name": "Body"},
+            },
+        },
+    ],
+}
 
 
 class TemplateNotificationsHandler(FilterEventHandler, metaclass=abc.ABCMeta):
@@ -49,16 +63,38 @@ class TemplateNotificationsHandler(FilterEventHandler, metaclass=abc.ABCMeta):
         "slave-device-remove": {"title": "{{slave.get_pretty_name()}} has been removed", "body": None},
     }
 
+    PARAMS = {
+        "template": _TEMPLATE_ATTRDEF
+        | {
+            "display_name": "Template",
+            "description": "The template of all messages, as a text or as a title and a body.",
+        },
+        "templates": {
+            "type": "object",
+            "keys": {"type": "string", "choices": EVENT_TYPE_CHOICES},
+            "values": _TEMPLATE_ATTRDEF | {"nullable": True},
+            "display_name": "Templates by Event Type",
+            "description": "The templates of messages, by event type. Used only without a template for all messages.",
+        },
+        "skip_startup": {
+            "type": "union",
+            "variants": [{"type": "boolean"}, {"type": "number", "min": 0}],
+            "display_name": "Skip Startup",
+            "description": (
+                "Send nothing until the server is ready. A number also skips that many seconds after the server starts."
+            ),
+        },
+    }
+
     logger = logger
 
     def __init__(
         self,
         *,
-        template: dict[str, str] | None = None,
-        templates: dict[str, dict[str, str]] | None = None,
+        template: str | dict[str, str | None] | None = None,
+        templates: dict[str, str | dict[str, str | None] | None] | None = None,
         skip_startup: int | bool = True,
-        filter: dict | None = None,
-        name: str | None = None,
+        **kwargs,
     ) -> None:
         self._skip_startup: int | bool = skip_startup
 
@@ -80,7 +116,7 @@ class TemplateNotificationsHandler(FilterEventHandler, metaclass=abc.ABCMeta):
             else:
                 self._templates[type_] = None
 
-        super().__init__(name=name, filter=filter)
+        super().__init__(**kwargs)
 
     async def render(self, event_type: str, context: dict) -> str | dict[str, str] | None:
         template = self._templates[event_type]
@@ -133,7 +169,8 @@ class TemplateNotificationsHandler(FilterEventHandler, metaclass=abc.ABCMeta):
             if not core_main.is_ready():
                 return False
 
-            if isinstance(self._skip_startup, (int, float)) and core_main.uptime() < self._skip_startup:
+            # `True` is not a number of seconds, although Python counts it as 1
+            if self._skip_startup is not True and core_main.uptime() < self._skip_startup:
                 return False
 
         return await super().accepts(*args, **kwargs)

@@ -183,7 +183,7 @@ class TestCleanup:
         handler = mocker.MagicMock()
         handler.is_fire_and_forget.return_value = False
         handler.handle_event = mocker.AsyncMock()
-        mocker.patch.object(event_handlers, "_registered_handlers", [handler])
+        mocker.patch.object(event_handlers, "_registered_handlers", {handler: set()})
 
         for name in dir(startup):
             if name.startswith("cleanup_"):

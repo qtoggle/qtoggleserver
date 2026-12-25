@@ -1,6 +1,9 @@
+import pytest
+
 from qtoggleserver.core import events as core_events
 from qtoggleserver.lib.template_notifications import TemplateNotificationsHandler
 from qtoggleserver.utils import expressions as expressions_utils
+from qtoggleserver.utils.drivers import InvalidParamError
 
 
 class ConcreteTemplateNotificationsHandler(TemplateNotificationsHandler):
@@ -143,3 +146,59 @@ class TestTemplateNotificationsCommonContext:
         context = handler.push_template_message.call_args.args[1]
         assert context["new_attrs"] == {"name": "d"}
         assert context["device_attrs"] == {"name": "d"}
+
+
+class TestTemplateNotificationsSkipStartup:
+    @pytest.mark.parametrize(
+        "skip_startup, ready, uptime, accepted",
+        [
+            (True, False, 100, False),
+            (True, True, 0.5, True),
+            (60, True, 59, False),
+            (60, True, 61, True),
+            (False, False, 0.5, True),
+        ],
+    )
+    async def test_accepts(self, mocker, skip_startup, ready, uptime, accepted):
+        """Should wait for the server to be ready, and only for numbers also until that many seconds have passed."""
+
+        mocker.patch("qtoggleserver.core.main.is_ready", return_value=ready)
+        mocker.patch("qtoggleserver.core.main.uptime", return_value=uptime)
+        handler = ConcreteTemplateNotificationsHandler(skip_startup=skip_startup)
+
+        assert await handler.accepts(core_events.FullUpdate(), (None, None), {}, {}, {}, {}, {}) is accepted
+
+
+class TestTemplateNotificationsParams:
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {},
+            {"template": "{{port.get_id()}}", "skip_startup": 60, "filter": {"port": {"value": True}}},
+            {"template": {"title": "A title"}, "skip_startup": False},
+            {
+                "templates": {
+                    "value-change": {"title": "A title", "body": None},
+                    "port-add": "text",
+                    "port-remove": None,
+                }
+            },
+        ],
+    )
+    def test_ok(self, params):
+        ConcreteTemplateNotificationsHandler.check_params(params)
+
+    @pytest.mark.parametrize(
+        "params, name",
+        [
+            ({"template": {"body": "no title"}}, "template"),
+            ({"templates": {"value-changed": "text"}}, "templates"),
+            ({"skip_startup": -1}, "skip_startup"),
+            ({"filter": {"port_value": 5}}, "filter"),
+        ],
+    )
+    def test_wrong(self, params, name):
+        with pytest.raises(InvalidParamError) as e:
+            ConcreteTemplateNotificationsHandler.check_params(params)
+
+        assert e.value.name == name
