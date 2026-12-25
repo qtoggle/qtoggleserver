@@ -23,6 +23,7 @@ _TEMPLATE_ATTRDEF = {
         {"type": "string"},
         {
             "type": "object",
+            "display_name": "Title and Body",
             "properties": {
                 "title": {"type": "string", "required": True, "display_name": "Title"},
                 "body": {"type": "string", "nullable": True, "display_name": "Body"},
