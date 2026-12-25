@@ -62,6 +62,15 @@ class HandlerManager(DriverManager[Handler]):
 
 _manager = HandlerManager("event_handlers", entry_point_group="qtoggleserver.event_handlers")
 
+get_all = _manager.get_all
+get = _manager.get
+get_drivers = _manager.get_drivers
+add = _manager.add
+check_params = _manager.check_params
+restore_hidden_params = _manager.restore_hidden_params
+remove = _manager.remove
+update = _manager.update
+replace = _manager.replace
 init = _manager.load
 
 

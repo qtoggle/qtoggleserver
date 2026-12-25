@@ -112,6 +112,8 @@ Params marked `sensitive` read as `"set"` in the API and in events, through `get
 my-peripheral = "qtoggleserver.myaddon:MyPeripheral"
 ```
 
+Event handlers work the same way, with calls under `/event-handlers` and with entry points in `qtoggleserver.event_handlers`.
+
 ### Dynamic class loading
 Classes are referenced by dotted Python path in config and are loaded at runtime via `dynload_utils.load_attr("module.path.ClassName")`.
 

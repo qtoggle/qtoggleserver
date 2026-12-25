@@ -11,7 +11,11 @@ logger = logging.getLogger(__name__)
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
 async def get_backup_endpoints(request: core_api.APIRequest) -> GenericJSONList:
-    endpoints = [{"path": "/peripherals", "display_name": "Peripherals", "restore_method": "PUT", "order": 15}]
+    endpoints = [
+        {"path": "/peripherals", "display_name": "Peripherals", "restore_method": "PUT", "order": 15},
+        # The last one, so that restored handlers don't react to restoring the others
+        {"path": "/event-handlers", "display_name": "Event Handlers", "restore_method": "PUT", "order": 50},
+    ]
 
     if system_conf.can_write_conf_file():
         endpoints.append(

@@ -14,7 +14,7 @@ from qtoggleserver.utils import json as json_utils
 from qtoggleserver.utils import logging as logging_utils
 from qtoggleserver.utils import runner as runner_utils
 from qtoggleserver.utils.debounced import Debounced
-from qtoggleserver.utils.drivers import DriverMixin
+from qtoggleserver.utils.drivers import ID_PATTERN, DriverMixin
 
 from .exceptions import NotOurPort
 
@@ -22,7 +22,7 @@ from .exceptions import NotOurPort
 logger = logging.getLogger(__package__)
 
 
-NAME_PATTERN = r"^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$"
+NAME_PATTERN = ID_PATTERN  # a named peripheral goes by its name
 
 
 class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):

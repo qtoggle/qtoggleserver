@@ -50,7 +50,11 @@ _UNUSED_EVENT_TYPES = (
     "peripheral-add",
     "peripheral-remove",
     "peripheral-update",
+    "event-handler-add",
+    "event-handler-remove",
+    "event-handler-update",
     "dashboard-update",
+    "frontend-settings-update",
 )
 _DEFAULT_POLL_INTERVAL = 10
 _TEMP_RENAME_DNS_TIMEOUT = 120

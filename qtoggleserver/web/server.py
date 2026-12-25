@@ -67,6 +67,10 @@ def _make_routing_table() -> list[URLSpec]:
         URLSpec(r"^/api/peripherals/?$", handlers.PeripheralsHandler),
         URLSpec(r"^/api/peripherals/(?P<peripheral_id>drivers)/?$", handlers.PeripheralDriversHandler),
         URLSpec(r"^/api/peripherals/(?P<peripheral_id>[A-Za-z0-9_.-]+)/?$", handlers.PeripheralHandler),
+        # Event handler management
+        URLSpec(r"^/api/event-handlers/?$", handlers.EventHandlersHandler),
+        URLSpec(r"^/api/event-handlers/drivers/?$", handlers.EventHandlerDriversHandler),
+        URLSpec(r"^/api/event-handlers/(?P<handler_id>[A-Za-z0-9_.-]+)/?$", handlers.EventHandlerHandler),
     ]
 
     if settings.core.sequences_support:

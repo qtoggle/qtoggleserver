@@ -6,6 +6,7 @@ from qtoggleserver import system
 from qtoggleserver.conf import settings
 from qtoggleserver.core.api.funcs import backup as backup_api_funcs
 from qtoggleserver.core.api.funcs import device as device_api_funcs
+from qtoggleserver.core.api.funcs import event_handlers as event_handlers_api_funcs
 from qtoggleserver.core.api.funcs import firmware as firmware_api_funcs
 from qtoggleserver.core.api.funcs import ports as ports_api_funcs
 from qtoggleserver.core.api.funcs import reverse as reverse_api_funcs
@@ -213,6 +214,32 @@ class PeripheralDriversHandler(PeripheralHandler):
 
     async def get(self, peripheral_id: str) -> None:
         await self.call_api_func(peripherals_api_funcs.get_peripheral_drivers)
+
+
+class EventHandlersHandler(APIHandler):
+    async def get(self) -> None:
+        await self.call_api_func(event_handlers_api_funcs.get_event_handlers)
+
+    async def put(self) -> None:
+        await self.call_api_func(event_handlers_api_funcs.put_event_handlers, default_status=204)
+
+    async def post(self) -> None:
+        await self.call_api_func(event_handlers_api_funcs.post_event_handlers, default_status=201)
+
+
+class EventHandlerHandler(APIHandler):
+    async def patch(self, handler_id: str) -> None:
+        await self.call_api_func(event_handlers_api_funcs.patch_event_handler, handler_id=handler_id)
+
+    async def delete(self, handler_id: str) -> None:
+        await self.call_api_func(
+            event_handlers_api_funcs.delete_event_handler, handler_id=handler_id, default_status=204
+        )
+
+
+class EventHandlerDriversHandler(APIHandler):
+    async def get(self) -> None:
+        await self.call_api_func(event_handlers_api_funcs.get_event_handler_drivers)
 
 
 class DashboardPanelsHandler(APIHandler):
