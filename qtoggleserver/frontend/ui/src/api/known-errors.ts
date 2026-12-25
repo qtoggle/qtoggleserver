@@ -14,6 +14,7 @@ export const KNOWN_ERRORS: {status?: number, code: string, text: string}[] = [
     {status: 400, code: 'invalid-field', text: 'Invalid value for "%(field)s".'},
     {status: 400, code: 'invalid-header', text: 'Invalid value for "%(header)s".'},
     {status: 400, code: 'invalid-value', text: 'Invalid port value.'},
+    {status: 400, code: 'duplicate-port', text: 'A port with identifier "%(id)s" already exists.'},
     {status: 400, code: 'duplicate-port', text: 'This port identifier is already in use.'},
     {status: 400, code: 'too-many-ports', text: 'The maximum number of ports has been reached.'},
     {status: 400, code: 'port-not-removable', text: 'Ports that are not virtual cannot be removed.'},

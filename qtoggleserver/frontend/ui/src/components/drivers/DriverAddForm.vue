@@ -16,7 +16,8 @@ const props = defineProps<{
     dirty: boolean
     /** Add it on the server; the answer is where to go then. */
     add: () => Promise<string>
-    listPath: string
+    /** Where Cancel goes. */
+    cancelPath: string
     testPrefix: string
 }>()
 
@@ -79,7 +80,7 @@ async function submit(): Promise<void> {
         />
         <div class="flex justify-end gap-2 border-t border-default pt-6">
             <UButton
-                :to="listPath"
+                :to="cancelPath"
                 :label="t.cancel"
                 color="neutral"
                 variant="outline"

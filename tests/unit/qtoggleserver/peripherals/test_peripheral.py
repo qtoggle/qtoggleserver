@@ -377,7 +377,7 @@ class TestPortManagement:
         fake_port2 = mocker.MagicMock()
         fake_port2.get_initial_id.return_value = "id2"
 
-        async def fake_load_iter(port_args, trigger_add=True):
+        async def fake_load_iter(port_args, trigger_add=True, refuse_duplicates=False, before_load=None):
             yield fake_port1
             yield fake_port2
 
@@ -394,7 +394,7 @@ class TestPortManagement:
         """Peripheral should auto-enable when no ports are loaded."""
         p = MockPeripheral(name="test", dummy_param="v")
 
-        async def fake_load_iter_empty(port_args, trigger_add=True):
+        async def fake_load_iter_empty(port_args, trigger_add=True, refuse_duplicates=False, before_load=None):
             return
             yield  # Make it a generator
 
@@ -419,7 +419,7 @@ class TestPortManagement:
         fake_port = mocker.MagicMock()
         fake_port.get_initial_id.return_value = "ok_id"
 
-        async def fake_load_iter(port_args, trigger_add=True):
+        async def fake_load_iter(port_args, trigger_add=True, refuse_duplicates=False, before_load=None):
             yield fake_port
             raise core_ports.PortLoadErrors({1: RuntimeError("bad port")})
 

@@ -5,6 +5,7 @@ import pytest
 from qtoggleserver import peripherals, persist
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import events as core_events
+from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.ports import BasePort
 from qtoggleserver.peripherals.api import funcs as peripherals_api_funcs
 from qtoggleserver.peripherals.events import PeripheralUpdate
@@ -100,7 +101,7 @@ class TestPostPeripherals:
         result = await peripherals_api_funcs.post_peripherals(request, payload)
 
         spy_add.assert_called_once_with(_driver_args(payload))
-        spy_init_ports.assert_called_once_with()
+        spy_init_ports.assert_called_once_with(refuse_duplicates=True, before_load=mocker.ANY)
 
         assert result == MOCK_PERIPHERAL2_DATA
 
@@ -117,7 +118,7 @@ class TestPostPeripherals:
         result = await peripherals_api_funcs.post_peripherals(request, payload)
 
         spy_add.assert_called_once_with(_driver_args(payload))
-        spy_init_ports.assert_called_once_with()
+        spy_init_ports.assert_called_once_with(refuse_duplicates=True, before_load=mocker.ANY)
 
         assert result.pop("id")
         assert result == dict(payload, name=None, enabled=False, force_enabled=None, online=False)
@@ -177,8 +178,12 @@ class TestPostPeripherals:
         payload = MOCK_PERIPHERAL2_DATA.copy()
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
 
+        async def init_ports(refuse_duplicates, before_load):
+            await before_load()
+            raise RuntimeError("init failed")
+
         mocker.patch("qtoggleserver.peripherals.add", return_value=mock_peripheral2)
-        mocker.patch.object(mock_peripheral2, "init_ports", side_effect=Exception("init failed"))
+        mocker.patch.object(mock_peripheral2, "init_ports", side_effect=init_ports)
         spy_remove = mocker.patch("qtoggleserver.peripherals.remove")
         spy_trigger_add = mocker.patch.object(mock_peripheral2, "trigger_add")
         spy_trigger_remove = mocker.patch.object(mock_peripheral2, "trigger_remove")
@@ -190,24 +195,6 @@ class TestPostPeripherals:
         spy_trigger_add.assert_called_once_with()
         spy_remove.assert_called_once_with(mock_peripheral2.get_id())
         spy_trigger_remove.assert_called_once_with()
-
-    async def test_update_after_ports_init(self, mock_api_request_maker, mock_peripheral1, mocker):
-        mock_peripheral2 = make_mock_peripheral(
-            name=MOCK_PERIPHERAL2_DATA["name"],
-            params=MOCK_PERIPHERAL2_DATA["params"],
-        )
-        payload = {"driver": MOCK_PERIPHERAL2_DATA["driver"], "name": "peripheral2", "params": {"dummy_param": "v"}}
-        request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
-
-        manager = mocker.MagicMock()
-        mocker.patch("qtoggleserver.peripherals.add", return_value=mock_peripheral2)
-        manager.attach_mock(mocker.patch.object(mock_peripheral2, "trigger_add"), "trigger_add")
-        manager.attach_mock(mocker.patch.object(mock_peripheral2, "init_ports"), "init_ports")
-        manager.attach_mock(mocker.patch.object(mock_peripheral2, "trigger_update"), "trigger_update")
-
-        await peripherals_api_funcs.post_peripherals(request, payload)
-
-        assert manager.mock_calls == [mocker.call.trigger_add(), mocker.call.init_ports(), mocker.call.trigger_update()]
 
     async def test_ok_with_display_name(self, mock_api_request_maker, mock_peripheral1, mocker):
         mock_peripheral2 = make_mock_peripheral(
@@ -226,7 +213,7 @@ class TestPostPeripherals:
         result = await peripherals_api_funcs.post_peripherals(request, payload)
 
         spy_add.assert_called_once_with(_driver_args(payload))
-        spy_init_ports.assert_called_once_with()
+        spy_init_ports.assert_called_once_with(refuse_duplicates=True, before_load=mocker.ANY)
         assert result["display_name"] == "Peripheral Two"
 
     async def test_normal_user_permissions(self, mock_api_request_maker, mock_peripheral1):
@@ -319,7 +306,7 @@ class TestPatchPeripheral:
 
         spy_cleanup_ports.assert_called_once_with(persisted_data=False, trigger_event=False)
         spy_replace.assert_called_once_with("peripheral1", _driver_args(payload))
-        spy_init_ports.assert_called_once_with()
+        spy_init_ports.assert_called_once_with(refuse_duplicates=True)
         spy_trigger_update.assert_called_once_with()
         assert result == MOCK_PERIPHERAL2_DATA
 
@@ -1117,6 +1104,99 @@ class TestCheckParams:
         assert "got wrong params: invalid param dummy_param" in caplog.text
 
 
+class TestPortClash:
+    """Peripherals without a name can have ports with the same ids."""
+
+    DRIVER = f"{MockPeripheral.__module__}.MockPeripheral"
+    ARGS = {"driver": DRIVER, "params": {"dummy_param": "v"}}
+
+    @pytest.fixture(autouse=True)
+    async def peripheral(self, mock_persist_driver):
+        p = await peripherals.add(self.ARGS)
+        await p.init_ports()
+        yield p
+        for p in list(peripherals.get_all()):
+            await p.cleanup_ports(persisted_data=True, trigger_event=False)
+            await peripherals.remove(p.get_id())
+
+    @pytest.fixture
+    def call(self, mock_api_request_maker):
+        async def call(method, func, *args):
+            request = mock_api_request_maker(method, "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
+            return await func(request, *args)
+
+        return call
+
+    async def test_post(self, call, peripheral, mocker):
+        """Such a peripheral isn't added, and nobody hears about it."""
+        spy_trigger = mocker.patch("qtoggleserver.core.events.trigger")
+
+        with pytest.raises(core_api.APIError, match="duplicate-port") as e:
+            await call("POST", peripherals_api_funcs.post_peripherals, self.ARGS)
+
+        assert (e.value.status, e.value.params) == (400, {"id": "id1"})
+        assert list(peripherals.get_all()) == [peripheral]
+        assert core_ports.get("id1") is peripheral.get_port("id1")
+        spy_trigger.assert_not_called()
+
+    async def test_post_events(self, call, mocker):
+        """The add event comes before all others, even if the peripheral changes while its ports load."""
+
+        async def handle_enable(self) -> None:
+            await self.trigger_update()
+
+        mocker.patch.object(MockPeripheral, "handle_enable", handle_enable)
+        spy_trigger = mocker.patch("qtoggleserver.core.events.trigger")
+
+        args = self.ARGS | {"name": "p2", "force_enabled": True}
+        await call("POST", peripherals_api_funcs.post_peripherals, args)
+        await call("POST", peripherals_api_funcs.post_peripherals, args | {"name": "p3", "force_enabled": False})
+
+        types = [c.args[0].get_type() for c in spy_trigger.call_args_list]
+        assert types == [
+            *("peripheral-add", "port-add", "port-add", "peripheral-update", "peripheral-update"),
+            *("peripheral-add", "peripheral-update"),
+        ]
+
+    async def test_post_some(self, call, peripheral):
+        """No port is left behind when only some of them clash."""
+        await peripheral.remove_port("id1")
+
+        with pytest.raises(core_api.APIError, match="duplicate-port") as e:
+            await call("POST", peripherals_api_funcs.post_peripherals, self.ARGS)
+
+        assert e.value.params == {"id": "id2"}
+        assert core_ports.get("id1") is None
+
+    async def test_rename(self, call, peripheral):
+        """Losing its name would make the ports clash, so nothing changes, not even saved data."""
+        await persist.replace("ports", "id1", {"id": "id1", "display_name": "Old"})
+        await call("POST", peripherals_api_funcs.post_peripherals, self.ARGS | {"name": "p2"})
+        await core_ports.get("p2.id1").save()
+
+        with pytest.raises(core_api.APIError, match="duplicate-port") as e:
+            await call("PATCH", peripherals_api_funcs.patch_peripheral, "p2", {"driver": self.DRIVER, "name": None})
+
+        assert e.value.params == {"id": "id1"}
+        assert [p.get_id() for p in peripherals.get("p2").get_ports()] == ["p2.id1", "p2.id2"]
+        assert (await persist.get("ports", "id1"))["display_name"] == "Old"
+
+    async def test_enable(self, call, peripheral):
+        """A disabled one has no ports yet, so it can be added. It stays disabled until the clash is solved."""
+        args = self.ARGS | {"force_enabled": False}
+        p2 = await call("POST", peripherals_api_funcs.post_peripherals, args)
+
+        async def patch(**params) -> dict:
+            params = {"driver": self.DRIVER, "force_enabled": None} | params
+            return await call("PATCH", peripherals_api_funcs.patch_peripheral, p2["id"], params)
+
+        with pytest.raises(core_api.APIError, match="duplicate-port"):
+            await patch()
+
+        assert peripherals.get(p2["id"]).get_force_enabled() is False
+        assert (await patch(name="p2"))["ports"] == ["p2.id1", "p2.id2"]
+
+
 class TestSecrets:
     """Secrets are shown only to backups. A client that sends back a hidden one keeps it."""
 
@@ -1158,10 +1238,19 @@ class TestSecrets:
         assert peripherals.get("p2").get_params() == self.PARAMS
 
     async def test_copy(self, call, peripheral):
-        """The secrets of a copy are unknown, and must not become "set"."""
-        await call("POST", peripherals_api_funcs.post_peripherals, peripheral.to_json() | {"name": "p2"})
+        """The hidden secrets of a copy come from the original, and are dropped when that isn't known."""
+        copy = peripheral.to_json() | {"name": "p2", "copy_of": "p1"}
+        copy["params"] = copy["params"] | {"auth": {"user": "u2", "token": "set"}}
+        await call("POST", peripherals_api_funcs.post_peripherals, copy)
+        await call("POST", peripherals_api_funcs.post_peripherals, peripheral.to_json() | {"name": "p3"})
 
-        assert peripherals.get("p2").get_params() == {"pin": None, "auth": {"user": "u"}, "options": {"a": 1}}
+        assert peripherals.get("p2").get_params() == self.PARAMS | {"auth": {"user": "u2", "token": "secret2"}}
+        assert peripherals.get("p3").get_params() == {"pin": None, "auth": {"user": "u"}, "options": {"a": 1}}
+
+    async def test_copy_of_unknown(self, call):
+        with pytest.raises(core_api.APIError, match="no-such-peripheral"):
+            params = {"driver": self.DRIVER, "name": "p2", "copy_of": "gone"}
+            await call("POST", peripherals_api_funcs.post_peripherals, params)
 
     async def test_restore_hidden_elsewhere(self, call):
         backup = await call("GET", peripherals_api_funcs.get_peripherals)

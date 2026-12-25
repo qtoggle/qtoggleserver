@@ -80,6 +80,7 @@ Attribute definitions may set `group` (a human-readable name, such as "Network")
 Port ids match `ID_PATTERN` in `core/ports.py`: up to 256 characters, dots allowed. A dot splits an id into a prefix and the rest:
 - Slave ports are `<slave name>.<remote id>`. The part before the first dot names the slave (`slaves.devices.get_port_owner()`), so no local port may use a slave's name as its prefix.
 - Named peripherals call their ports `<peripheral name>.<port id>`. Peripheral names may have dots, but their first part must not be a slave's name.
+- The peripheral API refuses a peripheral with a port id that is taken (`init_ports(refuse_duplicates=True)`). At startup, only such ports are skipped.
 - `slaves.devices.is_name_used_locally()` and the peripheral API keep slave names and local prefixes apart. Keep `core` free of imports from `slaves`.
 
 ### `core_ports.get_all()` returns a `ValuesView`
@@ -104,7 +105,7 @@ Subclasses add to their parents' `PARAMS`. What isn't described, such as a plain
 
 The API refuses wrong and unknown params with `check_params()`. Saved ones load anyway, with a warning. A driver gets the defaults inside its params filled in, so it doesn't have to repeat them; the defaults of missing params come from its constructor.
 
-Params marked `sensitive` read as `"set"` in the API and in events, through `get_params(hide_sensitive=True)`. When a client sends that back, the server keeps the saved value; a param that is left out is gone, like any other. `GET /peripherals?secrets=true` shows the actual values, for backups only. Don't put sensitive values inside lists or maps: hidden ones can't be restored there.
+Params marked `sensitive` read as `"set"` in the API and in events, through `get_params(hide_sensitive=True)`. When a client sends that back, the server keeps the saved value; a param that is left out is gone, like any other. In a `POST`, `copy_of` names the peripheral whose hidden values to take. `GET /peripherals?secrets=true` shows the actual values, for backups only. Don't put sensitive values inside lists or maps: hidden ones can't be restored there.
 
 `GET /peripherals/drivers` lists the available drivers with their params, and with the `DISPLAY_NAME` and the `DESCRIPTION` of their class. Give each driver both, the description as one short sentence. Subclasses don't inherit them; without a `DISPLAY_NAME`, a driver goes by its class name, and the UI shows the path of one without a `DESCRIPTION`. A package lists its drivers as entry points in its `pyproject.toml`; without that, a driver still works, but only shows up while it is in use. The name on the left is required by the format, but not used:
 ```toml

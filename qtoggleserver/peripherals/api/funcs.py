@@ -2,9 +2,11 @@ import logging
 
 from qtoggleserver import peripherals
 from qtoggleserver.core import api as core_api
+from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.api import drivers as core_api_drivers
 from qtoggleserver.core.api import schema as core_api_schema
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
+from qtoggleserver.peripherals import PeripheralPort
 from qtoggleserver.peripherals.api import schema as peripherals_api_schema
 from qtoggleserver.slaves import devices as slaves_devices
 
@@ -26,7 +28,15 @@ def _without_output_fields(args: GenericJSONDict) -> GenericJSONDict:
     return {k: v for k, v in args.items() if k not in _OUTPUT_ONLY_FIELDS}
 
 
+def _make_port_id(port: PeripheralPort, name: str | None) -> str:
+    """Return the id that a port has when its peripheral goes by `name`."""
+    return f"{name}.{port.get_initial_id()}" if name else port.get_initial_id()
+
+
 def _to_api_error(e: Exception) -> core_api.APIError:
+    if isinstance(e, core_ports.DuplicatePort):
+        return core_api.APIError(400, "duplicate-port", id=e.port_id)
+
     return core_api_drivers.to_api_error(e, duplicate_code="duplicate-peripheral")
 
 
@@ -49,6 +59,14 @@ async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict
     args = _without_output_fields(params)
     args.setdefault("params", {})
 
+    # The secrets of a copy come hidden, as clients only know them so
+    stored_params = {}
+    if "copy_of" in args:
+        original = peripherals.get(args.pop("copy_of"))
+        if not original:
+            raise core_api.APIError(404, "no-such-peripheral")
+        stored_params = original.get_params()
+
     name = args.get("name")
     if name and peripherals.get(name):
         raise core_api.APIError(400, "duplicate-peripheral")
@@ -58,22 +76,28 @@ async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict
         raise core_api.APIError(400, "duplicate-peripheral")
 
     try:
-        # Secrets copied from another peripheral come hidden, so they are left out
-        args = peripherals.restore_hidden_params(args, {})
+        args = peripherals.restore_hidden_params(args, stored_params)
         peripherals.check_params(args)
         peripheral = await peripherals.add(args)
     except Exception as e:
         raise _to_api_error(e)
 
-    # Always trigger add event before initializing ports
-    await peripheral.trigger_add()
+    # Consumers must hear about the peripheral before its ports, but not at all if it is refused
+    announced = False
+
+    async def announce() -> None:
+        nonlocal announced
+        announced = True
+        await peripheral.trigger_add()
 
     try:
-        await peripheral.init_ports()
+        await peripheral.init_ports(refuse_duplicates=True, before_load=announce)
     except Exception as e:
+        await peripheral.cleanup_ports(persisted_data=False)
         await peripherals.remove(peripheral.get_id())
-        await peripheral.trigger_remove()
-        raise core_api.APIError(400, "invalid-request", details=str(e))
+        if announced:
+            await peripheral.trigger_remove()
+        raise _to_api_error(e)
 
     # The add event went out before the ports existed
     await peripheral.trigger_update()
@@ -166,6 +190,12 @@ async def patch_peripheral(
     # For structural changes, replace the peripheral with a new one. Only a rename changes the id.
     renamed = (old_name or None) != (new_name or None)
     if renamed:
+        # The data of its ports would otherwise overwrite that of other ports
+        for port in p.get_ports():
+            new_port_id = _make_port_id(port, new_name)
+            if core_ports.get(new_port_id) not in (None, *p.get_ports()):
+                raise core_api.APIError(400, "duplicate-port", id=new_port_id)
+
         logger.info('renaming peripheral "%s" to "%s"', old_name, new_name)
         del args["id"]
 
@@ -185,21 +215,20 @@ async def patch_peripheral(
 
     # The old peripheral is gone for good, so ports whose id changes won't come back
     for port in p.get_ports():
-        new_port_id = f"{new_name}.{port.get_initial_id()}" if new_name else port.get_initial_id()
-        await port.trigger_remove(permanent=port.get_id() != new_port_id)
+        await port.trigger_remove(permanent=port.get_id() != _make_port_id(port, new_name))
 
     # Phase 2: The new peripheral replaces the old one even if its ports fail, so the old data must go
     if renamed:
         await peripherals.cleanup_migration(p, new_name)
 
     try:
-        await new_p.init_ports()
+        await new_p.init_ports(refuse_duplicates=True)
     except Exception as e:
         logger.exception("failed to initialize ports for %s", new_p)
         new_p.set_force_enabled(False)
         await new_p.disable()
         await peripherals.update(new_p)
-        raise core_api.APIError(400, "invalid-request", details=str(e))
+        raise _to_api_error(e)
 
     await new_p.trigger_update()
     return new_p.to_json()

@@ -58,9 +58,10 @@ async def post_event_handlers(request: core_api.APIRequest, params: GenericJSOND
     core_api_schema.validate(params, core_api_schema.POST_EVENT_HANDLERS)
 
     async with _lock:
+        # The secrets of a copy come hidden, as clients only know them so
+        stored_params = _get_handler(params["copy_of"]).get_params() if "copy_of" in params else {}
         try:
-            # Secrets copied from another handler come hidden, so they are left out
-            args = event_handlers.restore_hidden_params(_to_args(params), {})
+            args = event_handlers.restore_hidden_params(_to_args(params), stored_params)
             event_handlers.check_params(args)
             handler = await event_handlers.add(args)
         except Exception as e:

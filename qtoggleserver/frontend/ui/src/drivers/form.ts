@@ -34,9 +34,14 @@ export interface DriverFormValues {
     kept: Record<string, KeptParam>
     /** The text of the JSON view, or null in the form view. While it has errors, the rest is as it was before them. */
     json: string | null
-    /** It is not on the server yet, so it has no saved secrets. */
+    /** It is not on the server yet. */
     isNew: boolean
+    /** The id of what this is a copy of, which has the secrets that the user doesn't see. */
+    copyOf?: string
 }
+
+/** The values that are not in the JSON view. */
+type FormState = 'kept' | 'json' | 'isNew' | 'copyOf'
 
 /** What the server tells about something that a driver runs, such as a peripheral. */
 export interface DriverItem {
@@ -79,6 +84,11 @@ export function driverValuesFrom(item: DriverItem, drivers: Driver[]): DriverFor
         json: null,
         isNew: false
     }
+}
+
+/** What the form for adding starts with for a copy, given the values of the original. */
+export function copiedValues<V extends DriverFormValues>(original: V, id: string): V {
+    return {...original, isNew: true, copyOf: id}
 }
 
 /** The names of saved params that the driver doesn't take, such as after an upgrade. */
@@ -262,8 +272,8 @@ export function driverFormLogic<V extends DriverFormValues>(kind: DriverKind<V>)
 
     /** The values that the text of the JSON view stands for, or what keeps the form from showing them. */
     function readJSON(
-        text: string, drivers: Driver[], isNew: boolean
-    ): {values: Omit<V, 'kept' | 'json' | 'isNew'>} | {problems: Problem[]} {
+        text: string, drivers: Driver[], {isNew, copyOf}: V
+    ): {values: Omit<V, FormState>} | {problems: Problem[]} {
         const json = parseJSON(text) as Record<string, unknown> | undefined
         if (json === undefined) {
             return {problems: [syntaxProblem(text)]}
@@ -274,22 +284,22 @@ export function driverFormLogic<V extends DriverFormValues>(kind: DriverKind<V>)
         const problem = shapeProblem({type: 'object', properties: {
             ...kind.defs, display_name: {type: 'string'}, driver: {type: 'string'},
             params: def.type ? def : {type: 'object', values: {}}
-        }}, json, '', isNew ? HIDDEN : undefined)
+        }}, json, '', isNew && copyOf === undefined ? HIDDEN : undefined)
         if (problem) {
             return {problems: [problem]}
         }
-        const common: Omit<DriverFormValues, 'kept' | 'json' | 'isNew'> = {
+        const common: Omit<DriverFormValues, FormState> = {
             displayName: json.display_name as string | undefined ?? '',
             driver,
             custom,
             params: nestedToUI(def, json.params ?? {}, HIDDEN)
         }
 
-        return {values: {...common, ...kind.fromJSON(json)} as Omit<V, 'kept' | 'json' | 'isNew'>}
+        return {values: {...common, ...kind.fromJSON(json)} as Omit<V, FormState>}
     }
 
     function formValuesEqual(a: V, b: V, drivers: Driver[]): boolean {
-        if (a.json !== null && 'problems' in readJSON(a.json, drivers, a.isNew)) {
+        if (a.json !== null && 'problems' in readJSON(a.json, drivers, a)) {
             return deepEqual(parseJSON(a.json), toJSON(b, drivers))
         }
 
@@ -301,7 +311,7 @@ export function driverFormLogic<V extends DriverFormValues>(kind: DriverKind<V>)
         formValuesEqual,
 
         withJSON(values, json, drivers) {
-            const read = readJSON(json, drivers, values.isNew)
+            const read = readJSON(json, drivers, values)
 
             return 'values' in read ? {...values, ...read.values, json} : {...values, json}
         },
@@ -313,7 +323,7 @@ export function driverFormLogic<V extends DriverFormValues>(kind: DriverKind<V>)
         hasBrokenJSON: (values, drivers) => (
             values.json === null
                 ? paramsFrom(paramsDef(values, drivers), values.params) === undefined
-                : 'problems' in readJSON(values.json, drivers, values.isNew)
+                : 'problems' in readJSON(values.json, drivers, values)
         ),
 
         driverErrors(values, drivers, own, saved) {
@@ -328,7 +338,7 @@ export function driverFormLogic<V extends DriverFormValues>(kind: DriverKind<V>)
                 params = 'error' in parsed ? {message: parsed.error} : null
             }
             const displayName = validateAttr({type: 'string', max: MAX_DISPLAY_NAME}, values.displayName)
-            const read = values.json === null ? null : readJSON(values.json, drivers, values.isNew)
+            const read = values.json === null ? null : readJSON(values.json, drivers, values)
             if (read && 'problems' in read) {
                 return {driver, params, problems: read.problems, valid: false}
             }
@@ -345,7 +355,9 @@ export function driverFormLogic<V extends DriverFormValues>(kind: DriverKind<V>)
             }
         },
 
-        addBody: toJSON,
+        addBody: (values, drivers) => (
+            {...toJSON(values, drivers), ...(values.copyOf === undefined ? {} : {copy_of: values.copyOf})}
+        ),
 
         patchBody(values, saved, drivers) {
             const {params, ...body} = toJSON(values, drivers)

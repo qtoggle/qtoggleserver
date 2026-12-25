@@ -464,6 +464,41 @@ test('forces a peripheral to be disabled or enabled', async ({page, request}) =>
     })
 })
 
+test('duplicates a peripheral as it is, with its secrets', async ({page, request}) => {
+    await addPeripheral(request, 'e2e_lamp', {
+        display_name: 'Lamp', force_enabled: false, params: {dummy: 'x', password: 'secret'}
+    })
+    await page.goto('/ui/peripherals/e2e_lamp')
+    await chooseMenuAction(page, 'peripheral-duplicate')
+    await expect(page).toHaveURL(/\/ui\/peripherals\/e2e_lamp\/duplicate$/)
+    await page.getByTestId('add-peripheral-submit').click()
+    await expect(page.getByTestId('add-peripheral-error')).toContainText('its name is already in use')
+
+    await page.getByTestId('add-peripheral-name').fill('e2e_lamp2')
+    await page.getByTestId('add-peripheral-submit').click()
+    await expect(page).toHaveURL(/\/ui\/peripherals\/e2e_lamp2$/)
+    const all = await (await request.get('/api/peripherals?secrets=true')).json()
+    const same = {display_name: 'Lamp', force_enabled: false, params: {dummy: 'x', password: 'secret'}}
+    expect(all).toMatchObject([{name: 'e2e_lamp', ...same}, {name: 'e2e_lamp2', ...same}])
+})
+
+test('tells which port of a copy clashes, and adds nothing until that is solved', async ({page, request}) => {
+    const response = await request.post('/api/peripherals', {data: {driver: DRIVER, params: {port_ids: ['e2e_tap']}}})
+    const {id} = await response.json()
+    await page.goto(`/ui/peripherals/${id}/duplicate`)
+    await page.getByTestId('add-peripheral-submit').click()
+    await expect(page.getByTestId('add-peripheral-error')).toContainText('"e2e_tap" already exists')
+    await expect(page.getByText(/has been (added|removed)/)).toHaveCount(0)
+    expect(await peripherals(request)).toHaveLength(1)
+
+    // Another param may be enough, so it needs no name
+    await page.getByTestId('attr-port_ids').locator('input').fill('e2e_tap2')
+    await page.getByTestId('add-peripheral-submit').click()
+    await expect(page).toHaveURL(/\/ui\/peripherals\/peripheral_[0-9a-f]{8}$/)
+    expect((await (await request.get('/api/peripherals')).json()).map((p: {ports: string[]}) => p.ports))
+        .toEqual([['e2e_tap'], ['e2e_tap2']])
+})
+
 test('removes a peripheral after asking', async ({page, request}) => {
     await addPeripheral(request, 'e2e_lamp', {display_name: 'Lamp'})
     await page.goto('/ui/peripherals/e2e_lamp')

@@ -13,6 +13,7 @@ POST_PERIPHERALS = {
         "display_name": {"type": "string", "maxLength": 64},
         "force_enabled": {"oneOf": [{"type": "boolean"}, {"type": "null"}]},
         "params": {"type": "object"},
+        "copy_of": {"type": "string"},
     },
     "additionalProperties": True,
     "required": [

@@ -240,6 +240,48 @@ test('shows what the server refused, and keeps the event handler', async ({page,
     expect(await handlers(request)).toMatchObject([{id: 'h', enabled: true, params: {api_key: 'k'}}])
 })
 
+test('duplicates an event handler, with its secrets', async ({page, request}) => {
+    const filter = {port: {id: 'e2e_smoke'}}
+    await addHandler(request, 'h', {display_name: 'Alarm', enabled: false, params: {api_key: 'secret', filter}})
+    await page.goto('/ui/event-handlers/h')
+    await chooseMenuAction(page, 'handler-duplicate')
+    await expect(page).toHaveURL(/\/ui\/event-handlers\/h\/duplicate$/)
+
+    await expect(page.getByTestId('add-handler-id')).toHaveValue('')
+    await expect(page.getByTestId('add-handler-display-name')).toHaveValue('Alarm')
+    await expect(page.getByTestId('add-handler-enabled')).not.toBeChecked()
+    // Leaving without a change doesn't ask, and adds nothing
+    await page.getByTestId('add-handler-cancel').click()
+    await expect(page).toHaveURL(/\/ui\/event-handlers\/h$/)
+    expect(await handlers(request)).toHaveLength(1)
+
+    await chooseMenuAction(page, 'handler-duplicate')
+    await page.getByTestId('add-handler-id').fill('copy')
+    await attr(page, 'id').getByTestId('combo-select').click()
+    await page.getByRole('option', {name: 'Garage Door'}).click()
+    await page.getByTestId('add-handler-submit').click()
+    await expect(page).toHaveURL(/\/ui\/event-handlers\/copy$/)
+    const [original, copy] = await handlers(request)
+    expect(original).toMatchObject({id: 'h', params: {api_key: 'secret', filter}})
+    expect(copy).toMatchObject({
+        id: 'copy', display_name: 'Alarm', enabled: false,
+        params: {api_key: 'secret', filter: {port: {id: 'e2e_door'}}}
+    })
+})
+
+test('duplicates an event handler as JSON', async ({page, request}) => {
+    await addHandler(request, 'h', {params: {api_key: 'secret'}})
+    await page.goto('/ui/event-handlers/h/duplicate')
+    await page.getByTestId('add-handler-view').getByText('JSON').click()
+    const text = page.getByTestId('add-handler-json')
+    const json = JSON.parse(await text.inputValue())
+    expect(json).toEqual({driver: DRIVER, display_name: '', enabled: true, params: {api_key: 'set'}})
+    await text.fill(JSON.stringify({...json, id: 'copy'}))
+    await page.getByTestId('add-handler-submit').click()
+    await expect(page).toHaveURL(/\/ui\/event-handlers\/copy$/)
+    expect((await handlers(request))[1]!.params).toEqual({api_key: 'secret'})
+})
+
 test('removes an event handler after asking', async ({page, request}) => {
     await addHandler(request, 'h', {display_name: 'Alarm'})
     await page.goto('/ui/event-handlers/h')
