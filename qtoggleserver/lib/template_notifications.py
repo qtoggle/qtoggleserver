@@ -84,7 +84,8 @@ class TemplateNotificationsHandler(FilterEventHandler, metaclass=abc.ABCMeta):
             "variants": [{"type": "boolean"}, {"type": "number", "min": 0}],
             "display_name": "Skip Startup",
             "description": (
-                "Send nothing until the server is ready. A number also skips that many seconds after the server starts."
+                "Ignore events until the server is ready. With a number, also until that many seconds have passed "
+                "since the server started."
             ),
         },
     }
