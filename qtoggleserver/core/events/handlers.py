@@ -41,9 +41,9 @@ async def trigger(event: Event) -> None:
 
     await event.init_params()
 
-    for handler in _handlers.copy():  # it may change in the meantime
+    for handler in _handlers:
         if handler.is_enabled():
-            await handler.dispatch_event(event)
+            handler.dispatch_event(event)
 
 
 class HandlerManager(DriverManager[Handler]):

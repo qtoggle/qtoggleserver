@@ -181,8 +181,6 @@ class TestCleanup:
 
     async def test_triggers_no_events(self, mocker, mock_num_port1):
         handler = mocker.MagicMock()
-        handler.is_fire_and_forget.return_value = False
-        handler.handle_event = mocker.AsyncMock()
         mocker.patch.object(event_handlers, "_handlers", [handler])
 
         for name in dir(startup):
@@ -198,4 +196,4 @@ class TestCleanup:
         await startup.cleanup()
 
         startup.cleanup_ports.assert_called_once_with()
-        handler.handle_event.assert_not_called()
+        handler.dispatch_event.assert_not_called()

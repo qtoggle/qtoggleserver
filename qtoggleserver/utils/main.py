@@ -3,7 +3,7 @@ from qtoggleserver.core.expressions.base import VALUE_AVAILABILITY_ATTRS
 from qtoggleserver.slaves import events as slaves_events
 
 
-class AttrChangeHandler(core_events.Handler):
+class AttrChangeHandler(core_events.ImmediateHandler):
     """Flag the expression deps that port, device and slave events change, through `core.main.add_dep_change()`.
 
     Listens for structural changes (port/device add, remove, update), so that expressions depending on the attrs, or
@@ -20,13 +20,11 @@ class AttrChangeHandler(core_events.Handler):
 
     _id = "attribute-changes"
 
-    FIRE_AND_FORGET = False
-
     def __init__(self) -> None:
         super().__init__()
         self._last_availability: dict[tuple[str, str], bool] = {}
 
-    async def handle_event(self, event: core_events.Event) -> None:
+    def handle_event_now(self, event: core_events.Event) -> None:
         from qtoggleserver.core import main as core_main  # imported here, as core.main imports this module
 
         if isinstance(event, (core_events.PortAdd, core_events.PortRemove, core_events.PortUpdate)):

@@ -3,6 +3,8 @@ import asyncio
 import logging
 import time
 
+from collections import deque
+
 from qtoggleserver import system
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core.typing import GenericJSONDict
@@ -63,8 +65,9 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
     ID_PREFIX = "handler"
     BASE_FIELDS = ("display_name", "enabled")
 
-    FIRE_AND_FORGET = True
+    HANDLE_TIMEOUT = 30  # seconds, for each event
     STOP_TIMEOUT = 10  # seconds
+    QUEUE_SIZE = 10000  # far more than there are ports, since all of them may change at once
 
     logger = logger
 
@@ -73,7 +76,9 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
 
         self._display_name: str = display_name
         self._enabled: bool = enabled
-        self._handle_tasks: set[asyncio.Task] = set()  # one for each event that it is working on
+        self._queue: deque[Event] = deque(maxlen=self.QUEUE_SIZE)  # drops the oldest when full
+        self._falling_behind: bool = False
+        self._worker_task: asyncio.Task | None = None  # runs while there are events to handle
 
         logging_utils.LoggableMixin.__init__(self, self.get_id(), self.logger)
 
@@ -89,29 +94,45 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
     def to_persisted(self) -> GenericJSONDict:
         return super().to_persisted() | {"display_name": self._display_name, "enabled": self._enabled}
 
-    async def dispatch_event(self, event: Event) -> None:
-        """Handle an event, in the background if the handler is fire and forget."""
+    def dispatch_event(self, event: Event) -> None:
+        """Take an event, which the handler works on in the background, after those that came before."""
 
-        if self.is_fire_and_forget():
-            task = asyncio.create_task(self.handle_event(event))
-            task.add_done_callback(self._handle_tasks.discard)
-            self._handle_tasks.add(task)
-        else:
-            # Shield the caller from any exception
-            try:
-                await self.handle_event(event)
-            except Exception:
-                self.error("event handling failed", exc_info=True)
+        if len(self._queue) == self.QUEUE_SIZE and not self._falling_behind:
+            self._falling_behind = True
+            self.warning("falling behind with %d events, dropping the oldest ones", self.QUEUE_SIZE)
+
+        self._queue.append(event)
+        if not self._worker_task:
+            self._worker_task = asyncio.create_task(self._handle_events())
+
+    async def _handle_events(self) -> None:
+        try:
+            while self._queue:
+                event = self._queue.popleft()
+                try:
+                    async with asyncio.timeout(self.HANDLE_TIMEOUT) as timeout:
+                        await self.handle_event(event)
+                except Exception:
+                    if timeout.expired():
+                        self.error("gave up on %s after %d seconds", event, self.HANDLE_TIMEOUT)
+                    else:
+                        self.error("failed to handle %s", event, exc_info=True)
+                await asyncio.sleep(0)  # let others run, in case that handling the event didn't
+            self._falling_behind = False
+        finally:
+            self._worker_task = None
 
     async def stop(self) -> None:
-        """Turn the handler off for good: take no more events, finish with the current ones, then clean up."""
+        """Turn the handler off for good: take no more events, finish with those that it has, then clean up."""
 
         self._enabled = False
 
-        if self._handle_tasks:
-            _, pending = await asyncio.wait(self._handle_tasks, timeout=self.STOP_TIMEOUT)
+        if worker_task := self._worker_task:
+            _, pending = await asyncio.wait([worker_task], timeout=self.STOP_TIMEOUT)
             if pending:
-                self.warning("still working on %d events, not waiting any longer", len(pending))
+                self.warning("giving up on %d events", len(self._queue) + 1)
+                worker_task.cancel()
+                await asyncio.wait([worker_task], timeout=1)
 
         try:
             await self.cleanup()
@@ -125,5 +146,20 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
     async def cleanup(self) -> None:
         """Release what the constructor or the handled events have started, such as tasks and connections."""
 
-    def is_fire_and_forget(self) -> bool:
-        return self.FIRE_AND_FORGET
+
+class ImmediateHandler(Handler):
+    """A handler whose work must be done before `trigger()` returns. Since it can't wait for anything, it can't hold up
+    the server."""
+
+    def dispatch_event(self, event: Event) -> None:
+        try:
+            self.handle_event_now(event)
+        except Exception:
+            self.error("failed to handle %s", event, exc_info=True)
+
+    async def handle_event(self, event: Event) -> None:
+        self.handle_event_now(event)
+
+    @abc.abstractmethod
+    def handle_event_now(self, event: Event) -> None:
+        raise NotImplementedError()
