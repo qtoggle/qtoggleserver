@@ -38,13 +38,14 @@ describe('buildPortAttrdefs', () => {
     it('shows only the attributes the port has, in groups', () => {
         const p = port({
             id: 'p1', enabled: true, online: true, type: 'number', display_name: 'P', writable: true, min: 0,
-            max: 10, step: 1, integer: true, virtual: true, expression: '', history_interval: 0, history_retention: 0
+            max: 10, step: 1, integer: true, virtual: true, last_read: 1, expires: 0, expression: '',
+            history_interval: 0, history_retention: 0
         })
         expect(names(p)).toEqual([
-            'id', 'enabled', 'online', 'type', 'display_name', 'writable', 'virtual', 'min', 'max', 'integer', 'step',
-            'expression', 'history_interval', 'history_retention'
+            'id', 'display_name', 'enabled', 'online', 'type', 'writable', 'last_read', 'expires', 'virtual',
+            'min', 'max', 'integer', 'step', 'expression', 'history_interval', 'history_retention'
         ])
-        expect(groupStarts(p)).toEqual(['id', 'type', 'min', 'expression', 'history_interval'])
+        expect(groupStarts(p)).toEqual(['id', 'min', 'expression', 'history_interval'])
     })
 
     it('hides the tag', () => {
@@ -87,7 +88,7 @@ describe('buildPortAttrdefs', () => {
             display_name: 'x', expression: '', pull_up: true,
             definitions: {pull_up: {type: 'boolean', group: 'input pins', order: 350}}
         })
-        expect(groupStarts(p)).toEqual(['id', 'type', 'pull_up', 'expression'])
+        expect(groupStarts(p)).toEqual(['id', 'pull_up', 'expression'])
     })
 
     it('shows the slave\'s own copies as the master defines them, edited like the attribute they copy', () => {

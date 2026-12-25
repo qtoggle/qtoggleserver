@@ -452,11 +452,11 @@ class TestLegacyPersistedAttr:
         assert "persisted" not in await slave_port.get_attrdefs()
         assert "persisted" not in await slave_port.to_json()
 
-    async def test_placed_in_details(self, slave_port) -> None:
+    async def test_placed_in_general(self, slave_port) -> None:
         attrdef = (await slave_port.to_json())["definitions"]["persisted"]
 
-        assert attrdef["group"] == "Details"
-        assert attrdef["order"] == 270
+        assert attrdef["group"] == "General"
+        assert attrdef["order"] == 220
 
     async def test_slave_definition_wins(self, slave) -> None:
         attrdef = {"type": "boolean", "modifiable": False}

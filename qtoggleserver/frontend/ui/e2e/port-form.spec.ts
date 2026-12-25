@@ -236,8 +236,11 @@ test('groups the fields in titled sections', async ({page, request}) => {
     await openPort(page, request, NUM)
     const titles = page.getByTestId('form-section-title')
     await expect(titles).toHaveText([
-        'Device', 'Value', 'General', 'Details', 'Limits', 'Expressions'
+        'Device', 'Value', 'General', 'Limits', 'Expressions'
     ])
+    const general = page.locator('[data-group="general"] [data-testid^="attr-"]')
+    const names = await general.evaluateAll(els => els.map(el => el.dataset.testid!.slice('attr-'.length)))
+    expect(names.slice(0, 3)).toEqual(['id', 'display_name', 'enabled'])
     await expect(page.locator('[data-group="expressions"]')).toContainText('Expression')
     await expect(page.locator('[data-group="expressions"] [data-testid="attr-expression"]')).toBeVisible()
     await page.getByTestId('page-menu').click()
@@ -255,7 +258,7 @@ test('places a group that the port brings by its order, with its name capitalize
         await expect.poll(async () => {
             const texts = await titles.allTextContents()
             return texts.slice(texts.indexOf('General'), texts.indexOf('General') + 3)
-        }).toEqual(['General', 'Input Pins', 'Details'])
+        }).toEqual(['General', 'Input Pins', 'Limits'])
         await expect(page.locator('[data-group="input pins"] [data-testid="attr-pull_up"]')).toBeVisible()
     }
     finally {

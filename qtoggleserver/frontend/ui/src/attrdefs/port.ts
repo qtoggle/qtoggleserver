@@ -74,13 +74,23 @@ const STD_DEFS: Attrdefs = {
         maxLength: 256,
         pattern: '^[_a-zA-Z][._a-zA-Z0-9-]*$'
     },
+    display_name: {
+        group: 'General',
+        display_name: p.displayName.name,
+        description: p.displayName.description,
+        type: 'string',
+        max: 64,
+        modifiable: true,
+        standard: true,
+        order: 110
+    },
     enabled: {
         group: 'General',
         display_name: p.enabled.name,
         type: 'boolean',
         modifiable: true,
         standard: true,
-        order: 110
+        order: 120
     },
     online: {
         group: 'General',
@@ -88,7 +98,39 @@ const STD_DEFS: Attrdefs = {
         type: 'boolean',
         modifiable: false,
         standard: true,
-        order: 120
+        order: 130
+    },
+    type: {
+        group: 'General',
+        display_name: p.type.name,
+        description: p.type.description,
+        type: 'string',
+        choices: [
+            {display_name: p.type.boolean, value: 'boolean'},
+            {display_name: p.type.number, value: 'number'}
+        ],
+        modifiable: false,
+        standard: true,
+        order: 140
+    },
+    unit: {
+        group: 'General',
+        display_name: p.unit.name,
+        description: p.unit.description,
+        type: 'string',
+        max: 16,
+        modifiable: true,
+        standard: true,
+        order: 150
+    },
+    writable: {
+        group: 'General',
+        display_name: p.writable.name,
+        description: p.writable.description,
+        type: 'boolean',
+        modifiable: false,
+        standard: true,
+        order: 170
     },
     last_read: {
         group: 'General',
@@ -98,7 +140,7 @@ const STD_DEFS: Attrdefs = {
         modifiable: false,
         standard: true,
         valueToUI: value => formatTimeAgo(value as number | null),
-        order: 130
+        order: 180
     },
     expires: {
         group: 'General',
@@ -111,68 +153,35 @@ const STD_DEFS: Attrdefs = {
         min: 0,
         max: 2147483647,
         integer: true,
-        order: 140
+        order: 190
     },
-    type: {
-        group: 'Details',
-        display_name: p.type.name,
-        description: p.type.description,
-        type: 'string',
-        choices: [
-            {display_name: p.type.boolean, value: 'boolean'},
-            {display_name: p.type.number, value: 'number'}
-        ],
+    virtual: {
+        group: 'General',
+        display_name: p.virtual.name,
+        description: p.virtual.description,
+        type: 'boolean',
         modifiable: false,
         standard: true,
         order: 200
     },
-    display_name: {
-        group: 'Details',
-        display_name: p.displayName.name,
-        description: p.displayName.description,
-        type: 'string',
-        max: 64,
-        modifiable: true,
-        standard: true,
-        order: 210
-    },
-    unit: {
-        group: 'Details',
-        display_name: p.unit.name,
-        description: p.unit.description,
-        type: 'string',
-        max: 16,
-        modifiable: true,
-        standard: true,
-        order: 220
-    },
-    writable: {
-        group: 'Details',
-        display_name: p.writable.name,
-        description: p.writable.description,
-        type: 'boolean',
-        modifiable: false,
-        standard: true,
-        order: 240
-    },
-    // Legacy attribute from API versions before 1.3.
-    persisted: {
-        group: 'Details',
-        display_name: p.persisted.name,
-        description: p.persisted.description,
-        type: 'boolean',
-        modifiable: true,
-        standard: true,
-        order: 270
-    },
     internal: {
-        group: 'Details',
+        group: 'General',
         display_name: p.internal.name,
         description: p.internal.description,
         type: 'boolean',
         modifiable: true,
         standard: true,
-        order: 260
+        order: 210
+    },
+    // Legacy attribute from API versions before 1.3.
+    persisted: {
+        group: 'General',
+        display_name: p.persisted.name,
+        description: p.persisted.description,
+        type: 'boolean',
+        modifiable: true,
+        standard: true,
+        order: 220
     },
     min: {
         group: 'Limits',
@@ -209,15 +218,6 @@ const STD_DEFS: Attrdefs = {
         modifiable: false,
         standard: true,
         order: 330
-    },
-    virtual: {
-        group: 'Details',
-        display_name: p.virtual.name,
-        description: p.virtual.description,
-        type: 'boolean',
-        modifiable: false,
-        standard: true,
-        order: 250
     },
     expression: {
         group: 'Expressions',
