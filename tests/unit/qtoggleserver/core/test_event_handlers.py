@@ -1,8 +1,10 @@
 import asyncio
+import re
 
 import pytest
 
 from qtoggleserver import persist
+from qtoggleserver.conf import settings
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core.events import handlers as event_handlers
 from qtoggleserver.lib.filter_event_handler import FilterEventHandler
@@ -343,6 +345,61 @@ class TestLoad:
 
         assert manager.get("a").get_params() == {"size": 2, "color": "red"}
         assert "unexpected param color" in caplog.text
+
+
+class TestConfigImport:
+    @pytest.fixture
+    def start(self, manager, mocker):
+        """Start as if the server had just been restarted, with some handlers in the config file."""
+
+        async def start(*config: dict) -> list[dict]:
+            await manager.cleanup()
+            mocker.patch.object(settings, "event_handlers", list(config))
+            await manager.load()
+            return [h.to_persisted() | {"id": h.get_id()} for h in manager.get_all()]
+
+        return start
+
+    async def test_saves_them(self, start):
+        """Old filters are converted, and the name becomes the id if it can."""
+        config = [
+            {
+                "driver": f"{__name__}.FilterHandler",
+                "name": "alarm",
+                "filter": {"type": "value-change", "port_id": "p1", "port_value_transition": ["any", True]},
+            },
+            {"driver": DRIVER, "name": "All Events", "params": {"size": 2}},
+        ]
+        params = {"filter": {"type": "value-change", "port": {"id": "p1", "value_transition": {"to": True}}}}
+
+        for alarm, other in (await start(*config), await start()):  # they are still there without the config
+            assert alarm == make_args("alarm", f"{__name__}.FilterHandler", params=params) | {
+                "display_name": "",
+                "enabled": True,
+            }
+            assert (other["display_name"], other["params"]) == ("All Events", {"size": 2})
+            assert re.match("^handler_[0-9a-f]{8}$", other["id"])
+        assert "port_id" in config[0]["filter"]  # the settings stay as they are
+
+    async def test_only_once(self, manager, start):
+        """Handlers that were removed must not come back."""
+        config = [{"driver": DRIVER, "name": name} for name in ("a", "b")]
+        await start(*config)
+        await manager.remove("a")
+
+        assert [args["id"] for args in await start(*config)] == ["b"]
+
+    async def test_bad_entries(self, start):
+        """They must not stop the others. One whose add-on is missing is saved for later, with its filter converted."""
+        handlers = await start(
+            {"name": "no_driver"},
+            {"driver": DRIVER, "filter": {"port_value_transition": [1]}},
+            {"driver": "no.such.Driver", "name": "a", "filter": {"port_id": "p1"}},
+            {"driver": DRIVER, "name": "b"},
+        )
+
+        assert [args["id"] for args in handlers] == ["b"]
+        assert (await persist.get("event_handlers", "a"))["params"] == {"filter": {"port": {"id": "p1"}}}
 
 
 class TestCleanup:

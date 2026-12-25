@@ -1,7 +1,12 @@
 import asyncio
 import logging
+import re
 
-from qtoggleserver.utils.drivers import DriverManager
+from typing import Any
+
+from qtoggleserver.conf import settings
+from qtoggleserver.lib.filter_migration import convert_filter
+from qtoggleserver.utils.drivers import ID_PATTERN, DriverManager
 
 from .base import Event, Handler
 
@@ -58,6 +63,23 @@ class HandlerManager(DriverManager[Handler]):
         if handler.is_enabled():
             await handler.stop()
         _handlers.remove(handler)
+
+    async def load(self) -> None:
+        await self.import_config(Handler, settings.event_handlers)
+        await super().load()
+
+    def convert_config_args(self, args: dict[str, Any]) -> dict[str, Any]:
+        fields, params = Handler.split_args(args)
+        if isinstance(params.get("filter"), dict):
+            params["filter"] = convert_filter(params["filter"])
+
+        # Names were only used in logs, so they could be any text
+        name = params.pop("name", None)
+        id_ = name if name and re.match(ID_PATTERN, name) else None
+        if name and not id_:
+            fields.setdefault("display_name", name)
+
+        return {"id": id_, "driver": args["driver"], "params": params} | fields
 
 
 _manager = HandlerManager("event_handlers", entry_point_group="qtoggleserver.event_handlers")
