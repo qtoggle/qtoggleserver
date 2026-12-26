@@ -54,12 +54,12 @@ class DriverProfileInUse(Exception):
     """A profile can't be removed, or changed so, because of the instances that use it."""
 
     def __init__(
-        self, profile: DriverProfile, users: list[DriverMixin], cause: InvalidParamError | None = None
+        self, profile: DriverProfile, instances: list[DriverMixin], cause: InvalidParamError | None = None
     ) -> None:
-        self.users: list[DriverMixin] = users
+        self.instances: list[DriverMixin] = instances
         self.cause: InvalidParamError | None = cause  # what would be wrong with the params of the first one
 
-        names = ", ".join(str(u) for u in users)
+        names = ", ".join(str(i) for i in instances)
         super().__init__(
             f"{profile} is used by {names}" + (f", which would get wrong params: {cause}" if cause else "")
         )
@@ -648,7 +648,7 @@ class DriverManager[T: DriverMixin]:
 
         return profile
 
-    def get_profile_users(self, id_: str) -> list[T]:
+    def get_dependent_instances(self, id_: str) -> list[T]:
         return [i for i in self._instances.values() if i.get_profile_id() == id_]
 
     async def update_profile(self, id_: str, args: dict[str, Any]) -> DriverProfile:
@@ -664,17 +664,17 @@ class DriverManager[T: DriverMixin]:
         if params_changed:
             driver_class = self.load_driver(old.get_driver())
             driver_class.check_params(args["params"], partial=True)
-            affected = self._get_affected_users(old, args["params"], driver_class)
+            affected = self._get_affected_instances(old, args["params"], driver_class)
 
         profile = self._create_profile(args)
         await persist.replace(self._profiles_collection, id_, profile.to_persisted())
         logger.debug("%s updated", profile)
 
-        await self._rebuild_users(affected)
+        await self._rebuild_dependent_instances(affected)
 
         return profile
 
-    async def _rebuild_users(self, instances: list[T]) -> None:
+    async def _rebuild_dependent_instances(self, instances: list[T]) -> None:
         """Rebuild instances after their profile has changed."""
 
         for instance in instances:
@@ -713,7 +713,7 @@ class DriverManager[T: DriverMixin]:
         for instance in list(self._instances.values()):
             if not json_utils.equals(old_params[instance.get_id()], self._get_profile_params(instance)):
                 affected.append(instance)
-        await self._rebuild_users(affected)
+        await self._rebuild_dependent_instances(affected)
 
     def _get_profile_params(self, instance: T) -> dict[str, Any] | None:
         """Return what an instance gets from its profile, or `None` if there's no such profile for it."""
@@ -735,11 +735,13 @@ class DriverManager[T: DriverMixin]:
 
         return id_
 
-    def _get_affected_users(self, profile: DriverProfile, new_params: dict[str, Any], driver_class: type[T]) -> list[T]:
-        """Return the users of a profile whose merged params change, after making sure that none becomes wrong."""
+    def _get_affected_instances(
+        self, profile: DriverProfile, new_params: dict[str, Any], driver_class: type[T]
+    ) -> list[T]:
+        """Return the instances whose merged params change with a profile, after making sure that none becomes wrong."""
 
         affected, broken, cause = [], [], None
-        for instance in self.get_profile_users(profile.get_id()):
+        for instance in self.get_dependent_instances(profile.get_id()):
             if not profile.is_for(instance.get_driver(), driver_class):  # it doesn't get the params anyway
                 continue
 
@@ -768,8 +770,8 @@ class DriverManager[T: DriverMixin]:
         """Remove a profile, or raise `DriverProfileInUse` if any instance uses it, even one that can't run now."""
 
         profile = self._profiles[id_]
-        if users := self.get_profile_users(id_):
-            raise DriverProfileInUse(profile, users)
+        if instances := self.get_dependent_instances(id_):
+            raise DriverProfileInUse(profile, instances)
 
         del self._profiles[id_]
         await persist.remove(self._profiles_collection, filt={"id": id_})

@@ -802,7 +802,7 @@ class TestManagerChangeProfile:
     async def instances(self, manager) -> None:
         await manager.add_profile({"id": "p", "driver": PROFILED, "display_name": "Home", "params": {"host": "h"}})
         await manager.add_profile({"id": "other", "driver": PROFILED, "params": {"host": "h"}})
-        for id_, profile, params in (("plain", "p", {}), ("own", "p", {"host": "mine"}), ("not_a_user", "other", {})):
+        for id_, profile, params in (("plain", "p", {}), ("own", "p", {"host": "mine"}), ("unrelated", "other", {})):
             await manager.add({"id": id_, "driver": PROFILED, "profile_id": profile, "params": params})
         manager.calls.clear()
 
@@ -827,7 +827,7 @@ class TestManagerChangeProfile:
         with pytest.raises(DriverProfileInUse, match="missing param host") as e:
             await manager.update_profile("p", {"params": {}})
 
-        assert e.value.users == [manager.get("plain")]
+        assert e.value.instances == [manager.get("plain")]
         assert manager.calls == []
         assert manager.get_profile("p").get_params() == {"host": "h"}
         assert (await persist.get("test_driver_profiles", "p"))["params"] == {"host": "h"}
@@ -880,7 +880,7 @@ class TestManagerChangeProfile:
     async def test_remove(self, manager):
         with pytest.raises(DriverProfileInUse) as e:
             await manager.remove_profile("p")
-        assert [u.get_id() for u in e.value.users] == ["plain", "own"]
+        assert [i.get_id() for i in e.value.instances] == ["plain", "own"]
 
         for id_ in ("plain", "own"):
             await manager.remove(id_)
@@ -895,7 +895,7 @@ class TestManagerChangeProfile:
         await persist.replace("test_drivers", "gone", {"driver": "does.not.Exist", "profile_id": "other", "params": {}})
         restarted = Manager()
         await restarted.load()
-        await restarted.remove("not_a_user", persisted_data=False)
+        await restarted.remove("unrelated", persisted_data=False)
 
         with pytest.raises(DriverProfileInUse):
             await restarted.remove_profile("other")

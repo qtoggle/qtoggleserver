@@ -183,7 +183,7 @@ class TestDelete:
         with pytest.raises(core_api.APIError) as e:
             await call("delete_driver_profile", "p")
 
-        assert (e.value.status, e.value.code, e.value.params) == (400, "profile-in-use", {"users": ["a"]})
+        assert (e.value.status, e.value.code, e.value.params) == (400, "profile-in-use", {"instances": ["a"]})
 
 
 class TestPut:

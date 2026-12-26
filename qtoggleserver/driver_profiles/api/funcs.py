@@ -25,9 +25,9 @@ def _to_args(params: GenericJSONDict) -> GenericJSONDict:
 
 def _to_api_error(e: Exception) -> core_api.APIError:
     if isinstance(e, DriverProfileInUse):
-        # The field tells which param some of the users can't do without, or can't take
+        # The field tells which param some of the instances can't do without, or can't take
         cause = {"field": drivers_api_utils.get_param_field(e.cause)} if e.cause else {}
-        return core_api.APIError(400, "profile-in-use", users=[u.get_id() for u in e.users], **cause)
+        return core_api.APIError(400, "profile-in-use", instances=[i.get_id() for i in e.instances], **cause)
 
     return drivers_api_utils.to_api_error(e, duplicate_code="duplicate-profile")
 
