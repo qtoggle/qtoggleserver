@@ -50,7 +50,9 @@ export function useEventToasts(): void {
     }
 
     const unsubscribe = subscribeBeforeApply((events) => {
-        describeEvents(events, data.ports, data.slaves, data.peripherals, data.eventHandlers).forEach(show)
+        describeEvents(
+            events, data.ports, data.slaves, data.peripherals, data.eventHandlers, data.driverProfiles
+        ).forEach(show)
 
         // Another client changed the dashboard while it's shown, as in the old UI. Our own saves carry our session id.
         const dashboardChanged = events.some(e => e.type === 'dashboard-update' && e.session_id !== sessionId)

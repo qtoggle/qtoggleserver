@@ -3,8 +3,8 @@ import type {Attrdef} from '@/attrdefs/types'
 import {apiCall, DEFAULT_TIMEOUT} from './client'
 import type {Method, Query} from './client'
 import type {
-    BackupEndpointInfo, DashboardNode, DeviceAttrs, EventHandler, FirmwareInfo, FrontendSettings, Peripheral, Port,
-    PortValue, Prefs, ServerEvent, SlaveDevice
+    BackupEndpointInfo, DashboardNode, DeviceAttrs, DriverProfile, DriverProfileKind, EventHandler, FirmwareInfo,
+    FrontendSettings, Peripheral, Port, PortValue, Prefs, ServerEvent, SlaveDevice
 } from './types'
 import {roundPortValue} from './values'
 
@@ -153,6 +153,28 @@ export function patchEventHandler(id: string, body: Record<string, unknown>): Pr
 
 export function deleteEventHandler(id: string): Promise<void> {
     return apiCall({method: 'DELETE', path: `/event-handlers/${encodeURIComponent(id)}`, timeout: LONG_TIMEOUT})
+}
+
+export function getDriverProfiles(kind: DriverProfileKind): Promise<DriverProfile[]> {
+    return apiCall({path: `/${kind}-profiles`})
+}
+
+/** Add a profile; the server also announces it, as it does with changes. */
+export function postDriverProfile(kind: DriverProfileKind, body: Record<string, unknown>): Promise<DriverProfile> {
+    return apiCall({method: 'POST', path: `/${kind}-profiles`, body, timeout: LONG_TIMEOUT})
+}
+
+/** Change a profile. The answer comes after the server rebuilds all that uses it. */
+export function patchDriverProfile(
+    kind: DriverProfileKind, id: string, body: Record<string, unknown>
+): Promise<DriverProfile> {
+    return apiCall({
+        method: 'PATCH', path: `/${kind}-profiles/${encodeURIComponent(id)}`, body, timeout: LONG_TIMEOUT
+    })
+}
+
+export function deleteDriverProfile(kind: DriverProfileKind, id: string): Promise<void> {
+    return apiCall({method: 'DELETE', path: `/${kind}-profiles/${encodeURIComponent(id)}`, timeout: LONG_TIMEOUT})
 }
 
 export function getPrefs(): Promise<Prefs> {

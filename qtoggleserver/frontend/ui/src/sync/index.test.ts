@@ -4,7 +4,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {AccessLevel} from '@/api/access'
 import {
     getDashboardPanels, getDevice, getEventHandlers, getFrontendSettings, getPeripherals, getPorts, getPrefs,
-    getSlaveDevices, listen
+    getDriverProfiles, getSlaveDevices, listen
 } from '@/api/endpoints'
 import {APIError} from '@/api/errors'
 import type {Peripheral, Port, ServerEvent} from '@/api/types'
@@ -25,6 +25,7 @@ vi.mock('@/api/endpoints', () => ({
     getSlaveDevices: vi.fn(),
     getPeripherals: vi.fn(),
     getEventHandlers: vi.fn(),
+    getDriverProfiles: vi.fn(),
     getPrefs: vi.fn(),
     getDashboardPanels: vi.fn(),
     getFrontendSettings: vi.fn()
@@ -57,6 +58,7 @@ describe('sync', () => {
         vi.mocked(getSlaveDevices).mockResolvedValue([])
         vi.mocked(getPeripherals).mockResolvedValue([])
         vi.mocked(getEventHandlers).mockResolvedValue([])
+        vi.mocked(getDriverProfiles).mockResolvedValue([])
         vi.mocked(getPrefs).mockResolvedValue({theme: 'dark'})
         vi.mocked(getDashboardPanels).mockResolvedValue([{type: 'panel', name: 'Lights'}])
         vi.mocked(getFrontendSettings).mockResolvedValue({port_groups: {}})
@@ -93,7 +95,8 @@ describe('sync', () => {
 
     it('loads event handlers', async () => {
         const handler = {
-            id: 'h', driver: 'a.B', error: null, driver_display_name: 'B', display_name: '', enabled: true, params: {}
+            id: 'h', driver: 'a.B', error: null, driver_display_name: 'B', display_name: '', enabled: true,
+            profile_id: null, params: {}
         }
         vi.mocked(getEventHandlers).mockResolvedValueOnce([handler])
         startSync(AccessLevel.Admin)
@@ -101,10 +104,21 @@ describe('sync', () => {
         expect(useDataStore().eventHandlers).toEqual({h: handler})
     })
 
+    it('loads the profiles of each kind', async () => {
+        const profile = {id: 'p', driver: 'a.B', driver_display_name: 'B', display_name: '', params: {}, error: null}
+        vi.mocked(getDriverProfiles).mockImplementation(async kind => [{...profile, id: `${kind}1`}])
+        startSync(AccessLevel.Admin)
+        await answerListen()
+        expect(useDataStore().driverProfiles).toEqual({
+            'peripheral': {peripheral1: {...profile, id: 'peripheral1'}},
+            'event-handler': {'event-handler1': {...profile, id: 'event-handler1'}}
+        })
+    })
+
     it('loads peripherals, and reloads them after an update under an unknown id', async () => {
         const peripheral = (id: string): Peripheral => ({
-            id, name: id, display_name: '', driver: 'a.B', error: null, driver_display_name: 'B', params: {},
-            force_enabled: null, enabled: true, online: true, ports: []
+            id, name: id, display_name: '', driver: 'a.B', error: null, driver_display_name: 'B', profile_id: null,
+            params: {}, force_enabled: null, enabled: true, online: true, ports: []
         })
         vi.mocked(getPeripherals).mockResolvedValueOnce([peripheral('old')])
         startSync(AccessLevel.Admin)

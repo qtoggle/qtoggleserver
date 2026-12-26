@@ -14,10 +14,12 @@ const props = defineProps<{
     valid: boolean
     /** The user has typed something. */
     dirty: boolean
-    /** Add it on the server; the answer is where to go then. */
-    add: () => Promise<string>
-    /** Where Cancel goes. */
-    cancelPath: string
+    /** Add it on the server. */
+    add: () => Promise<void>
+    /** The list that it belongs to, which shows once it's added. */
+    listPath: string
+    /** The page of what it's a copy of, where Cancel goes back to. */
+    originalPath?: string
     testPrefix: string
 }>()
 
@@ -46,9 +48,9 @@ async function submit(): Promise<void> {
     busy.value = true
     apiError.value = null
     try {
-        const path = await props.add()
+        await props.add()
         added.value = true
-        await router.replace(path)
+        await router.replace(props.listPath)
     }
     catch (e) {
         apiError.value = e instanceof APIError ? e.pretty : String(e)
@@ -80,7 +82,7 @@ async function submit(): Promise<void> {
         />
         <div class="flex justify-end gap-2 border-t border-default pt-6">
             <UButton
-                :to="cancelPath"
+                :to="originalPath ?? listPath"
                 :label="t.cancel"
                 color="neutral"
                 variant="outline"

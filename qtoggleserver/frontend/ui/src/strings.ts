@@ -982,6 +982,40 @@ export const strings = {
             removeText: 'The peripheral stops working, and its ports disappear.'
         }
     },
+    driverProfiles: {
+        title: 'Profiles',
+        search: 'Search Profiles...',
+        add: 'Add Profile',
+        none: {
+            'peripheral': 'No profiles yet. A profile holds parameters that several peripherals share, such as the ' +
+                'address and the password of a server.',
+            'event-handler': 'No profiles yet. A profile holds parameters that several event handlers share, such as ' +
+                'the key of a notification service.'
+        },
+        noMatches: 'No profiles match.',
+        columns: {status: 'Status', name: 'Name', driver: 'Driver'},
+        usedBy: 'Used By',
+        usedByDescription: 'They change along with this profile. While they use it, it can\'t be removed.',
+        instanceCount: {
+            'peripheral': {one: '1 peripheral', many: '%(count)s peripherals'},
+            'event-handler': {one: '1 event handler', many: '%(count)s event handlers'}
+        },
+        notUsed: 'Not used',
+        notUsedYet: {
+            'peripheral': 'No peripheral uses this profile.',
+            'event-handler': 'No event handler uses this profile.'
+        },
+        form: {
+            generalDescription: 'Basic information about this profile.',
+            driverDescription: 'This profile holds parameters of this driver.',
+            driverPathPlaceholder: 'qtoggleserver.mypackage.MyDriver',
+            driverFixed: 'The driver of a profile can\'t be changed.',
+            duplicate: 'Duplicate Profile',
+            remove: 'Remove Profile',
+            removeTitle: 'Remove profile %(name)s?',
+            removeText: 'Its parameters are lost.'
+        }
+    },
     eventHandlers: {
         search: 'Search Event Handlers...',
         add: 'Add Event Handler',
@@ -1065,6 +1099,9 @@ export const strings = {
         portsAdded: '%(count)s ports have been added.',
         portRemoved: 'Port %(port)s has been removed.',
         portsRemoved: '%(count)s ports have been removed.',
+        profileAdded: 'Profile %(profile)s has been added.',
+        profileUpdated: 'Profile %(profile)s has been updated.',
+        profileRemoved: 'Profile %(profile)s has been removed.',
         peripheralAdded: 'Peripheral %(peripheral)s has been added.',
         peripheralUpdated: 'Peripheral %(peripheral)s has been updated.',
         peripheralRemoved: 'Peripheral %(peripheral)s has been removed.',

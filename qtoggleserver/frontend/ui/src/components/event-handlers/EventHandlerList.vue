@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {eventHandlersView} from '@/client-settings'
 import DriverList from '@/components/drivers/DriverList.vue'
+import {DRIVER_PROFILE_KINDS} from '@/driver-profiles/driver-profiles'
 import type {DriverSortKey} from '@/drivers/rows'
 import {ADD_PATH, handlerPath, handlerRows} from '@/event-handlers/event-handlers'
 import type {HandlerSortKey} from '@/event-handlers/event-handlers'
@@ -30,6 +31,7 @@ const rows = (key?: 'events' | DriverSortKey, descending?: boolean) => (
         :columns="columns"
         :path-of="handlerPath"
         :add-path="ADD_PATH"
+        :profiles-path="DRIVER_PROFILE_KINDS['event-handler'].path"
         :texts="t"
         :status-title="status => t.statuses[status]"
     >

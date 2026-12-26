@@ -280,8 +280,8 @@ The UI lives in `qtoggleserver/frontend/ui/`. It is a Vue 3 + TypeScript single-
 - `stores/` — Pinia stores (session, connection, data).
 - `sync/` — loads data and keeps it fresh from the listen stream.
 - `pages/` — one component per route; `router/` holds the routes.
-- `components/` — shared and per-area components (`dashboard/`, `ports/`, `devices/`, `peripherals/`, `event-handlers/`, `settings/`, `attrdefs/`). `drivers/` has the list and the forms that peripherals and event handlers share.
-- `dashboard/`, `ports/`, `devices/`, `drivers/`, `peripherals/`, `event-handlers/`, `attrdefs/`, `notifications/` — non-visual logic for each area.
+- `components/` — shared and per-area components (`dashboard/`, `ports/`, `devices/`, `peripherals/`, `event-handlers/`, `driver-profiles/`, `settings/`, `attrdefs/`). `drivers/` has the list and the forms that peripherals, event handlers and profiles share. The pages of profiles are the same for all kinds, which `driver-profiles/driver-profiles.ts` lists.
+- `dashboard/`, `ports/`, `devices/`, `drivers/`, `peripherals/`, `event-handlers/`, `driver-profiles/`, `attrdefs/`, `notifications/` — non-visual logic for each area.
 - `utils/` — small helpers. `e2e/` — Playwright tests.
 
 **Conventions:**

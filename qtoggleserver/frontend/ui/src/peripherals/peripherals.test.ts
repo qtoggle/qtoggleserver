@@ -16,7 +16,7 @@ const {addBody, formValuesEqual, hasBrokenJSON, inView, patchBody, withJSON} = p
 
 function peripheral(id: string, extra: Partial<Peripheral> = {}): Peripheral {
     return {id, name: id, display_name: '', driver: 'pkg.mod.Driver', error: null, driver_display_name: 'Driver',
-        params: {}, force_enabled: null, enabled: true, online: true, ports: [], ...extra}
+        profile_id: null, params: {}, force_enabled: null, enabled: true, online: true, ports: [], ...extra}
 }
 
 describe('peripheralsByPort', () => {

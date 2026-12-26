@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {peripheralsView} from '@/client-settings'
 import DriverList from '@/components/drivers/DriverList.vue'
+import {DRIVER_PROFILE_KINDS} from '@/driver-profiles/driver-profiles'
 import type {DriverRow, DriverSortKey} from '@/drivers/rows'
 import {ADD_PATH, peripheralPath, peripheralRows} from '@/peripherals/peripherals'
 import type {PeripheralSortKey} from '@/peripherals/peripherals'
@@ -32,6 +33,7 @@ const rows = (key?: 'ports' | DriverSortKey, descending?: boolean) => (
         :columns="columns"
         :path-of="peripheralPath"
         :add-path="ADD_PATH"
+        :profiles-path="DRIVER_PROFILE_KINDS.peripheral.path"
         :texts="t"
     >
         <template #cells="{row}">

@@ -82,7 +82,8 @@ describe('data store', () => {
     it('applies event handler events and answers', () => {
         const store = useDataStore()
         const handler = {
-            id: 'h', driver: 'a.B', driver_display_name: 'B', display_name: '', enabled: true, params: {}, error: null
+            id: 'h', driver: 'a.B', driver_display_name: 'B', display_name: '', enabled: true, profile_id: null,
+            params: {}, error: null
         }
         store.applyEvent({type: 'event-handler-add', params: handler})
         store.applyEvent({type: 'event-handler-update', params: {...handler, enabled: false}})
@@ -94,11 +95,27 @@ describe('data store', () => {
         expect(store.eventHandlers).toEqual({})
     })
 
+    it('applies profile events and answers, for each kind', () => {
+        const store = useDataStore()
+        const profile = {id: 'p', driver: 'a.B', driver_display_name: 'B', display_name: '', params: {}, error: null}
+        store.applyEvent({type: 'peripheral-profile-add', params: profile})
+        store.applyEvent({type: 'event-handler-profile-add', params: profile})
+        store.applyEvent({type: 'event-handler-profile-update', params: {...profile, display_name: 'P'}})
+        expect(store.driverProfiles).toEqual({
+            'peripheral': {p: profile}, 'event-handler': {p: {...profile, display_name: 'P'}}
+        })
+        store.applyEvent({type: 'peripheral-profile-remove', params: {id: 'p'}})
+        store.setDriverProfile('peripheral', {...profile, id: 'q'})
+        store.setDriverProfiles('event-handler', [])
+        expect(store.toLoadedData().driverProfiles).toEqual({
+            'peripheral': [{...profile, id: 'q'}], 'event-handler': []
+        })
+    })
+
     it('applies peripheral events and answers', () => {
         const store = useDataStore()
         const peripheral = {id: 'p', name: 'p', display_name: '', driver: 'a.B', error: null, driver_display_name: 'B',
-            params: {}, force_enabled: null,
-            enabled: true, online: true, ports: []}
+            profile_id: null, params: {}, force_enabled: null, enabled: true, online: true, ports: []}
         store.applyEvent({type: 'peripheral-add', params: peripheral})
         expect(store.peripherals.p).toEqual(peripheral)
         store.applyEvent({type: 'peripheral-update', params: {...peripheral, online: false}})
@@ -112,8 +129,7 @@ describe('data store', () => {
     it('finds the peripheral of a port, following peripheral events', () => {
         const store = useDataStore()
         const peripheral = {id: 'p', name: 'p', display_name: '', driver: 'a.B', error: null, driver_display_name: 'B',
-            params: {}, force_enabled: null,
-            enabled: true, online: true, ports: []}
+            profile_id: null, params: {}, force_enabled: null, enabled: true, online: true, ports: []}
         store.applyEvent({type: 'peripheral-add', params: peripheral})
         expect(store.portPeripherals.get('p.a')).toBeUndefined()
         store.applyEvent({type: 'peripheral-update', params: {...peripheral, ports: ['p.a', 'p.b']}})

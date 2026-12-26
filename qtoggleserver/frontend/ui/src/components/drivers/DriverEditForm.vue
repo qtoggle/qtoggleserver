@@ -31,6 +31,8 @@ const props = defineProps<{
     /** These three talk to the server. */
     change: (body: Record<string, unknown>) => Promise<I>
     remove: () => Promise<void>
+    /** Something else needs it, so it can't be removed. */
+    inUse?: boolean
     /** Load everything again, after a change failed. */
     refresh: () => Promise<void>
     pathOf: (id: string) => string
@@ -70,7 +72,7 @@ usePageActions(() => [
             }]),
     {
         label: props.texts.remove, icon: 'i-bi-trash', danger: true, testid: `${props.testPrefix}-remove`,
-        onSelect: confirmRemove
+        disabled: props.inUse, onSelect: confirmRemove
     }
 ])
 
@@ -199,6 +201,8 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
             :tried="tried"
             :unknown-params="unknownParams(item, drivers)"
         />
+        <!-- What shows even without the driver -->
+        <slot name="end" />
         <UAlert
             v-if="apiError"
             :description="apiError"

@@ -132,7 +132,7 @@ test('finds peripherals by their name, id or driver', async ({page, request}) =>
     await expect(page.getByText('No peripherals match.')).toBeVisible()
 })
 
-test('adds a peripheral on a page of its own and opens it', async ({page, request}) => {
+test('adds a peripheral on a page of its own and goes back to the list', async ({page, request}) => {
     await page.goto('/ui/peripherals')
     await page.getByTestId('add-peripheral').click()
     await expect(page).toHaveURL(/\/ui\/peripherals\/add\/new$/)
@@ -156,9 +156,10 @@ test('adds a peripheral on a page of its own and opens it', async ({page, reques
     await expect(page.getByTestId('attr-ports').getByTestId('nested-open')).toHaveText('energy')
     await page.getByTestId('add-peripheral-submit').click()
 
-    await expect(page).toHaveURL(/\/ui\/peripherals\/e2e_new$/)
-    await expect(page.getByTestId('peripheral-title')).toHaveText('New one')
+    await expect(page).toHaveURL(/\/ui\/peripherals$/)
     await expect(toast(page, 'Peripheral New one has been added.')).toBeVisible()
+    await page.locator('[data-peripheral="e2e_new"]').click()
+    await expect(page.getByTestId('peripheral-title')).toHaveText('New one')
     await expect(page.getByTestId('peripheral-port-count')).toHaveText('1 port')
     const added = (await (await request.get('/api/peripherals?secrets=true')).json() as PeripheralInfo[])
         .find(p => p.id === 'e2e_new')
@@ -208,9 +209,10 @@ test('adds a peripheral without a name or parameters', async ({page, request}) =
     await pickDriver(page, 'add-peripheral', 'E2EPeripheral')
     await page.getByTestId('add-peripheral-submit').click()
 
-    await expect(page).toHaveURL(/\/ui\/peripherals\/peripheral_[0-9a-f]+$/)
+    await expect(page).toHaveURL(/\/ui\/peripherals$/)
     const added = (await peripherals(request))[0]
     expect(added).toMatchObject({name: null, params: {}})
+    expect(added!.id).toMatch(/^peripheral_[0-9a-f]{8}$/)
 })
 
 test('takes a custom driver with JSON params', async ({page, request}) => {
@@ -231,8 +233,9 @@ test('takes a custom driver with JSON params', async ({page, request}) => {
 
     await page.getByTestId('add-peripheral-driver-path').fill(DRIVER)
     await submit.click()
+    await expect(page).toHaveURL(/\/ui\/peripherals$/)
     // The driver is a known one, so its page has fields.
-    await expect(page).toHaveURL(/\/ui\/peripherals\/peripheral_[0-9a-f]+$/)
+    await page.locator('[data-peripheral]').click()
     await expect(param(page, 'dummy')).toHaveValue('x')
     expect((await peripherals(request))[0]).toMatchObject({driver: DRIVER, params: {dummy: 'x'}})
 })
@@ -363,7 +366,7 @@ test('asks for the password when a peripheral is copied as JSON', async ({page, 
     await expect(page.getByTestId('add-peripheral-problems')).toHaveText(/^params\.password: This only tells/)
     await json.fill(copy.replace('"set"', '"mine"'))
     await page.getByTestId('add-peripheral-submit').click()
-    await expect(page).toHaveURL(/\/ui\/peripherals\/e2e_copy$/)
+    await expect(page).toHaveURL(/\/ui\/peripherals$/)
 
     const saved = await (await request.get('/api/peripherals?secrets=true')).json() as PeripheralInfo[]
     expect(saved.map(p => p.params.password).sort()).toEqual(['mine', 'secret'])
@@ -377,7 +380,7 @@ test('adds a peripheral from JSON', async ({page, request}) => {
     await expect(page.getByTestId('add-peripheral-problems')).toHaveText('driver: This field is required.')
     await page.getByTestId('add-peripheral-json').fill(JSON.stringify({name: 'e2e_new', driver: DRIVER}))
     await page.getByTestId('add-peripheral-submit').click()
-    await expect(page).toHaveURL(/\/ui\/peripherals\/e2e_new$/)
+    await expect(page).toHaveURL(/\/ui\/peripherals$/)
     expect((await peripherals(request)).find(p => p.id === 'e2e_new')).toMatchObject({driver: DRIVER, params: {}})
 })
 
@@ -476,7 +479,7 @@ test('duplicates a peripheral as it is, with its secrets', async ({page, request
 
     await page.getByTestId('add-peripheral-name').fill('e2e_lamp2')
     await page.getByTestId('add-peripheral-submit').click()
-    await expect(page).toHaveURL(/\/ui\/peripherals\/e2e_lamp2$/)
+    await expect(page).toHaveURL(/\/ui\/peripherals$/)
     const all = await (await request.get('/api/peripherals?secrets=true')).json()
     const same = {display_name: 'Lamp', force_enabled: false, params: {dummy: 'x', password: 'secret'}}
     expect(all).toMatchObject([{name: 'e2e_lamp', ...same}, {name: 'e2e_lamp2', ...same}])
@@ -494,7 +497,7 @@ test('tells which port of a copy clashes, and adds nothing until that is solved'
     // Another param may be enough, so it needs no name
     await page.getByTestId('attr-port_ids').locator('input').fill('e2e_tap2')
     await page.getByTestId('add-peripheral-submit').click()
-    await expect(page).toHaveURL(/\/ui\/peripherals\/peripheral_[0-9a-f]{8}$/)
+    await expect(page).toHaveURL(/\/ui\/peripherals$/)
     expect((await (await request.get('/api/peripherals')).json()).map((p: {ports: string[]}) => p.ports))
         .toEqual([['e2e_tap'], ['e2e_tap2']])
 })

@@ -2,8 +2,8 @@ import {AccessLevel} from '@/api/access'
 import {inBackground} from '@/api/client'
 import {getCredentials} from '@/api/credentials'
 import {
-    getDashboardPanels, getDevice, getEventHandlers, getFrontendSettings, getPeripherals, getPorts, getPrefs,
-    getSlaveDevices
+    getDashboardPanels, getDevice, getDriverProfiles, getEventHandlers, getFrontendSettings, getPeripherals, getPorts,
+    getPrefs, getSlaveDevices
 } from '@/api/endpoints'
 import type {APIError} from '@/api/errors'
 import type {ServerEvent} from '@/api/types'
@@ -235,13 +235,16 @@ async function load(): Promise<void> {
     const start = useDataStore().loaded ? inBackground : <T>(f: () => T): T => f()
     try {
         const [
-            mainDevice, ports, slaves, peripherals, eventHandlers, prefs, panels, settings
+            mainDevice, ports, slaves, peripherals, eventHandlers, peripheralProfiles, handlerProfiles, prefs, panels,
+            settings
         ] = await start(() => Promise.all([
             isAdmin ? getDevice() : null,
             canView ? getPorts() : [],
             isAdmin && config.slaves_enabled ? getSlaveDevices() : [],
             isAdmin ? getPeripherals() : [],
             isAdmin ? getEventHandlers() : [],
+            isAdmin ? getDriverProfiles('peripheral') : [],
+            isAdmin ? getDriverProfiles('event-handler') : [],
             canView ? getPrefs() : {},
             canView ? getDashboardPanels() : [],
             canView ? getFrontendSettings() : {}
@@ -251,8 +254,9 @@ async function load(): Promise<void> {
         }
 
         useDataStore().setLoaded({
-            mainDevice, ports, slaves, peripherals, eventHandlers, prefs: prefs ?? {}, panels: panels ?? [],
-            settings: settings ?? {}
+            mainDevice, ports, slaves, peripherals, eventHandlers,
+            driverProfiles: {'peripheral': peripheralProfiles, 'event-handler': handlerProfiles},
+            prefs: prefs ?? {}, panels: panels ?? [], settings: settings ?? {}
         })
     }
     catch (e) {

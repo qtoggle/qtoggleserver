@@ -4,7 +4,8 @@ import {computed, ref, toRaw} from 'vue'
 import {sessionId} from '@/api/client'
 import {putDashboardPanels, putFrontendSettings, putPrefs} from '@/api/endpoints'
 import type {
-    DashboardNode, DeviceAttrs, EventHandler, FrontendSettings, Peripheral, Port, Prefs, ServerEvent, SlaveDevice
+    DashboardNode, DeviceAttrs, DriverProfile, DriverProfileKind, EventHandler, FrontendSettings, Peripheral, Port,
+    Prefs, ServerEvent, SlaveDevice
 } from '@/api/types'
 import {peripheralsByPort} from '@/peripherals/peripherals'
 import {debounce} from '@/utils/debounce'
@@ -67,6 +68,7 @@ export interface LoadedData {
     slaves: SlaveDevice[]
     peripherals: Peripheral[]
     eventHandlers?: EventHandler[]
+    driverProfiles?: Record<DriverProfileKind, DriverProfile[]>
     prefs: Prefs
     panels: DashboardNode[]
     settings: FrontendSettings
@@ -93,6 +95,10 @@ export const useDataStore = defineStore('data', () => {
     const portPeripherals = computed(() => peripheralsByPort(Object.values(peripherals.value)))
     /** Only loaded for admins. */
     const eventHandlers = ref<Record<string, EventHandler>>({})
+    /** Only loaded for admins. */
+    const driverProfiles = ref<Record<DriverProfileKind, Record<string, DriverProfile>>>({
+        'peripheral': {}, 'event-handler': {}
+    })
     const prefs = ref<Prefs>({})
     /** Counts dashboard changes made by other clients, so edits in progress can be dropped. */
     const externalDashboardChanges = ref(0)
@@ -140,6 +146,8 @@ export const useDataStore = defineStore('data', () => {
         reconcile(slaves.value, data.slaves, slave => slave.name)
         reconcile(peripherals.value, data.peripherals ?? [], peripheral => peripheral.id)
         reconcile(eventHandlers.value, data.eventHandlers ?? [], handler => handler.id)
+        setDriverProfiles('peripheral', data.driverProfiles?.peripheral ?? [])
+        setDriverProfiles('event-handler', data.driverProfiles?.['event-handler'] ?? [])
         if (!deepEqual(toRaw(prefs.value), data.prefs)) {
             prefs.value = data.prefs
         }
@@ -164,6 +172,10 @@ export const useDataStore = defineStore('data', () => {
             slaves: Object.values(toRaw(slaves.value)),
             peripherals: Object.values(toRaw(peripherals.value)),
             eventHandlers: Object.values(toRaw(eventHandlers.value)),
+            driverProfiles: {
+                'peripheral': Object.values(toRaw(driverProfiles.value.peripheral)),
+                'event-handler': Object.values(toRaw(driverProfiles.value['event-handler']))
+            },
             prefs: toRaw(prefs.value),
             panels: toRaw(panels.value),
             settings: toRaw(settings.value)
@@ -178,6 +190,7 @@ export const useDataStore = defineStore('data', () => {
         slaves.value = {}
         peripherals.value = {}
         eventHandlers.value = {}
+        driverProfiles.value = {'peripheral': {}, 'event-handler': {}}
         prefs.value = {}
         panels.value = []
         settings.value = {}
@@ -223,6 +236,20 @@ export const useDataStore = defineStore('data', () => {
             case 'event-handler-remove':
                 delete eventHandlers.value[event.params.id]
                 break
+            case 'peripheral-profile-add':
+            case 'peripheral-profile-update':
+                setDriverProfile('peripheral', event.params)
+                break
+            case 'peripheral-profile-remove':
+                delete driverProfiles.value.peripheral[event.params.id]
+                break
+            case 'event-handler-profile-add':
+            case 'event-handler-profile-update':
+                setDriverProfile('event-handler', event.params)
+                break
+            case 'event-handler-profile-remove':
+                delete driverProfiles.value['event-handler'][event.params.id]
+                break
             case 'dashboard-update':
                 panels.value = event.params.panels
                 if (event.session_id !== sessionId) {
@@ -256,6 +283,16 @@ export const useDataStore = defineStore('data', () => {
     /** Replace all event handlers with a fresh list. */
     function setEventHandlers(items: EventHandler[]): void {
         reconcile(eventHandlers.value, items, handler => handler.id)
+    }
+
+    /** Put in what the server answered to a change, ahead of its event. */
+    function setDriverProfile(kind: DriverProfileKind, profile: DriverProfile): void {
+        driverProfiles.value[kind][profile.id] = profile
+    }
+
+    /** Replace all profiles of a kind with a fresh list. */
+    function setDriverProfiles(kind: DriverProfileKind, items: DriverProfile[]): void {
+        reconcile(driverProfiles.value[kind], items, profile => profile.id)
     }
 
     /** Read a pref by path, as in the old UI's `dashboard.default_panel`. */
@@ -328,8 +365,9 @@ export const useDataStore = defineStore('data', () => {
 
     return {
         loaded, fromServer, loadCount, externalDashboardChanges, savePanels, mainDevice, ports, slaves, peripherals,
-        portPeripherals, eventHandlers, prefs, panels, settings,
-        setPeripheral, setPeripherals, setEventHandler, setEventHandlers, setLoaded, toLoadedData, clear, applyEvent,
+        portPeripherals, eventHandlers, driverProfiles, prefs, panels, settings,
+        setPeripheral, setPeripherals, setEventHandler, setEventHandlers, setDriverProfile, setDriverProfiles,
+        setLoaded, toLoadedData, clear, applyEvent,
         getPref, setPref, removePref, getSetting, saveSetting, onFlush, flushSaves
     }
 })
