@@ -5,6 +5,7 @@ from typing import Any
 
 from qtoggleserver import persist
 from qtoggleserver.conf import settings
+from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.ports import BasePort
 from qtoggleserver.utils.drivers import DriverManager, UnavailableMixin
 
@@ -49,6 +50,69 @@ class PeripheralManager(DriverManager[Peripheral]):
         await p.handle_cleanup()
         await p.stop_ports_update()
 
+    async def rebuild(self, p: Peripheral, args: dict[str, Any]) -> Peripheral:
+        """Its ports go away and come back. If only they fail, the new peripheral stays, but disabled."""
+
+        # Only a rename changes the id
+        new_name = args.get("name")
+        renamed = (p.get_name() or None) != (new_name or None)
+        if renamed:
+            # The data of its ports would otherwise overwrite that of other ports
+            for port in p.get_ports():
+                new_port_id = make_port_id(port, new_name)
+                if core_ports.get(new_port_id) not in (None, *p.get_ports()):
+                    raise core_ports.DuplicatePort(new_port_id)
+
+            logger.info('renaming peripheral "%s" to "%s"', p.get_name(), new_name)
+            args = {k: v for k, v in args.items() if k != "id"}
+
+            # Phase 1: Prepare migration by copying persisted data (keeps old data intact for rollback)
+            await prepare_migration(p, new_name)
+
+        # Consumers are told about the removed ports once we know whether they come back
+        await p.cleanup_ports(persisted_data=False, trigger_event=False)
+
+        try:
+            new_p = await self.replace(p.get_id(), args)
+        except Exception:
+            for port in p.get_ports():
+                await port.trigger_remove(permanent=False)
+            await self._init_restored_ports(p.get_id())
+            raise
+
+        # The old peripheral is gone for good, so ports whose id changes won't come back
+        for port in p.get_ports():
+            await port.trigger_remove(permanent=port.get_id() != make_port_id(port, new_name))
+
+        # Phase 2: The new peripheral replaces the old one even if its ports fail, so the old data must go
+        if renamed:
+            await cleanup_migration(p, new_name)
+
+        try:
+            await new_p.init_ports(refuse_duplicates=True)
+        except Exception:
+            logger.exception("failed to initialize ports for %s", new_p)
+            new_p.set_force_enabled(False)
+            await new_p.disable()
+            await self.update(new_p)
+            raise
+
+        await new_p.trigger_update()
+
+        return new_p
+
+    async def _init_restored_ports(self, id_: str) -> None:
+        """Bring back the ports of a peripheral that was put back after a failed change."""
+
+        old_p = self.get(id_)
+        if not old_p:  # it couldn't be put back
+            return
+
+        try:
+            await old_p.init_ports()
+        except Exception:
+            logger.critical('failed to restore ports of peripheral "%s"', id_, exc_info=True)
+
     async def load(self) -> None:
         await self.import_config(Peripheral, settings.peripherals)
         await super().load()
@@ -68,9 +132,15 @@ check_params = _manager.check_params
 restore_hidden_params = _manager.restore_hidden_params
 remove = _manager.remove
 update = _manager.update
-replace = _manager.replace
+rebuild = _manager.rebuild
 init = _manager.load
 cleanup = _manager.cleanup
+
+
+def make_port_id(port: PeripheralPort, name: str | None) -> str:
+    """Return the id that a port has when its peripheral goes by `name`."""
+
+    return f"{name}.{port.get_initial_id()}" if name else port.get_initial_id()
 
 
 async def prepare_migration(p: Peripheral, new_name: str | None) -> None:
@@ -80,9 +150,7 @@ async def prepare_migration(p: Peripheral, new_name: str | None) -> None:
 
     for port in p.get_ports():
         old_port_id = port.get_id()
-        initial_id = port.get_initial_id()
-        new_port_id = f"{new_name}.{initial_id}" if new_name else initial_id
-
+        new_port_id = make_port_id(port, new_name)
         if old_port_id == new_port_id:
             continue
 
@@ -97,10 +165,7 @@ async def cleanup_migration(p: Peripheral, new_name: str | None) -> None:
 
     for port in p.get_ports():
         old_port_id = port.get_id()
-        initial_id = port.get_initial_id()
-        new_port_id = f"{new_name}.{initial_id}" if new_name else initial_id
-
-        if old_port_id == new_port_id:
+        if old_port_id == make_port_id(port, new_name):
             continue
 
         logger.debug('removing old port persisted data "%s"', old_port_id)

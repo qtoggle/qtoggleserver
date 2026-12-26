@@ -97,12 +97,11 @@ async def patch_event_handler(
             if _is_same(args | {"display_name": old_args["display_name"]}, old_args):
                 handler.set_display_name(args["display_name"])
                 await event_handlers.update(handler)
+                await core_events.trigger(core_events.HandlerUpdate(handler))
             else:
-                handler = await event_handlers.replace(handler_id, args)
+                handler = await event_handlers.rebuild(handler, args)
         except Exception as e:
             raise _to_api_error(e)
-
-    await core_events.trigger(core_events.HandlerUpdate(handler))
 
     return handler.to_json()
 
