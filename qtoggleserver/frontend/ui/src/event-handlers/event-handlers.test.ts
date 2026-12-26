@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import type {Driver} from '@/api/endpoints'
-import type {EventHandler} from '@/api/types'
+import type {DriverProfile, EventHandler} from '@/api/types'
 import type {Attrdef, Attrdefs} from '@/attrdefs/types'
 import {rowSearchText} from '@/drivers/rows'
 
@@ -27,6 +27,15 @@ describe('eventsText', () => {
         expect(text({filter: null})).toBe('All events')
         expect(text({})).toBe('All events')
     })
+
+    it('goes by the filter of the profile, unless the handler has its own', () => {
+        const profile: DriverProfile = {
+            id: 'p', driver: 'pkg.Notifier', driver_display_name: 'Notifier', display_name: '', error: null,
+            params: {filter: {type: 'port-add'}}
+        }
+        const all = [handler('a', {profile_id: 'p'}), handler('b', {profile_id: 'p', params: {filter: null}})]
+        expect(handlerRows(all, {p: profile}, 'events').map(row => row.events)).toEqual(['All events', 'Port add'])
+    })
 })
 
 describe('handlerRows', () => {
@@ -36,8 +45,8 @@ describe('handlerRows', () => {
             handler('c', {display_name: 'Ab', enabled: false}),
             handler('a', {display_name: 'Aa', driver_display_name: 'Logger', params: {filter: {type: 'value-change'}}})
         ]
-        const ids = (...args: [Parameters<typeof handlerRows>[1]?, boolean?]): string[] =>
-            handlerRows(all, ...args).map(r => r.id)
+        const ids = (...args: [Parameters<typeof handlerRows>[2]?, boolean?]): string[] =>
+            handlerRows(all, {}, ...args).map(r => r.id)
         expect(ids()).toEqual(['a', 'c', 'b'])
         expect(ids('events')).toEqual(['c', 'b', 'a'])
         expect(ids('driver')).toEqual(['a', 'c', 'b'])
@@ -45,12 +54,12 @@ describe('handlerRows', () => {
     })
 
     it('tells nothing about the events of an unavailable handler, whose filter is hidden', () => {
-        const [row] = handlerRows([handler('h', {error: 'No module', params: {filter: null}})])
+        const [row] = handlerRows([handler('h', {error: 'No module', params: {filter: null}})], {})
         expect(row).toMatchObject({status: 'unavailable', events: ''})
     })
 
     it('never shows the random id, and goes by the driver without a display name', () => {
-        const [row] = handlerRows([handler('handler_1a2b3c4d')])
+        const [row] = handlerRows([handler('handler_1a2b3c4d')], {})
         expect(row!.label).toBe('Notifier')
         expect(rowSearchText(row!)).toBe('Notifier Notifier pkg.Notifier')
     })
@@ -63,15 +72,15 @@ describe('the form', () => {
     it('sends what the user filled in', () => {
         const values = {...emptyFormValues(), driver: 'pkg.Notifier', params: {}}
         expect(handlerForm.addBody(values, drivers))
-            .toEqual({driver: 'pkg.Notifier', display_name: '', enabled: true, params: {}})
+            .toEqual({driver: 'pkg.Notifier', display_name: '', enabled: true, profile_id: null, params: {}})
         expect(handlerForm.patchBody({...saved, enabled: false}, saved, drivers))
-            .toEqual({driver: 'pkg.Notifier', display_name: 'H', enabled: false})
+            .toEqual({driver: 'pkg.Notifier', display_name: 'H', enabled: false, profile_id: null})
     })
 
     it('goes from the form to JSON and back', () => {
         const json = handlerForm.inView(saved, true, drivers)
         expect(JSON.parse(json.json!)).toEqual(
-            {display_name: 'H', driver: 'pkg.Notifier', params: {size: 1}, enabled: true}
+            {display_name: 'H', driver: 'pkg.Notifier', profile_id: null, params: {size: 1}, enabled: true}
         )
         const changed = handlerForm.withJSON(json, json.json!.replace('true', 'false'), drivers)
         expect(changed.enabled).toBe(false)
