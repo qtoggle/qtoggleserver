@@ -7,12 +7,15 @@ from qtoggleserver.core import events as core_events
 from qtoggleserver.core.api import drivers as core_api_drivers
 from qtoggleserver.core.api import schema as core_api_schema
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
-from qtoggleserver.utils.drivers import DriverManager, Profile
+from qtoggleserver.driver_profiles import events as driver_profiles_events
+from qtoggleserver.utils.drivers import DriverManager, DriverProfile
+
+from . import schema as api_schema
 
 
 logger = logging.getLogger(__name__)
 
-# What `Profile.to_json()` gives besides these, a client may send back, but it changes nothing
+# What `DriverProfile.to_json()` gives besides these, a client may send back, but it changes nothing
 _FIELDS = ("id", "driver", "display_name", "params")
 
 
@@ -24,7 +27,7 @@ def _to_api_error(e: Exception) -> core_api.APIError:
     return core_api_drivers.to_api_error(e, duplicate_code="duplicate-profile")
 
 
-def _get_profile(manager: DriverManager, profile_id: str) -> Profile:
+def _get_profile(manager: DriverManager, profile_id: str) -> DriverProfile:
     profile = manager.get_profile(profile_id)
     if not profile:
         raise core_api.APIError(404, "no-such-profile")
@@ -33,7 +36,7 @@ def _get_profile(manager: DriverManager, profile_id: str) -> Profile:
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-async def get_profiles(request: core_api.APIRequest, manager: DriverManager) -> GenericJSONList:
+async def get_driver_profiles(request: core_api.APIRequest, manager: DriverManager) -> GenericJSONList:
     # Backups need the actual secrets, or restoring them on a new device would lose them
     hide_sensitive = request.query.get("secrets") != "true"
 
@@ -41,10 +44,10 @@ async def get_profiles(request: core_api.APIRequest, manager: DriverManager) -> 
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-async def post_profiles(
+async def post_driver_profiles(
     request: core_api.APIRequest, manager: DriverManager, params: GenericJSONDict
 ) -> GenericJSONDict:
-    core_api_schema.validate(params, core_api_schema.POST_PROFILES)
+    core_api_schema.validate(params, api_schema.POST_DRIVER_PROFILES)
 
     async with manager.lock:
         # The secrets of a copy come hidden, as clients only know them so
@@ -55,16 +58,16 @@ async def post_profiles(
         except Exception as e:
             raise _to_api_error(e)
 
-        await core_events.trigger(core_events.ProfileAdd(manager.get_kind(), profile))
+        await core_events.trigger(driver_profiles_events.DriverProfileAdd(manager.get_kind(), profile))
 
     return profile.to_json()
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-async def patch_profile(
+async def patch_driver_profile(
     request: core_api.APIRequest, manager: DriverManager, profile_id: str, params: GenericJSONDict
 ) -> GenericJSONDict:
-    core_api_schema.validate(params, core_api_schema.PATCH_PROFILE)
+    core_api_schema.validate(params, api_schema.PATCH_DRIVER_PROFILE)
 
     async with manager.lock:
         profile = _get_profile(manager, profile_id)
@@ -77,13 +80,13 @@ async def patch_profile(
         except Exception as e:
             raise _to_api_error(e)
 
-        await core_events.trigger(core_events.ProfileUpdate(manager.get_kind(), profile))
+        await core_events.trigger(driver_profiles_events.DriverProfileUpdate(manager.get_kind(), profile))
 
     return profile.to_json()
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-async def delete_profile(request: core_api.APIRequest, manager: DriverManager, profile_id: str) -> None:
+async def delete_driver_profile(request: core_api.APIRequest, manager: DriverManager, profile_id: str) -> None:
     async with manager.lock:
         profile = _get_profile(manager, profile_id)
         try:
@@ -91,12 +94,12 @@ async def delete_profile(request: core_api.APIRequest, manager: DriverManager, p
         except Exception as e:
             raise _to_api_error(e)
 
-        await core_events.trigger(core_events.ProfileRemove(manager.get_kind(), profile))
+        await core_events.trigger(driver_profiles_events.DriverProfileRemove(manager.get_kind(), profile))
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-async def put_profiles(request: core_api.APIRequest, manager: DriverManager, params: GenericJSONList) -> None:
-    core_api_schema.validate(params, core_api_schema.PUT_PROFILES)
+async def put_driver_profiles(request: core_api.APIRequest, manager: DriverManager, params: GenericJSONList) -> None:
+    core_api_schema.validate(params, api_schema.PUT_DRIVER_PROFILES)
 
     logger.debug("restoring %s profiles", manager.get_kind())
 
@@ -105,6 +108,6 @@ async def put_profiles(request: core_api.APIRequest, manager: DriverManager, par
         await manager.restore_profiles([_to_args(args) for args in params])
 
         for profile in old_profiles:
-            await core_events.trigger(core_events.ProfileRemove(manager.get_kind(), profile))
+            await core_events.trigger(driver_profiles_events.DriverProfileRemove(manager.get_kind(), profile))
         for profile in manager.get_all_profiles():
-            await core_events.trigger(core_events.ProfileAdd(manager.get_kind(), profile))
+            await core_events.trigger(driver_profiles_events.DriverProfileAdd(manager.get_kind(), profile))

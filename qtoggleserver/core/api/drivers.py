@@ -3,10 +3,10 @@
 from qtoggleserver.core import api as core_api
 from qtoggleserver.utils.drivers import (
     DriverLoadError,
+    DriverProfileError,
+    DriverProfileInUse,
     DuplicateDriverID,
     InvalidParamError,
-    ProfileError,
-    ProfileInUse,
     ReservedParamError,
 )
 
@@ -25,9 +25,9 @@ def to_api_error(e: Exception, duplicate_code: str) -> core_api.APIError:
     if isinstance(e, InvalidParamError):
         code = "missing-field" if e.reason == "missing" else "invalid-field"
         return core_api.APIError(400, code, field=_get_param_field(e))
-    if isinstance(e, ProfileError):
+    if isinstance(e, DriverProfileError):
         return core_api.APIError(400, "invalid-field", field="profile")
-    if isinstance(e, ProfileInUse):
+    if isinstance(e, DriverProfileInUse):
         # The field tells which param some of the users can't do without, or can't take
         cause = {"field": _get_param_field(e.cause)} if e.cause else {}
         return core_api.APIError(400, "profile-in-use", users=[u.get_id() for u in e.users], **cause)

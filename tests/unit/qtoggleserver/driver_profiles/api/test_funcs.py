@@ -7,10 +7,9 @@ from qtoggleserver.core import api as core_api
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core.api.funcs import backup as backup_api_funcs
 from qtoggleserver.core.api.funcs import event_handlers as event_handlers_api_funcs
-from qtoggleserver.core.api.funcs import profiles as profiles_api_funcs
 from qtoggleserver.core.events import handlers as event_handlers
-
-from .test_funcs_event_handlers import DRIVER, HIDDEN, PARAMS, EventRecorder
+from qtoggleserver.driver_profiles.api import funcs as driver_profiles_api_funcs
+from tests.unit.qtoggleserver.core.api.test_funcs_event_handlers import DRIVER, HIDDEN, PARAMS, EventRecorder
 
 
 OTHER_DRIVER = f"{__name__}.OtherHandler"
@@ -49,14 +48,14 @@ async def recorder(mock_persist_driver, monkeypatch) -> EventRecorder:
 def call(mock_api_request_maker):
     async def call(func: str, *args, level: int = core_api.ACCESS_LEVEL_ADMIN, **kwargs):
         request = mock_api_request_maker("GET", "/", access_level=level, **kwargs)
-        return await getattr(profiles_api_funcs, func)(request, event_handlers.manager, *args)
+        return await getattr(driver_profiles_api_funcs, func)(request, event_handlers.manager, *args)
 
     return call
 
 
 @pytest.fixture
 async def profile(call, recorder) -> dict:
-    profile = await call("post_profiles", {"id": "p", "driver": DRIVER, "params": PARAMS})
+    profile = await call("post_driver_profiles", {"id": "p", "driver": DRIVER, "params": PARAMS})
     recorder.events.clear()
     return profile
 
@@ -71,11 +70,15 @@ def get_stored() -> dict:
 
 class TestPost:
     async def test_ok(self, call, recorder):
-        result = await call("post_profiles", {"id": "p", "driver": DRIVER, "display_name": "P", "params": PARAMS})
+        result = await call(
+            "post_driver_profiles", {"id": "p", "driver": DRIVER, "display_name": "P", "params": PARAMS}
+        )
 
         assert result == make_json(display_name="P")
-        assert await call("get_profiles") == [result]
-        assert await call("get_profiles", query={"secrets": "true"}) == [make_json(display_name="P", params=PARAMS)]
+        assert await call("get_driver_profiles") == [result]
+        assert await call("get_driver_profiles", query={"secrets": "true"}) == [
+            make_json(display_name="P", params=PARAMS)
+        ]
         assert recorder.events == [("event-handler-profile-add", result)]
         assert await persist.get("event_handler_profiles", "p")
         assert not peripherals.manager.get_all_profiles()
@@ -83,21 +86,21 @@ class TestPost:
     async def test_peripheral_profile(self, mock_api_request_maker, recorder):
         driver = "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral"
         request = mock_api_request_maker("POST", "/", access_level=core_api.ACCESS_LEVEL_ADMIN)
-        await profiles_api_funcs.post_profiles(request, peripherals.manager, {"driver": driver})
+        await driver_profiles_api_funcs.post_driver_profiles(request, peripherals.manager, {"driver": driver})
 
         assert recorder.events[0][0] == "peripheral-profile-add"
 
     async def test_copy(self, call, profile):
         """Should take the secrets from the original."""
 
-        await call("post_profiles", {"id": "q", "driver": DRIVER, "params": HIDDEN, "copy_of": "p"})
+        await call("post_driver_profiles", {"id": "q", "driver": DRIVER, "params": HIDDEN, "copy_of": "p"})
 
         assert event_handlers.manager.get_profile("q").get_params() == PARAMS
 
     async def test_driver_is_listed(self, call):
         """Should describe a driver that only a profile uses, for its form."""
 
-        await call("post_profiles", {"driver": OTHER_DRIVER})
+        await call("post_driver_profiles", {"driver": OTHER_DRIVER})
 
         assert OTHER_DRIVER in [d["driver"] for d in await event_handlers.get_drivers()]
 
@@ -114,7 +117,7 @@ class TestPost:
     )
     async def test_errors(self, call, profile, params, error):
         with pytest.raises(core_api.APIError) as e:
-            await call("post_profiles", {"driver": DRIVER} | params)
+            await call("post_driver_profiles", {"driver": DRIVER} | params)
 
         assert (e.value.status, e.value.code, e.value.params) == error
 
@@ -124,7 +127,7 @@ class TestPatch:
         """Should keep the secrets that come back hidden, and tell about the handlers before the profile."""
 
         await add_handler()
-        result = await call("patch_profile", "p", profile | {"params": {"api_key": "set", "size": 2}})
+        result = await call("patch_driver_profile", "p", profile | {"params": {"api_key": "set", "size": 2}})
 
         assert result == make_json(params={"api_key": "set", "size": 2})
         assert get_stored() == {"api_key": "secret", "size": 2}
@@ -140,7 +143,7 @@ class TestPatch:
     )
     async def test_invalid_field(self, call, profile, params, field):
         with pytest.raises(core_api.APIError) as e:
-            await call("patch_profile", "p", params)
+            await call("patch_driver_profile", "p", params)
 
         assert (e.value.code, e.value.params) == ("invalid-field", {"field": field})
         assert get_stored() == PARAMS
@@ -148,13 +151,13 @@ class TestPatch:
     async def test_secret_that_was_never_there(self, call, profile):
         """Should leave it out, rather than save the word that hides it."""
 
-        await call("patch_profile", "p", {"params": {}})
-        await call("patch_profile", "p", {"params": {"api_key": "set"}})
+        await call("patch_driver_profile", "p", {"params": {}})
+        await call("patch_driver_profile", "p", {"params": {"api_key": "set"}})
 
         assert get_stored() == {}
 
     async def test_unknown(self, call):
-        for func, args in (("patch_profile", ({},)), ("delete_profile", ())):
+        for func, args in (("patch_driver_profile", ({},)), ("delete_driver_profile", ())):
             with pytest.raises(core_api.APIError) as e:
                 await call(func, "gone", *args)
             assert (e.value.status, e.value.code) == (404, "no-such-profile")
@@ -162,15 +165,15 @@ class TestPatch:
 
 class TestDelete:
     async def test_ok(self, call, profile, recorder):
-        await call("delete_profile", "p")
+        await call("delete_driver_profile", "p")
 
-        assert await call("get_profiles") == []
+        assert await call("get_driver_profiles") == []
         assert recorder.events == [("event-handler-profile-remove", {"id": "p"})]
 
     async def test_in_use(self, call, profile):
         await add_handler()
         with pytest.raises(core_api.APIError) as e:
-            await call("delete_profile", "p")
+            await call("delete_driver_profile", "p")
 
         assert (e.value.status, e.value.code, e.value.params) == (400, "profile-in-use", {"users": ["a"]})
 
@@ -179,7 +182,7 @@ class TestPut:
     async def test_restore(self, call, profile, recorder):
         """Should rebuild only the handlers whose params change, and bring back those that missed their profile."""
 
-        await call("post_profiles", {"id": "same", "driver": DRIVER, "params": PARAMS})
+        await call("post_driver_profiles", {"id": "same", "driver": DRIVER, "params": PARAMS})
         await add_handler("a")
         await add_handler("b", "same")
         await persist.replace("event_handlers", "c", {"driver": DRIVER, "profile": "new", "params": {}})
@@ -188,7 +191,7 @@ class TestPut:
         recorder.events.clear()
 
         await call(
-            "put_profiles",
+            "put_driver_profiles",
             [
                 make_json("same", params=PARAMS),
                 make_json("new", params={"size": 3}),
@@ -208,10 +211,10 @@ class TestPut:
         assert event_handlers.get("a").get_error() == "There is no profile p"
         assert event_handlers.get("c").get_error() is None
         assert {p["id"] for p in await persist.query("event_handler_profiles")} == {"same", "new", "missing"}
-        assert (await call("get_profiles"))[2]["error"]
+        assert (await call("get_driver_profiles"))[2]["error"]
 
     async def test_hidden_backup(self, call, profile):
-        await call("put_profiles", [profile])
+        await call("put_driver_profiles", [profile])
 
         assert get_stored() == PARAMS
 
@@ -255,11 +258,11 @@ class TestInstances:
 @pytest.mark.parametrize(
     "func, args",
     [
-        ("get_profiles", ()),
-        ("post_profiles", ({},)),
-        ("put_profiles", ([],)),
-        ("patch_profile", ("p", {})),
-        ("delete_profile", ("p",)),
+        ("get_driver_profiles", ()),
+        ("post_driver_profiles", ({},)),
+        ("put_driver_profiles", ([],)),
+        ("patch_driver_profile", ("p", {})),
+        ("delete_driver_profile", ("p",)),
     ],
 )
 async def test_only_admins(call, func, args):

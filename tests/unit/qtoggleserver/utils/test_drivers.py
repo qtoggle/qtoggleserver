@@ -10,11 +10,11 @@ from qtoggleserver.utils.drivers import (
     DriverLoadError,
     DriverManager,
     DriverMixin,
+    DriverProfile,
+    DriverProfileError,
+    DriverProfileInUse,
     DuplicateDriverID,
     InvalidParamError,
-    Profile,
-    ProfileError,
-    ProfileInUse,
     ReservedParamError,
     UnavailableMixin,
 )
@@ -674,7 +674,7 @@ class TestManagerProfiles:
     PROFILE = {"id": "p", "driver": PROFILED, "display_name": "Home", "params": {"host": "h", "password": "secret"}}
 
     @pytest.fixture
-    async def profile(self, manager) -> Profile:
+    async def profile(self, manager) -> DriverProfile:
         return await manager.add_profile(self.PROFILE)
 
     @staticmethod
@@ -768,9 +768,9 @@ class TestManagerProfiles:
     async def test_wrong_profile(self, manager, profile, args, error):
         """Should refuse a new instance, but keep a saved one, with its profile."""
 
-        with pytest.raises(ProfileError, match=re.escape(error)):
+        with pytest.raises(DriverProfileError, match=re.escape(error)):
             manager.check_params(args)
-        with pytest.raises(ProfileError):
+        with pytest.raises(DriverProfileError):
             await manager.add(args)
 
         saved = {k: v for k, v in args.items() if k != "id"}
@@ -824,7 +824,7 @@ class TestManagerChangeProfile:
         assert (await persist.get("test_driver_profiles", "p"))["display_name"] == "Garden"
 
     async def test_required_param_is_needed(self, manager):
-        with pytest.raises(ProfileInUse, match="missing param host") as e:
+        with pytest.raises(DriverProfileInUse, match="missing param host") as e:
             await manager.update_profile("p", {"params": {}})
 
         assert e.value.users == [manager.get("plain")]
@@ -878,7 +878,7 @@ class TestManagerChangeProfile:
         assert restarted.get_profile("gone").get_params() == {"a": 1}
 
     async def test_remove(self, manager):
-        with pytest.raises(ProfileInUse) as e:
+        with pytest.raises(DriverProfileInUse) as e:
             await manager.remove_profile("p")
         assert [u.get_id() for u in e.value.users] == ["plain", "own"]
 
@@ -897,7 +897,7 @@ class TestManagerChangeProfile:
         await restarted.load()
         await restarted.remove("not_a_user", persisted_data=False)
 
-        with pytest.raises(ProfileInUse):
+        with pytest.raises(DriverProfileInUse):
             await restarted.remove_profile("other")
 
 

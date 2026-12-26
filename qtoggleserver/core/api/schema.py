@@ -154,39 +154,6 @@ PUT_EVENT_HANDLERS = {
 }
 
 
-_PROFILE_PROPERTIES = {
-    "id": {"type": "string", "pattern": ID_PATTERN},
-    "driver": {"type": "string"},
-    "driver_display_name": {},  # clients may send it back
-    "error": {"type": ["string", "null"]},
-    "display_name": {"type": "string", "maxLength": 64},
-    "params": {"type": "object"},
-}
-
-POST_PROFILES = {
-    "type": "object",
-    "properties": _PROFILE_PROPERTIES | {"copy_of": {"type": "string"}},
-    "additionalProperties": False,
-    "required": ["driver"],
-}
-
-PATCH_PROFILE = {
-    "type": "object",
-    "properties": _PROFILE_PROPERTIES,
-    "additionalProperties": False,
-}
-
-PUT_PROFILES = {
-    "type": "array",
-    "items": {
-        "type": "object",
-        "properties": _PROFILE_PROPERTIES,
-        "additionalProperties": True,  # a newer version may have made the backup
-        "required": ["driver"],
-    },
-}
-
-
 def validate(
     params: Any,
     schema: GenericJSONDict,
