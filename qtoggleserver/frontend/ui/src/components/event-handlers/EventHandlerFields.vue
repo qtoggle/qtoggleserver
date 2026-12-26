@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import type {Driver} from '@/api/endpoints'
 import DriverFormFields from '@/components/drivers/DriverFormFields.vue'
-import IdRow from '@/components/drivers/IdRow.vue'
+import type {DriverFormErrors} from '@/drivers/form'
 import {handlerForm} from '@/event-handlers/event-handlers'
-import type {HandlerFormErrors, HandlerFormValues} from '@/event-handlers/event-handlers'
+import type {HandlerFormValues} from '@/event-handlers/event-handlers'
 import {strings} from '@/strings'
 
 defineProps<{
     drivers: Driver[]
-    errors: HandlerFormErrors
+    errors: DriverFormErrors
     showMissing?: boolean
     unknownParams?: string[]
     testPrefix: string
@@ -30,22 +30,6 @@ const t = strings.eventHandlers.form
         :test-prefix="testPrefix"
     >
         <template #general>
-            <UFormField
-                v-if="values.isNew"
-                :label="strings.drivers.id"
-                :description="t.idDescription"
-                :error="errors.id ?? undefined"
-            >
-                <UInput
-                    :model-value="values.id"
-                    :placeholder="t.idPlaceholder"
-                    class="w-full"
-                    autocomplete="off"
-                    :data-testid="`${testPrefix}-id`"
-                    @update:model-value="values = {...values, id: String($event)}"
-                />
-            </UFormField>
-            <IdRow v-else :id="values.id" :test-id="`${testPrefix}-id`" />
             <UFormField
                 :label="t.enabled"
                 :description="t.enabledDescription"

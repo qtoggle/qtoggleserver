@@ -51,7 +51,6 @@ declare module 'vue' {
     GroupList: typeof import('./src/components/dashboard/GroupList.vue')['default']
     GroupTrail: typeof import('./src/components/ports/GroupTrail.vue')['default']
     IconChip: typeof import('./src/components/IconChip.vue')['default']
-    IdRow: typeof import('./src/components/drivers/IdRow.vue')['default']
     LeaveModal: typeof import('./src/components/LeaveModal.vue')['default']
     LinkCard: typeof import('./src/components/LinkCard.vue')['default']
     LinkRow: typeof import('./src/components/LinkRow.vue')['default']

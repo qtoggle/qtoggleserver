@@ -94,7 +94,7 @@ const marker = (id: string): Record<string, string> => ({[`data-${props.kind}`]:
                     :key="row.id"
                     :to="pathOf(row.id)"
                     :label="row.label"
-                    :sub-label="row.label !== row.id ? row.id : null"
+                    :sub-label="row.subLabel"
                     v-bind="marker(row.id)"
                 >
                     <template #mark>
@@ -118,7 +118,7 @@ const marker = (id: string): Record<string, string> => ({[`data-${props.kind}`]:
                     <StatusDot :status="row.status" :title="statusTitle?.(row.status)" />
                     <span class="flex min-h-10 min-w-0 flex-col justify-center">
                         <span class="truncate font-normal">{{ row.label }}</span>
-                        <span v-if="row.label !== row.id" class="truncate text-xs text-muted">{{ row.id }}</span>
+                        <span v-if="row.subLabel" class="truncate text-xs text-muted">{{ row.subLabel }}</span>
                     </span>
                 </span>
                 <span class="flex items-center gap-2 text-sm text-toned">

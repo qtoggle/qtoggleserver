@@ -4,6 +4,8 @@ import {collator} from '@/ports/devices'
 export interface DriverRow {
     id: string
     label: string
+    /** What else users know it by, if anything. */
+    subLabel?: string
     /** The path of the driver. */
     driver: string
     driverName: string
@@ -39,5 +41,5 @@ export function sortRows<R extends DriverRow, K extends string>(
 
 /** The text a search is matched against, so a search can span several fields. */
 export function rowSearchText(row: DriverRow): string {
-    return [row.label, row.id, row.driverName, row.driver].filter(Boolean).join(' ')
+    return [row.label, row.subLabel, row.driverName, row.driver].filter(Boolean).join(' ')
 }

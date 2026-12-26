@@ -134,8 +134,8 @@ describe('describeEvents', () => {
 
         expect(messages.map(m => m.text)).toEqual([
             'Event handler New has been added.',
-            'Event handler h1 has been updated.',
-            'Event handler h1 has been disabled.',
+            'Event handler B has been updated.',
+            'Event handler B has been disabled.',
             'Event handler Alarm has been enabled.',
             'Event handler Alarm has been removed.',
             'Event handler unknown has been removed.'

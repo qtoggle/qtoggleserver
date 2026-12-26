@@ -95,6 +95,29 @@ class TestHandler:
         assert random.get_id().startswith("handler_")
         assert random.get_id() != RecordingHandler().get_id()
 
+    def test_log_display_name(self, caplog):
+        """Should tell the display name in the log, also after a change, whatever characters it has."""
+
+        handler = RecordingHandler.create(DRIVER, {"display_name": "Alarm"}, {}, "alarm")
+        handler.error("failed to handle %s", "event")
+        handler.set_display_name("100%d")
+        handler.error("failed to handle %s", "event")
+        handler.error("50% done")
+        handler.set_display_name("")
+        handler.error("50% done")
+
+        assert [r.getMessage() for r in caplog.records] == [
+            "Alarm: failed to handle event",
+            "100%d: failed to handle event",
+            "100%d: 50% done",
+            "50% done",
+        ]
+
+    def test_str(self):
+        handler = RecordingHandler.create(DRIVER, {"display_name": "Alarm"}, {}, "handler_1")
+
+        assert str(handler) == "event handler Alarm (handler_1)"
+
     def test_to_persisted(self):
         handler = RecordingHandler.create(DRIVER, {"display_name": "Alarm", "enabled": False}, {"size": 2}, "alarm")
 

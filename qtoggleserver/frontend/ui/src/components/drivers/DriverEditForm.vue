@@ -19,6 +19,8 @@ import {useLeaveGuard} from '@/utils/use-leave-guard'
 /** The form around the fields of something that a driver runs, which applies changes and can remove it. */
 const props = defineProps<{
     item: I
+    /** What users call it. */
+    label: string
     drivers: Driver[]
     reloadDrivers: () => Promise<void>
     logic: DriverFormLogic<V>
@@ -135,9 +137,8 @@ function discard(): void {
 }
 
 async function confirmRemove(): Promise<void> {
-    const name = props.item.display_name || props.item.id
     const {remove: action, removeTitle: title, removeText: description} = props.texts
-    if (await confirm({title, name, description, action, danger: true})) {
+    if (await confirm({title, name: props.label, description, action, danger: true})) {
         await removeItem()
     }
 }

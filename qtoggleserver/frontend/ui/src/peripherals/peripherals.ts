@@ -54,8 +54,8 @@ export function peripheralRows(
     peripherals: Peripheral[], key: PeripheralSortKey = 'label', descending = false
 ): PeripheralRow[] {
     const rows = peripherals.map(p => ({
-        id: p.id, label: peripheralLabel(p), driver: p.driver, driverName: p.driver_display_name,
-        status: peripheralStatus(p), portCount: p.ports.length
+        id: p.id, label: peripheralLabel(p), subLabel: peripheralLabel(p) !== p.id ? p.id : undefined, driver: p.driver,
+        driverName: p.driver_display_name, status: peripheralStatus(p), portCount: p.ports.length
     }))
 
     return sortRows(rows, key, descending, (a, b) => a.portCount - b.portCount)

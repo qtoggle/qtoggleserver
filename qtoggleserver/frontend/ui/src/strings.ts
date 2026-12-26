@@ -996,10 +996,6 @@ export const strings = {
             'slave-device-remove': 'Slave device remove'
         } as Record<string, string>,
         form: {
-            idPlaceholder: 'my_handler',
-            idDescription: 'It can\'t change later. Leave it empty to get a random one.',
-            idReserved: 'This ID is reserved.',
-            idFixed: 'The ID can\'t change.',
             enabled: 'Enabled',
             enabledDescription: 'A disabled event handler keeps its settings, but does nothing.',
             generalDescription: 'Basic information about this event handler.',

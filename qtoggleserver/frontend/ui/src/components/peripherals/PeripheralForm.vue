@@ -5,8 +5,7 @@ import {deletePeripheral, getPeripherals, patchPeripheral} from '@/api/endpoints
 import type {Driver} from '@/api/endpoints'
 import type {Peripheral} from '@/api/types'
 import DriverEditForm from '@/components/drivers/DriverEditForm.vue'
-import IdRow from '@/components/drivers/IdRow.vue'
-import {formErrors, formValuesFrom, peripheralForm, peripheralPath} from '@/peripherals/peripherals'
+import {formErrors, formValuesFrom, peripheralForm, peripheralLabel, peripheralPath} from '@/peripherals/peripherals'
 import type {PeripheralFormErrors, PeripheralFormValues} from '@/peripherals/peripherals'
 import {portCountText} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
@@ -42,6 +41,7 @@ async function refresh(): Promise<void> {
     <DriverEditForm
         v-slot="{values, update, saved, tried, unknownParams}"
         :item="peripheral"
+        :label="peripheralLabel(peripheral)"
         :drivers="drivers"
         :reload-drivers="reloadDrivers"
         :logic="peripheralForm"
@@ -67,7 +67,10 @@ async function refresh(): Promise<void> {
             @update:model-value="update"
         >
             <template #general>
-                <IdRow :id="peripheral.id" test-id="peripheral-id" />
+                <div class="flex items-center justify-between gap-4 text-sm">
+                    <span class="font-medium">{{ strings.drivers.id }}</span>
+                    <span class="text-muted" data-testid="peripheral-id">{{ peripheral.id }}</span>
+                </div>
                 <div class="flex items-center gap-4 text-sm">
                     <span class="mr-auto font-medium">{{ t.ports }}</span>
                     <span class="text-muted" data-testid="peripheral-port-count">{{ portCount }}</span>
