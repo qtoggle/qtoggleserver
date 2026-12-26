@@ -103,7 +103,7 @@ class HandlerManager(DriverManager[Handler]):
         return {"id": id_, "driver": args["driver"], "params": params} | fields
 
 
-manager = HandlerManager("event_handlers", entry_point_group="qtoggleserver.event_handlers")
+manager = HandlerManager("event-handler", entry_point_group="qtoggleserver.event_handlers")
 
 get_all = manager.get_all
 get = manager.get

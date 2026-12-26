@@ -403,7 +403,7 @@ class Manager(DriverManager[ManagedDriver]):
     UNAVAILABLE_CLASS = UnavailableDriver
 
     def __init__(self) -> None:
-        super().__init__("test_drivers", entry_point_group="qtoggleserver.test")
+        super().__init__("test-driver", entry_point_group="qtoggleserver.test")
         self.calls: list[tuple[str, str]] = []
 
     async def init_instance(self, instance: ManagedDriver) -> None:
@@ -960,7 +960,7 @@ class TestManagerGetDrivers:
     async def test_no_entry_point_group(self, mock_persist_driver):
         """Without a group, only the drivers in use are known."""
 
-        manager = DriverManager("test_drivers")
+        manager = DriverManager("test-driver")
         assert await manager.get_drivers() == []
         await manager.add({"driver": DRIVER})
         assert await manager.get_drivers() == [self.DRIVER_INFO]

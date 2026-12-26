@@ -124,7 +124,7 @@ class PeripheralManager(DriverManager[Peripheral]):
         return args | {"id": args.get("name")}
 
 
-manager = PeripheralManager("peripherals", entry_point_group="qtoggleserver.peripherals")
+manager = PeripheralManager("peripheral", entry_point_group="qtoggleserver.peripherals")
 
 get_all = manager.get_all
 get = manager.get

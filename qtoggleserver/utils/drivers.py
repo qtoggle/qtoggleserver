@@ -392,9 +392,11 @@ class DriverManager[T: DriverMixin]:
     # Stands for what can't be created; it also derives from `UnavailableMixin`
     UNAVAILABLE_CLASS: type[T]
 
-    def __init__(self, persist_collection: str, entry_point_group: str | None = None) -> None:
-        self._persist_collection: str = persist_collection
-        self._profiles_collection: str = f"{persist_collection.removesuffix('s')}_profiles"
+    def __init__(self, kind: str, entry_point_group: str | None = None) -> None:
+        self._kind: str = kind
+        prefix = kind.replace("-", "_")
+        self._persist_collection: str = f"{prefix}s"
+        self._profiles_collection: str = f"{prefix}_profiles"
         self._entry_point_group: str | None = entry_point_group
         self._instances: dict[str, T] = {}
         self._profiles: dict[str, DriverProfile] = {}
@@ -403,12 +405,12 @@ class DriverManager[T: DriverMixin]:
         self.lock: asyncio.Lock = asyncio.Lock()
 
     def __str__(self) -> str:
-        return f"{self.get_kind()} manager"
+        return f"{self._kind} manager"
 
     def get_kind(self) -> str:
         """Return what the manager has, as in the names of events, such as `event-handler`."""
 
-        return self._persist_collection.removesuffix("s").replace("_", "-")
+        return self._kind
 
     def get_all(self) -> ValuesView[T]:
         return self._instances.values()
@@ -574,7 +576,7 @@ class DriverManager[T: DriverMixin]:
         if not entries:
             return
 
-        kind = self._persist_collection.replace("_", " ")
+        kind = f"{self._kind}s".replace("-", " ")
         imported_key = f"{self._persist_collection}_config_imported"
         if await persist.get_value(imported_key):
             logger.warning("ignoring the %s in the config file, since they have already been imported", kind)

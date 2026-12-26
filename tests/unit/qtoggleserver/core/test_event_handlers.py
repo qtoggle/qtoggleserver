@@ -76,7 +76,7 @@ async def trigger() -> None:
 
 @pytest.fixture
 def manager(mock_persist_driver, monkeypatch) -> event_handlers.HandlerManager:
-    manager = event_handlers.HandlerManager("event_handlers")
+    manager = event_handlers.HandlerManager("event-handler")
     monkeypatch.setattr(event_handlers, "manager", manager)
     monkeypatch.setattr(event_handlers, "_handlers", [])
     monkeypatch.setattr(RecordingHandler, "created", [])
