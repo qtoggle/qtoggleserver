@@ -69,17 +69,19 @@ test('adds a profile without a param that the driver needs, then a copy of it', 
     await page.getByTestId('add-profile-driver').click()
     await page.getByRole('option', {name: 'E2E Notifier'}).click()
     await page.getByTestId('add-profile-submit').click()
-    await expect(page.getByTestId('profile-title')).toHaveText('Family')
+    await expect(page).toHaveURL(/\/profiles\/event-handlers$/)
     await expect(toast(page, 'Profile Family has been added.')).toBeVisible()
     expect((await list(request, 'event-handler-profiles'))[0]).toMatchObject({driver: NOTIFIER, params: {}})
 
+    await page.locator('[data-event-handler-profile]').click()
     await param(page, 'api_key').fill('k2')
     await page.getByTestId('profile-apply').click()
     await expect(page.getByTestId('profile-apply')).toBeHidden()
     await chooseMenuAction(page, 'profile-duplicate')
     await page.getByTestId('add-profile-display-name').fill('Friends')
     await page.getByTestId('add-profile-submit').click()
-    await expect(page.getByTestId('profile-title')).toHaveText('Friends')
+    await expect(page).toHaveURL(/\/profiles\/event-handlers$/)
+    await expect(page.locator('[data-event-handler-profile]')).toContainText(['Family', 'Friends'])
     // The secret comes along
     expect((await list(request, 'event-handler-profiles')).map(p => p.params)).toEqual([
         {api_key: 'k2'}, {api_key: 'k2'}

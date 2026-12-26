@@ -25,12 +25,10 @@ const values = ref(initial)
 const errors = computed(() => profileFormErrors(values.value, props.drivers))
 const dirty = computed(() => !profileForm.formValuesEqual(values.value, initial, props.drivers))
 
-async function add(): Promise<string> {
+async function add(): Promise<void> {
     const profile = await postDriverProfile(props.kind, profileForm.addBody(values.value, props.drivers))
-    // The server's event comes soon after; the page of the profile must not wait for it.
+    // The server's event comes soon after; the list must not wait for it.
     data.setDriverProfile(props.kind, profile)
-
-    return profilePath(props.kind, profile.id)
 }
 </script>
 
@@ -40,7 +38,8 @@ async function add(): Promise<string> {
         :valid="errors.valid"
         :dirty="dirty"
         :add="add"
-        :cancel-path="original ? profilePath(kind, original.id) : DRIVER_PROFILE_KINDS[kind].path"
+        :list-path="DRIVER_PROFILE_KINDS[kind].path"
+        :original-path="original && profilePath(kind, original.id)"
         test-prefix="add-profile"
     >
         <DriverProfileFields

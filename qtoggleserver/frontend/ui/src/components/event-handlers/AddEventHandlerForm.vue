@@ -22,12 +22,10 @@ const values = ref(initial)
 const errors = computed(() => handlerForm.driverErrors(values.value, props.drivers, []))
 const dirty = computed(() => !handlerForm.formValuesEqual(values.value, initial, props.drivers))
 
-async function add(): Promise<string> {
+async function add(): Promise<void> {
     const handler = await postEventHandler(handlerForm.addBody(values.value, props.drivers))
-    // The server's event comes soon after; the page of the handler must not wait for it.
+    // The server's event comes soon after; the list must not wait for it.
     data.setEventHandler(handler)
-
-    return handlerPath(handler.id)
 }
 </script>
 
@@ -37,7 +35,8 @@ async function add(): Promise<string> {
         :valid="errors.valid"
         :dirty="dirty"
         :add="add"
-        :cancel-path="original ? handlerPath(original.id) : '/event-handlers'"
+        list-path="/event-handlers"
+        :original-path="original && handlerPath(original.id)"
         test-prefix="add-handler"
     >
         <EventHandlerFields
