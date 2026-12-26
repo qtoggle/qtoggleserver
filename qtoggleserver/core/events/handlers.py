@@ -103,24 +103,23 @@ class HandlerManager(DriverManager[Handler]):
         return {"id": id_, "driver": args["driver"], "params": params} | fields
 
 
-_manager = HandlerManager("event_handlers", entry_point_group="qtoggleserver.event_handlers")
+manager = HandlerManager("event-handler", entry_point_group="qtoggleserver.event_handlers")
 
-get_all = _manager.get_all
-get = _manager.get
-get_drivers = _manager.get_drivers
-add = _manager.add
-restore = _manager.restore
-check_params = _manager.check_params
-restore_hidden_params = _manager.restore_hidden_params
-remove = _manager.remove
-update = _manager.update
-rebuild = _manager.rebuild
-trigger_update = _manager.trigger_update
-lock = _manager.lock
-init = _manager.load
+get_all = manager.get_all
+get = manager.get
+get_drivers = manager.get_drivers
+add = manager.add
+restore = manager.restore
+check_params = manager.check_params
+restore_hidden_params = manager.restore_hidden_params
+remove = manager.remove
+update = manager.update
+rebuild = manager.rebuild
+trigger_update = manager.trigger_update
+init = manager.load
 
 
 async def cleanup() -> None:
-    await _manager.cleanup()
+    await manager.cleanup()
     await asyncio.gather(*(handler.stop() for handler in _handlers))
     _handlers.clear()

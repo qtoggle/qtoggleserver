@@ -40,7 +40,7 @@ qToggleServer is a [qToggle protocol](https://github.com/qtoggle/docs) server. T
 
 - **Ports** (`qtoggleserver/core/ports.py`) — the central abstraction. A port has a boolean or number value and a set of attributes. `BasePort` is the base class; hardware drivers subclass it.
 - **Peripherals** (`qtoggleserver/peripherals/`) — hardware devices that own one or more ports. Subclass `Peripheral` and implement `make_port_args()` to declare ports. Peripherals are saved, not configured: those in the config file of an older version are imported once. Peripherals may run blocking I/O in a `ThreadedRunner`.
-- **Configurable drivers** (`qtoggleserver/utils/drivers.py`) — `DriverMixin` gives a driver instance its id, driver path and params. `DriverManager` creates, replaces, saves and loads the instances of one kind of driver; peripherals and event handlers use it. What can't be created, such as when its driver is missing, is kept as an instance of the manager's `UNAVAILABLE_CLASS`, whose `get_error()` tells why. A manager also has the profiles of its kind: named params that several instances of a driver use, through the ID in their `profile`. `get_params()` gives only an instance's own params; the merged ones go to the constructor.
+- **Configurable drivers** (`qtoggleserver/utils/drivers.py`) — `DriverMixin` gives a driver instance its id, driver path and params. `DriverManager` creates, replaces, saves and loads the instances of one kind of driver; peripherals and event handlers use it. What can't be created, such as when its driver is missing, is kept as an instance of the manager's `UNAVAILABLE_CLASS`, whose `get_error()` tells why. A manager also has the driver profiles of its kind (`DriverProfile`): named params that several instances of a driver use, through their `profile_id`. `get_params()` gives only an instance's own params; the merged ones go to the constructor.
 - **Device** (`qtoggleserver/core/device/`) — represents the local device. Attributes are module-level variables in `device/attrs.py`; `device/__init__.py` loads/saves/resets them via `persist`.
 - **Slaves** (`qtoggleserver/slaves/`) — remote qToggle devices proxied over HTTP. Master discovers and manages slave ports alongside local ports.
 - **Expressions** (`qtoggleserver/core/expressions/`) — expression language evaluated per-port. Ports can have `expression`, `transform_read`, and `transform_write` fields.
@@ -114,6 +114,8 @@ my-peripheral = "qtoggleserver.myaddon:MyPeripheral"
 ```
 
 Event handlers work the same way, with calls under `/event-handlers` and with entry points in `qtoggleserver.event_handlers`.
+
+Driver profiles are not core functionality: their calls, schemas and events live in `driver_profiles/`, which `core` must not import. The calls are the same for every kind, under `/peripheral-profiles` and `/event-handler-profiles`. Whoever changes instances or profiles must hold the `lock` of their manager; API calls do so with `@with_lock()` from `utils/drivers_api.py`.
 
 ### Dynamic class loading
 Classes are referenced by dotted Python path in config and are loaded at runtime via `dynload_utils.load_attr("module.path.ClassName")`.

@@ -10,11 +10,11 @@ from qtoggleserver.utils.drivers import (
     DriverLoadError,
     DriverManager,
     DriverMixin,
+    DriverProfile,
+    DriverProfileError,
+    DriverProfileInUse,
     DuplicateDriverID,
     InvalidParamError,
-    Profile,
-    ProfileError,
-    ProfileInUse,
     ReservedParamError,
     UnavailableMixin,
 )
@@ -403,7 +403,7 @@ class Manager(DriverManager[ManagedDriver]):
     UNAVAILABLE_CLASS = UnavailableDriver
 
     def __init__(self) -> None:
-        super().__init__("test_drivers", entry_point_group="qtoggleserver.test")
+        super().__init__("test-driver", entry_point_group="qtoggleserver.test")
         self.calls: list[tuple[str, str]] = []
 
     async def init_instance(self, instance: ManagedDriver) -> None:
@@ -674,12 +674,12 @@ class TestManagerProfiles:
     PROFILE = {"id": "p", "driver": PROFILED, "display_name": "Home", "params": {"host": "h", "password": "secret"}}
 
     @pytest.fixture
-    async def profile(self, manager) -> Profile:
+    async def profile(self, manager) -> DriverProfile:
         return await manager.add_profile(self.PROFILE)
 
     @staticmethod
     def make_args(profile: str | None = "p", driver: str = PROFILED, **params: Any) -> dict:
-        return {"id": "a", "driver": driver, "profile": profile, "params": params}
+        return {"id": "a", "driver": driver, "profile_id": profile, "params": params}
 
     async def test_add_and_load(self, manager, profile):
         await manager.load()
@@ -736,7 +736,7 @@ class TestManagerProfiles:
         await manager.add(self.make_args(size=2))
 
         assert await persist.query("test_drivers") == [
-            {"id": "a", "driver": PROFILED, "profile": "p", "params": {"size": 2}}
+            {"id": "a", "driver": PROFILED, "profile_id": "p", "params": {"size": 2}}
         ]
 
         restarted = Manager()
@@ -748,7 +748,7 @@ class TestManagerProfiles:
 
         await manager.add(self.make_args(profile=None, host="h"))
 
-        assert "profile" not in (await persist.query("test_drivers"))[0]
+        assert "profile_id" not in (await persist.query("test_drivers"))[0]
 
     async def test_check_merged_params(self, manager, profile):
         await manager.add_profile({"id": "empty", "driver": PROFILED})
@@ -768,9 +768,9 @@ class TestManagerProfiles:
     async def test_wrong_profile(self, manager, profile, args, error):
         """Should refuse a new instance, but keep a saved one, with its profile."""
 
-        with pytest.raises(ProfileError, match=re.escape(error)):
+        with pytest.raises(DriverProfileError, match=re.escape(error)):
             manager.check_params(args)
-        with pytest.raises(ProfileError):
+        with pytest.raises(DriverProfileError):
             await manager.add(args)
 
         saved = {k: v for k, v in args.items() if k != "id"}
@@ -802,8 +802,8 @@ class TestManagerChangeProfile:
     async def instances(self, manager) -> None:
         await manager.add_profile({"id": "p", "driver": PROFILED, "display_name": "Home", "params": {"host": "h"}})
         await manager.add_profile({"id": "other", "driver": PROFILED, "params": {"host": "h"}})
-        for id_, profile, params in (("plain", "p", {}), ("own", "p", {"host": "mine"}), ("not_a_user", "other", {})):
-            await manager.add({"id": id_, "driver": PROFILED, "profile": profile, "params": params})
+        for id_, profile, params in (("plain", "p", {}), ("own", "p", {"host": "mine"}), ("unrelated", "other", {})):
+            await manager.add({"id": id_, "driver": PROFILED, "profile_id": profile, "params": params})
         manager.calls.clear()
 
     async def test_rebuilds_only_what_changes(self, manager):
@@ -824,10 +824,10 @@ class TestManagerChangeProfile:
         assert (await persist.get("test_driver_profiles", "p"))["display_name"] == "Garden"
 
     async def test_required_param_is_needed(self, manager):
-        with pytest.raises(ProfileInUse, match="missing param host") as e:
+        with pytest.raises(DriverProfileInUse, match="missing param host") as e:
             await manager.update_profile("p", {"params": {}})
 
-        assert e.value.users == [manager.get("plain")]
+        assert e.value.instances == [manager.get("plain")]
         assert manager.calls == []
         assert manager.get_profile("p").get_params() == {"host": "h"}
         assert (await persist.get("test_driver_profiles", "p"))["params"] == {"host": "h"}
@@ -845,7 +845,7 @@ class TestManagerChangeProfile:
         assert manager.get_profile("p").get_params() == {"host": "h"}
 
     async def test_already_wrong_instance_blocks_nothing(self, manager):
-        await manager.add({"id": "wrong", "driver": PROFILED, "profile": "p", "params": {"size": True}})
+        await manager.add({"id": "wrong", "driver": PROFILED, "profile_id": "p", "params": {"size": True}})
         await manager.update_profile("p", {"params": {"host": "new"}})
 
         assert manager.get("wrong").taken[0] == "new"
@@ -853,9 +853,9 @@ class TestManagerChangeProfile:
     async def test_failure_does_not_stop_the_others(self, manager):
         """Should tell about the failed instance, and bring it back once the profile is right again."""
 
-        await manager.add({"id": "later", "driver": PROFILED, "profile": "p", "params": {}})
+        await manager.add({"id": "later", "driver": PROFILED, "profile_id": "p", "params": {}})
         manager.calls.clear()
-        await manager.add({"id": "size", "driver": PROFILED, "profile": "p", "params": {"size": 1}})
+        await manager.add({"id": "size", "driver": PROFILED, "profile_id": "p", "params": {"size": 1}})
         await manager.update_profile("p", {"params": {"host": "new", "size": -1}})
 
         assert manager.get("plain").get_error() == manager.get("later").get_error() == "negative size"
@@ -878,9 +878,9 @@ class TestManagerChangeProfile:
         assert restarted.get_profile("gone").get_params() == {"a": 1}
 
     async def test_remove(self, manager):
-        with pytest.raises(ProfileInUse) as e:
+        with pytest.raises(DriverProfileInUse) as e:
             await manager.remove_profile("p")
-        assert [u.get_id() for u in e.value.users] == ["plain", "own"]
+        assert [i.get_id() for i in e.value.instances] == ["plain", "own"]
 
         for id_ in ("plain", "own"):
             await manager.remove(id_)
@@ -892,12 +892,12 @@ class TestManagerChangeProfile:
     async def test_remove_used_by_unavailable(self, manager):
         """An instance that can't run now may do so later."""
 
-        await persist.replace("test_drivers", "gone", {"driver": "does.not.Exist", "profile": "other", "params": {}})
+        await persist.replace("test_drivers", "gone", {"driver": "does.not.Exist", "profile_id": "other", "params": {}})
         restarted = Manager()
         await restarted.load()
-        await restarted.remove("not_a_user", persisted_data=False)
+        await restarted.remove("unrelated", persisted_data=False)
 
-        with pytest.raises(ProfileInUse):
+        with pytest.raises(DriverProfileInUse):
             await restarted.remove_profile("other")
 
 
@@ -960,7 +960,7 @@ class TestManagerGetDrivers:
     async def test_no_entry_point_group(self, mock_persist_driver):
         """Without a group, only the drivers in use are known."""
 
-        manager = DriverManager("test_drivers")
+        manager = DriverManager("test-driver")
         assert await manager.get_drivers() == []
         await manager.add({"driver": DRIVER})
         assert await manager.get_drivers() == [self.DRIVER_INFO]

@@ -6,9 +6,10 @@ from qui.exceptions import QUIException
 from qui.web import tornado as qui_tornado
 from tornado.web import Application, HTTPServer, RequestHandler, URLSpec
 
-from qtoggleserver import system
+from qtoggleserver import peripherals, system
 from qtoggleserver.conf import settings
 from qtoggleserver.core import history
+from qtoggleserver.core.events import handlers as event_handlers
 from qtoggleserver.frontend import web as frontend_web
 from qtoggleserver.slaves.discover import is_enabled as is_discover_enabled
 from qtoggleserver.web import handlers
@@ -67,10 +68,24 @@ def _make_routing_table() -> list[URLSpec]:
         URLSpec(r"^/api/peripherals/?$", handlers.PeripheralsHandler),
         URLSpec(r"^/api/peripherals/(?P<peripheral_id>drivers)/?$", handlers.PeripheralDriversHandler),
         URLSpec(r"^/api/peripherals/(?P<peripheral_id>[A-Za-z0-9_.-]+)/?$", handlers.PeripheralHandler),
+        URLSpec(r"^/api/peripheral-profiles/?$", handlers.DriverProfilesHandler, {"manager": peripherals.manager}),
+        URLSpec(
+            r"^/api/peripheral-profiles/(?P<profile_id>[A-Za-z0-9_.-]+)/?$",
+            handlers.DriverProfileHandler,
+            {"manager": peripherals.manager},
+        ),
         # Event handler management
         URLSpec(r"^/api/event-handlers/?$", handlers.EventHandlersHandler),
         URLSpec(r"^/api/event-handlers/drivers/?$", handlers.EventHandlerDriversHandler),
         URLSpec(r"^/api/event-handlers/(?P<handler_id>[A-Za-z0-9_.-]+)/?$", handlers.EventHandlerHandler),
+        URLSpec(
+            r"^/api/event-handler-profiles/?$", handlers.DriverProfilesHandler, {"manager": event_handlers.manager}
+        ),
+        URLSpec(
+            r"^/api/event-handler-profiles/(?P<profile_id>[A-Za-z0-9_.-]+)/?$",
+            handlers.DriverProfileHandler,
+            {"manager": event_handlers.manager},
+        ),
     ]
 
     if settings.core.sequences_support:

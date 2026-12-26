@@ -12,12 +12,14 @@ from qtoggleserver.core.api.funcs import ports as ports_api_funcs
 from qtoggleserver.core.api.funcs import reverse as reverse_api_funcs
 from qtoggleserver.core.api.funcs import various as various_api_funcs
 from qtoggleserver.core.api.funcs import webhooks as webhooks_api_funcs
+from qtoggleserver.driver_profiles.api import funcs as driver_profiles_api_funcs
 from qtoggleserver.frontend import web as frontend_web
 from qtoggleserver.frontend.api import funcs as frontend_api_funcs
 from qtoggleserver.peripherals.api import funcs as peripherals_api_funcs
 from qtoggleserver.slaves.api.funcs import devices as slaves_devices_api_funcs
 from qtoggleserver.slaves.api.funcs import discovered as slaves_discovered_api_funcs
 from qtoggleserver.system.api import funcs as system_api_funcs
+from qtoggleserver.utils.drivers import DriverManager
 
 from .base import APIHandler, BaseHandler, NoSuchFunction
 
@@ -240,6 +242,42 @@ class EventHandlerHandler(APIHandler):
 class EventHandlerDriversHandler(APIHandler):
     async def get(self) -> None:
         await self.call_api_func(event_handlers_api_funcs.get_event_handler_drivers)
+
+
+class DriverProfilesHandler(APIHandler):
+    def initialize(self, manager: DriverManager) -> None:
+        self.manager: DriverManager = manager
+
+    async def get(self) -> None:
+        await self.call_api_func(driver_profiles_api_funcs.get_driver_profiles, manager=self.manager)
+
+    async def put(self) -> None:
+        await self.call_api_func(
+            driver_profiles_api_funcs.put_driver_profiles, manager=self.manager, default_status=204
+        )
+
+    async def post(self) -> None:
+        await self.call_api_func(
+            driver_profiles_api_funcs.post_driver_profiles, manager=self.manager, default_status=201
+        )
+
+
+class DriverProfileHandler(APIHandler):
+    def initialize(self, manager: DriverManager) -> None:
+        self.manager: DriverManager = manager
+
+    async def patch(self, profile_id: str) -> None:
+        await self.call_api_func(
+            driver_profiles_api_funcs.patch_driver_profile, manager=self.manager, profile_id=profile_id
+        )
+
+    async def delete(self, profile_id: str) -> None:
+        await self.call_api_func(
+            driver_profiles_api_funcs.delete_driver_profile,
+            manager=self.manager,
+            profile_id=profile_id,
+            default_status=204,
+        )
 
 
 class DashboardPanelsHandler(APIHandler):

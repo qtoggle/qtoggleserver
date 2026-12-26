@@ -212,9 +212,7 @@ class TestConfigImport:
         config = [{"driver": self.DRIVER, "name": f"p{i}", "dummy_param": "v"} for i in (1, 2)]
         await start(*config)
         await peripherals.remove("p1")
-        await peripherals._manager.replace(
-            "p2", {"driver": self.DRIVER, "name": "p2", "params": {"dummy_param": "new"}}
-        )
+        await peripherals.manager.replace("p2", {"driver": self.DRIVER, "name": "p2", "params": {"dummy_param": "new"}})
 
         ps = await start(*config)
 

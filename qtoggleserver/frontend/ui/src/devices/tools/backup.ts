@@ -8,6 +8,9 @@ import {formatText} from '@/utils/format'
 const E = strings.devices.tools.endpoints
 const R = strings.devices.tools.restoreDialog
 
+/** What has secrets, which come hidden unless asked for. */
+const SECRET_PATHS = ['/peripherals', '/peripheral-profiles', '/event-handlers', '/event-handler-profiles']
+
 export interface BackupEndpoint {
     path: string
     displayName: string
@@ -70,7 +73,7 @@ export function allEndpoints(flags: string[], listed: BackupEndpointInfo[]): Bac
         endpoint(e.path, e.display_name, e.order, {
             restoreMethod: e.restore_method as Method,
             // Without it, secrets come hidden, and restoring the backup on a new device would lose them
-            backupQuery: ['/peripherals', '/event-handlers'].includes(e.path) ? {secrets: true} : undefined
+            backupQuery: SECRET_PATHS.includes(e.path) ? {secrets: true} : undefined
         })
     ))
 
