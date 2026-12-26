@@ -12,6 +12,8 @@ from qtoggleserver.utils.drivers import (
     DriverMixin,
     DuplicateDriverID,
     InvalidParamError,
+    Profile,
+    ProfileError,
     ReservedParamError,
     UnavailableMixin,
 )
@@ -647,6 +649,146 @@ class TestManagerUnavailable:
     async def test_restore_duplicate(self, manager, missing):
         with pytest.raises(DuplicateDriverID):
             await manager.restore(self.MISSING, {})
+
+
+class ProfiledDriver(ManagedDriver):
+    PARAMS = {"password": {"sensitive": True}}
+
+    def __init__(self, *, host: str, password: str = "", options: dict[str, int] | None = None, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.taken = (host, password, options)
+
+
+class ProfiledSubclass(ProfiledDriver):
+    pass
+
+
+PROFILED = f"{__name__}.ProfiledDriver"
+
+
+class TestManagerProfiles:
+    PROFILE = {"id": "p", "driver": PROFILED, "display_name": "Home", "params": {"host": "h", "password": "secret"}}
+
+    @pytest.fixture
+    async def profile(self, manager) -> Profile:
+        return await manager.add_profile(self.PROFILE)
+
+    @staticmethod
+    def make_args(profile: str | None = "p", driver: str = PROFILED, **params: Any) -> dict:
+        return {"id": "a", "driver": driver, "profile": profile, "params": params}
+
+    async def test_add_and_load(self, manager, profile):
+        await manager.load()
+
+        (loaded,) = manager.get_all_profiles()
+        assert loaded is not profile
+        assert loaded.to_persisted() | {"id": loaded.get_id()} == self.PROFILE
+        assert loaded.get_params(hide_sensitive=True) == {"host": "h", "password": "set"}
+
+    async def test_random_id(self, manager):
+        profile = await manager.add_profile({"driver": PROFILED})
+
+        assert re.fullmatch("profile_[0-9a-f]{8}", profile.get_id())
+        assert profile.get_params() == {}  # any param may be missing
+
+    async def test_duplicate_id(self, manager, profile):
+        with pytest.raises(DuplicateDriverID):
+            await manager.add_profile(self.PROFILE)
+
+    @pytest.mark.parametrize("params", [{"host": 1}, {"color": "red"}])
+    async def test_wrong_params(self, manager, params):
+        with pytest.raises(InvalidParamError):
+            await manager.add_profile({"driver": PROFILED, "params": params})
+
+        assert not manager.get_all_profiles()
+
+    async def test_missing_driver(self, manager):
+        """Should load it, and count all its params as secrets."""
+
+        with pytest.raises(DriverLoadError):
+            await manager.add_profile({"driver": "does.not.Exist"})
+
+        await persist.replace("test_driver_profiles", "p", self.PROFILE | {"driver": "does.not.Exist"})
+        await persist.replace("test_driver_profiles", "bad", {})
+        await manager.load()
+
+        (profile,) = manager.get_all_profiles()
+        assert profile.get_params(hide_sensitive=True) == {"host": "set", "password": "set"}
+
+    async def test_merge(self, manager, profile):
+        instance = await manager.add(self.make_args(password="own", size=2))
+
+        assert instance.taken == ("h", "own", None)
+        assert instance.get_params() == {"password": "own", "size": 2}
+        assert instance.get_profile_id() == "p"
+
+    async def test_objects_are_not_merged(self, manager):
+        await manager.add_profile({"id": "p", "driver": PROFILED, "params": {"host": "h", "options": {"a": 1, "b": 2}}})
+        instance = await manager.add(self.make_args(options={"a": 3}))
+
+        assert instance.taken == ("h", "", {"a": 3})
+
+    async def test_only_own_params_are_saved(self, manager, profile):
+        await manager.add(self.make_args(size=2))
+
+        assert await persist.query("test_drivers") == [
+            {"id": "a", "driver": PROFILED, "profile": "p", "params": {"size": 2}}
+        ]
+
+        restarted = Manager()
+        await restarted.load()
+        assert restarted.get("a").taken == ("h", "secret", None)
+
+    async def test_no_profile_is_not_saved(self, manager):
+        """Versions that don't know profiles would take it for a param."""
+
+        await manager.add(self.make_args(profile=None, host="h"))
+
+        assert "profile" not in (await persist.query("test_drivers"))[0]
+
+    async def test_check_merged_params(self, manager, profile):
+        await manager.add_profile({"id": "empty", "driver": PROFILED})
+
+        manager.check_params(self.make_args())
+        with pytest.raises(InvalidParamError, match="missing param host"):
+            manager.check_params(self.make_args("empty"))
+
+    @pytest.mark.parametrize(
+        "args, error",
+        [
+            (make_args("gone"), "There is no profile gone"),
+            (make_args("p", DRIVER), "The profile Home (p) is for another driver"),
+            (make_args("p", f"{__name__}.ProfiledSubclass"), "The profile Home (p) is for another driver"),
+        ],
+    )
+    async def test_wrong_profile(self, manager, profile, args, error):
+        """Should refuse a new instance, but keep a saved one, with its profile."""
+
+        with pytest.raises(ProfileError, match=re.escape(error)):
+            manager.check_params(args)
+        with pytest.raises(ProfileError):
+            await manager.add(args)
+
+        saved = {k: v for k, v in args.items() if k != "id"}
+        await persist.replace("test_drivers", "a", saved)
+        await manager.load()
+
+        assert manager.get("a").get_error() == error
+        assert manager.get("a").to_persisted() == saved
+
+    async def test_other_path_of_the_same_driver(self, manager, profile, monkeypatch):
+        monkeypatch.setitem(globals(), "Alias", ProfiledDriver)
+        instance = await manager.add(self.make_args(driver=f"{__name__}.Alias"))
+
+        assert instance.taken[0] == "h"
+
+    async def test_replace_failure_keeps_profile(self, manager, profile):
+        await manager.add(self.make_args())
+        with pytest.raises(ValueError):
+            await manager.replace("a", self.make_args(size=-1))
+
+        assert manager.get("a").get_profile_id() == "p"
+        assert manager.get("a").taken[0] == "h"
 
 
 class TestManagerCleanup:
