@@ -97,9 +97,12 @@ class PeripheralManager(DriverManager[Peripheral]):
             await self.update(new_p)
             raise
 
-        await new_p.trigger_update()
+        await self.trigger_update(new_p)
 
         return new_p
+
+    async def trigger_update(self, p: Peripheral) -> None:
+        await p.trigger_update()
 
     async def _init_restored_ports(self, id_: str) -> None:
         """Bring back the ports of a peripheral that was put back after a failed change."""
@@ -133,6 +136,7 @@ restore_hidden_params = _manager.restore_hidden_params
 remove = _manager.remove
 update = _manager.update
 rebuild = _manager.rebuild
+lock = _manager.lock
 init = _manager.load
 cleanup = _manager.cleanup
 
