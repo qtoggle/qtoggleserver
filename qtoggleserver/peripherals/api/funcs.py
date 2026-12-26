@@ -38,8 +38,8 @@ def _to_api_error(e: Exception) -> core_api.APIError:
     return core_api_drivers.to_api_error(e, duplicate_code="duplicate-peripheral")
 
 
-def _one_at_a_time(func: Callable[..., Awaitable]) -> Callable[..., Awaitable]:
-    """Make an API call wait for other changes to finish, since each one takes several steps."""
+def _with_lock(func: Callable[..., Awaitable]) -> Callable[..., Awaitable]:
+    """Run an API call while holding the lock, since a change of peripherals takes several steps."""
 
     @functools.wraps(func)
     async def wrapper(*args, **kwargs) -> Any:
@@ -63,7 +63,7 @@ async def get_peripheral_drivers(request: core_api.APIRequest) -> GenericJSONLis
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@_one_at_a_time
+@_with_lock
 async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict) -> GenericJSONDict:
     core_api_schema.validate(params, peripherals_api_schema.POST_PERIPHERALS)
     args = _without_output_fields(params)
@@ -116,7 +116,7 @@ async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@_one_at_a_time
+@_with_lock
 async def delete_peripheral(request: core_api.APIRequest, peripheral_id: str) -> None:
     p = peripherals.get(peripheral_id)
     if not p:
@@ -128,7 +128,7 @@ async def delete_peripheral(request: core_api.APIRequest, peripheral_id: str) ->
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@_one_at_a_time
+@_with_lock
 async def patch_peripheral(
     request: core_api.APIRequest, peripheral_id: str, params: GenericJSONDict
 ) -> GenericJSONDict:
@@ -195,7 +195,7 @@ async def patch_peripheral(
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@_one_at_a_time
+@_with_lock
 async def put_peripherals(request: core_api.APIRequest, params: GenericJSONList) -> None:
     core_api_schema.validate(params, peripherals_api_schema.PUT_PERIPHERALS)
 

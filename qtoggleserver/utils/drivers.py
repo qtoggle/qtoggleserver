@@ -610,7 +610,7 @@ class DriverManager[T: DriverMixin]:
 
         old = self._profiles[id_]
         args = old.to_persisted() | args | {"id": id_, "driver": old.get_driver()}
-        params_changed = not json_utils.is_same(old.get_params(), args["params"])
+        params_changed = not json_utils.equals(old.get_params(), args["params"])
 
         affected = []
         if params_changed:
@@ -643,7 +643,7 @@ class DriverManager[T: DriverMixin]:
 
             old_merged = profile.get_params() | instance.get_params()
             new_merged = new_params | instance.get_params()
-            if json_utils.is_same(old_merged, new_merged):
+            if json_utils.equals(old_merged, new_merged):
                 continue
 
             affected.append(instance)

@@ -272,7 +272,7 @@ def loads(
     return obj
 
 
-def is_same(value1: Any, value2: Any) -> bool:
+def equals(value1: Any, value2: Any) -> bool:
     """Tell if two values have the same JSON. Python takes 1, 1.0 and true as equal."""
 
     return dumps(value1, sort_keys=True) == dumps(value2, sort_keys=True)

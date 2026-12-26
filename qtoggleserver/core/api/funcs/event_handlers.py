@@ -83,10 +83,10 @@ async def patch_event_handler(
                 args = event_handlers.restore_hidden_params(args, handler.get_params())
 
             # Unchanged params may be wrong since an upgrade of the driver
-            if args["driver"] != old_args["driver"] or not json_utils.is_same(args["params"], old_args["params"]):
+            if args["driver"] != old_args["driver"] or not json_utils.equals(args["params"], old_args["params"]):
                 event_handlers.check_params(args)
 
-            if json_utils.is_same(args | {"display_name": old_args["display_name"]}, old_args):
+            if json_utils.equals(args | {"display_name": old_args["display_name"]}, old_args):
                 handler.set_display_name(args["display_name"])
                 await event_handlers.update(handler)
                 await event_handlers.trigger_update(handler)
