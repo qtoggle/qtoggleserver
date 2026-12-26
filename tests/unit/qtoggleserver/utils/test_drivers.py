@@ -13,6 +13,7 @@ from qtoggleserver.utils.drivers import (
     DuplicateDriverID,
     InvalidParamError,
     ReservedParamError,
+    UnavailableMixin,
 )
 
 
@@ -380,7 +381,24 @@ class ManagedDriver(DriverMixin):
             raise ValueError("negative size")
 
 
+class SecretDriver(ManagedDriver):
+    PARAMS = {"key": {"sensitive": True}}
+
+    def __init__(self, *, key: str = "", **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+
+
+class UndescribedDriver(ManagedDriver):
+    PARAMS = {"size": {"default": lambda cls: cls.NO_SUCH_THING}}
+
+
+class UnavailableDriver(UnavailableMixin, ManagedDriver):
+    pass
+
+
 class Manager(DriverManager[ManagedDriver]):
+    UNAVAILABLE_CLASS = UnavailableDriver
+
     def __init__(self) -> None:
         super().__init__("test_drivers", entry_point_group="qtoggleserver.test")
         self.calls: list[tuple[str, str]] = []
@@ -515,20 +533,20 @@ class TestManagerReplace:
         with pytest.raises(RuntimeError):
             await manager.replace("a", make_args(size=2))
 
-        assert manager.get("a") is None
-        assert 'failed to put "a" back' in caplog.text
+        assert manager.get("a").get_error() == "broken"
+        assert 'failed to load "' in caplog.text
         assert await get_saved() == {"a": {"size": 1}}  # it gets another chance at the next start
 
 
 class TestManagerLoad:
     async def test_ok(self, manager):
-        """A bad entry is skipped, and stays saved."""
+        """A bad entry doesn't stop the others, and stays saved."""
         for args in (make_args("bad", size=-1), make_args("a", size=2)):
             await persist.replace("test_drivers", args["id"], args)
 
         await manager.load()
 
-        assert {i.get_id(): i.get_params() for i in manager.get_all()} == {"a": {"size": 2}}
+        assert {i.get_id(): i.get_error() for i in manager.get_all()} == {"bad": "negative size", "a": None}
         assert await get_saved() == {"bad": {"size": -1}, "a": {"size": 2}}
 
     async def test_wrong_params(self, manager, caplog):
@@ -539,6 +557,96 @@ class TestManagerLoad:
 
         assert manager.get("a")
         assert f'driver "{DRIVER}" got wrong params: invalid param size' in caplog.text
+
+
+class TestManagerUnavailable:
+    """What can't be created is kept, so that users can see it, fix it or remove it."""
+
+    MISSING = {"id": "a", "driver": "does.not.Exist", "params": {"host": "h", "count": 3, "key": "secret"}}
+
+    @pytest.fixture
+    async def missing(self, manager) -> UnavailableDriver:
+        await persist.replace("test_drivers", "a", self.MISSING)
+        await manager.load()
+        return manager.get("a")
+
+    async def test_missing_driver(self, manager, missing):
+        assert missing.get_driver() == "does.not.Exist"
+        assert missing.get_driver_display_name() == "Exist"
+        assert "does.not.Exist" in missing.get_error()
+        assert manager.calls == []
+
+    async def test_not_a_driver_path(self, manager):
+        await persist.replace("test_drivers", "a", {"driver": "no_dot", "params": {}})
+        await manager.load()
+
+        assert manager.get("a").get_error()
+        assert (await manager.restore({"id": "b", "driver": "no_dot", "params": {}}, {})).get_error()
+
+    async def test_driver_with_wrong_description(self, manager):
+        driver = f"{__name__}.UndescribedDriver"
+        await persist.replace("test_drivers", "a", {"driver": driver, "params": {"size": 1}})
+        await manager.load()
+
+        assert manager.get("a").get_error()
+        assert manager.get("a").get_params(hide_sensitive=True) == {"size": None}
+
+    async def test_missing_driver_hides_all_params(self, missing):
+        assert missing.get_params() == self.MISSING["params"]
+        assert missing.get_params(hide_sensitive=True) == {"host": "set", "count": None, "key": "set"}
+
+    async def test_known_driver_hides_only_secrets(self, manager):
+        driver = f"{__name__}.SecretDriver"
+        await persist.replace("test_drivers", "a", {"driver": driver, "params": {"key": "secret", "size": -1}})
+        await manager.load()
+
+        assert manager.get("a").get_params(hide_sensitive=True) == {"key": "set", "size": -1}
+
+    async def test_remove(self, manager, missing):
+        await manager.remove("a")
+
+        assert manager.get("a") is None
+        assert manager.calls == []
+        assert await get_saved() == {}
+
+    async def test_id_is_taken(self, manager, missing):
+        with pytest.raises(DuplicateDriverID):
+            await manager.add(make_args("a"))
+
+        assert await get_saved() == {"a": self.MISSING["params"]}
+
+    async def test_fix(self, manager):
+        await persist.replace("test_drivers", "a", make_args(size=-1))
+        await manager.load()
+        await manager.replace("a", make_args(size=2))
+
+        assert manager.get("a").get_error() is None
+        assert await get_saved() == {"a": {"size": 2}}
+
+    async def test_failed_fix(self, manager, missing):
+        with pytest.raises(ValueError):
+            await manager.replace("a", make_args(size=-1))
+
+        assert manager.get("a").get_driver() == "does.not.Exist"
+        assert await get_saved() == {"a": self.MISSING["params"]}
+
+    async def test_restore(self, manager):
+        instance = await manager.restore(self.MISSING, {})
+
+        assert instance.get_error()
+        assert await get_saved() == {"a": self.MISSING["params"]}
+
+    async def test_restore_hidden(self, manager):
+        """A value that this device doesn't know stays as it is, since "set" may be the actual one."""
+
+        args = self.MISSING | {"params": {"host": "set", "count": None, "key": "set"}}
+        await manager.restore(args, {"host": "h", "count": 3})
+
+        assert await get_saved() == {"a": {"host": "h", "count": 3, "key": "set"}}
+
+    async def test_restore_duplicate(self, manager, missing):
+        with pytest.raises(DuplicateDriverID):
+            await manager.restore(self.MISSING, {})
 
 
 class TestManagerCleanup:

@@ -21,7 +21,7 @@ def _is_slave_prefix(name: str | None) -> bool:
 
 # Fields of `Peripheral.to_json()` that a client may send back, as a restored backup does. They must not reach the
 # driver, whose own params may use the same names (e.g. `ports`). Backups made by older versions have `static`.
-_OUTPUT_ONLY_FIELDS = ("id", "driver_display_name", "static", "enabled", "online", "ports")
+_OUTPUT_ONLY_FIELDS = ("id", "driver_display_name", "static", "enabled", "online", "error", "ports")
 
 
 def _without_output_fields(args: GenericJSONDict) -> GenericJSONDict:
@@ -260,8 +260,7 @@ async def put_peripherals(request: core_api.APIRequest, params: GenericJSONList)
 
         try:
             # A backup may have hidden secrets, which only this device still knows
-            args = peripherals.restore_hidden_params(args, old_params.get(name or args["id"], {}))
-            p = await peripherals.add(args)
+            p = await peripherals.restore(args, old_params.get(name or args["id"], {}))
         except Exception:
             logger.exception('failed to restore peripheral "%s"', name or args["id"] or args["driver"])
             continue

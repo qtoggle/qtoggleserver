@@ -123,6 +123,7 @@ _EVENT_HANDLER_PROPERTIES = {
     "id": {"type": "string", "pattern": ID_PATTERN, "not": {"enum": ["drivers"]}},
     "driver": {"type": "string"},
     "driver_display_name": {},  # clients may send it back
+    "error": {"type": ["string", "null"]},
     "display_name": {"type": "string", "maxLength": 64},
     "enabled": {"type": "boolean"},
     "params": {"type": "object"},

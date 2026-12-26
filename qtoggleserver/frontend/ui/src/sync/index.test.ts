@@ -93,7 +93,7 @@ describe('sync', () => {
 
     it('loads event handlers', async () => {
         const handler = {
-            id: 'h', driver: 'a.B', driver_display_name: 'B', display_name: '', enabled: true, params: {}
+            id: 'h', driver: 'a.B', error: null, driver_display_name: 'B', display_name: '', enabled: true, params: {}
         }
         vi.mocked(getEventHandlers).mockResolvedValueOnce([handler])
         startSync(AccessLevel.Admin)
@@ -103,7 +103,7 @@ describe('sync', () => {
 
     it('loads peripherals, and reloads them after an update under an unknown id', async () => {
         const peripheral = (id: string): Peripheral => ({
-            id, name: id, display_name: '', driver: 'a.B', driver_display_name: 'B', params: {},
+            id, name: id, display_name: '', driver: 'a.B', error: null, driver_display_name: 'B', params: {},
             force_enabled: null, enabled: true, online: true, ports: []
         })
         vi.mocked(getPeripherals).mockResolvedValueOnce([peripheral('old')])

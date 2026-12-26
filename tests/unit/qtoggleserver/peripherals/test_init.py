@@ -239,7 +239,7 @@ class TestConfigImport:
         assert {p.get_id() for p in ps} == {"saved", "p1"}
 
     async def test_bad_entries(self, start):
-        """They must stop neither the server nor the others. One whose add-on is missing is saved for later."""
+        """They must stop neither the server nor the others. One whose driver is missing is kept."""
         ps = await start(
             {"name": "no_driver"},
             {"driver": "no_dot", "dummy_param": "v"},
@@ -249,5 +249,9 @@ class TestConfigImport:
             {"driver": self.DRIVER, "name": "p2", "dummy_param": "duplicate"},
         )
 
-        assert [(p.get_id(), p.get_params()) for p in ps] == [("p2", {"dummy_param": "v"})]
+        assert [(p.get_driver(), p.get_params()) for p in ps if p.get_error()] == [
+            ("no_dot", {"dummy_param": "v"}),
+            ("no.such.Driver", {"dummy_param": "v"}),
+        ]
+        assert [(p.get_id(), p.get_params()) for p in ps if not p.get_error()] == [("p2", {"dummy_param": "v"})]
         assert await persist.get("peripherals", "p1") is not None

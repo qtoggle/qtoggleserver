@@ -1,5 +1,8 @@
 import {collator} from '@/ports/devices'
 
+/** An unavailable one is only saved: the server could not create it. */
+export type DriverStatus = 'online' | 'offline' | 'disabled' | 'unavailable'
+
 /** What the lists of everything that a driver runs show about each item. */
 export interface DriverRow {
     id: string
@@ -9,12 +12,12 @@ export interface DriverRow {
     /** The path of the driver. */
     driver: string
     driverName: string
-    status: 'online' | 'offline' | 'disabled'
+    status: DriverStatus
 }
 
 export type DriverSortKey = 'status' | 'label' | 'driver'
 
-const STATUS_ORDER: DriverRow['status'][] = ['online', 'offline', 'disabled']
+const STATUS_ORDER: DriverStatus[] = ['online', 'offline', 'disabled', 'unavailable']
 
 /** Sort rows by a column of all lists, or by one that `compare` knows; ties go naturally by label, then id. */
 export function sortRows<R extends DriverRow, K extends string>(

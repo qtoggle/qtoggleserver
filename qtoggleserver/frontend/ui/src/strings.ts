@@ -54,7 +54,8 @@ export const strings = {
             'online': 'Online',
             'permanently-offline': 'Offline, and Never Checked',
             'offline': 'Offline',
-            'disabled': 'Disabled'
+            'disabled': 'Disabled',
+            'unavailable': 'Not Available'
         },
         writable: 'Writable',
         virtual: 'Virtual',
@@ -931,6 +932,11 @@ export const strings = {
         driverPath: 'Driver Path',
         driverPathDescription: 'The full path of a driver that is not in the list.',
         driverError: 'This driver could not be loaded: %(error)s',
+        unavailable: 'Not Available',
+        unavailableTitle: 'Could Not Be Loaded',
+        unavailableLocked: 'Its settings are still saved. Install the add-on that has its driver, then restart ' +
+            'the server. If you no longer need it, remove it.',
+        unavailableFix: 'Its settings are still saved. Change what is wrong, or restart the server to try again.',
         params: 'Parameters',
         paramsDescription: 'A JSON object with the driver\'s settings.',
         paramsUnknown: 'The driver no longer takes these saved parameters: %(names)s. ' +
@@ -982,7 +988,7 @@ export const strings = {
         none: 'No event handlers yet. They react to what happens on this device, such as by sending notifications.',
         noMatches: 'No event handlers match.',
         columns: {status: 'Status', name: 'Name', driver: 'Driver', events: 'Events'},
-        statuses: {online: 'Enabled', offline: 'Enabled', disabled: 'Disabled'},
+        statuses: {online: 'Enabled', offline: 'Enabled', disabled: 'Disabled', unavailable: 'Not Available'},
         allEvents: 'All events',
         eventTypes: {
             'value-change': 'Port value change',

@@ -90,6 +90,7 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
             "force_enabled": self.get_force_enabled(),
             "params": self.get_params(hide_sensitive),
             "online": self.is_online(),
+            "error": self.get_error(),
             "ports": [port.get_id() for port in self._ports_by_id.values()],
         }
 

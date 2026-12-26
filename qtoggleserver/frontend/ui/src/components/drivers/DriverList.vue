@@ -14,6 +14,7 @@ import SortHeader from '@/components/SortHeader.vue'
 import ViewButton from '@/components/ViewButton.vue'
 import {rowSearchText} from '@/drivers/rows'
 import type {DriverRow, DriverSortKey} from '@/drivers/rows'
+import {strings} from '@/strings'
 import {useListState} from '@/utils/list-state'
 import {usePageActions} from '@/utils/page-actions'
 import {searchRegExp} from '@/utils/search'
@@ -102,6 +103,9 @@ const marker = (id: string): Record<string, string> => ({[`data-${props.kind}`]:
                     </template>
                     <td class="truncate px-3 py-3" :title="row.driver" data-cell="driver">
                         {{ row.driverName }}
+                        <span v-if="row.status === 'unavailable'" class="block truncate text-xs text-error">
+                            {{ strings.drivers.unavailable }}
+                        </span>
                     </td>
                     <slot name="cells" :row="row" />
                 </LinkRow>
@@ -124,6 +128,10 @@ const marker = (id: string): Record<string, string> => ({[`data-${props.kind}`]:
                 <span class="flex items-center gap-2 text-sm text-toned">
                     <UIcon name="i-bi-cpu" class="size-4 shrink-0 text-muted" />
                     <span class="truncate" :title="row.driver" data-cell="driver">{{ row.driverName }}</span>
+                </span>
+                <span v-if="row.status === 'unavailable'" class="flex items-center gap-2 text-sm text-error">
+                    <UIcon name="i-bi-exclamation-triangle" class="size-4 shrink-0" />
+                    <span class="truncate">{{ strings.drivers.unavailable }}</span>
                 </span>
                 <slot name="card" :row="row" />
             </LinkCard>

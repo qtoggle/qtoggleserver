@@ -600,3 +600,23 @@ test('describes the available drivers, even when a peripheral is named like that
     expect((await request.delete('/api/peripherals/drivers')).ok()).toBe(true)
     expect((await peripherals(request)).map(p => p.id)).not.toContain('drivers')
 })
+
+test('shows a peripheral whose driver is missing, which can only be removed', async ({page, request}) => {
+    await request.put('/api/peripherals', {data: [
+        {driver: 'gone_addon.Gone', name: 'gone', display_name: 'Gone Box', params: {password: 'secret'}}
+    ]})
+    await page.goto('/ui/peripherals')
+    await expect(row(page, 'gone')).toContainText('Not Available')
+    await expect(row(page, 'gone').locator('[data-status]')).toHaveAttribute('data-status', 'unavailable')
+
+    await row(page, 'gone').click()
+    await expect(page.getByTestId('peripheral-unavailable')).toContainText('No module named \'gone_addon\'')
+    await expect(field(page, 'driver')).toHaveCount(0)
+    await expect(page.getByText('secret')).toHaveCount(0)
+    await page.getByTestId('page-menu').click()
+    await expect(page.getByTestId('peripheral-duplicate')).toHaveCount(0)
+    await page.getByTestId('peripheral-remove').click()
+    await page.getByTestId('confirm-yes').click()
+    await expect(page.getByTestId('no-peripherals')).toBeVisible()
+    expect(await peripherals(request)).toEqual([])
+})
