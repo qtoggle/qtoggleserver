@@ -139,7 +139,7 @@ class DriverMixin:
         """Split `args` into base fields and params. Params may be in `params`, next to the fields, or both."""
 
         fields = {k: v for k, v in args.items() if k in cls.BASE_FIELDS}
-        params = {k: v for k, v in args.items() if k not in (*cls.BASE_FIELDS, "id", "driver", "profile", "params")}
+        params = {k: v for k, v in args.items() if k not in (*cls.BASE_FIELDS, "id", "driver", "profile_id", "params")}
 
         return fields, params | args.get("params", {})
 
@@ -266,10 +266,22 @@ class DriverMixin:
 
         return params
 
+    def to_json(self, hide_sensitive: bool = True) -> dict[str, Any]:
+        """Describe the instance to API clients. The base class of each kind of driver adds its own fields."""
+
+        return {
+            "id": self.get_id(),
+            "driver": self.get_driver(),
+            "driver_display_name": self.get_driver_display_name(),
+            "profile_id": self.get_profile_id(),
+            "params": self.get_params(hide_sensitive),
+            "error": self.get_error(),
+        }
+
     def to_persisted(self) -> dict[str, Any]:
         persisted = {"driver": self.get_driver(), "params": self.get_params()}
         if self._profile_id:  # versions that don't know profiles would take it for a param
-            persisted["profile"] = self._profile_id
+            persisted["profile_id"] = self._profile_id
 
         return persisted
 
@@ -441,7 +453,7 @@ class DriverManager[T: DriverMixin]:
             driver_class = self._load_described_driver(args["driver"])
         except Exception:
             driver_class = None
-        instance.set_unavailable(driver_class, params, args.get("profile"), error)
+        instance.set_unavailable(driver_class, params, args.get("profile_id"), error)
         self._instances[instance.get_id()] = instance
 
         if persisted_data:
@@ -707,7 +719,7 @@ class DriverManager[T: DriverMixin]:
         try:
             profile = self._get_profile_for(
                 self.load_driver(instance.get_driver()),
-                {"driver": instance.get_driver(), "profile": instance.get_profile_id()},
+                {"driver": instance.get_driver(), "profile_id": instance.get_profile_id()},
             )
         except Exception:
             return None
@@ -778,7 +790,7 @@ class DriverManager[T: DriverMixin]:
     def _get_profile_for(self, driver_class: type[T], args: dict[str, Any]) -> DriverProfile | None:
         """Return the profile that an instance made from `args` uses, if any."""
 
-        id_ = args.get("profile")
+        id_ = args.get("profile_id")
         if not id_:
             return None
 

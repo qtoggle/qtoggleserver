@@ -3,17 +3,17 @@ import logging
 
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import events as core_events
-from qtoggleserver.core.api import drivers as core_api_drivers
 from qtoggleserver.core.api import schema as core_api_schema
 from qtoggleserver.core.events import handlers as event_handlers
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
+from qtoggleserver.utils import drivers_api as drivers_api_utils
 from qtoggleserver.utils import json as json_utils
 
 
 logger = logging.getLogger(__name__)
 
 # What `Handler.to_json()` gives besides these, a client may send back, but it changes nothing
-_FIELDS = ("id", "driver", "display_name", "enabled", "profile", "params")
+_FIELDS = ("id", "driver", "display_name", "enabled", "profile_id", "params")
 
 
 def _to_args(params: GenericJSONDict) -> GenericJSONDict:
@@ -21,7 +21,7 @@ def _to_args(params: GenericJSONDict) -> GenericJSONDict:
 
 
 def _to_api_error(e: Exception) -> core_api.APIError:
-    return core_api_drivers.to_api_error(e, duplicate_code="duplicate-event-handler")
+    return drivers_api_utils.to_api_error(e, duplicate_code="duplicate-event-handler")
 
 
 def _get_handler(handler_id: str) -> core_events.Handler:
@@ -75,7 +75,7 @@ async def patch_event_handler(
         if params.get("id", handler_id) != handler_id:
             raise core_api.APIError(400, "invalid-field", field="id")
 
-        old_args = handler.to_persisted() | {"id": handler_id, "profile": handler.get_profile_id()}
+        old_args = handler.to_persisted() | {"id": handler_id, "profile_id": handler.get_profile_id()}
         args = old_args | {k: v for k, v in params.items() if k in _FIELDS}
         try:
             # Clients send back secrets as they got them, hidden
@@ -83,7 +83,7 @@ async def patch_event_handler(
                 args = event_handlers.restore_hidden_params(args, handler.get_params())
 
             # Unchanged params may be wrong since an upgrade of the driver
-            if any(not json_utils.equals(args[f], old_args[f]) for f in ("driver", "profile", "params")):
+            if any(not json_utils.equals(args[f], old_args[f]) for f in ("driver", "profile_id", "params")):
                 event_handlers.check_params(args)
 
             if json_utils.equals(args | {"display_name": old_args["display_name"]}, old_args):

@@ -44,7 +44,7 @@ def make_json(id_: str = "a", **fields) -> dict:
         "driver_display_name": "Some Handler",
         "display_name": "",
         "enabled": True,
-        "profile": None,
+        "profile_id": None,
         "params": HIDDEN,
         "error": None,
     } | fields
@@ -329,7 +329,7 @@ class TestProfileChange:
         manager = event_handlers.manager
         await manager.add_profile({"id": "p", "driver": DRIVER, "params": {"api_key": "old"}})
         for id_, params in (("a", {}), ("b", {"api_key": "own"})):
-            await event_handlers.add({"id": id_, "driver": DRIVER, "profile": "p", "params": params})
+            await event_handlers.add({"id": id_, "driver": DRIVER, "profile_id": "p", "params": params})
 
         await manager.update_profile("p", {"params": {"api_key": "new"}})
 

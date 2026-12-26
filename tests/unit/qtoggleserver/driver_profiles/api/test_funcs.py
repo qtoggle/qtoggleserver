@@ -61,7 +61,7 @@ async def profile(call, recorder) -> dict:
 
 
 async def add_handler(id_: str = "a", profile: str | None = "p", **params) -> core_events.Handler:
-    return await event_handlers.add({"id": id_, "driver": DRIVER, "profile": profile, "params": params})
+    return await event_handlers.add({"id": id_, "driver": DRIVER, "profile_id": profile, "params": params})
 
 
 def get_stored() -> dict:
@@ -185,8 +185,8 @@ class TestPut:
         await call("post_driver_profiles", {"id": "same", "driver": DRIVER, "params": PARAMS})
         await add_handler("a")
         await add_handler("b", "same")
-        await persist.replace("event_handlers", "c", {"driver": DRIVER, "profile": "new", "params": {}})
-        c = await event_handlers.manager.add_or_keep({"id": "c", "driver": DRIVER, "profile": "new", "params": {}})
+        await persist.replace("event_handlers", "c", {"driver": DRIVER, "profile_id": "new", "params": {}})
+        c = await event_handlers.manager.add_or_keep({"id": "c", "driver": DRIVER, "profile_id": "new", "params": {}})
         assert c.get_error()
         recorder.events.clear()
 
@@ -237,22 +237,22 @@ class TestInstances:
         return call
 
     async def test_choose_and_clear(self, call_handlers, profile):
-        args = {"id": "a", "driver": DRIVER, "profile": "p", "params": {}}
-        assert (await call_handlers("post_event_handlers", args))["profile"] == "p"
+        args = {"id": "a", "driver": DRIVER, "profile_id": "p", "params": {}}
+        assert (await call_handlers("post_event_handlers", args))["profile_id"] == "p"
 
-        assert (await call_handlers("patch_event_handler", "a", {"profile": None}))["profile"] is None
-        assert "profile" not in await persist.get("event_handlers", "a")
-        assert (await call_handlers("patch_event_handler", "a", {"profile": "p"}))["profile"] == "p"
+        assert (await call_handlers("patch_event_handler", "a", {"profile_id": None}))["profile_id"] is None
+        assert "profile_id" not in await persist.get("event_handlers", "a")
+        assert (await call_handlers("patch_event_handler", "a", {"profile_id": "p"}))["profile_id"] == "p"
 
     async def test_wrong_profile(self, call_handlers, profile):
         await add_handler(profile=None)
         for func, args in (
-            ("post_event_handlers", ({"driver": OTHER_DRIVER, "profile": "p"},)),
-            ("patch_event_handler", ("a", {"profile": "gone"})),
+            ("post_event_handlers", ({"driver": OTHER_DRIVER, "profile_id": "p"},)),
+            ("patch_event_handler", ("a", {"profile_id": "gone"})),
         ):
             with pytest.raises(core_api.APIError) as e:
                 await call_handlers(func, *args)
-            assert (e.value.status, e.value.code, e.value.params) == (400, "invalid-field", {"field": "profile"})
+            assert (e.value.status, e.value.code, e.value.params) == (400, "invalid-field", {"field": "profile_id"})
 
 
 @pytest.mark.parametrize(

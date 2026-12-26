@@ -7,11 +7,11 @@ from typing import Any
 from qtoggleserver import peripherals
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import ports as core_ports
-from qtoggleserver.core.api import drivers as core_api_drivers
 from qtoggleserver.core.api import schema as core_api_schema
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
 from qtoggleserver.peripherals.api import schema as peripherals_api_schema
 from qtoggleserver.slaves import devices as slaves_devices
+from qtoggleserver.utils import drivers_api as drivers_api_utils
 
 
 logger = logging.getLogger(__name__)
@@ -35,7 +35,7 @@ def _to_api_error(e: Exception) -> core_api.APIError:
     if isinstance(e, core_ports.DuplicatePort):
         return core_api.APIError(400, "duplicate-port", id=e.port_id)
 
-    return core_api_drivers.to_api_error(e, duplicate_code="duplicate-peripheral")
+    return drivers_api_utils.to_api_error(e, duplicate_code="duplicate-peripheral")
 
 
 def _with_lock(func: Callable[..., Awaitable]) -> Callable[..., Awaitable]:
@@ -148,12 +148,12 @@ async def patch_peripheral(
     # Check if any structural changes (driver, name, profile, params, or force_enabled)
     old_driver = p.get_driver()
     old_name = p.get_name()
-    old_profile = p.get_profile_id()
+    old_profile_id = p.get_profile_id()
     old_params = p.get_params()
     old_force_enabled = p.get_force_enabled()
     new_driver = params.get("driver", old_driver)
     new_name = params.get("name", old_name)
-    new_profile = params.get("profile", old_profile)
+    new_profile_id = params.get("profile_id", old_profile_id)
     new_params = params.get("params", old_params)
     new_force_enabled = params.get("force_enabled", old_force_enabled)
 
@@ -168,7 +168,7 @@ async def patch_peripheral(
     structural_change = (
         old_driver != new_driver
         or old_name != new_name
-        or old_profile != new_profile
+        or old_profile_id != new_profile_id
         or old_params != new_params
         or old_force_enabled != new_force_enabled
     )
@@ -176,7 +176,7 @@ async def patch_peripheral(
     args: GenericJSONDict = p.to_persisted() | {"id": p.get_id()} | _without_output_fields(params)
 
     # Refuse wrong params before touching the peripheral. Unchanged ones may be wrong since an upgrade of the driver.
-    if old_driver != new_driver or old_profile != new_profile or old_params != new_params:
+    if old_driver != new_driver or old_profile_id != new_profile_id or old_params != new_params:
         try:
             peripherals.check_params(args)
         except Exception as e:

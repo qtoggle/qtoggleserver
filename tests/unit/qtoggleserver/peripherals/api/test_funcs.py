@@ -27,7 +27,7 @@ MOCK_PERIPHERAL1_DATA = {
     "force_enabled": None,
     "online": False,
     "error": None,
-    "profile": None,
+    "profile_id": None,
     "ports": [],
 }
 
@@ -42,7 +42,7 @@ MOCK_PERIPHERAL2_DATA = {
     "force_enabled": None,
     "online": False,
     "error": None,
-    "profile": None,
+    "profile_id": None,
     "ports": [],
 }
 
@@ -57,7 +57,7 @@ MOCK_PERIPHERAL3_DATA = {
     "force_enabled": None,
     "online": False,
     "error": None,
-    "profile": None,
+    "profile_id": None,
     "ports": [],
 }
 
@@ -1337,7 +1337,7 @@ class TestUnavailable:
             "driver_display_name": "Exist",
             "enabled": False,
             "online": False,
-            "profile": None,
+            "profile_id": None,
             "params": {"host": "set", "password": "set"},
             "ports": [],
         }
@@ -1382,7 +1382,7 @@ class TestProfileChange:
     async def peripheral(self, mock_persist_driver):
         manager = peripherals.manager
         await manager.add_profile({"id": "p", "driver": self.DRIVER, "params": {"dummy_param": "old"}})
-        p = await peripherals.add({"driver": self.DRIVER, "name": "p1", "profile": "p", "params": {}})
+        p = await peripherals.add({"driver": self.DRIVER, "name": "p1", "profile_id": "p", "params": {}})
         await p.init_ports()
         yield p
         for p in list(peripherals.get_all()):
