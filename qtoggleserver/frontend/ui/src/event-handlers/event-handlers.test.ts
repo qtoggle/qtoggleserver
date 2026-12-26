@@ -3,9 +3,10 @@ import {describe, expect, it} from 'vitest'
 import type {Driver} from '@/api/endpoints'
 import type {EventHandler} from '@/api/types'
 import type {Attrdef, Attrdefs} from '@/attrdefs/types'
+import {rowSearchText} from '@/drivers/rows'
 
 import {
-    emptyFormValues, eventsText, formErrors, formValuesFrom, handlerForm, handlerRows, withFilterChoices
+    emptyFormValues, eventsText, formValuesFrom, handlerForm, handlerRows, withFilterChoices
 } from './event-handlers'
 
 function handler(id: string, extra: Partial<EventHandler> = {}): EventHandler {
@@ -31,9 +32,9 @@ describe('eventsText', () => {
 describe('handlerRows', () => {
     it('sorts by a column, with ties by label', () => {
         const all = [
-            handler('b', {params: {filter: {type: 'port-add'}}}),
-            handler('c', {display_name: 'A', enabled: false}),
-            handler('a', {driver_display_name: 'Logger', params: {filter: {type: 'value-change'}}})
+            handler('b', {display_name: 'B', params: {filter: {type: 'port-add'}}}),
+            handler('c', {display_name: 'Ab', enabled: false}),
+            handler('a', {display_name: 'Aa', driver_display_name: 'Logger', params: {filter: {type: 'value-change'}}})
         ]
         const ids = (...args: [Parameters<typeof handlerRows>[1]?, boolean?]): string[] =>
             handlerRows(all, ...args).map(r => r.id)
@@ -41,6 +42,12 @@ describe('handlerRows', () => {
         expect(ids('events')).toEqual(['c', 'b', 'a'])
         expect(ids('driver')).toEqual(['a', 'c', 'b'])
         expect(ids('status', true)).toEqual(['c', 'a', 'b'])
+    })
+
+    it('never shows the random id, and goes by the driver without a display name', () => {
+        const [row] = handlerRows([handler('handler_1a2b3c4d')])
+        expect(row!.label).toBe('Notifier')
+        expect(rowSearchText(row!)).toBe('Notifier Notifier pkg.Notifier')
     })
 })
 
@@ -52,33 +59,28 @@ describe('the form', () => {
         const values = {...emptyFormValues(), driver: 'pkg.Notifier', params: {}}
         expect(handlerForm.addBody(values, drivers))
             .toEqual({driver: 'pkg.Notifier', display_name: '', enabled: true, params: {}})
-        expect(handlerForm.addBody({...values, id: 'h', enabled: false}, drivers))
-            .toMatchObject({id: 'h', enabled: false})
         expect(handlerForm.patchBody({...saved, enabled: false}, saved, drivers))
-            .toEqual({id: 'h', driver: 'pkg.Notifier', display_name: 'H', enabled: false})
+            .toEqual({driver: 'pkg.Notifier', display_name: 'H', enabled: false})
     })
 
     it('goes from the form to JSON and back', () => {
         const json = handlerForm.inView(saved, true, drivers)
         expect(JSON.parse(json.json!)).toEqual(
-            {id: 'h', display_name: 'H', driver: 'pkg.Notifier', params: {size: 1}, enabled: true}
+            {display_name: 'H', driver: 'pkg.Notifier', params: {size: 1}, enabled: true}
         )
         const changed = handlerForm.withJSON(json, json.json!.replace('true', 'false'), drivers)
         expect(changed.enabled).toBe(false)
         expect(handlerForm.formValuesEqual(changed, saved, drivers)).toBe(false)
         const wrong = handlerForm.withJSON(json, json.json!.replace('true', '1'), drivers)
-        expect(formErrors(wrong, drivers, saved)).toMatchObject({valid: false, problems: [{path: 'enabled'}]})
+        expect(handlerForm.driverErrors(wrong, drivers, [], saved))
+            .toMatchObject({valid: false, problems: [{path: 'enabled'}]})
     })
 
-    it('checks the id, which is optional and can\'t change later', () => {
-        const idError = (id: string) => formErrors({...emptyFormValues(), id}, drivers).id
-        expect(idError('')).toBeNull()
-        expect(idError('kitchen.smoke-1')).toBeNull()
-        expect(idError('my handler')).toContain('Only letters')
-        expect(idError('drivers')).toContain('reserved')
-        expect(formErrors(saved, drivers, saved)).toMatchObject({id: null, valid: true})
-        expect(formErrors({...saved, id: 'other'}, drivers, saved))
-            .toMatchObject({valid: false, problems: [{path: 'id'}]})
+    it('refuses an id in the JSON', () => {
+        const values = handlerForm.withJSON(
+            handlerForm.inView(emptyFormValues(), true, drivers), '{"id": "h", "driver": "pkg.Notifier"}', drivers
+        )
+        expect(handlerForm.driverErrors(values, drivers, [])).toMatchObject({valid: false, problems: [{path: 'id'}]})
     })
 })
 

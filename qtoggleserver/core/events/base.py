@@ -83,7 +83,18 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
         logging_utils.LoggableMixin.__init__(self, self.get_id(), self.logger)
 
     def __str__(self) -> str:
+        if self._display_name:
+            return f"event handler {self._display_name} ({self.get_id()})"
+
         return f"event handler {self.get_id()}"
+
+    def log(self, level: int, msg: str, *args, **kwargs) -> None:
+        # Users only know handlers by their display names, while the logger has the id
+        if self._display_name:
+            name = self._display_name.replace("%", "%%") if args else self._display_name
+            msg = f"{name}: {msg}"
+
+        super().log(level, msg, *args, **kwargs)
 
     def get_display_name(self) -> str:
         return self._display_name

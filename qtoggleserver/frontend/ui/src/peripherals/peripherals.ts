@@ -1,6 +1,6 @@
 import type {Driver} from '@/api/endpoints'
 import type {Peripheral, SlaveDevice} from '@/api/types'
-import {ID_RE, copiedValues, driverFormLogic, driverValuesFrom, emptyDriverValues} from '@/drivers/form'
+import {copiedValues, driverFormLogic, driverValuesFrom, emptyDriverValues} from '@/drivers/form'
 import type {DriverFormErrors, DriverFormValues} from '@/drivers/form'
 import {sortRows} from '@/drivers/rows'
 import type {DriverRow, DriverSortKey} from '@/drivers/rows'
@@ -16,6 +16,9 @@ export function peripheralPath(id: string): string {
 }
 
 const F = strings.peripherals.form
+
+/** What the server accepts as a name. */
+const NAME_RE = /^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$/
 
 export type PeripheralStatus = Extract<DeviceStatus, 'online' | 'offline' | 'disabled'>
 
@@ -54,8 +57,8 @@ export function peripheralRows(
     peripherals: Peripheral[], key: PeripheralSortKey = 'label', descending = false
 ): PeripheralRow[] {
     const rows = peripherals.map(p => ({
-        id: p.id, label: peripheralLabel(p), driver: p.driver, driverName: p.driver_display_name,
-        status: peripheralStatus(p), portCount: p.ports.length
+        id: p.id, label: peripheralLabel(p), subLabel: peripheralLabel(p) !== p.id ? p.id : undefined, driver: p.driver,
+        driverName: p.driver_display_name, status: peripheralStatus(p), portCount: p.ports.length
     }))
 
     return sortRows(rows, key, descending, (a, b) => a.portCount - b.portCount)
@@ -110,8 +113,8 @@ export function validateName(name: string, slaves: Record<string, SlaveDevice>):
     if (!name) {
         return null
     }
-    if (!ID_RE.test(name)) {
-        return strings.drivers.idInvalid
+    if (!NAME_RE.test(name)) {
+        return F.nameInvalid
     }
 
     const prefix = name.split('.', 1)[0] ?? name

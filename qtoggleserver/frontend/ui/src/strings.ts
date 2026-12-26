@@ -916,7 +916,6 @@ export const strings = {
     /** The forms of everything that a driver runs, such as peripherals. */
     drivers: {
         id: 'ID',
-        idInvalid: 'Only letters, digits, hyphens, underscores and dots are permitted.',
         displayName: 'Display Name',
         driver: 'Driver',
         view: 'View',
@@ -960,6 +959,7 @@ export const strings = {
         form: {
             name: 'Name',
             namePlaceholder: 'my_peripheral',
+            nameInvalid: 'Only letters, digits, hyphens, underscores and dots are permitted.',
             nameReserved: 'This name is reserved for the ports of device "%(device)s".',
             generalDescription: 'Basic information about this peripheral.',
             driverDescription: 'The code that runs this peripheral.',
@@ -996,10 +996,6 @@ export const strings = {
             'slave-device-remove': 'Slave device remove'
         } as Record<string, string>,
         form: {
-            idPlaceholder: 'my_handler',
-            idDescription: 'It can\'t change later. Leave it empty to get a random one.',
-            idReserved: 'This ID is reserved.',
-            idFixed: 'The ID can\'t change.',
             enabled: 'Enabled',
             enabledDescription: 'A disabled event handler keeps its settings, but does nothing.',
             generalDescription: 'Basic information about this event handler.',

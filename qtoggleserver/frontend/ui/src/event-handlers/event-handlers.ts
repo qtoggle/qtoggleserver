@@ -1,8 +1,8 @@
 import type {Driver} from '@/api/endpoints'
 import type {EventHandler} from '@/api/types'
 import type {AttrChoice, Attrdef} from '@/attrdefs/types'
-import {ID_RE, copiedValues, driverFormLogic, driverValuesFrom, emptyDriverValues} from '@/drivers/form'
-import type {DriverFormErrors, DriverFormValues} from '@/drivers/form'
+import {copiedValues, driverFormLogic, driverValuesFrom, emptyDriverValues} from '@/drivers/form'
+import type {DriverFormValues} from '@/drivers/form'
 import {sortRows} from '@/drivers/rows'
 import type {DriverRow, DriverSortKey} from '@/drivers/rows'
 import {collator} from '@/ports/devices'
@@ -17,11 +17,9 @@ export function handlerPath(id: string): string {
 
 const t = strings.eventHandlers
 
-/** The server lists the drivers at this address. */
-const RESERVED_ID = 'drivers'
-
-export function handlerLabel(handler: Pick<EventHandler, 'id' | 'display_name'>): string {
-    return handler.display_name || handler.id
+/** Ids of handlers are random, so users don't get to see them. */
+export function handlerLabel(handler: Pick<EventHandler, 'display_name' | 'driver_display_name'>): string {
+    return handler.display_name || handler.driver_display_name
 }
 
 export function handlerStatus(handler: EventHandler): 'online' | 'disabled' {
@@ -57,55 +55,27 @@ export function handlerRows(
 
 /** The fields of the add and edit forms, all as the user types them. */
 export interface HandlerFormValues extends DriverFormValues {
-    id: string
     enabled: boolean
 }
 
 export function emptyFormValues(): HandlerFormValues {
-    return {...emptyDriverValues(), id: '', enabled: true}
+    return {...emptyDriverValues(), enabled: true}
 }
 
 export function formValuesFrom(handler: EventHandler, drivers: Driver[]): HandlerFormValues {
-    return {...driverValuesFrom(handler, drivers), id: handler.id, enabled: handler.enabled}
+    return {...driverValuesFrom(handler, drivers), enabled: handler.enabled}
 }
 
-/** What the form for adding starts with to duplicate a handler. It has all but the id, which can't be the same. */
+/** What the form for adding starts with to duplicate a handler. */
 export function copyOfHandler(handler: EventHandler, drivers: Driver[]): HandlerFormValues {
-    return {...copiedValues(formValuesFrom(handler, drivers), handler.id), id: ''}
+    return copiedValues(formValuesFrom(handler, drivers), handler.id)
 }
 
 export const handlerForm = driverFormLogic<HandlerFormValues>({
-    defs: {id: {type: 'string'}, enabled: {type: 'boolean'}},
-    // Without an id, the server makes one
-    toJSON: ({id, enabled}, common) => ({...(id ? {id} : {}), ...common, enabled}),
-    fromJSON: json => ({
-        id: json.id as string | undefined ?? '',
-        enabled: json.enabled as boolean | undefined ?? true
-    })
+    defs: {enabled: {type: 'boolean'}},
+    toJSON: ({enabled}, common) => ({...common, enabled}),
+    fromJSON: json => ({enabled: json.enabled as boolean | undefined ?? true})
 })
-
-export interface HandlerFormErrors extends DriverFormErrors {
-    id: string | null
-}
-
-function validateId(id: string, savedId: string | undefined): string | null {
-    if (savedId !== undefined) {
-        return id === savedId ? null : t.form.idFixed
-    }
-    if (!id) {
-        return null
-    }
-
-    return !ID_RE.test(id) ? strings.drivers.idInvalid : id === RESERVED_ID ? t.form.idReserved : null
-}
-
-export function formErrors(
-    values: HandlerFormValues, drivers: Driver[], saved?: HandlerFormValues
-): HandlerFormErrors {
-    const id = validateId(values.id, saved?.id)
-
-    return {id, ...handlerForm.driverErrors(values, drivers, id ? [{path: 'id', message: id}] : [], saved)}
-}
 
 /** Change the definition at `path`, a list of property names. Without one there, all stays as it is. */
 function changeAt(def: Attrdef, path: string[], change: (def: Attrdef) => Attrdef): Attrdef {

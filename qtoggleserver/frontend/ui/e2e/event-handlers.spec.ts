@@ -63,7 +63,9 @@ test('lists event handlers as cards or as a list, also as they are added', async
 
     await addHandler(request, 'door', {enabled: false})
     await expect(row(page, 'door').locator('[data-status="disabled"]')).toBeVisible()
-    await expect(toast(page, 'Event handler door has been added.')).toBeVisible()
+    // Without a display name, it goes by its driver
+    await expect(toast(page, 'Event handler E2E Notifier has been added.')).toBeVisible()
+    await expect(row(page, 'door')).not.toContainText('door')
 
     await page.getByTestId('view-button').click()
     await expect(row(page, 'door').locator('[data-cell="events"]')).toHaveText('All events')
@@ -79,9 +81,6 @@ test('lists event handlers as cards or as a list, also as they are added', async
 test('adds an event handler that reacts to a port', async ({page, request}) => {
     await page.goto('/ui/event-handlers')
     await page.getByTestId('add-handler').click()
-    await page.getByTestId('add-handler-id').fill('my handler')
-    await expect(page.getByTestId('add-handler-form')).toContainText('Only letters, digits')
-    await page.getByTestId('add-handler-id').fill('smoke')
     await page.getByTestId('add-handler-display-name').fill('Smoke Alarm')
     await page.getByTestId('add-handler-driver').click()
     await page.getByRole('option', {name: 'E2E Notifier'}).click()
@@ -100,23 +99,12 @@ test('adds an event handler that reacts to a port', async ({page, request}) => {
     await attr(page, 'value').getByRole('switch').click()
     await page.getByTestId('add-handler-submit').click()
 
-    await expect(page).toHaveURL(/\/ui\/event-handlers\/smoke$/)
+    await expect(page).toHaveURL(/\/ui\/event-handlers\/handler_[0-9a-f]{8}$/)
     await expect(page.getByTestId('handler-title')).toHaveText('Smoke Alarm')
     expect(await handlers(request)).toMatchObject([{
-        id: 'smoke', display_name: 'Smoke Alarm', enabled: true,
+        display_name: 'Smoke Alarm', enabled: true,
         params: {api_key: 'secret', filter: {type: 'value-change', port: {id: 'e2e_smoke', value: true}}}
     }])
-})
-
-test('gives a random ID to an event handler added without one', async ({page, request}) => {
-    await page.goto('/ui/event-handlers/add/new')
-    await page.getByTestId('add-handler-driver').click()
-    await page.getByRole('option', {name: 'E2E Notifier'}).click()
-    await attr(page, 'api_key').locator('input').fill('k')
-    await page.getByTestId('add-handler-submit').click()
-
-    await expect(page).toHaveURL(/\/ui\/event-handlers\/handler_[0-9a-f]{8}$/)
-    expect(await handlers(request)).toHaveLength(1)
 })
 
 test('lists several ports one per row, picked or typed', async ({page, request}) => {
@@ -212,17 +200,13 @@ test('turns an event handler off and on', async ({page, request}) => {
     }
 })
 
-test('edits an event handler as JSON, except for its ID', async ({page, request}) => {
+test('edits an event handler as JSON', async ({page, request}) => {
     await addHandler(request, 'h')
     await page.goto('/ui/event-handlers/h')
     await page.getByTestId('handler-view').getByText('JSON').click()
     const text = page.getByTestId('handler-json')
     const json = JSON.parse(await text.inputValue())
-    expect(json).toMatchObject({id: 'h', enabled: true, params: {api_key: 'set'}})
-
-    await text.fill(JSON.stringify({...json, id: 'other'}))
-    await page.getByTestId('handler-apply').click()
-    await expect(page.getByTestId('handler-problems')).toContainText('The ID can\'t change.')
+    expect(json).toEqual({driver: DRIVER, display_name: '', enabled: true, params: {api_key: 'set'}})
 
     await text.fill(JSON.stringify({...json, display_name: 'Alarm', params: {...json.params, skip_startup: 60}}))
     await page.getByTestId('handler-apply').click()
@@ -247,7 +231,6 @@ test('duplicates an event handler, with its secrets', async ({page, request}) =>
     await chooseMenuAction(page, 'handler-duplicate')
     await expect(page).toHaveURL(/\/ui\/event-handlers\/h\/duplicate$/)
 
-    await expect(page.getByTestId('add-handler-id')).toHaveValue('')
     await expect(page.getByTestId('add-handler-display-name')).toHaveValue('Alarm')
     await expect(page.getByTestId('add-handler-enabled')).not.toBeChecked()
     // Leaving without a change doesn't ask, and adds nothing
@@ -256,15 +239,14 @@ test('duplicates an event handler, with its secrets', async ({page, request}) =>
     expect(await handlers(request)).toHaveLength(1)
 
     await chooseMenuAction(page, 'handler-duplicate')
-    await page.getByTestId('add-handler-id').fill('copy')
     await attr(page, 'id').getByTestId('combo-select').click()
     await page.getByRole('option', {name: 'Garage Door'}).click()
     await page.getByTestId('add-handler-submit').click()
-    await expect(page).toHaveURL(/\/ui\/event-handlers\/copy$/)
+    await expect(page).toHaveURL(/\/ui\/event-handlers\/handler_[0-9a-f]{8}$/)
     const [original, copy] = await handlers(request)
     expect(original).toMatchObject({id: 'h', params: {api_key: 'secret', filter}})
     expect(copy).toMatchObject({
-        id: 'copy', display_name: 'Alarm', enabled: false,
+        display_name: 'Alarm', enabled: false,
         params: {api_key: 'secret', filter: {port: {id: 'e2e_door'}}}
     })
 })
@@ -276,9 +258,9 @@ test('duplicates an event handler as JSON', async ({page, request}) => {
     const text = page.getByTestId('add-handler-json')
     const json = JSON.parse(await text.inputValue())
     expect(json).toEqual({driver: DRIVER, display_name: '', enabled: true, params: {api_key: 'set'}})
-    await text.fill(JSON.stringify({...json, id: 'copy'}))
+    await text.fill(JSON.stringify({...json, display_name: 'Copy'}))
     await page.getByTestId('add-handler-submit').click()
-    await expect(page).toHaveURL(/\/ui\/event-handlers\/copy$/)
+    await expect(page.getByTestId('handler-title')).toHaveText('Copy')
     expect((await handlers(request))[1]!.params).toEqual({api_key: 'secret'})
 })
 

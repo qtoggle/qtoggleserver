@@ -3,7 +3,7 @@ import {deleteEventHandler, getEventHandlers, patchEventHandler} from '@/api/end
 import type {Driver} from '@/api/endpoints'
 import type {EventHandler} from '@/api/types'
 import DriverEditForm from '@/components/drivers/DriverEditForm.vue'
-import {formErrors, formValuesFrom, handlerForm, handlerPath} from '@/event-handlers/event-handlers'
+import {formValuesFrom, handlerForm, handlerLabel, handlerPath} from '@/event-handlers/event-handlers'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 
@@ -27,11 +27,12 @@ async function refresh(): Promise<void> {
     <DriverEditForm
         v-slot="{values, update, saved, tried, unknownParams}"
         :item="handler"
+        :label="handlerLabel(handler)"
         :drivers="drivers"
         :reload-drivers="reloadDrivers"
         :logic="handlerForm"
         :values-from="formValuesFrom"
-        :is-valid="(values, saved) => formErrors(values, drivers, saved).valid"
+        :is-valid="(values, saved) => handlerForm.driverErrors(values, drivers, [], saved).valid"
         :change="body => patchEventHandler(handler.id, body)"
         :remove="() => deleteEventHandler(handler.id)"
         :refresh="refresh"
@@ -44,7 +45,7 @@ async function refresh(): Promise<void> {
         <EventHandlerFields
             :model-value="values"
             :drivers="drivers"
-            :errors="formErrors(values, drivers, saved)"
+            :errors="handlerForm.driverErrors(values, drivers, [], saved)"
             :show-missing="tried"
             :unknown-params="unknownParams"
             test-prefix="handler"

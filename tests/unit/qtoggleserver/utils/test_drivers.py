@@ -420,6 +420,17 @@ class TestManagerAdd:
         assert instance.get_id().startswith("test_")
         assert list(await get_saved()) == [instance.get_id()]
 
+    async def test_random_id_is_taken(self, manager, mocker):
+        """Should make another random id, rather than replace the instance that has the first one."""
+
+        mocker.patch("qtoggleserver.utils.drivers.secrets.token_hex", side_effect=["1", "1", "1", "2"])
+
+        first = await manager.add(make_args(None))
+        second = await manager.add(make_args(None))
+
+        assert [first.get_id(), second.get_id()] == ["test_1", "test_2"]
+        assert list(manager.get_all()) == [first, second]
+
     async def test_not_saved(self, manager):
         await manager.add(make_args(), persisted_data=False)
 

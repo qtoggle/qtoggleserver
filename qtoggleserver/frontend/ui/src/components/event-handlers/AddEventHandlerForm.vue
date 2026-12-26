@@ -5,7 +5,7 @@ import {postEventHandler} from '@/api/endpoints'
 import type {Driver} from '@/api/endpoints'
 import type {EventHandler} from '@/api/types'
 import DriverAddForm from '@/components/drivers/DriverAddForm.vue'
-import {copyOfHandler, emptyFormValues, formErrors, handlerForm, handlerPath} from '@/event-handlers/event-handlers'
+import {copyOfHandler, emptyFormValues, handlerForm, handlerPath} from '@/event-handlers/event-handlers'
 import {useDataStore} from '@/stores/data'
 
 import EventHandlerFields from './EventHandlerFields.vue'
@@ -19,7 +19,7 @@ const props = defineProps<{
 const data = useDataStore()
 const initial = props.original ? copyOfHandler(props.original, props.drivers) : emptyFormValues()
 const values = ref(initial)
-const errors = computed(() => formErrors(values.value, props.drivers))
+const errors = computed(() => handlerForm.driverErrors(values.value, props.drivers, []))
 const dirty = computed(() => !handlerForm.formValuesEqual(values.value, initial, props.drivers))
 
 async function add(): Promise<string> {
