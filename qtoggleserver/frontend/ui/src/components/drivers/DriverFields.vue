@@ -15,6 +15,8 @@ const props = defineProps<{
     errors: {driver?: string | null, params?: string | null}
     /** An example of a path. */
     pathPlaceholder: string
+    /** The driver only shows, and can't be changed. */
+    fixed?: boolean
     testPrefix: string
 }>()
 const values = defineModel<V>({required: true})
@@ -54,12 +56,13 @@ const asJSON = computed(() => (
         :label="t.driver"
         :help="info?.description ?? undefined"
         :error="!values.custom && errors.driver || undefined"
-        required
+        :required="!fixed"
     >
         <ChoiceSelect
             v-model="picked"
             :items="items"
             :placeholder="t.driverPick"
+            :disabled="fixed"
             :data-testid="`${testPrefix}-driver`"
         />
     </UFormField>
@@ -73,6 +76,7 @@ const asJSON = computed(() => (
         <UInput
             :model-value="values.driver"
             :placeholder="pathPlaceholder"
+            :disabled="fixed"
             class="w-full"
             autocomplete="off"
             :data-testid="`${testPrefix}-driver-path`"

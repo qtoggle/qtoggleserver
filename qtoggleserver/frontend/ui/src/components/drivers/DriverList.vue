@@ -28,6 +28,10 @@ const props = defineProps<{
     columns: {key: K | DriverSortKey, label: string, class: string}[]
     pathOf: (id: string) => string
     addPath: string
+    /** The page with the profiles that they can use, if any. */
+    profilesPath?: string
+    /** Marks each one, instead of its status. */
+    icon?: string
     texts: {search: string, add: string, none: string, noMatches: string}
     statusTitle?: (status: R['status']) => string
 }>()
@@ -35,10 +39,18 @@ const view = defineModel<ListView>('view', {required: true})
 
 const router = useRouter()
 const search = useListState(`${props.kind}s:search`, '')
-usePageActions(() => [{
-    label: props.texts.add, icon: 'i-bi-plus', button: 'primary', clearIcon: true, testid: `add-${props.kind}`,
-    onSelect: () => void router.push(props.addPath)
-}])
+usePageActions(() => [
+    {
+        label: props.texts.add, icon: 'i-bi-plus', button: 'primary', clearIcon: true, testid: `add-${props.kind}`,
+        onSelect: () => void router.push(props.addPath)
+    },
+    ...(props.profilesPath
+        ? [{
+                label: strings.driverProfiles.title, icon: 'i-bi-sliders', testid: `${props.kind}-profiles`,
+                to: props.profilesPath
+            }]
+        : [])
+])
 
 const isWide = useMediaQuery('(min-width: 768px)')
 const isTable = computed(() => isWide.value && view.value === 'list')
@@ -99,7 +111,8 @@ const marker = (id: string): Record<string, string> => ({[`data-${props.kind}`]:
                     v-bind="marker(row.id)"
                 >
                     <template #mark>
-                        <StatusDot :status="row.status" :title="statusTitle?.(row.status)" />
+                        <UIcon v-if="icon" :name="icon" class="size-4 text-muted" />
+                        <StatusDot v-else :status="row.status" :title="statusTitle?.(row.status)" />
                     </template>
                     <td class="truncate px-3 py-3" :title="row.driver" data-cell="driver">
                         {{ row.driverName }}
@@ -119,7 +132,8 @@ const marker = (id: string): Record<string, string> => ({[`data-${props.kind}`]:
                 v-bind="marker(row.id)"
             >
                 <span class="flex items-center gap-2.5">
-                    <StatusDot :status="row.status" :title="statusTitle?.(row.status)" />
+                    <UIcon v-if="icon" :name="icon" class="size-4 shrink-0 text-muted" />
+                    <StatusDot v-else :status="row.status" :title="statusTitle?.(row.status)" />
                     <span class="flex min-h-10 min-w-0 flex-col justify-center">
                         <span class="truncate font-normal">{{ row.label }}</span>
                         <span v-if="row.subLabel" class="truncate text-xs text-muted">{{ row.subLabel }}</span>

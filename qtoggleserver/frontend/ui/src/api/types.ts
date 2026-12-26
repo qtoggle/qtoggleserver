@@ -49,12 +49,28 @@ export interface SlaveDevice {
     [field: string]: unknown
 }
 
+/** What profiles are for. Events and API paths about profiles start with it. */
+export type DriverProfileKind = 'peripheral' | 'event-handler'
+
+/** Named params of a driver, which several peripherals or event handlers can share. It may lack some params. */
+export interface DriverProfile {
+    id: string
+    driver: string
+    driver_display_name: string
+    display_name: string
+    params: Record<string, unknown>
+    /** Why its driver can't be loaded. */
+    error: string | null
+}
+
 export interface EventHandler {
     id: string
     driver: string
     driver_display_name: string
     display_name: string
     enabled: boolean
+    /** The id of its profile, which gives the params that it doesn't have itself. */
+    profile_id: string | null
     params: Record<string, unknown>
     /** Why the server could not create it, such as a missing driver. */
     error: string | null
@@ -67,6 +83,8 @@ export interface Peripheral {
     display_name: string
     driver: string
     driver_display_name: string
+    /** The id of its profile, which gives the params that it doesn't have itself. */
+    profile_id: string | null
     params: Record<string, unknown>
     /** `true` and `false` force the state; `null` follows the ports. */
     force_enabled: boolean | null
@@ -152,5 +170,7 @@ export type ServerEvent =
     | {type: 'peripheral-remove', params: {id: string}}
     | {type: 'event-handler-add' | 'event-handler-update', params: EventHandler}
     | {type: 'event-handler-remove', params: {id: string}}
+    | {type: `${DriverProfileKind}-profile-${'add' | 'update'}`, params: DriverProfile}
+    | {type: `${DriverProfileKind}-profile-remove`, params: {id: string}}
     | {type: 'dashboard-update', params: {panels: DashboardNode[]}, session_id?: string}
     | {type: 'frontend-settings-update', params: {settings: FrontendSettings}, session_id?: string}

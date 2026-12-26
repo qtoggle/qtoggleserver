@@ -2,15 +2,21 @@ import type {Component} from 'vue'
 import {createRouter, createWebHistory} from 'vue-router'
 
 import {AccessLevel} from '@/api/access'
+import type {DriverProfileKind} from '@/api/types'
 import {config, uiBase} from '@/config'
 import {DISCOVER_PATH} from '@/devices/discover'
+import {DRIVER_PROFILE_KINDS} from '@/driver-profiles/driver-profiles'
 import {ADD_PATH as ADD_HANDLER_PATH} from '@/event-handlers/event-handlers'
+import AddDriverProfilePage from '@/pages/AddDriverProfilePage.vue'
 import AddEventHandlerPage from '@/pages/AddEventHandlerPage.vue'
 import AddPeripheralPage from '@/pages/AddPeripheralPage.vue'
 import DashboardPage from '@/pages/DashboardPage.vue'
 import DiscoveredDevicesPage from '@/pages/DiscoveredDevicesPage.vue'
 import DevicePage from '@/pages/DevicePage.vue'
 import DevicesPage from '@/pages/DevicesPage.vue'
+import DriverProfilePage from '@/pages/DriverProfilePage.vue'
+import DriverProfilesPage from '@/pages/DriverProfilesPage.vue'
+import DuplicateDriverProfilePage from '@/pages/DuplicateDriverProfilePage.vue'
 import DuplicateEventHandlerPage from '@/pages/DuplicateEventHandlerPage.vue'
 import DuplicatePeripheralPage from '@/pages/DuplicatePeripheralPage.vue'
 import EventHandlerPage from '@/pages/EventHandlerPage.vue'
@@ -111,6 +117,23 @@ export const router = createRouter({
             component: DuplicateEventHandlerPage,
             meta: {title: strings.eventHandlers.form.duplicate, minLevel: AccessLevel.Admin}
         },
+        ...(Object.keys(DRIVER_PROFILE_KINDS) as DriverProfileKind[]).flatMap((kind) => {
+            const {path, routePrefix} = DRIVER_PROFILE_KINDS[kind]
+            const pages: [suffix: string, name: string, component: Component, title: string][] = [
+                ['', '', DriverProfilesPage, strings.driverProfiles.title],
+                ['/add/new', '-add', AddDriverProfilePage, strings.driverProfiles.add],
+                ['/:profile', '-profile', DriverProfilePage, strings.driverProfiles.title],
+                [
+                    '/:profile/duplicate', '-profile-duplicate', DuplicateDriverProfilePage,
+                    strings.driverProfiles.form.duplicate
+                ]
+            ]
+
+            return pages.map(([suffix, name, component, title]) => ({
+                path: path + suffix, name: `${routePrefix}-profiles${name}`, component, props: {kind},
+                meta: {title, minLevel: AccessLevel.Admin}
+            }))
+        }),
         {path: '/:path(.*)*', name: 'not-found', component: NotFoundPage}
     ]
 })
