@@ -97,6 +97,7 @@ class DriverMixin:
     _id: str | None = None
     _driver: str | None = None
     _params: dict[str, Any] | None = None
+    _error: str | None = None  # why it couldn't be created, for the ones that only stand for a saved instance
 
     def __init__(self) -> None:
         self._id = self._id or self.make_random_id()
@@ -208,6 +209,9 @@ class DriverMixin:
     def get_driver(self) -> str:
         return self._driver or f"{self.__class__.__module__}.{self.__class__.__name__}"
 
+    def get_error(self) -> str | None:
+        return self._error
+
     def get_params(self, hide_sensitive: bool = False) -> dict[str, Any]:
         """Return the params, optionally telling only whether the sensitive ones are set."""
 
@@ -221,8 +225,43 @@ class DriverMixin:
         return {"driver": self.get_driver(), "params": self.get_params()}
 
 
+class UnavailableMixin:
+    """Stands for a saved instance that couldn't be created, for example because its driver is missing. It does nothing,
+    but keeps what was saved."""
+
+    _driver_class: type[DriverMixin] | None = None
+
+    def set_unavailable(self, driver_class: type[DriverMixin] | None, params: dict[str, Any], error: Exception) -> None:
+        self._driver_class = driver_class
+        self._params = copy.deepcopy(params)
+        self._error = str(error) or error.__class__.__name__
+
+    def get_params(self, hide_sensitive: bool = False) -> dict[str, Any]:
+        if not hide_sensitive:
+            return self._params
+        if not self._driver_class:
+            return hide_all_params(self._params)
+
+        return core_attrdefs.hide_sensitive(self._driver_class.get_params_attrdef()["properties"], self._params)
+
+    def get_driver_display_name(self) -> str:
+        if self._driver_class:
+            return self._driver_class.get_driver_display_name()
+
+        return self.get_driver().rpartition(".")[-1]
+
+
+def hide_all_params(params: dict[str, Any]) -> dict[str, Any]:
+    """Hide the params of a missing driver, since any of them may be a secret."""
+
+    return core_attrdefs.hide_sensitive({name: {"sensitive": True} for name in params}, params)
+
+
 class DriverManager[T: DriverMixin]:
     """Creates, saves and loads the instances of one kind of driver, such as peripherals."""
+
+    # Stands for what can't be created; it also derives from `UnavailableMixin`
+    UNAVAILABLE_CLASS: type[T]
 
     def __init__(self, persist_collection: str, entry_point_group: str | None = None) -> None:
         self._persist_collection: str = persist_collection
@@ -253,6 +292,46 @@ class DriverManager[T: DriverMixin]:
             await self.update(instance)
 
         return instance
+
+    async def add_or_keep(self, args: dict[str, Any], persisted_data: bool = True) -> T:
+        """Like `add()`, but if the instance can't be created, add one that stands for it, so that users can see it."""
+
+        try:
+            return await self.add(args, persisted_data)
+        except DuplicateDriverID:
+            raise
+        except Exception as e:
+            logger.exception('failed to load "%s" from %s', args["driver"], self._persist_collection)
+            error = e
+
+        fields, params = self.UNAVAILABLE_CLASS.split_args(args)
+        base_args = fields | {"id": args.get("id"), "driver": args["driver"]}
+        instance = self.create_instance(self.UNAVAILABLE_CLASS, base_args)
+        try:
+            driver_class = self.load_driver(args["driver"])
+            driver_class.get_params_attrdef()
+        except Exception:  # without knowing its params, the driver is as good as missing
+            driver_class = None
+        instance.set_unavailable(driver_class, params, error)
+        self._instances[instance.get_id()] = instance
+
+        if persisted_data:
+            await self.update(instance)
+
+        return instance
+
+    async def restore(self, args: dict[str, Any], stored: dict[str, Any]) -> T:
+        """Add an instance from a backup, even if it can't run now. Its hidden params come from the `stored` ones."""
+
+        try:
+            args = self.restore_hidden_params(args, stored)
+        except Exception:
+            # A value that looks hidden may be an actual one, so it stays if there's nothing to replace it with
+            hidden = hide_all_params(stored)
+            params = {n: stored[n] if n in stored and v == hidden[n] else v for n, v in args["params"].items()}
+            args = args | {"params": params}
+
+        return await self.add_or_keep(args)
 
     async def get_drivers(self) -> list[dict[str, Any]]:
         """Describe the drivers that installed packages list as entry points, if there is a group for them, and the
@@ -297,7 +376,8 @@ class DriverManager[T: DriverMixin]:
     async def remove(self, id_: str, persisted_data: bool = True) -> None:
         instance = self._instances[id_]
 
-        await self.cleanup_instance(instance)
+        if not isinstance(instance, UnavailableMixin):  # those were never initialized
+            await self.cleanup_instance(instance)
         self._instances.pop(id_)
         logger.debug("%s removed", instance)
 
@@ -320,7 +400,7 @@ class DriverManager[T: DriverMixin]:
         except Exception:
             logger.warning('putting "%s" back after failing to replace it', id_)
             try:
-                await self.add(old_args)
+                await self.add_or_keep(old_args)
             except Exception:
                 logger.critical('failed to put "%s" back', id_, exc_info=True)
             raise
@@ -390,7 +470,7 @@ class DriverManager[T: DriverMixin]:
     async def load(self) -> None:
         for args in await persist.query(self._persist_collection):
             try:
-                await self.add(args, persisted_data=False)
+                await self.add_or_keep(args, persisted_data=False)
             except Exception:  # a bad one must not stop the others from loading
                 logger.exception('failed to load "%s" from %s', args.get("driver"), self._persist_collection)
 

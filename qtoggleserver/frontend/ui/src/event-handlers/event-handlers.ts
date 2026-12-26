@@ -4,7 +4,7 @@ import type {AttrChoice, Attrdef} from '@/attrdefs/types'
 import {copiedValues, driverFormLogic, driverValuesFrom, emptyDriverValues} from '@/drivers/form'
 import type {DriverFormValues} from '@/drivers/form'
 import {sortRows} from '@/drivers/rows'
-import type {DriverRow, DriverSortKey} from '@/drivers/rows'
+import type {DriverRow, DriverSortKey, DriverStatus} from '@/drivers/rows'
 import {collator} from '@/ports/devices'
 import {strings} from '@/strings'
 
@@ -22,7 +22,11 @@ export function handlerLabel(handler: Pick<EventHandler, 'display_name' | 'drive
     return handler.display_name || handler.driver_display_name
 }
 
-export function handlerStatus(handler: EventHandler): 'online' | 'disabled' {
+export function handlerStatus(handler: EventHandler): DriverStatus {
+    if (handler.error) {
+        return 'unavailable'
+    }
+
     return handler.enabled ? 'online' : 'disabled'
 }
 
@@ -47,7 +51,9 @@ export function handlerRows(
 ): HandlerRow[] {
     const rows = handlers.map(h => ({
         id: h.id, label: handlerLabel(h), driver: h.driver, driverName: h.driver_display_name,
-        status: handlerStatus(h), events: eventsText(h)
+        status: handlerStatus(h),
+        // A missing driver hides all params, also the filter
+        events: h.error ? '' : eventsText(h)
     }))
 
     return sortRows(rows, key, descending, (a, b) => collator.compare(a.events, b.events))

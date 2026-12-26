@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {peripheralsView} from '@/client-settings'
 import DriverList from '@/components/drivers/DriverList.vue'
-import type {DriverSortKey} from '@/drivers/rows'
+import type {DriverRow, DriverSortKey} from '@/drivers/rows'
 import {ADD_PATH, peripheralPath, peripheralRows} from '@/peripherals/peripherals'
 import type {PeripheralSortKey} from '@/peripherals/peripherals'
 import {portCountText} from '@/ports/ports'
@@ -18,6 +18,7 @@ const columns: {key: PeripheralSortKey, label: string, class: string}[] = [
     {key: 'driver', label: t.columns.driver, class: 'w-2/5'},
     {key: 'ports', label: t.columns.ports, class: 'w-28'}
 ]
+const isRunning = ({status}: DriverRow) => status !== 'disabled' && status !== 'unavailable'
 const rows = (key?: 'ports' | DriverSortKey, descending?: boolean) => (
     peripheralRows(Object.values(data.peripherals), key, descending)
 )
@@ -35,8 +36,8 @@ const rows = (key?: 'ports' | DriverSortKey, descending?: boolean) => (
     >
         <template #cells="{row}">
             <td class="truncate px-3 py-3 text-muted" data-cell="ports">
-                <!-- A disabled peripheral may have ports that aren't loaded. -->
-                {{ row.portCount || row.status !== 'disabled' ? portCountText(row.portCount) : '' }}
+                <!-- One that doesn't run may have ports that aren't loaded. -->
+                {{ row.portCount || isRunning(row) ? portCountText(row.portCount) : '' }}
             </td>
         </template>
     </DriverList>

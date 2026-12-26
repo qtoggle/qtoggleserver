@@ -3,8 +3,7 @@ import type {Peripheral, SlaveDevice} from '@/api/types'
 import {copiedValues, driverFormLogic, driverValuesFrom, emptyDriverValues} from '@/drivers/form'
 import type {DriverFormErrors, DriverFormValues} from '@/drivers/form'
 import {sortRows} from '@/drivers/rows'
-import type {DriverRow, DriverSortKey} from '@/drivers/rows'
-import type {DeviceStatus} from '@/ports/devices'
+import type {DriverRow, DriverSortKey, DriverStatus} from '@/drivers/rows'
 import {strings} from '@/strings'
 import {formatText} from '@/utils/format'
 
@@ -20,10 +19,11 @@ const F = strings.peripherals.form
 /** What the server accepts as a name. */
 const NAME_RE = /^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$/
 
-export type PeripheralStatus = Extract<DeviceStatus, 'online' | 'offline' | 'disabled'>
-
 /** As in the old UI: an enabled peripheral is online unless it says otherwise. */
-export function peripheralStatus(peripheral: Peripheral): PeripheralStatus {
+export function peripheralStatus(peripheral: Peripheral): DriverStatus {
+    if (peripheral.error) {
+        return 'unavailable'
+    }
     if (!peripheral.enabled) {
         return 'disabled'
     }

@@ -6,7 +6,7 @@ from typing import Any
 from qtoggleserver import persist
 from qtoggleserver.conf import settings
 from qtoggleserver.core.ports import BasePort
-from qtoggleserver.utils.drivers import DriverManager
+from qtoggleserver.utils.drivers import DriverManager, UnavailableMixin
 
 from .exceptions import InvalidPeripheralName
 from .peripheral import NAME_PATTERN, Peripheral
@@ -19,7 +19,17 @@ __all__ = ["Peripheral", "PeripheralPort"]
 logger = logging.getLogger(__name__)
 
 
+class UnavailablePeripheral(UnavailableMixin, Peripheral):
+    async def make_port_args(self) -> list[dict[str, Any] | type[PeripheralPort]]:
+        return []
+
+    async def enable(self) -> None:
+        pass
+
+
 class PeripheralManager(DriverManager[Peripheral]):
+    UNAVAILABLE_CLASS = UnavailablePeripheral
+
     def create_instance(self, driver_class: type[Peripheral], args: dict[str, Any]) -> Peripheral:
         # Persisted data skips the API schema, so check the name here too
         name = args.get("name")
@@ -53,6 +63,7 @@ get_all = _manager.get_all
 get = _manager.get
 get_drivers = _manager.get_drivers
 add = _manager.add
+restore = _manager.restore
 check_params = _manager.check_params
 restore_hidden_params = _manager.restore_hidden_params
 remove = _manager.remove

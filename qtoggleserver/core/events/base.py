@@ -113,6 +113,7 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
             "display_name": self._display_name,
             "enabled": self._enabled,
             "params": self.get_params(hide_sensitive),
+            "error": self.get_error(),
         }
 
     def to_persisted(self) -> GenericJSONDict:
