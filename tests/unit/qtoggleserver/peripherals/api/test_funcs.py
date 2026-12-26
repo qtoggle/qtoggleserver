@@ -1412,8 +1412,8 @@ class TestProfileChange:
 
     async def test_changes_wait_for_each_other(self, mock_api_request_maker, mocker):
         request = mock_api_request_maker("DELETE", "/", access_level=core_api.ACCESS_LEVEL_ADMIN)
-        mocker.patch.object(peripherals, "lock", asyncio.Lock())
-        async with peripherals.lock:
+        mocker.patch.object(peripherals.manager, "lock", asyncio.Lock())
+        async with peripherals.manager.lock:
             task = asyncio.create_task(peripherals_api_funcs.delete_peripheral(request, "p1"))
             await asyncio.sleep(0.01)
             assert peripherals.get("p1")

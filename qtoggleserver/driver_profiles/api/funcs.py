@@ -49,70 +49,70 @@ async def get_driver_profiles(request: core_api.APIRequest, manager: DriverManag
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+@drivers_api_utils.with_lock()
 async def post_driver_profiles(
     request: core_api.APIRequest, manager: DriverManager, params: GenericJSONDict
 ) -> GenericJSONDict:
     core_api_schema.validate(params, api_schema.POST_DRIVER_PROFILES)
 
-    async with manager.lock:
-        # The secrets of a copy come hidden, as clients only know them so
-        stored_params = _get_profile(manager, params["copy_of"]).get_params() if "copy_of" in params else {}
-        try:
-            args = manager.restore_hidden_params({"params": {}} | _to_args(params), stored_params)
-            profile = await manager.add_profile(args)
-        except Exception as e:
-            raise _to_api_error(e)
+    # The secrets of a copy come hidden, as clients only know them so
+    stored_params = _get_profile(manager, params["copy_of"]).get_params() if "copy_of" in params else {}
+    try:
+        args = manager.restore_hidden_params({"params": {}} | _to_args(params), stored_params)
+        profile = await manager.add_profile(args)
+    except Exception as e:
+        raise _to_api_error(e)
 
-        await core_events.trigger(driver_profiles_events.DriverProfileAdd(manager.get_kind(), profile))
+    await core_events.trigger(driver_profiles_events.DriverProfileAdd(manager.get_kind(), profile))
 
     return profile.to_json()
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+@drivers_api_utils.with_lock()
 async def patch_driver_profile(
     request: core_api.APIRequest, manager: DriverManager, profile_id: str, params: GenericJSONDict
 ) -> GenericJSONDict:
     core_api_schema.validate(params, api_schema.PATCH_DRIVER_PROFILE)
 
-    async with manager.lock:
-        profile = _get_profile(manager, profile_id)
-        for field, value in (("id", profile_id), ("driver", profile.get_driver())):
-            if params.get(field, value) != value:
-                raise core_api.APIError(400, "invalid-field", field=field)
+    profile = _get_profile(manager, profile_id)
+    for field, value in (("id", profile_id), ("driver", profile.get_driver())):
+        if params.get(field, value) != value:
+            raise core_api.APIError(400, "invalid-field", field=field)
 
-        try:
-            profile = await manager.update_profile(profile_id, _to_args(params))
-        except Exception as e:
-            raise _to_api_error(e)
+    try:
+        profile = await manager.update_profile(profile_id, _to_args(params))
+    except Exception as e:
+        raise _to_api_error(e)
 
-        await core_events.trigger(driver_profiles_events.DriverProfileUpdate(manager.get_kind(), profile))
+    await core_events.trigger(driver_profiles_events.DriverProfileUpdate(manager.get_kind(), profile))
 
     return profile.to_json()
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+@drivers_api_utils.with_lock()
 async def delete_driver_profile(request: core_api.APIRequest, manager: DriverManager, profile_id: str) -> None:
-    async with manager.lock:
-        profile = _get_profile(manager, profile_id)
-        try:
-            await manager.remove_profile(profile_id)
-        except Exception as e:
-            raise _to_api_error(e)
+    profile = _get_profile(manager, profile_id)
+    try:
+        await manager.remove_profile(profile_id)
+    except Exception as e:
+        raise _to_api_error(e)
 
-        await core_events.trigger(driver_profiles_events.DriverProfileRemove(manager.get_kind(), profile))
+    await core_events.trigger(driver_profiles_events.DriverProfileRemove(manager.get_kind(), profile))
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+@drivers_api_utils.with_lock()
 async def put_driver_profiles(request: core_api.APIRequest, manager: DriverManager, params: GenericJSONList) -> None:
     core_api_schema.validate(params, api_schema.PUT_DRIVER_PROFILES)
 
     logger.debug("restoring %s profiles", manager.get_kind())
 
-    async with manager.lock:
-        old_profiles = list(manager.get_all_profiles())
-        await manager.restore_profiles([_to_args(args) for args in params])
+    old_profiles = list(manager.get_all_profiles())
+    await manager.restore_profiles([_to_args(args) for args in params])
 
-        for profile in old_profiles:
-            await core_events.trigger(driver_profiles_events.DriverProfileRemove(manager.get_kind(), profile))
-        for profile in manager.get_all_profiles():
-            await core_events.trigger(driver_profiles_events.DriverProfileAdd(manager.get_kind(), profile))
+    for profile in old_profiles:
+        await core_events.trigger(driver_profiles_events.DriverProfileRemove(manager.get_kind(), profile))
+    for profile in manager.get_all_profiles():
+        await core_events.trigger(driver_profiles_events.DriverProfileAdd(manager.get_kind(), profile))

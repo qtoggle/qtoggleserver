@@ -1,8 +1,4 @@
-import functools
 import logging
-
-from collections.abc import Awaitable, Callable
-from typing import Any
 
 from qtoggleserver import peripherals
 from qtoggleserver.core import api as core_api
@@ -38,17 +34,6 @@ def _to_api_error(e: Exception) -> core_api.APIError:
     return drivers_api_utils.to_api_error(e, duplicate_code="duplicate-peripheral")
 
 
-def _with_lock(func: Callable[..., Awaitable]) -> Callable[..., Awaitable]:
-    """Run an API call while holding the lock, since a change of peripherals takes several steps."""
-
-    @functools.wraps(func)
-    async def wrapper(*args, **kwargs) -> Any:
-        async with peripherals.lock:
-            return await func(*args, **kwargs)
-
-    return wrapper
-
-
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
 async def get_peripherals(request: core_api.APIRequest) -> GenericJSONList:
     # Backups need the actual secrets, or restoring them on a new device would lose them
@@ -63,7 +48,7 @@ async def get_peripheral_drivers(request: core_api.APIRequest) -> GenericJSONLis
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@_with_lock
+@drivers_api_utils.with_lock(peripherals.manager)
 async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict) -> GenericJSONDict:
     core_api_schema.validate(params, peripherals_api_schema.POST_PERIPHERALS)
     args = _without_output_fields(params)
@@ -116,7 +101,7 @@ async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@_with_lock
+@drivers_api_utils.with_lock(peripherals.manager)
 async def delete_peripheral(request: core_api.APIRequest, peripheral_id: str) -> None:
     p = peripherals.get(peripheral_id)
     if not p:
@@ -128,7 +113,7 @@ async def delete_peripheral(request: core_api.APIRequest, peripheral_id: str) ->
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@_with_lock
+@drivers_api_utils.with_lock(peripherals.manager)
 async def patch_peripheral(
     request: core_api.APIRequest, peripheral_id: str, params: GenericJSONDict
 ) -> GenericJSONDict:
@@ -198,7 +183,7 @@ async def patch_peripheral(
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@_with_lock
+@drivers_api_utils.with_lock(peripherals.manager)
 async def put_peripherals(request: core_api.APIRequest, params: GenericJSONList) -> None:
     core_api_schema.validate(params, peripherals_api_schema.PUT_PERIPHERALS)
 

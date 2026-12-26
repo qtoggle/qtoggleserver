@@ -46,18 +46,18 @@ async def get_event_handler_drivers(request: core_api.APIRequest) -> GenericJSON
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+@drivers_api_utils.with_lock(event_handlers.manager)
 async def post_event_handlers(request: core_api.APIRequest, params: GenericJSONDict) -> GenericJSONDict:
     core_api_schema.validate(params, core_api_schema.POST_EVENT_HANDLERS)
 
-    async with event_handlers.lock:
-        # The secrets of a copy come hidden, as clients only know them so
-        stored_params = _get_handler(params["copy_of"]).get_params() if "copy_of" in params else {}
-        try:
-            args = event_handlers.restore_hidden_params(_to_args(params), stored_params)
-            event_handlers.check_params(args)
-            handler = await event_handlers.add(args)
-        except Exception as e:
-            raise _to_api_error(e)
+    # The secrets of a copy come hidden, as clients only know them so
+    stored_params = _get_handler(params["copy_of"]).get_params() if "copy_of" in params else {}
+    try:
+        args = event_handlers.restore_hidden_params(_to_args(params), stored_params)
+        event_handlers.check_params(args)
+        handler = await event_handlers.add(args)
+    except Exception as e:
+        raise _to_api_error(e)
 
     await core_events.trigger(core_events.HandlerAdd(handler))
 
@@ -65,67 +65,67 @@ async def post_event_handlers(request: core_api.APIRequest, params: GenericJSOND
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+@drivers_api_utils.with_lock(event_handlers.manager)
 async def patch_event_handler(
     request: core_api.APIRequest, handler_id: str, params: GenericJSONDict
 ) -> GenericJSONDict:
     core_api_schema.validate(params, core_api_schema.PATCH_EVENT_HANDLER)
 
-    async with event_handlers.lock:
-        handler = _get_handler(handler_id)
-        if params.get("id", handler_id) != handler_id:
-            raise core_api.APIError(400, "invalid-field", field="id")
+    handler = _get_handler(handler_id)
+    if params.get("id", handler_id) != handler_id:
+        raise core_api.APIError(400, "invalid-field", field="id")
 
-        old_args = handler.to_persisted() | {"id": handler_id, "profile_id": handler.get_profile_id()}
-        args = old_args | {k: v for k, v in params.items() if k in _FIELDS}
-        try:
-            # Clients send back secrets as they got them, hidden
-            if "params" in params:
-                args = event_handlers.restore_hidden_params(args, handler.get_params())
+    old_args = handler.to_persisted() | {"id": handler_id, "profile_id": handler.get_profile_id()}
+    args = old_args | {k: v for k, v in params.items() if k in _FIELDS}
+    try:
+        # Clients send back secrets as they got them, hidden
+        if "params" in params:
+            args = event_handlers.restore_hidden_params(args, handler.get_params())
 
-            # Unchanged params may be wrong since an upgrade of the driver
-            if any(not json_utils.equals(args[f], old_args[f]) for f in ("driver", "profile_id", "params")):
-                event_handlers.check_params(args)
+        # Unchanged params may be wrong since an upgrade of the driver
+        if any(not json_utils.equals(args[f], old_args[f]) for f in ("driver", "profile_id", "params")):
+            event_handlers.check_params(args)
 
-            if json_utils.equals(args | {"display_name": old_args["display_name"]}, old_args):
-                handler.set_display_name(args["display_name"])
-                await event_handlers.update(handler)
-                await event_handlers.trigger_update(handler)
-            else:
-                handler = await event_handlers.rebuild(handler, args)
-        except Exception as e:
-            raise _to_api_error(e)
+        if json_utils.equals(args | {"display_name": old_args["display_name"]}, old_args):
+            handler.set_display_name(args["display_name"])
+            await event_handlers.update(handler)
+            await event_handlers.trigger_update(handler)
+        else:
+            handler = await event_handlers.rebuild(handler, args)
+    except Exception as e:
+        raise _to_api_error(e)
 
     return handler.to_json()
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+@drivers_api_utils.with_lock(event_handlers.manager)
 async def delete_event_handler(request: core_api.APIRequest, handler_id: str) -> None:
-    async with event_handlers.lock:
-        handler = _get_handler(handler_id)
-        await event_handlers.remove(handler_id)
+    handler = _get_handler(handler_id)
+    await event_handlers.remove(handler_id)
 
     await core_events.trigger(core_events.HandlerRemove(handler))
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+@drivers_api_utils.with_lock(event_handlers.manager)
 async def put_event_handlers(request: core_api.APIRequest, params: GenericJSONList) -> None:
     core_api_schema.validate(params, core_api_schema.PUT_EVENT_HANDLERS)
 
     logger.debug("restoring event handlers")
 
-    async with event_handlers.lock:
-        old_handlers = {h.get_id(): h for h in event_handlers.get_all()}
-        await asyncio.gather(*(event_handlers.remove(id_) for id_ in old_handlers))
-        for handler in old_handlers.values():
-            await core_events.trigger(core_events.HandlerRemove(handler))
+    old_handlers = {h.get_id(): h for h in event_handlers.get_all()}
+    await asyncio.gather(*(event_handlers.remove(id_) for id_ in old_handlers))
+    for handler in old_handlers.values():
+        await core_events.trigger(core_events.HandlerRemove(handler))
 
-        for args in params:
-            try:
-                # A backup may have hidden secrets, which only this device still knows
-                old_handler = old_handlers.get(args.get("id"))
-                stored_params = old_handler.get_params() if old_handler else {}
-                handler = await event_handlers.restore(_to_args(args), stored_params)
-            except Exception:
-                logger.exception('failed to restore event handler "%s"', args.get("id") or args["driver"])
-                continue
-            await core_events.trigger(core_events.HandlerAdd(handler))
+    for args in params:
+        try:
+            # A backup may have hidden secrets, which only this device still knows
+            old_handler = old_handlers.get(args.get("id"))
+            stored_params = old_handler.get_params() if old_handler else {}
+            handler = await event_handlers.restore(_to_args(args), stored_params)
+        except Exception:
+            logger.exception('failed to restore event handler "%s"', args.get("id") or args["driver"])
+            continue
+        await core_events.trigger(core_events.HandlerAdd(handler))

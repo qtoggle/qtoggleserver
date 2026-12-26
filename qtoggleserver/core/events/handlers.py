@@ -116,7 +116,6 @@ remove = manager.remove
 update = manager.update
 rebuild = manager.rebuild
 trigger_update = manager.trigger_update
-lock = manager.lock
 init = manager.load
 
 

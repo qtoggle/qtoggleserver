@@ -136,7 +136,6 @@ restore_hidden_params = manager.restore_hidden_params
 remove = manager.remove
 update = manager.update
 rebuild = manager.rebuild
-lock = manager.lock
 init = manager.load
 cleanup = manager.cleanup
 

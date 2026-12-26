@@ -54,7 +54,7 @@ def make_json(id_: str = "a", **fields) -> dict:
 async def recorder(mock_persist_driver, monkeypatch) -> EventRecorder:
     recorder = EventRecorder()
     monkeypatch.setattr(event_handlers, "_handlers", [recorder])
-    monkeypatch.setattr(event_handlers, "lock", asyncio.Lock())  # each test has its own event loop
+    monkeypatch.setattr(event_handlers.manager, "lock", asyncio.Lock())  # each test has its own event loop
     yield recorder
     for handler in list(event_handlers.get_all()):
         await event_handlers.remove(handler.get_id())

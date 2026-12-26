@@ -38,7 +38,6 @@ async def recorder(mock_persist_driver, monkeypatch) -> EventRecorder:
     for manager in (event_handlers.manager, peripherals.manager):
         monkeypatch.setattr(manager, "lock", asyncio.Lock())  # each test has its own event loop
         monkeypatch.setattr(manager, "_profiles", {})
-    monkeypatch.setattr(event_handlers, "lock", event_handlers.manager.lock)
     yield recorder
     for handler in list(event_handlers.get_all()):
         await event_handlers.remove(handler.get_id())
@@ -164,6 +163,15 @@ class TestPatch:
 
 
 class TestDelete:
+    async def test_waits_for_other_changes(self, call, profile):
+        async with event_handlers.manager.lock:
+            task = asyncio.create_task(call("delete_driver_profile", "p"))
+            await asyncio.sleep(0.01)
+            assert event_handlers.manager.get_profile("p")
+
+        await task
+        assert not event_handlers.manager.get_profile("p")
+
     async def test_ok(self, call, profile, recorder):
         await call("delete_driver_profile", "p")
 
