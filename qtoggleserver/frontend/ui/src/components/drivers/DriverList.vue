@@ -46,7 +46,7 @@ usePageActions(() => [
     },
     ...(props.profilesPath
         ? [{
-                label: strings.driverProfiles.title, icon: 'i-bi-sliders', testid: `${props.kind}-profiles`,
+                label: strings.driverProfiles.title, icon: 'i-bi-card-list', testid: `${props.kind}-profiles`,
                 to: props.profilesPath
             }]
         : [])

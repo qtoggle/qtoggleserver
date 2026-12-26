@@ -29,7 +29,7 @@ const rows = (key?: 'instances' | DriverSortKey, descending?: boolean) => (
     <DriverList
         v-model:view="profilesView"
         :kind="`${kind}-profile`"
-        icon="i-bi-sliders"
+        icon="i-bi-card-list"
         :rows="rows"
         :columns="columns"
         :path-of="id => profilePath(kind, id)"
