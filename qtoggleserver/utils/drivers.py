@@ -50,6 +50,19 @@ class ProfileError(Exception):
     """An instance can't use the profile that it asks for."""
 
 
+class ProfileInUse(Exception):
+    """A profile can't be removed, or changed so, because of the instances that use it."""
+
+    def __init__(self, profile: Profile, users: list[DriverMixin], cause: InvalidParamError | None = None) -> None:
+        self.users: list[DriverMixin] = users
+        self.cause: InvalidParamError | None = cause  # what would be wrong with the params of the first one
+
+        names = ", ".join(str(u) for u in users)
+        super().__init__(
+            f"{profile} is used by {names}" + (f", which would get wrong params: {cause}" if cause else "")
+        )
+
+
 class ReservedParamError(Exception):
     def __init__(self, names: set[str]) -> None:
         super().__init__(f"Reserved names used as params: {', '.join(sorted(names))}")
@@ -354,6 +367,9 @@ class DriverManager[T: DriverMixin]:
         self._instances: dict[str, T] = {}
         self._profiles: dict[str, Profile] = {}
 
+        # Held by whoever changes instances or profiles, which takes several steps
+        self.lock: asyncio.Lock = asyncio.Lock()
+
     def get_all(self) -> ValuesView[T]:
         return self._instances.values()
 
@@ -494,9 +510,15 @@ class DriverManager[T: DriverMixin]:
         return instance
 
     async def rebuild(self, instance: T, args: dict[str, Any]) -> T:
-        """Replace a running instance with one made from `args`. Each manager adds the events that go with it."""
+        """Replace a running instance with one made from `args`, and tell consumers about it."""
 
-        return await self.replace(instance.get_id(), args)
+        instance = await self.replace(instance.get_id(), args)
+        await self.trigger_update(instance)
+
+        return instance
+
+    async def trigger_update(self, instance: T) -> None:
+        """Tell consumers that an instance has changed."""
 
     async def import_config(self, base_class: type[T], entries: list[dict[str, Any]]) -> None:
         """Save the instances of the config file, where older versions had them. This happens only once, so that those
@@ -578,6 +600,78 @@ class DriverManager[T: DriverMixin]:
         logger.debug("%s added", profile)
 
         return profile
+
+    def get_profile_users(self, id_: str) -> list[T]:
+        return [i for i in self._instances.values() if i.get_profile_id() == id_]
+
+    async def update_profile(self, id_: str, args: dict[str, Any]) -> Profile:
+        """Change the display name or the params of a profile, and rebuild the instances whose params change with it.
+        Raise `ProfileInUse` if some of them would become wrong."""
+
+        old = self._profiles[id_]
+        args = old.to_persisted() | args | {"id": id_, "driver": old.get_driver()}
+        params_changed = not json_utils.equals(old.get_params(), args["params"])
+
+        affected = []
+        if params_changed:
+            driver_class = self.load_driver(old.get_driver())
+            driver_class.check_params(args["params"], partial=True)
+            affected = self._get_affected_users(old, args["params"], driver_class)
+
+        profile = self._create_profile(args)
+        await persist.replace(self._profiles_collection, id_, profile.to_persisted())
+        logger.debug("%s updated", profile)
+
+        for instance in affected:
+            try:
+                await self.rebuild(instance, instance.to_persisted() | {"id": instance.get_id()})
+            except Exception:
+                logger.exception("failed to rebuild %s after a change of %s", instance, profile)
+                # It's still there, but no longer runs as it did
+                if instance := self._instances.get(instance.get_id()):
+                    await self.trigger_update(instance)
+
+        return profile
+
+    def _get_affected_users(self, profile: Profile, new_params: dict[str, Any], driver_class: type[T]) -> list[T]:
+        """Return the users of a profile whose merged params change, after making sure that none becomes wrong."""
+
+        affected, broken, cause = [], [], None
+        for instance in self.get_profile_users(profile.get_id()):
+            if not profile.is_for(instance.get_driver(), driver_class):  # it doesn't get the params anyway
+                continue
+
+            old_merged = profile.get_params() | instance.get_params()
+            new_merged = new_params | instance.get_params()
+            if json_utils.equals(old_merged, new_merged):
+                continue
+
+            affected.append(instance)
+            try:
+                driver_class.check_params(new_merged)
+            except InvalidParamError as e:
+                try:
+                    driver_class.check_params(old_merged)
+                except InvalidParamError:  # it was already wrong
+                    continue
+                broken.append(instance)
+                cause = cause or e
+
+        if broken:
+            raise ProfileInUse(profile, broken, cause)
+
+        return affected
+
+    async def remove_profile(self, id_: str) -> None:
+        """Remove a profile, or raise `ProfileInUse` if any instance uses it, even one that can't run now."""
+
+        profile = self._profiles[id_]
+        if users := self.get_profile_users(id_):
+            raise ProfileInUse(profile, users)
+
+        del self._profiles[id_]
+        await persist.remove(self._profiles_collection, filt={"id": id_})
+        logger.debug("%s removed", profile)
 
     def _create_profile(self, args: dict[str, Any]) -> Profile:
         driver = args["driver"]

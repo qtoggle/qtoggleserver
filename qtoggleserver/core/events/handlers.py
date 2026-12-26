@@ -78,11 +78,8 @@ class HandlerManager(DriverManager[Handler]):
             await handler.stop()
         _handlers.remove(handler)
 
-    async def rebuild(self, handler: Handler, args: dict[str, Any]) -> Handler:
-        handler = await super().rebuild(handler, args)
+    async def trigger_update(self, handler: Handler) -> None:
         await trigger(HandlerUpdate(handler))
-
-        return handler
 
     async def load(self) -> None:
         await self.import_config(Handler, settings.event_handlers)
@@ -118,6 +115,8 @@ restore_hidden_params = _manager.restore_hidden_params
 remove = _manager.remove
 update = _manager.update
 rebuild = _manager.rebuild
+trigger_update = _manager.trigger_update
+lock = _manager.lock
 init = _manager.load
 
 

@@ -272,6 +272,12 @@ def loads(
     return obj
 
 
+def equals(value1: Any, value2: Any) -> bool:
+    """Tell if two values have the same JSON. Python takes 1, 1.0 and true as equal."""
+
+    return dumps(value1, sort_keys=True) == dumps(value2, sort_keys=True)
+
+
 def find_schema_error(value: Any, schema: dict[str, Any]) -> tuple[str, str | None] | None:
     """Return why `value` doesn't match `schema` (`invalid`, `missing` or `unexpected`), and the top-level field."""
 

@@ -1,3 +1,4 @@
+import asyncio
 import re
 
 import pytest
@@ -1368,3 +1369,50 @@ class TestUnavailable:
 
         assert not peripherals.get("p1")
         assert await persist.query("peripherals") == []
+
+
+class TestProfileChange:
+    DRIVER = MOCK_PERIPHERAL1_DATA["driver"]
+
+    @pytest.fixture(autouse=True)
+    async def peripheral(self, mock_persist_driver):
+        manager = peripherals._manager
+        await manager.add_profile({"id": "p", "driver": self.DRIVER, "params": {"dummy_param": "old"}})
+        p = await peripherals.add({"driver": self.DRIVER, "name": "p1", "profile": "p", "params": {}})
+        await p.init_ports()
+        yield p
+        for p in list(peripherals.get_all()):
+            await p.cleanup_ports(persisted_data=True, trigger_event=False)
+            await peripherals.remove(p.get_id())
+        await manager.remove_profile("p")
+
+    async def test_ports_come_back_as_they_were(self):
+        await core_ports.get("p1.id1").set_attr("display_name", "Mine")
+        await core_ports.get("p1.id1").save()
+        await peripherals._manager.update_profile("p", {"params": {"dummy_param": "new"}})
+
+        p = peripherals.get("p1")
+        assert p._dummy_param == "new"
+        assert [port.get_id() for port in p.get_ports()] == ["p1.id1", "p1.id2"]
+        assert await core_ports.get("p1.id1").get_attr("display_name") == "Mine"
+
+    async def test_failure_tells_consumers(self, mocker):
+        mocker.patch.object(MockPeripheral, "handle_init", side_effect=ValueError("refused"))
+        spy_trigger = mocker.patch("qtoggleserver.core.events.trigger")
+        await peripherals._manager.update_profile("p", {"params": {"dummy_param": "new"}})
+
+        event = spy_trigger.call_args.args[0]
+        assert isinstance(event, PeripheralUpdate)
+        assert event.get_peripheral().get_error() == "refused"
+        assert core_ports.get("p1.id1") is None
+
+    async def test_changes_wait_for_each_other(self, mock_api_request_maker, mocker):
+        request = mock_api_request_maker("DELETE", "/", access_level=core_api.ACCESS_LEVEL_ADMIN)
+        mocker.patch.object(peripherals, "lock", asyncio.Lock())
+        async with peripherals.lock:
+            task = asyncio.create_task(peripherals_api_funcs.delete_peripheral(request, "p1"))
+            await asyncio.sleep(0.01)
+            assert peripherals.get("p1")
+
+        await task
+        assert not peripherals.get("p1")
