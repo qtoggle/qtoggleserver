@@ -31,6 +31,7 @@ const choices = (Object.keys(t.forceEnabledChoices) as ForceEnabledChoice[])
         :errors="errors"
         :show-missing="showMissing"
         :unknown-params="unknownParams"
+        profile-kind="peripheral"
         :texts="t"
         :test-prefix="testPrefix"
     >

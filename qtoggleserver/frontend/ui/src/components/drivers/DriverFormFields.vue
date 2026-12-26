@@ -2,11 +2,13 @@
 import {computed} from 'vue'
 
 import type {Driver} from '@/api/endpoints'
+import type {DriverProfileKind} from '@/api/types'
 import {innerDef} from '@/attrdefs/build'
 import type {FieldErrors} from '@/attrdefs/types'
 import EntryDialog from '@/components/attrdefs/EntryDialog.vue'
 import PropertyFields from '@/components/attrdefs/PropertyFields.vue'
 import {useEntryDialog} from '@/components/attrdefs/open-entry'
+import DriverProfilePicker from '@/components/driver-profiles/DriverProfilePicker.vue'
 import FormSection from '@/components/FormSection.vue'
 import SegmentedControl from '@/components/SegmentedControl.vue'
 import {MAX_DISPLAY_NAME, paramsDef} from '@/drivers/form'
@@ -29,6 +31,8 @@ const props = defineProps<{
     unknownParams?: string[]
     /** The driver only shows, and can't be changed. */
     fixedDriver?: boolean
+    /** The kind of profiles that it can use, if any. */
+    profileKind?: DriverProfileKind
     texts: {generalDescription: string, driverDescription: string, driverPathPlaceholder: string}
     /** Prefix of the fields' test ids. */
     testPrefix: string
@@ -53,6 +57,11 @@ const def = computed(() => {
     return def.type ? {...def, modifiable: true} : null
 })
 const params = computed(() => values.value.params as Record<string, unknown>)
+/** What the profile gives, whose entries can be opened, too. */
+const inheritedParams = computed(() => (
+    Object.fromEntries(Object.entries(def.value?.properties ?? {})
+        .flatMap(([name, {inherited}]) => inherited ? [[name, inherited.value]] : []))
+))
 const paramErrors = computed((): Record<string, FieldErrors> => (
     Object.fromEntries(Object.entries(props.errors.params?.inside ?? {})
         .filter(([name]) => props.showMissing || params.value[name] !== undefined))
@@ -72,8 +81,8 @@ const problems = computed(() => {
 
 const {open: dialogOpen, steps: entrySteps, show: openEntry, change: changeEntry} = useEntryDialog({
     defs: () => Object.fromEntries(Object.entries(def.value?.properties ?? {})
-        .map(([name, inner]) => [name, innerDef(inner, true)])),
-    values: () => params.value,
+        .map(([name, inner]) => [name, innerDef(inner, !inner.inherited || Object.hasOwn(params.value, name))])),
+    values: () => ({...inheritedParams.value, ...params.value}),
     errors: () => paramErrors.value,
     update: (name, value) => setParams({...params.value, [name]: value})
 })
@@ -136,6 +145,14 @@ function setParams(value: unknown): void {
                 :errors="{driver: showMissing ? errors.driver : null, params: errors.params?.message}"
                 :path-placeholder="texts.driverPathPlaceholder"
                 :fixed="fixedDriver"
+                :test-prefix="testPrefix"
+            />
+            <DriverProfilePicker
+                v-if="profileKind && def"
+                v-model="values"
+                :kind="profileKind"
+                :drivers="drivers"
+                :error="errors.profile"
                 :test-prefix="testPrefix"
             />
         </FormSection>

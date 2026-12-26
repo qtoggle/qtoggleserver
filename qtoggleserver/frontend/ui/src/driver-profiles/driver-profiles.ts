@@ -1,7 +1,7 @@
 import type {Driver} from '@/api/endpoints'
 import type {DriverProfile, DriverProfileKind, EventHandler, Peripheral} from '@/api/types'
 import {copiedValues, driverFormLogic, driverValuesFrom, emptyDriverValues} from '@/drivers/form'
-import type {DriverFormErrors, DriverFormValues} from '@/drivers/form'
+import type {DriverFormErrors, DriverFormValues, ProfiledDriver} from '@/drivers/form'
 import {sortRows} from '@/drivers/rows'
 import type {DriverRow, DriverSortKey, DriverStatus} from '@/drivers/rows'
 import {handlerLabel, handlerPath, handlerStatus} from '@/event-handlers/event-handlers'
@@ -100,6 +100,11 @@ export function profileRows(
     return sortRows(rows, key, descending, (a, b) => a.instanceCount - b.instanceCount)
 }
 
+/** The drivers for the form of what can use a profile. */
+export function withProfiles(drivers: Driver[], profiles: DriverProfile[]): ProfiledDriver[] {
+    return drivers.map(driver => ({...driver, profiles: profiles.filter(p => p.driver === driver.driver)}))
+}
+
 /** The drivers for the form of a profile, which may lack params that they need. */
 export function withOptionalParams(drivers: Driver[]): Driver[] {
     return drivers.map((driver) => {
@@ -122,7 +127,7 @@ export function copyOfProfile(profile: DriverProfile, drivers: Driver[]): Driver
 }
 
 export const profileForm = driverFormLogic<DriverFormValues>({
-    defs: {}, toJSON: (_, common) => common, fromJSON: () => ({})
+    hasProfile: false, defs: {}, toJSON: (_, common) => common, fromJSON: () => ({})
 })
 
 /** The driver of a saved profile stays, but the JSON view can't keep the user from changing it. */

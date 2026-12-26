@@ -98,6 +98,7 @@ export function copyOfPeripheral(peripheral: Peripheral, drivers: Driver[]): Per
 }
 
 export const peripheralForm = driverFormLogic<PeripheralFormValues>({
+    hasProfile: true,
     defs: {name: {type: 'string', nullable: true}, force_enabled: {type: 'boolean', nullable: true}},
     toJSON: ({name, forceEnabled}, common) => (
         {name: name || null, ...common, force_enabled: fromChoice(forceEnabled)}

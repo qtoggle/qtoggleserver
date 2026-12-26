@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import {getPeripheralDrivers} from '@/api/endpoints'
 import DriversLoader from '@/components/drivers/DriversLoader.vue'
 import PageContainer from '@/components/PageContainer.vue'
 import AddPeripheralForm from '@/components/peripherals/AddPeripheralForm.vue'
-import {useDrivers} from '@/drivers/drivers'
+import {useInstanceDrivers} from '@/driver-profiles/drivers'
 import {useDriverItem} from '@/drivers/item-page'
 import {peripheralLabel, peripheralPath} from '@/peripherals/peripherals'
 import {useDataStore} from '@/stores/data'
@@ -11,7 +10,7 @@ import {strings} from '@/strings'
 import {usePageCrumbs} from '@/utils/page-crumbs'
 
 const data = useDataStore()
-const {drivers} = useDrivers(getPeripheralDrivers)
+const {drivers} = useInstanceDrivers('peripheral')
 const {id, item: original} = useDriverItem('peripheral', () => data.peripherals, '/peripherals')
 
 usePageCrumbs(() => [
