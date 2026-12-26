@@ -145,13 +145,15 @@ async def patch_peripheral(
         except Exception as e:
             raise _to_api_error(e)
 
-    # Check if any structural changes (driver, name, params, or force_enabled)
+    # Check if any structural changes (driver, name, profile, params, or force_enabled)
     old_driver = p.get_driver()
     old_name = p.get_name()
+    old_profile = p.get_profile_id()
     old_params = p.get_params()
     old_force_enabled = p.get_force_enabled()
     new_driver = params.get("driver", old_driver)
     new_name = params.get("name", old_name)
+    new_profile = params.get("profile", old_profile)
     new_params = params.get("params", old_params)
     new_force_enabled = params.get("force_enabled", old_force_enabled)
 
@@ -166,6 +168,7 @@ async def patch_peripheral(
     structural_change = (
         old_driver != new_driver
         or old_name != new_name
+        or old_profile != new_profile
         or old_params != new_params
         or old_force_enabled != new_force_enabled
     )
@@ -173,7 +176,7 @@ async def patch_peripheral(
     args: GenericJSONDict = p.to_persisted() | {"id": p.get_id()} | _without_output_fields(params)
 
     # Refuse wrong params before touching the peripheral. Unchanged ones may be wrong since an upgrade of the driver.
-    if old_driver != new_driver or old_params != new_params:
+    if old_driver != new_driver or old_profile != new_profile or old_params != new_params:
         try:
             peripherals.check_params(args)
         except Exception as e:

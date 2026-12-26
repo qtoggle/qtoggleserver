@@ -112,6 +112,7 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
             "driver_display_name": self.get_driver_display_name(),
             "display_name": self._display_name,
             "enabled": self._enabled,
+            "profile": self.get_profile_id(),
             "params": self.get_params(hide_sensitive),
             "error": self.get_error(),
         }

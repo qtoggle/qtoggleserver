@@ -1,0 +1,110 @@
+"""The calls for the profiles of any kind of configurable drivers. `manager` tells which kind."""
+
+import logging
+
+from qtoggleserver.core import api as core_api
+from qtoggleserver.core import events as core_events
+from qtoggleserver.core.api import drivers as core_api_drivers
+from qtoggleserver.core.api import schema as core_api_schema
+from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
+from qtoggleserver.utils.drivers import DriverManager, Profile
+
+
+logger = logging.getLogger(__name__)
+
+# What `Profile.to_json()` gives besides these, a client may send back, but it changes nothing
+_FIELDS = ("id", "driver", "display_name", "params")
+
+
+def _to_args(params: GenericJSONDict) -> GenericJSONDict:
+    return {k: v for k, v in params.items() if k in _FIELDS}
+
+
+def _to_api_error(e: Exception) -> core_api.APIError:
+    return core_api_drivers.to_api_error(e, duplicate_code="duplicate-profile")
+
+
+def _get_profile(manager: DriverManager, profile_id: str) -> Profile:
+    profile = manager.get_profile(profile_id)
+    if not profile:
+        raise core_api.APIError(404, "no-such-profile")
+
+    return profile
+
+
+@core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+async def get_profiles(request: core_api.APIRequest, manager: DriverManager) -> GenericJSONList:
+    # Backups need the actual secrets, or restoring them on a new device would lose them
+    hide_sensitive = request.query.get("secrets") != "true"
+
+    return [p.to_json(hide_sensitive) for p in manager.get_all_profiles()]
+
+
+@core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+async def post_profiles(
+    request: core_api.APIRequest, manager: DriverManager, params: GenericJSONDict
+) -> GenericJSONDict:
+    core_api_schema.validate(params, core_api_schema.POST_PROFILES)
+
+    async with manager.lock:
+        # The secrets of a copy come hidden, as clients only know them so
+        stored_params = _get_profile(manager, params["copy_of"]).get_params() if "copy_of" in params else {}
+        try:
+            args = manager.restore_hidden_params({"params": {}} | _to_args(params), stored_params)
+            profile = await manager.add_profile(args)
+        except Exception as e:
+            raise _to_api_error(e)
+
+        await core_events.trigger(core_events.ProfileAdd(manager.get_kind(), profile))
+
+    return profile.to_json()
+
+
+@core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+async def patch_profile(
+    request: core_api.APIRequest, manager: DriverManager, profile_id: str, params: GenericJSONDict
+) -> GenericJSONDict:
+    core_api_schema.validate(params, core_api_schema.PATCH_PROFILE)
+
+    async with manager.lock:
+        profile = _get_profile(manager, profile_id)
+        for field, value in (("id", profile_id), ("driver", profile.get_driver())):
+            if params.get(field, value) != value:
+                raise core_api.APIError(400, "invalid-field", field=field)
+
+        try:
+            profile = await manager.update_profile(profile_id, _to_args(params))
+        except Exception as e:
+            raise _to_api_error(e)
+
+        await core_events.trigger(core_events.ProfileUpdate(manager.get_kind(), profile))
+
+    return profile.to_json()
+
+
+@core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+async def delete_profile(request: core_api.APIRequest, manager: DriverManager, profile_id: str) -> None:
+    async with manager.lock:
+        profile = _get_profile(manager, profile_id)
+        try:
+            await manager.remove_profile(profile_id)
+        except Exception as e:
+            raise _to_api_error(e)
+
+        await core_events.trigger(core_events.ProfileRemove(manager.get_kind(), profile))
+
+
+@core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+async def put_profiles(request: core_api.APIRequest, manager: DriverManager, params: GenericJSONList) -> None:
+    core_api_schema.validate(params, core_api_schema.PUT_PROFILES)
+
+    logger.debug("restoring %s profiles", manager.get_kind())
+
+    async with manager.lock:
+        old_profiles = list(manager.get_all_profiles())
+        await manager.restore_profiles([_to_args(args) for args in params])
+
+        for profile in old_profiles:
+            await core_events.trigger(core_events.ProfileRemove(manager.get_kind(), profile))
+        for profile in manager.get_all_profiles():
+            await core_events.trigger(core_events.ProfileAdd(manager.get_kind(), profile))

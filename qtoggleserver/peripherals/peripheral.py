@@ -88,6 +88,7 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
             "display_name": self.get_display_name(),
             "enabled": self.is_enabled(),
             "force_enabled": self.get_force_enabled(),
+            "profile": self.get_profile_id(),
             "params": self.get_params(hide_sensitive),
             "online": self.is_online(),
             "error": self.get_error(),

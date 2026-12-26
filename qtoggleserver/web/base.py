@@ -160,7 +160,7 @@ class APIHandler(BaseHandler):
 
     async def _handle_api_call_exception(self, func: Callable, kwargs: dict, error: Exception) -> None:
         # Without the body, which may hold passwords
-        args = json_utils.dumps({k: v for k, v in kwargs.items() if k != "params"})
+        args = json_utils.dumps({k: v for k, v in kwargs.items() if k != "params"}, json_utils.ExtraTypes.STR)
 
         if isinstance(error, core_responses.HTTPError):
             error = core_api.APIError.from_http_error(error)

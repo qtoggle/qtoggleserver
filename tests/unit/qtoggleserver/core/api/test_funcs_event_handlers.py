@@ -44,6 +44,7 @@ def make_json(id_: str = "a", **fields) -> dict:
         "driver_display_name": "Some Handler",
         "display_name": "",
         "enabled": True,
+        "profile": None,
         "params": HIDDEN,
         "error": None,
     } | fields
@@ -325,7 +326,7 @@ class TestProfileChange:
     async def test_ok(self, call, recorder):
         """Should tell about the handlers that change, as if they were changed one by one."""
 
-        manager = event_handlers._manager
+        manager = event_handlers.manager
         await manager.add_profile({"id": "p", "driver": DRIVER, "params": {"api_key": "old"}})
         for id_, params in (("a", {}), ("b", {"api_key": "own"})):
             await event_handlers.add({"id": id_, "driver": DRIVER, "profile": "p", "params": params})

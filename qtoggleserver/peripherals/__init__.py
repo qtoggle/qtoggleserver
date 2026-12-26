@@ -124,21 +124,21 @@ class PeripheralManager(DriverManager[Peripheral]):
         return args | {"id": args.get("name")}
 
 
-_manager = PeripheralManager("peripherals", entry_point_group="qtoggleserver.peripherals")
+manager = PeripheralManager("peripherals", entry_point_group="qtoggleserver.peripherals")
 
-get_all = _manager.get_all
-get = _manager.get
-get_drivers = _manager.get_drivers
-add = _manager.add
-restore = _manager.restore
-check_params = _manager.check_params
-restore_hidden_params = _manager.restore_hidden_params
-remove = _manager.remove
-update = _manager.update
-rebuild = _manager.rebuild
-lock = _manager.lock
-init = _manager.load
-cleanup = _manager.cleanup
+get_all = manager.get_all
+get = manager.get
+get_drivers = manager.get_drivers
+add = manager.add
+restore = manager.restore
+check_params = manager.check_params
+restore_hidden_params = manager.restore_hidden_params
+remove = manager.remove
+update = manager.update
+rebuild = manager.rebuild
+lock = manager.lock
+init = manager.load
+cleanup = manager.cleanup
 
 
 def make_port_id(port: PeripheralPort, name: str | None) -> str:

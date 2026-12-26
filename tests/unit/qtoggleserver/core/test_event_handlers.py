@@ -77,7 +77,7 @@ async def trigger() -> None:
 @pytest.fixture
 def manager(mock_persist_driver, monkeypatch) -> event_handlers.HandlerManager:
     manager = event_handlers.HandlerManager("event_handlers")
-    monkeypatch.setattr(event_handlers, "_manager", manager)
+    monkeypatch.setattr(event_handlers, "manager", manager)
     monkeypatch.setattr(event_handlers, "_handlers", [])
     monkeypatch.setattr(RecordingHandler, "created", [])
     return manager
@@ -351,7 +351,7 @@ class TestLoad:
         ):
             await persist.insert("event_handlers", record)
 
-        await event_handlers._manager.load()
+        await event_handlers.manager.load()
         await trigger()
 
         assert {h.get_id(): h.is_enabled() for h in manager.get_all()} == {

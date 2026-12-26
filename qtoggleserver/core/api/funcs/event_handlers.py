@@ -13,7 +13,7 @@ from qtoggleserver.utils import json as json_utils
 logger = logging.getLogger(__name__)
 
 # What `Handler.to_json()` gives besides these, a client may send back, but it changes nothing
-_FIELDS = ("id", "driver", "display_name", "enabled", "params")
+_FIELDS = ("id", "driver", "display_name", "enabled", "profile", "params")
 
 
 def _to_args(params: GenericJSONDict) -> GenericJSONDict:
@@ -75,7 +75,7 @@ async def patch_event_handler(
         if params.get("id", handler_id) != handler_id:
             raise core_api.APIError(400, "invalid-field", field="id")
 
-        old_args = handler.to_persisted() | {"id": handler_id}
+        old_args = handler.to_persisted() | {"id": handler_id, "profile": handler.get_profile_id()}
         args = old_args | {k: v for k, v in params.items() if k in _FIELDS}
         try:
             # Clients send back secrets as they got them, hidden
@@ -83,7 +83,7 @@ async def patch_event_handler(
                 args = event_handlers.restore_hidden_params(args, handler.get_params())
 
             # Unchanged params may be wrong since an upgrade of the driver
-            if args["driver"] != old_args["driver"] or not json_utils.equals(args["params"], old_args["params"]):
+            if any(not json_utils.equals(args[f], old_args[f]) for f in ("driver", "profile", "params")):
                 event_handlers.check_params(args)
 
             if json_utils.equals(args | {"display_name": old_args["display_name"]}, old_args):

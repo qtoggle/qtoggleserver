@@ -27,6 +27,7 @@ MOCK_PERIPHERAL1_DATA = {
     "force_enabled": None,
     "online": False,
     "error": None,
+    "profile": None,
     "ports": [],
 }
 
@@ -41,6 +42,7 @@ MOCK_PERIPHERAL2_DATA = {
     "force_enabled": None,
     "online": False,
     "error": None,
+    "profile": None,
     "ports": [],
 }
 
@@ -55,6 +57,7 @@ MOCK_PERIPHERAL3_DATA = {
     "force_enabled": None,
     "online": False,
     "error": None,
+    "profile": None,
     "ports": [],
 }
 
@@ -303,7 +306,7 @@ class TestPatchPeripheral:
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
         )
         spy_cleanup_ports = mocker.patch.object(mock_peripheral1, "cleanup_ports")
-        spy_replace = mocker.patch("qtoggleserver.peripherals._manager.replace", return_value=mock_peripheral2)
+        spy_replace = mocker.patch("qtoggleserver.peripherals.manager.replace", return_value=mock_peripheral2)
         spy_init_ports = mocker.patch.object(mock_peripheral2, "init_ports")
         spy_trigger_update = mocker.patch.object(mock_peripheral2, "trigger_update")
 
@@ -325,7 +328,7 @@ class TestPatchPeripheral:
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
         )
         spy_cleanup_ports = mocker.patch.object(mock_peripheral1, "cleanup_ports")
-        spy_replace = mocker.patch("qtoggleserver.peripherals._manager.replace", return_value=mock_peripheral1)
+        spy_replace = mocker.patch("qtoggleserver.peripherals.manager.replace", return_value=mock_peripheral1)
         mocker.patch.object(mock_peripheral1, "init_ports")
 
         await peripherals_api_funcs.patch_peripheral(request, mock_peripheral1.get_id(), payload)
@@ -371,7 +374,7 @@ class TestPatchPeripheral:
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
         )
         spy_cleanup_ports = mocker.patch.object(mock_peripheral1, "cleanup_ports")
-        spy_replace = mocker.patch("qtoggleserver.peripherals._manager.replace", return_value=mock_peripheral1)
+        spy_replace = mocker.patch("qtoggleserver.peripherals.manager.replace", return_value=mock_peripheral1)
         mocker.patch.object(mock_peripheral1, "init_ports")
 
         await peripherals_api_funcs.patch_peripheral(request, mock_peripheral1.get_id(), payload)
@@ -391,7 +394,7 @@ class TestPatchPeripheral:
         )
         mocker.patch("qtoggleserver.peripherals.check_params")
         spy_cleanup_ports = mocker.patch.object(mock_peripheral1, "cleanup_ports")
-        spy_replace = mocker.patch("qtoggleserver.peripherals._manager.replace", return_value=mock_peripheral1)
+        spy_replace = mocker.patch("qtoggleserver.peripherals.manager.replace", return_value=mock_peripheral1)
         mocker.patch.object(mock_peripheral1, "init_ports")
 
         await peripherals_api_funcs.patch_peripheral(request, mock_peripheral1.get_id(), payload)
@@ -416,7 +419,7 @@ class TestPatchPeripheral:
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
         )
         mocker.patch.object(mock_peripheral1, "cleanup_ports")
-        mocker.patch("qtoggleserver.peripherals._manager.replace", side_effect=DriverLoadError("does.not.exist"))
+        mocker.patch("qtoggleserver.peripherals.manager.replace", side_effect=DriverLoadError("does.not.exist"))
         with pytest.raises(core_api.APIError, match="no-such-driver") as e:
             await peripherals_api_funcs.patch_peripheral(request, mock_peripheral1.get_id(), payload)
         assert e.value.status == 404
@@ -457,7 +460,7 @@ class TestPatchPeripheral:
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
         )
         mocker.patch.object(mock_peripheral1, "cleanup_ports")
-        spy_replace = mocker.patch("qtoggleserver.peripherals._manager.replace", return_value=mock_peripheral2)
+        spy_replace = mocker.patch("qtoggleserver.peripherals.manager.replace", return_value=mock_peripheral2)
         mocker.patch.object(mock_peripheral2, "init_ports", side_effect=Exception("init failed"))
         spy_set_force_enabled = mocker.patch.object(mock_peripheral2, "set_force_enabled")
         spy_disable = mocker.patch.object(mock_peripheral2, "disable")
@@ -579,7 +582,7 @@ class TestPatchPeripheral:
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
         )
         mocker.patch.object(mock_peripheral1, "cleanup_ports")
-        mocker.patch("qtoggleserver.peripherals._manager.replace", return_value=mock_peripheral1)
+        mocker.patch("qtoggleserver.peripherals.manager.replace", return_value=mock_peripheral1)
         mocker.patch.object(mock_peripheral1, "init_ports")
 
         await peripherals_api_funcs.patch_peripheral(request, mock_peripheral1.get_id(), payload)
@@ -600,7 +603,7 @@ class TestPatchPeripheral:
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
         )
         mocker.patch.object(mock_peripheral1, "cleanup_ports")
-        mocker.patch("qtoggleserver.peripherals._manager.replace", return_value=mock_peripheral2)
+        mocker.patch("qtoggleserver.peripherals.manager.replace", return_value=mock_peripheral2)
         mocker.patch.object(mock_peripheral2, "init_ports")
 
         await peripherals_api_funcs.patch_peripheral(request, mock_peripheral1.get_id(), payload)
@@ -1334,6 +1337,7 @@ class TestUnavailable:
             "driver_display_name": "Exist",
             "enabled": False,
             "online": False,
+            "profile": None,
             "params": {"host": "set", "password": "set"},
             "ports": [],
         }
@@ -1376,7 +1380,7 @@ class TestProfileChange:
 
     @pytest.fixture(autouse=True)
     async def peripheral(self, mock_persist_driver):
-        manager = peripherals._manager
+        manager = peripherals.manager
         await manager.add_profile({"id": "p", "driver": self.DRIVER, "params": {"dummy_param": "old"}})
         p = await peripherals.add({"driver": self.DRIVER, "name": "p1", "profile": "p", "params": {}})
         await p.init_ports()
@@ -1389,7 +1393,7 @@ class TestProfileChange:
     async def test_ports_come_back_as_they_were(self):
         await core_ports.get("p1.id1").set_attr("display_name", "Mine")
         await core_ports.get("p1.id1").save()
-        await peripherals._manager.update_profile("p", {"params": {"dummy_param": "new"}})
+        await peripherals.manager.update_profile("p", {"params": {"dummy_param": "new"}})
 
         p = peripherals.get("p1")
         assert p._dummy_param == "new"
@@ -1399,7 +1403,7 @@ class TestProfileChange:
     async def test_failure_tells_consumers(self, mocker):
         mocker.patch.object(MockPeripheral, "handle_init", side_effect=ValueError("refused"))
         spy_trigger = mocker.patch("qtoggleserver.core.events.trigger")
-        await peripherals._manager.update_profile("p", {"params": {"dummy_param": "new"}})
+        await peripherals.manager.update_profile("p", {"params": {"dummy_param": "new"}})
 
         event = spy_trigger.call_args.args[0]
         assert isinstance(event, PeripheralUpdate)
