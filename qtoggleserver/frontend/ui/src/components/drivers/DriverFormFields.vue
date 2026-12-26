@@ -125,6 +125,7 @@ function setParams(value: unknown): void {
                     @update:model-value="values = {...values, displayName: String($event)}"
                 />
             </UFormField>
+            <slot name="general-end" />
         </FormSection>
         <FormSection :title="t.driver" :description="texts.driverDescription">
             <DriverFields

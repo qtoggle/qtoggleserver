@@ -29,7 +29,7 @@ const t = strings.eventHandlers.form
         :texts="t"
         :test-prefix="testPrefix"
     >
-        <template #general>
+        <template #general-end>
             <UFormField
                 :label="t.enabled"
                 :description="t.enabledDescription"

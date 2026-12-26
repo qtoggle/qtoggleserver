@@ -12,9 +12,6 @@ const F = strings.drivers
 
 export const MAX_DISPLAY_NAME = 64
 
-/** What the server accepts as an id, and as the name of a peripheral. */
-export const ID_RE = /^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$/
-
 /** A param as its field holds it, with the definition that the field had. */
 interface KeptParam {
     def: Attrdef

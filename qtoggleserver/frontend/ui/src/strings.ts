@@ -916,7 +916,6 @@ export const strings = {
     /** The forms of everything that a driver runs, such as peripherals. */
     drivers: {
         id: 'ID',
-        idInvalid: 'Only letters, digits, hyphens, underscores and dots are permitted.',
         displayName: 'Display Name',
         driver: 'Driver',
         view: 'View',
@@ -960,6 +959,7 @@ export const strings = {
         form: {
             name: 'Name',
             namePlaceholder: 'my_peripheral',
+            nameInvalid: 'Only letters, digits, hyphens, underscores and dots are permitted.',
             nameReserved: 'This name is reserved for the ports of device "%(device)s".',
             generalDescription: 'Basic information about this peripheral.',
             driverDescription: 'The code that runs this peripheral.',
