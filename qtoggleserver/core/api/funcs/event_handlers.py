@@ -15,9 +15,6 @@ logger = logging.getLogger(__name__)
 # What `Handler.to_json()` gives besides these, a client may send back, but it changes nothing
 _FIELDS = ("id", "driver", "display_name", "enabled", "params")
 
-# Stopping a handler may take a while, so changes wait for each other
-_lock = asyncio.Lock()
-
 
 def _to_args(params: GenericJSONDict) -> GenericJSONDict:
     return {"params": {}} | {k: v for k, v in params.items() if k in _FIELDS}
@@ -33,11 +30,6 @@ def _get_handler(handler_id: str) -> core_events.Handler:
         raise core_api.APIError(404, "no-such-event-handler")
 
     return handler
-
-
-def _is_same(value1: GenericJSONDict, value2: GenericJSONDict) -> bool:
-    # Python takes 1, 1.0 and true as equal
-    return json_utils.dumps(value1, sort_keys=True) == json_utils.dumps(value2, sort_keys=True)
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
@@ -57,7 +49,7 @@ async def get_event_handler_drivers(request: core_api.APIRequest) -> GenericJSON
 async def post_event_handlers(request: core_api.APIRequest, params: GenericJSONDict) -> GenericJSONDict:
     core_api_schema.validate(params, core_api_schema.POST_EVENT_HANDLERS)
 
-    async with _lock:
+    async with event_handlers.lock:
         # The secrets of a copy come hidden, as clients only know them so
         stored_params = _get_handler(params["copy_of"]).get_params() if "copy_of" in params else {}
         try:
@@ -78,7 +70,7 @@ async def patch_event_handler(
 ) -> GenericJSONDict:
     core_api_schema.validate(params, core_api_schema.PATCH_EVENT_HANDLER)
 
-    async with _lock:
+    async with event_handlers.lock:
         handler = _get_handler(handler_id)
         if params.get("id", handler_id) != handler_id:
             raise core_api.APIError(400, "invalid-field", field="id")
@@ -91,13 +83,13 @@ async def patch_event_handler(
                 args = event_handlers.restore_hidden_params(args, handler.get_params())
 
             # Unchanged params may be wrong since an upgrade of the driver
-            if args["driver"] != old_args["driver"] or not _is_same(args["params"], old_args["params"]):
+            if args["driver"] != old_args["driver"] or not json_utils.is_same(args["params"], old_args["params"]):
                 event_handlers.check_params(args)
 
-            if _is_same(args | {"display_name": old_args["display_name"]}, old_args):
+            if json_utils.is_same(args | {"display_name": old_args["display_name"]}, old_args):
                 handler.set_display_name(args["display_name"])
                 await event_handlers.update(handler)
-                await core_events.trigger(core_events.HandlerUpdate(handler))
+                await event_handlers.trigger_update(handler)
             else:
                 handler = await event_handlers.rebuild(handler, args)
         except Exception as e:
@@ -108,7 +100,7 @@ async def patch_event_handler(
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
 async def delete_event_handler(request: core_api.APIRequest, handler_id: str) -> None:
-    async with _lock:
+    async with event_handlers.lock:
         handler = _get_handler(handler_id)
         await event_handlers.remove(handler_id)
 
@@ -121,7 +113,7 @@ async def put_event_handlers(request: core_api.APIRequest, params: GenericJSONLi
 
     logger.debug("restoring event handlers")
 
-    async with _lock:
+    async with event_handlers.lock:
         old_handlers = {h.get_id(): h for h in event_handlers.get_all()}
         await asyncio.gather(*(event_handlers.remove(id_) for id_ in old_handlers))
         for handler in old_handlers.values():
