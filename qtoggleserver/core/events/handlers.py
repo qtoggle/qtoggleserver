@@ -9,6 +9,7 @@ from qtoggleserver.lib.filter_migration import convert_filter
 from qtoggleserver.utils.drivers import ID_PATTERN, DriverManager, UnavailableMixin
 
 from .base import Event, Handler
+from .handler import HandlerUpdate
 
 
 logger = logging.getLogger(__name__)
@@ -77,6 +78,12 @@ class HandlerManager(DriverManager[Handler]):
             await handler.stop()
         _handlers.remove(handler)
 
+    async def rebuild(self, handler: Handler, args: dict[str, Any]) -> Handler:
+        handler = await super().rebuild(handler, args)
+        await trigger(HandlerUpdate(handler))
+
+        return handler
+
     async def load(self) -> None:
         await self.import_config(Handler, settings.event_handlers)
         await super().load()
@@ -110,7 +117,7 @@ check_params = _manager.check_params
 restore_hidden_params = _manager.restore_hidden_params
 remove = _manager.remove
 update = _manager.update
-replace = _manager.replace
+rebuild = _manager.rebuild
 init = _manager.load
 
 

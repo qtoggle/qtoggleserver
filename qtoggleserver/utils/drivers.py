@@ -410,6 +410,11 @@ class DriverManager[T: DriverMixin]:
 
         return instance
 
+    async def rebuild(self, instance: T, args: dict[str, Any]) -> T:
+        """Replace a running instance with one made from `args`. Each manager adds the events that go with it."""
+
+        return await self.replace(instance.get_id(), args)
+
     async def import_config(self, base_class: type[T], entries: list[dict[str, Any]]) -> None:
         """Save the instances of the config file, where older versions had them. This happens only once, so that those
         removed later don't come back."""

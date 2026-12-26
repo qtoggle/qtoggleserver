@@ -6,7 +6,6 @@ from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.api import drivers as core_api_drivers
 from qtoggleserver.core.api import schema as core_api_schema
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
-from qtoggleserver.peripherals import PeripheralPort
 from qtoggleserver.peripherals.api import schema as peripherals_api_schema
 from qtoggleserver.slaves import devices as slaves_devices
 
@@ -26,11 +25,6 @@ _OUTPUT_ONLY_FIELDS = ("id", "driver_display_name", "static", "enabled", "online
 
 def _without_output_fields(args: GenericJSONDict) -> GenericJSONDict:
     return {k: v for k, v in args.items() if k not in _OUTPUT_ONLY_FIELDS}
-
-
-def _make_port_id(port: PeripheralPort, name: str | None) -> str:
-    """Return the id that a port has when its peripheral goes by `name`."""
-    return f"{name}.{port.get_initial_id()}" if name else port.get_initial_id()
 
 
 def _to_api_error(e: Exception) -> core_api.APIError:
@@ -116,18 +110,6 @@ async def delete_peripheral(request: core_api.APIRequest, peripheral_id: str) ->
     await p.trigger_remove()
 
 
-async def _init_restored_ports(peripheral_id: str) -> None:
-    """Bring back the ports of a peripheral that was put back after a failed update."""
-    old_p = peripherals.get(peripheral_id)
-    if not old_p:  # it couldn't be put back
-        return
-
-    try:
-        await old_p.init_ports()
-    except Exception:
-        logger.critical('failed to restore ports of peripheral "%s"', peripheral_id, exc_info=True)
-
-
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
 async def patch_peripheral(
     request: core_api.APIRequest, peripheral_id: str, params: GenericJSONDict
@@ -187,51 +169,11 @@ async def patch_peripheral(
         await p.trigger_update()
         return p.to_json()
 
-    # For structural changes, replace the peripheral with a new one. Only a rename changes the id.
-    renamed = (old_name or None) != (new_name or None)
-    if renamed:
-        # The data of its ports would otherwise overwrite that of other ports
-        for port in p.get_ports():
-            new_port_id = _make_port_id(port, new_name)
-            if core_ports.get(new_port_id) not in (None, *p.get_ports()):
-                raise core_api.APIError(400, "duplicate-port", id=new_port_id)
-
-        logger.info('renaming peripheral "%s" to "%s"', old_name, new_name)
-        del args["id"]
-
-        # Phase 1: Prepare migration by copying persisted data (keeps old data intact for rollback)
-        await peripherals.prepare_migration(p, new_name)
-
-    # Consumers are told about the removed ports once we know whether they come back
-    await p.cleanup_ports(persisted_data=False, trigger_event=False)
-
+    # For structural changes, replace the peripheral with a new one
     try:
-        new_p = await peripherals.replace(peripheral_id, args)
+        return (await peripherals.rebuild(p, args)).to_json()
     except Exception as e:
-        for port in p.get_ports():
-            await port.trigger_remove(permanent=False)
-        await _init_restored_ports(peripheral_id)
         raise _to_api_error(e)
-
-    # The old peripheral is gone for good, so ports whose id changes won't come back
-    for port in p.get_ports():
-        await port.trigger_remove(permanent=port.get_id() != _make_port_id(port, new_name))
-
-    # Phase 2: The new peripheral replaces the old one even if its ports fail, so the old data must go
-    if renamed:
-        await peripherals.cleanup_migration(p, new_name)
-
-    try:
-        await new_p.init_ports(refuse_duplicates=True)
-    except Exception as e:
-        logger.exception("failed to initialize ports for %s", new_p)
-        new_p.set_force_enabled(False)
-        await new_p.disable()
-        await peripherals.update(new_p)
-        raise _to_api_error(e)
-
-    await new_p.trigger_update()
-    return new_p.to_json()
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
