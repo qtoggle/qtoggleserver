@@ -9,7 +9,7 @@ import {usePageCrumbs} from '@/utils/page-crumbs'
 const {drivers} = useHandlerDrivers()
 
 usePageCrumbs(() => [
-    {label: strings.sections.eventHandlers, icon: 'i-bi-bell', to: '/event-handlers'},
+    {label: strings.sections.eventHandlers, icon: 'i-bi-lightning', to: '/event-handlers'},
     {label: strings.eventHandlers.add}
 ])
 </script>

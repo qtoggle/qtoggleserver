@@ -14,7 +14,7 @@ const {drivers, reload: reloadDrivers} = useHandlerDrivers()
 const {id, item: handler, leaving} = useDriverItem('handler', () => data.eventHandlers, '/event-handlers')
 
 usePageCrumbs(() => [
-    {label: strings.sections.eventHandlers, icon: 'i-bi-bell', to: '/event-handlers'},
+    {label: strings.sections.eventHandlers, icon: 'i-bi-lightning', to: '/event-handlers'},
     ...(handler.value
         ? [{label: handlerLabel(handler.value), status: handlerStatus(handler.value), testid: 'handler-title'}]
         : [])

@@ -14,7 +14,7 @@ const {drivers} = useHandlerDrivers()
 const {id, item: original} = useDriverItem('handler', () => data.eventHandlers, '/event-handlers')
 
 usePageCrumbs(() => [
-    {label: strings.sections.eventHandlers, icon: 'i-bi-bell', to: '/event-handlers'},
+    {label: strings.sections.eventHandlers, icon: 'i-bi-lightning', to: '/event-handlers'},
     ...(original.value ? [{label: handlerLabel(original.value), to: handlerPath(original.value.id)}] : []),
     {label: strings.eventHandlers.form.duplicate}
 ])
