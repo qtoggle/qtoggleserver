@@ -126,6 +126,7 @@ _EVENT_HANDLER_PROPERTIES = {
     "error": {"type": ["string", "null"]},
     "display_name": {"type": "string", "maxLength": 64},
     "enabled": {"type": "boolean"},
+    "profile_id": {"type": ["string", "null"]},
     "params": {"type": "object"},
 }
 

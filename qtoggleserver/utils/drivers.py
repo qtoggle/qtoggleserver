@@ -46,18 +46,20 @@ class InvalidParamError(Exception):
         super().__init__(f"{reason} param {name}" if name else "invalid params")
 
 
-class ProfileError(Exception):
+class DriverProfileError(Exception):
     """An instance can't use the profile that it asks for."""
 
 
-class ProfileInUse(Exception):
+class DriverProfileInUse(Exception):
     """A profile can't be removed, or changed so, because of the instances that use it."""
 
-    def __init__(self, profile: Profile, users: list[DriverMixin], cause: InvalidParamError | None = None) -> None:
-        self.users: list[DriverMixin] = users
+    def __init__(
+        self, profile: DriverProfile, instances: list[DriverMixin], cause: InvalidParamError | None = None
+    ) -> None:
+        self.instances: list[DriverMixin] = instances
         self.cause: InvalidParamError | None = cause  # what would be wrong with the params of the first one
 
-        names = ", ".join(str(u) for u in users)
+        names = ", ".join(str(i) for i in instances)
         super().__init__(
             f"{profile} is used by {names}" + (f", which would get wrong params: {cause}" if cause else "")
         )
@@ -137,7 +139,7 @@ class DriverMixin:
         """Split `args` into base fields and params. Params may be in `params`, next to the fields, or both."""
 
         fields = {k: v for k, v in args.items() if k in cls.BASE_FIELDS}
-        params = {k: v for k, v in args.items() if k not in (*cls.BASE_FIELDS, "id", "driver", "profile", "params")}
+        params = {k: v for k, v in args.items() if k not in (*cls.BASE_FIELDS, "id", "driver", "profile_id", "params")}
 
         return fields, params | args.get("params", {})
 
@@ -148,7 +150,7 @@ class DriverMixin:
         fields: dict[str, Any],
         params: dict[str, Any],
         id_: str | None = None,
-        profile: Profile | None = None,
+        profile: DriverProfile | None = None,
     ) -> Self:
         """Create an instance that knows its driver path and params. Without an `id_`, it gets a random one. The params
         of its `profile` only go to the constructor."""
@@ -264,10 +266,22 @@ class DriverMixin:
 
         return params
 
+    def to_json(self, hide_sensitive: bool = True) -> dict[str, Any]:
+        """Describe the instance to API clients. The base class of each kind of driver adds its own fields."""
+
+        return {
+            "id": self.get_id(),
+            "driver": self.get_driver(),
+            "driver_display_name": self.get_driver_display_name(),
+            "profile_id": self.get_profile_id(),
+            "params": self.get_params(hide_sensitive),
+            "error": self.get_error(),
+        }
+
     def to_persisted(self) -> dict[str, Any]:
         persisted = {"driver": self.get_driver(), "params": self.get_params()}
         if self._profile_id:  # versions that don't know profiles would take it for a param
-            persisted["profile"] = self._profile_id
+            persisted["profile_id"] = self._profile_id
 
         return persisted
 
@@ -294,10 +308,11 @@ class UnavailableMixin:
         return hide_params(self._driver_class, self._params) if hide_sensitive else self._params
 
     def get_driver_display_name(self) -> str:
-        if self._driver_class:
-            return self._driver_class.get_driver_display_name()
+        return get_driver_label(self.get_driver(), self._driver_class)
 
-        return self.get_driver().rpartition(".")[-1]
+
+def get_driver_label(driver: str, driver_class: type[DriverMixin] | None) -> str:
+    return driver_class.get_driver_display_name() if driver_class else driver.rpartition(".")[-1]
 
 
 def hide_params(driver_class: type[DriverMixin] | None, params: dict[str, Any]) -> dict[str, Any]:
@@ -311,7 +326,7 @@ def hide_params(driver_class: type[DriverMixin] | None, params: dict[str, Any]) 
     return core_attrdefs.hide_sensitive(attrdefs, params)
 
 
-class Profile:
+class DriverProfile:
     """A named group of params, which the instances of one driver can share. It may lack some params of the driver."""
 
     ID_PREFIX = "profile"
@@ -323,12 +338,14 @@ class Profile:
         driver_class: type[DriverMixin] | None,
         params: dict[str, Any],
         display_name: str = "",
+        error: str | None = None,
     ) -> None:
         self._id: str = id_
         self._driver: str = driver
         self._driver_class: type[DriverMixin] | None = driver_class  # `None` if it can't be loaded
         self._params: dict[str, Any] = copy.deepcopy(params)
         self._display_name: str = display_name
+        self._error: str | None = error
 
     def __str__(self) -> str:
         return f"profile {self._display_name} ({self._id})" if self._display_name else f"profile {self._id}"
@@ -345,10 +362,25 @@ class Profile:
     def get_params(self, hide_sensitive: bool = False) -> dict[str, Any]:
         return hide_params(self._driver_class, self._params) if hide_sensitive else self._params
 
+    def get_error(self) -> str | None:
+        """Tell why its driver can't be loaded, if so."""
+
+        return self._error
+
     def is_for(self, driver: str, driver_class: type[DriverMixin]) -> bool:
         """Tell if instances of a driver can use the profile. The same driver may have several paths."""
 
         return self._driver == driver or self._driver_class is driver_class
+
+    def to_json(self, hide_sensitive: bool = True) -> dict[str, Any]:
+        return {
+            "id": self._id,
+            "driver": self._driver,
+            "driver_display_name": get_driver_label(self._driver, self._driver_class),
+            "display_name": self._display_name,
+            "params": self.get_params(hide_sensitive),
+            "error": self.get_error(),
+        }
 
     def to_persisted(self) -> dict[str, Any]:
         return {"driver": self._driver, "display_name": self._display_name, "params": self._params}
@@ -360,15 +392,25 @@ class DriverManager[T: DriverMixin]:
     # Stands for what can't be created; it also derives from `UnavailableMixin`
     UNAVAILABLE_CLASS: type[T]
 
-    def __init__(self, persist_collection: str, entry_point_group: str | None = None) -> None:
-        self._persist_collection: str = persist_collection
-        self._profiles_collection: str = f"{persist_collection.removesuffix('s')}_profiles"
+    def __init__(self, kind: str, entry_point_group: str | None = None) -> None:
+        self._kind: str = kind
+        prefix = kind.replace("-", "_")
+        self._persist_collection: str = f"{prefix}s"
+        self._profiles_collection: str = f"{prefix}_profiles"
         self._entry_point_group: str | None = entry_point_group
         self._instances: dict[str, T] = {}
-        self._profiles: dict[str, Profile] = {}
+        self._profiles: dict[str, DriverProfile] = {}
 
         # Held by whoever changes instances or profiles, which takes several steps
         self.lock: asyncio.Lock = asyncio.Lock()
+
+    def __str__(self) -> str:
+        return f"{self._kind} manager"
+
+    def get_kind(self) -> str:
+        """Return what the manager has, as in the names of events, such as `event-handler`."""
+
+        return self._kind
 
     def get_all(self) -> ValuesView[T]:
         return self._instances.values()
@@ -409,7 +451,11 @@ class DriverManager[T: DriverMixin]:
         fields, params = self.UNAVAILABLE_CLASS.split_args(args)
         base_args = fields | {"id": args.get("id"), "driver": args["driver"]}
         instance = self.create_instance(self.UNAVAILABLE_CLASS, base_args)
-        instance.set_unavailable(self._find_driver(args["driver"]), params, args.get("profile"), error)
+        try:
+            driver_class = self._load_described_driver(args["driver"])
+        except Exception:
+            driver_class = None
+        instance.set_unavailable(driver_class, params, args.get("profile_id"), error)
         self._instances[instance.get_id()] = instance
 
         if persisted_data:
@@ -420,21 +466,24 @@ class DriverManager[T: DriverMixin]:
     async def restore(self, args: dict[str, Any], stored: dict[str, Any]) -> T:
         """Add an instance from a backup, even if it can't run now. Its hidden params come from the `stored` ones."""
 
+        return await self.add_or_keep(self._restore_hidden_params_anyway(args, stored))
+
+    def _restore_hidden_params_anyway(self, args: dict[str, Any], stored: dict[str, Any]) -> dict[str, Any]:
+        """Like `restore_hidden_params()`, but works without the driver, too."""
+
         try:
-            args = self.restore_hidden_params(args, stored)
+            return self.restore_hidden_params(args, stored)
         except Exception:
             # A value that looks hidden may be an actual one, so it stays if there's nothing to replace it with
             hidden = hide_params(None, stored)
             params = {n: stored[n] if n in stored and v == hidden[n] else v for n, v in args["params"].items()}
-            args = args | {"params": params}
-
-        return await self.add_or_keep(args)
+            return args | {"params": params}
 
     async def get_drivers(self) -> list[dict[str, Any]]:
         """Describe the drivers that installed packages list as entry points, if there is a group for them, and the
         other ones in use."""
 
-        used = {instance.get_driver() for instance in self._instances.values()}
+        used = {i.get_driver() for i in (*self._instances.values(), *self._profiles.values())}
 
         # Loading all addons may take seconds
         return await asyncio.to_thread(self._describe_drivers, used)
@@ -527,7 +576,7 @@ class DriverManager[T: DriverMixin]:
         if not entries:
             return
 
-        kind = self._persist_collection.replace("_", " ")
+        kind = f"{self._kind}s".replace("-", " ")
         imported_key = f"{self._persist_collection}_config_imported"
         if await persist.get_value(imported_key):
             logger.warning("ignoring the %s in the config file, since they have already been imported", kind)
@@ -577,23 +626,21 @@ class DriverManager[T: DriverMixin]:
         to_hash = f"{driver}:None:{reorder(params)}"
         return f"{base_class.ID_PREFIX}_{hashlib.sha256(to_hash.encode()).hexdigest()[:8]}"
 
-    def get_all_profiles(self) -> ValuesView[Profile]:
+    def get_all_profiles(self) -> ValuesView[DriverProfile]:
         return self._profiles.values()
 
-    def get_profile(self, id_: str) -> Profile | None:
+    def get_profile(self, id_: str) -> DriverProfile | None:
         return self._profiles.get(id_)
 
-    async def add_profile(self, args: dict[str, Any]) -> Profile:
+    async def add_profile(self, args: dict[str, Any]) -> DriverProfile:
         """Create and save a profile from `args`, which hold its driver, params and display name, and its id if it had
         one. Raise `InvalidParamError` if the driver doesn't take one of the params."""
 
         self.load_driver(args["driver"]).check_params(args.get("params", {}), partial=True)
 
-        id_ = args.get("id")
+        id_ = args.get("id") or self._make_profile_id()
         if id_ in self._profiles:
             raise DuplicateDriverID(f"Profile {id_} already exists")
-        while not id_ or id_ in self._profiles:
-            id_ = _make_random_id(Profile.ID_PREFIX)
 
         profile = self._create_profile(args | {"id": id_})
         await persist.replace(self._profiles_collection, id_, profile.to_persisted())
@@ -601,43 +648,100 @@ class DriverManager[T: DriverMixin]:
 
         return profile
 
-    def get_profile_users(self, id_: str) -> list[T]:
+    def get_dependent_instances(self, id_: str) -> list[T]:
         return [i for i in self._instances.values() if i.get_profile_id() == id_]
 
-    async def update_profile(self, id_: str, args: dict[str, Any]) -> Profile:
+    async def update_profile(self, id_: str, args: dict[str, Any]) -> DriverProfile:
         """Change the display name or the params of a profile, and rebuild the instances whose params change with it.
-        Raise `ProfileInUse` if some of them would become wrong."""
+        Raise `DriverProfileInUse` if some of them would become wrong. Hidden params stay as they are."""
 
         old = self._profiles[id_]
         args = old.to_persisted() | args | {"id": id_, "driver": old.get_driver()}
+        args = self._restore_hidden_params_anyway(args, old.get_params())
         params_changed = not json_utils.equals(old.get_params(), args["params"])
 
         affected = []
         if params_changed:
             driver_class = self.load_driver(old.get_driver())
             driver_class.check_params(args["params"], partial=True)
-            affected = self._get_affected_users(old, args["params"], driver_class)
+            affected = self._get_affected_instances(old, args["params"], driver_class)
 
         profile = self._create_profile(args)
         await persist.replace(self._profiles_collection, id_, profile.to_persisted())
         logger.debug("%s updated", profile)
 
-        for instance in affected:
+        await self._rebuild_dependent_instances(affected)
+
+        return profile
+
+    async def _rebuild_dependent_instances(self, instances: list[T]) -> None:
+        """Rebuild instances after their profile has changed."""
+
+        for instance in instances:
             try:
                 await self.rebuild(instance, instance.to_persisted() | {"id": instance.get_id()})
             except Exception:
-                logger.exception("failed to rebuild %s after a change of %s", instance, profile)
+                logger.exception("failed to rebuild %s after a change of its profile", instance)
                 # It's still there, but no longer runs as it did
                 if instance := self._instances.get(instance.get_id()):
                     await self.trigger_update(instance)
 
-        return profile
+    async def restore_profiles(self, records: list[dict[str, Any]]) -> None:
+        """Replace all profiles with those of a backup, even if their drivers are missing. Rebuild the instances that
+        get other params, or can no longer use their profile."""
 
-    def _get_affected_users(self, profile: Profile, new_params: dict[str, Any], driver_class: type[T]) -> list[T]:
-        """Return the users of a profile whose merged params change, after making sure that none becomes wrong."""
+        old_profiles = self._profiles
+        old_params = {i.get_id(): self._get_profile_params(i) for i in self._instances.values()}
+
+        self._profiles = {}
+        for args in records:
+            args = {"params": {}} | args
+            id_ = args.get("id") or self._make_profile_id()
+            if id_ in self._profiles:
+                logger.error("skipping profile %s, which is more than once in the backup", id_)
+                continue
+            old = old_profiles.get(id_)
+            args = self._restore_hidden_params_anyway(args, old.get_params() if old else {})
+            self._create_profile(args | {"id": id_})
+
+        for id_ in old_profiles.keys() - self._profiles.keys():
+            await persist.remove(self._profiles_collection, filt={"id": id_})
+        for id_, profile in self._profiles.items():
+            await persist.replace(self._profiles_collection, id_, profile.to_persisted())
+
+        affected = []
+        for instance in list(self._instances.values()):
+            if not json_utils.equals(old_params[instance.get_id()], self._get_profile_params(instance)):
+                affected.append(instance)
+        await self._rebuild_dependent_instances(affected)
+
+    def _get_profile_params(self, instance: T) -> dict[str, Any] | None:
+        """Return what an instance gets from its profile, or `None` if there's no such profile for it."""
+
+        try:
+            profile = self._get_profile_for(
+                self.load_driver(instance.get_driver()),
+                {"driver": instance.get_driver(), "profile_id": instance.get_profile_id()},
+            )
+        except Exception:
+            return None
+
+        own = instance.get_params()
+        return {n: v for n, v in profile.get_params().items() if n not in own} if profile else {}
+
+    def _make_profile_id(self) -> str:
+        while (id_ := _make_random_id(DriverProfile.ID_PREFIX)) in self._profiles:
+            pass
+
+        return id_
+
+    def _get_affected_instances(
+        self, profile: DriverProfile, new_params: dict[str, Any], driver_class: type[T]
+    ) -> list[T]:
+        """Return the instances whose merged params change with a profile, after making sure that none becomes wrong."""
 
         affected, broken, cause = [], [], None
-        for instance in self.get_profile_users(profile.get_id()):
+        for instance in self.get_dependent_instances(profile.get_id()):
             if not profile.is_for(instance.get_driver(), driver_class):  # it doesn't get the params anyway
                 continue
 
@@ -658,42 +762,47 @@ class DriverManager[T: DriverMixin]:
                 cause = cause or e
 
         if broken:
-            raise ProfileInUse(profile, broken, cause)
+            raise DriverProfileInUse(profile, broken, cause)
 
         return affected
 
     async def remove_profile(self, id_: str) -> None:
-        """Remove a profile, or raise `ProfileInUse` if any instance uses it, even one that can't run now."""
+        """Remove a profile, or raise `DriverProfileInUse` if any instance uses it, even one that can't run now."""
 
         profile = self._profiles[id_]
-        if users := self.get_profile_users(id_):
-            raise ProfileInUse(profile, users)
+        if instances := self.get_dependent_instances(id_):
+            raise DriverProfileInUse(profile, instances)
 
         del self._profiles[id_]
         await persist.remove(self._profiles_collection, filt={"id": id_})
         logger.debug("%s removed", profile)
 
-    def _create_profile(self, args: dict[str, Any]) -> Profile:
-        driver = args["driver"]
-        profile = Profile(
-            args["id"], driver, self._find_driver(driver), args.get("params", {}), args.get("display_name", "")
+    def _create_profile(self, args: dict[str, Any]) -> DriverProfile:
+        driver_class, error = None, None
+        try:
+            driver_class = self._load_described_driver(args["driver"])
+        except Exception as e:
+            error = str(e)
+
+        profile = DriverProfile(
+            args["id"], args["driver"], driver_class, args.get("params", {}), args.get("display_name", ""), error
         )
         self._profiles[profile.get_id()] = profile
 
         return profile
 
-    def _get_profile_for(self, driver_class: type[T], args: dict[str, Any]) -> Profile | None:
+    def _get_profile_for(self, driver_class: type[T], args: dict[str, Any]) -> DriverProfile | None:
         """Return the profile that an instance made from `args` uses, if any."""
 
-        id_ = args.get("profile")
+        id_ = args.get("profile_id")
         if not id_:
             return None
 
         profile = self._profiles.get(id_)
         if not profile:
-            raise ProfileError(f"There is no profile {id_}")
+            raise DriverProfileError(f"There is no profile {id_}")
         if not profile.is_for(args["driver"], driver_class):
-            raise ProfileError(f"The {profile} is for another driver")
+            raise DriverProfileError(f"The {profile} is for another driver")
 
         return profile
 
@@ -723,14 +832,11 @@ class DriverManager[T: DriverMixin]:
         except dynload_utils.DynloadError as e:
             raise DriverLoadError(str(e)) from e
 
-    def _find_driver(self, driver: str) -> type[T] | None:
-        """Load a driver, or return `None` if it's missing or can't describe its params."""
+    def _load_described_driver(self, driver: str) -> type[T]:
+        """Load a driver that can describe its params. Without that, it's as good as missing."""
 
-        try:
-            driver_class = self.load_driver(driver)
-            driver_class.get_params_attrdef()
-        except Exception:
-            return None
+        driver_class = self.load_driver(driver)
+        driver_class.get_params_attrdef()
 
         return driver_class
 

@@ -19,6 +19,8 @@ import * as Cache           from '$app/cache.js'
 import OperationCheckField from './operation-check-field.js'
 
 
+/* What has secrets */
+const SECRET_PATHS = ['/peripherals', '/peripheral-profiles', '/event-handlers', '/event-handler-profiles']
 const BACKUP_API_CALL_TIMEOUT = 2 * 60000
 
 const logger = Logger.get('qtoggle.common.backup')
@@ -147,7 +149,7 @@ class BackupForm extends PageForm {
                 method: endpoint.backupMethod,
                 path: endpoint.path,
                 /* Otherwise they come hidden */
-                query: ['/peripherals', '/event-handlers'].includes(endpoint.path) ? {secrets: true} : null,
+                query: SECRET_PATHS.includes(endpoint.path) ? {secrets: true} : null,
                 timeout: BACKUP_API_CALL_TIMEOUT
             })
 

@@ -1256,7 +1256,7 @@ class TestFilterEventHandlerAddedWhileRunning(FilterEventHandlerTestBase):
 
     @pytest.fixture
     def add(self, mock_persist_driver, monkeypatch):
-        manager = event_handlers.HandlerManager("event_handlers")
+        manager = event_handlers.HandlerManager("event-handler")
         monkeypatch.setattr(event_handlers, "_handlers", [])
         monkeypatch.setattr(RecordingFilterEventHandler, "accepted", [])
 

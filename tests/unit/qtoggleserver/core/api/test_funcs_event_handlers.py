@@ -44,6 +44,7 @@ def make_json(id_: str = "a", **fields) -> dict:
         "driver_display_name": "Some Handler",
         "display_name": "",
         "enabled": True,
+        "profile_id": None,
         "params": HIDDEN,
         "error": None,
     } | fields
@@ -53,7 +54,7 @@ def make_json(id_: str = "a", **fields) -> dict:
 async def recorder(mock_persist_driver, monkeypatch) -> EventRecorder:
     recorder = EventRecorder()
     monkeypatch.setattr(event_handlers, "_handlers", [recorder])
-    monkeypatch.setattr(event_handlers, "lock", asyncio.Lock())  # each test has its own event loop
+    monkeypatch.setattr(event_handlers.manager, "lock", asyncio.Lock())  # each test has its own event loop
     yield recorder
     for handler in list(event_handlers.get_all()):
         await event_handlers.remove(handler.get_id())
@@ -325,10 +326,10 @@ class TestProfileChange:
     async def test_ok(self, call, recorder):
         """Should tell about the handlers that change, as if they were changed one by one."""
 
-        manager = event_handlers._manager
+        manager = event_handlers.manager
         await manager.add_profile({"id": "p", "driver": DRIVER, "params": {"api_key": "old"}})
         for id_, params in (("a", {}), ("b", {"api_key": "own"})):
-            await event_handlers.add({"id": id_, "driver": DRIVER, "profile": "p", "params": params})
+            await event_handlers.add({"id": id_, "driver": DRIVER, "profile_id": "p", "params": params})
 
         await manager.update_profile("p", {"params": {"api_key": "new"}})
 
