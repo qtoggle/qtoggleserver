@@ -27,6 +27,8 @@ const props = defineProps<{
     showMissing?: boolean
     /** Names of saved params that the driver doesn't take. */
     unknownParams?: string[]
+    /** The driver only shows, and can't be changed. */
+    fixedDriver?: boolean
     texts: {generalDescription: string, driverDescription: string, driverPathPlaceholder: string}
     /** Prefix of the fields' test ids. */
     testPrefix: string
@@ -133,6 +135,7 @@ function setParams(value: unknown): void {
                 :drivers="drivers"
                 :errors="{driver: showMissing ? errors.driver : null, params: errors.params?.message}"
                 :path-placeholder="texts.driverPathPlaceholder"
+                :fixed="fixedDriver"
                 :test-prefix="testPrefix"
             />
         </FormSection>

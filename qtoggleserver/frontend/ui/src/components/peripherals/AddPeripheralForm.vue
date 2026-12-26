@@ -22,12 +22,10 @@ const values = ref(initial)
 const errors = computed(() => formErrors(values.value, data.slaves, props.drivers))
 const dirty = computed(() => !peripheralForm.formValuesEqual(values.value, initial, props.drivers))
 
-async function add(): Promise<string> {
+async function add(): Promise<void> {
     const peripheral = await postPeripheral(peripheralForm.addBody(values.value, props.drivers))
-    // The server's event comes soon after; the page of the peripheral must not wait for it.
+    // The server's event comes soon after; the list must not wait for it.
     data.setPeripheral(peripheral)
-
-    return peripheralPath(peripheral.id)
 }
 </script>
 
@@ -37,7 +35,8 @@ async function add(): Promise<string> {
         :valid="errors.valid"
         :dirty="dirty"
         :add="add"
-        :cancel-path="original ? peripheralPath(original.id) : '/peripherals'"
+        list-path="/peripherals"
+        :original-path="original && peripheralPath(original.id)"
         test-prefix="add-peripheral"
     >
         <PeripheralFields

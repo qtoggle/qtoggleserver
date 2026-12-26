@@ -35,6 +35,11 @@ export const eventHandlersView: Ref<ListView> = useLocalStorage<ListView>(
     'client-settings.event-handlers-view', 'cards', {serializer: json}
 )
 
+/** The same for all lists of profiles. */
+export const profilesView: Ref<ListView> = useLocalStorage<ListView>(
+    'client-settings.profiles-view', 'cards', {serializer: json}
+)
+
 let themeStore: Ref<ThemeChoice> | null = null
 
 /**

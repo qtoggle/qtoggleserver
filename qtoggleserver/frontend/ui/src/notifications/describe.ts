@@ -1,4 +1,7 @@
-import type {EventHandler, Peripheral, Port, ServerEvent, SlaveDevice} from '@/api/types'
+import type {
+    DriverProfile, DriverProfileKind, EventHandler, Peripheral, Port, ServerEvent, SlaveDevice
+} from '@/api/types'
+import {profileLabel} from '@/driver-profiles/driver-profiles'
 import {handlerLabel} from '@/event-handlers/event-handlers'
 import {peripheralLabel} from '@/peripherals/peripherals'
 import {isExpectedEvent} from '@/sync/expected'
@@ -74,7 +77,8 @@ class PortGroups {
  */
 export function describeEvents(
     events: ServerEvent[], ports: Record<string, Port>, slaves: Record<string, SlaveDevice>,
-    peripherals: Record<string, Peripheral> = {}, eventHandlers: Record<string, EventHandler> = {}
+    peripherals: Record<string, Peripheral> = {}, eventHandlers: Record<string, EventHandler> = {},
+    profiles?: Record<DriverProfileKind, Record<string, DriverProfile>>
 ): EventMessage[] {
     // Changes this session made itself are not news to the user.
     const relevant = events.filter(e => !(isExpectedEvent(e) &&
@@ -195,6 +199,21 @@ export function describeEvents(
                 else if (old.enabled !== event.params.enabled) {
                     add(event.params.enabled ? E.eventHandlerEnabled : E.eventHandlerDisabled, 'info', {handler})
                 }
+                break
+            }
+            case 'peripheral-profile-add':
+            case 'event-handler-profile-add':
+                add(E.profileAdded, 'info', {profile: profileLabel(event.params)})
+                break
+            case 'peripheral-profile-update':
+            case 'event-handler-profile-update':
+                add(E.profileUpdated, 'info', {profile: profileLabel(event.params)})
+                break
+            case 'peripheral-profile-remove':
+            case 'event-handler-profile-remove': {
+                const kind = event.type === 'peripheral-profile-remove' ? 'peripheral' : 'event-handler'
+                const profile = profiles?.[kind][event.params.id]
+                add(E.profileRemoved, 'info', {profile: profile ? profileLabel(profile) : event.params.id})
                 break
             }
             case 'port-update': {

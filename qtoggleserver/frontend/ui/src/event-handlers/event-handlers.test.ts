@@ -11,7 +11,7 @@ import {
 
 function handler(id: string, extra: Partial<EventHandler> = {}): EventHandler {
     return {id, driver: 'pkg.Notifier', driver_display_name: 'Notifier', display_name: '', enabled: true, params: {},
-        error: null, ...extra}
+        profile_id: null, error: null, ...extra}
 }
 
 function driver(properties: Attrdefs): Driver {

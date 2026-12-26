@@ -16,7 +16,7 @@ function slave(name: string, extra: Partial<SlaveDevice> = {}): SlaveDevice {
 
 function peripheral(id: string, extra: Partial<Peripheral> = {}): Peripheral {
     return {id, name: id, display_name: '', driver: 'a.B', error: null, driver_display_name: 'B',
-        params: {}, force_enabled: null, enabled: true, online: true,
+        profile_id: null, params: {}, force_enabled: null, enabled: true, online: true,
         ports: [], ...extra}
 }
 
@@ -119,8 +119,8 @@ describe('describeEvents', () => {
 
     it('tells about event handlers being added, changed and removed', () => {
         const handler = (id: string, extra: Partial<EventHandler> = {}): EventHandler => (
-            {id, driver: 'a.B', driver_display_name: 'B', display_name: '', enabled: true, params: {}, error: null,
-                ...extra}
+            {id, driver: 'a.B', driver_display_name: 'B', display_name: '', enabled: true, profile_id: null, params: {},
+                error: null, ...extra}
         )
         const known = {h1: handler('h1'), h2: handler('h2', {display_name: 'Alarm', enabled: false})}
         const messages = describeEvents([
@@ -140,6 +140,25 @@ describe('describeEvents', () => {
             'Event handler Alarm has been enabled.',
             'Event handler Alarm has been removed.',
             'Event handler unknown has been removed.'
+        ])
+    })
+
+    it('tells about profiles being added, changed and removed', () => {
+        const profile = {
+            id: 'p', driver: 'a.B', driver_display_name: 'B', display_name: 'Home', params: {}, error: null
+        }
+        const messages = describeEvents([
+            {type: 'peripheral-profile-add', params: {...profile, display_name: ''}},
+            {type: 'event-handler-profile-update', params: profile},
+            {type: 'event-handler-profile-remove', params: {id: 'p'}},
+            {type: 'peripheral-profile-remove', params: {id: 'p'}}
+        ], {}, {}, {}, {}, {'peripheral': {}, 'event-handler': {p: profile}})
+
+        expect(messages.map(m => m.text)).toEqual([
+            'Profile B has been added.',
+            'Profile Home has been updated.',
+            'Profile Home has been removed.',
+            'Profile p has been removed.'
         ])
     })
 })

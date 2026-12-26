@@ -99,8 +99,8 @@ test('adds an event handler that reacts to a port', async ({page, request}) => {
     await attr(page, 'value').getByRole('switch').click()
     await page.getByTestId('add-handler-submit').click()
 
-    await expect(page).toHaveURL(/\/ui\/event-handlers\/handler_[0-9a-f]{8}$/)
-    await expect(page.getByTestId('handler-title')).toHaveText('Smoke Alarm')
+    await expect(page).toHaveURL(/\/ui\/event-handlers$/)
+    await expect(page.locator('[data-handler]')).toContainText('Smoke Alarm')
     expect(await handlers(request)).toMatchObject([{
         display_name: 'Smoke Alarm', enabled: true,
         params: {api_key: 'secret', filter: {type: 'value-change', port: {id: 'e2e_smoke', value: true}}}
@@ -242,7 +242,7 @@ test('duplicates an event handler, with its secrets', async ({page, request}) =>
     await attr(page, 'id').getByTestId('combo-select').click()
     await page.getByRole('option', {name: 'Garage Door'}).click()
     await page.getByTestId('add-handler-submit').click()
-    await expect(page).toHaveURL(/\/ui\/event-handlers\/handler_[0-9a-f]{8}$/)
+    await expect(page).toHaveURL(/\/ui\/event-handlers$/)
     const [original, copy] = await handlers(request)
     expect(original).toMatchObject({id: 'h', params: {api_key: 'secret', filter}})
     expect(copy).toMatchObject({
@@ -260,7 +260,7 @@ test('duplicates an event handler as JSON', async ({page, request}) => {
     expect(json).toEqual({driver: DRIVER, display_name: '', enabled: true, params: {api_key: 'set'}})
     await text.fill(JSON.stringify({...json, display_name: 'Copy'}))
     await page.getByTestId('add-handler-submit').click()
-    await expect(page.getByTestId('handler-title')).toHaveText('Copy')
+    await expect(page).toHaveURL(/\/ui\/event-handlers$/)
     expect((await handlers(request))[1]!.params).toEqual({api_key: 'secret'})
 })
 
