@@ -99,7 +99,11 @@ class DriverMixin:
     _params: dict[str, Any] | None = None
 
     def __init__(self) -> None:
-        self._id = self._id or f"{self.ID_PREFIX}_{secrets.token_hex(4)}"
+        self._id = self._id or self.make_random_id()
+
+    @classmethod
+    def make_random_id(cls) -> str:
+        return f"{cls.ID_PREFIX}_{secrets.token_hex(4)}"
 
     @classmethod
     def get_driver_display_name(cls) -> str:
@@ -407,6 +411,10 @@ class DriverManager[T: DriverMixin]:
         id_ = args.get("id")
         if id_ in self._instances:
             raise DuplicateDriverID(f"{driver_class.ID_PREFIX} {id_} already exists")
+
+        # Random ids are short, so one may be taken
+        while not id_ or id_ in self._instances:
+            id_ = driver_class.make_random_id()
 
         fields, params = driver_class.split_args(args)
 
