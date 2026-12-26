@@ -56,6 +56,8 @@ export interface EventHandler {
     display_name: string
     enabled: boolean
     params: Record<string, unknown>
+    /** Why the server could not create it, such as a missing driver. */
+    error: string | null
 }
 
 export interface Peripheral {
@@ -70,7 +72,8 @@ export interface Peripheral {
     force_enabled: boolean | null
     enabled: boolean
     online: boolean
-    /** Defined in the server configuration: cannot be changed or removed. */
+    /** Why the server could not create it, such as a missing driver. */
+    error: string | null
     /** Full ids of its ports. */
     ports: string[]
 }

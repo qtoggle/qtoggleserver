@@ -45,6 +45,7 @@ def make_json(id_: str = "a", **fields) -> dict:
         "display_name": "",
         "enabled": True,
         "params": HIDDEN,
+        "error": None,
     } | fields
 
 
@@ -263,7 +264,7 @@ class TestDelete:
 
 class TestPut:
     async def test_restore(self, call, handler, recorder):
-        """Should replace all handlers with those of the backup, and skip the ones that can't be created."""
+        """Should replace all handlers with those of the backup, and keep the ones that can't be created."""
 
         backup = [
             make_json("b", params=PARAMS, enabled=False),
@@ -273,13 +274,32 @@ class TestPut:
 
         await call("PUT", backup)
 
-        assert await call("GET") == [make_json("b", enabled=False), make_json("d", params={"size": 1})]
+        assert await call("GET") == [
+            make_json("b", enabled=False),
+            make_json("c", params={"size": 13}, error="bad luck"),
+            make_json("d", params={"size": 1}),
+        ]
         assert event_handlers.get("b").get_params() == PARAMS
         assert [(t, p["id"]) for t, p in recorder.events] == [
             ("event-handler-remove", "a"),
             ("event-handler-add", "b"),
+            ("event-handler-add", "c"),
             ("event-handler-add", "d"),
         ]
+
+    async def test_missing_driver(self, call):
+        """Should save the handler, so that it works once its driver is installed, but not dispatch events to it."""
+
+        await call("PUT", [make_json("a", driver="does.not.Exist", params=PARAMS)])
+
+        (handler,) = await call("GET")
+        assert handler["params"] == {"api_key": "set", "size": None}
+        assert "does.not.Exist" in handler["error"]
+        assert len(event_handlers._handlers) == 1  # the recorder
+        assert (await persist.query("event_handlers"))[0]["params"] == PARAMS
+
+        await call("DELETE", "a")
+        assert await persist.query("event_handlers") == []
 
     async def test_stops_at_the_same_time(self, call, handler, mocker):
         """Should not wait for the old handlers one after the other."""

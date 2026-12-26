@@ -25,6 +25,7 @@ MOCK_PERIPHERAL1_DATA = {
     "enabled": False,
     "force_enabled": None,
     "online": False,
+    "error": None,
     "ports": [],
 }
 
@@ -38,6 +39,7 @@ MOCK_PERIPHERAL2_DATA = {
     "enabled": False,
     "force_enabled": None,
     "online": False,
+    "error": None,
     "ports": [],
 }
 
@@ -51,13 +53,15 @@ MOCK_PERIPHERAL3_DATA = {
     "enabled": False,
     "force_enabled": None,
     "online": False,
+    "error": None,
     "ports": [],
 }
 
 
 def _driver_args(payload: dict) -> dict:
     """The args a payload is added with: the output-only fields of `to_json()` never reach the driver."""
-    return {k: v for k, v in payload.items() if k not in ("id", "driver_display_name", "enabled", "online", "ports")}
+    output_only = ("id", "driver_display_name", "enabled", "online", "error", "ports")
+    return {k: v for k, v in payload.items() if k not in output_only}
 
 
 class TestGetPeripherals:
@@ -653,7 +657,7 @@ class TestPutPeripherals:
         request = mock_api_request_maker("PUT", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
         spy_cleanup_ports = mocker.patch.object(mock_peripheral1, "cleanup_ports")
         spy_remove = mocker.patch("qtoggleserver.peripherals.remove")
-        spy_add = mocker.patch("qtoggleserver.peripherals.add", side_effect=[mock_peripheral2, mock_peripheral3])
+        spy_add = mocker.patch("qtoggleserver.peripherals.restore", side_effect=[mock_peripheral2, mock_peripheral3])
         spy_init_ports2 = mocker.patch.object(mock_peripheral2, "init_ports")
         spy_init_ports3 = mocker.patch.object(mock_peripheral3, "init_ports")
         spy_trigger_remove = mocker.patch.object(mock_peripheral1, "trigger_remove")
@@ -665,7 +669,7 @@ class TestPutPeripherals:
         spy_cleanup_ports.assert_called_once_with(persisted_data=True)
         spy_remove.assert_called_once_with(mock_peripheral1.get_id(), persisted_data=True)
         spy_add.assert_has_calls(
-            [mocker.call(_driver_args(payload) | {"id": payload["id"]}) for payload in (payload2, payload3)]
+            [mocker.call(_driver_args(payload) | {"id": payload["id"]}, {}) for payload in (payload2, payload3)]
         )
         spy_init_ports2.assert_called_once_with()
         spy_init_ports3.assert_called_once_with()
@@ -685,7 +689,7 @@ class TestPutPeripherals:
         request = mock_api_request_maker("PUT", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
         mocker.patch.object(mock_peripheral1, "cleanup_ports")
         mocker.patch("qtoggleserver.peripherals.remove")
-        spy_add = mocker.patch("qtoggleserver.peripherals.add", return_value=mock_peripheral2)
+        spy_add = mocker.patch("qtoggleserver.peripherals.restore", return_value=mock_peripheral2)
         manager = mocker.MagicMock()
         manager.attach_mock(mocker.patch.object(mock_peripheral2, "trigger_add"), "trigger_add")
         manager.attach_mock(mocker.patch.object(mock_peripheral2, "init_ports"), "init_ports")
@@ -714,7 +718,7 @@ class TestPutPeripherals:
         request = mock_api_request_maker("PUT", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
         mocker.patch.object(mock_peripheral1, "cleanup_ports")
         mocker.patch("qtoggleserver.peripherals.remove")
-        mocker.patch("qtoggleserver.peripherals.add", side_effect=[failing_peripheral, healthy_peripheral])
+        mocker.patch("qtoggleserver.peripherals.restore", side_effect=[failing_peripheral, healthy_peripheral])
         mocker.patch.object(failing_peripheral, "init_ports", side_effect=Exception("init failed"))
         spy_init_ports_healthy = mocker.patch.object(healthy_peripheral, "init_ports")
         spy_set_force_enabled = mocker.patch.object(failing_peripheral, "set_force_enabled")
@@ -1297,3 +1301,70 @@ class TestSecrets:
         await call("PUT", peripherals_api_funcs.put_peripherals, backup)
 
         assert peripherals.get("p1").get_params() == self.PARAMS
+
+
+class TestUnavailable:
+    """A peripheral whose driver is missing stays in the list, and in backups."""
+
+    SAVED = {"id": "p1", "driver": "does.not.Exist", "name": "p1", "display_name": "P", "force_enabled": None}
+    PARAMS = {"host": "h", "password": "secret"}
+
+    @pytest.fixture(autouse=True)
+    async def peripheral(self, mock_persist_driver):
+        await persist.replace("peripherals", "p1", self.SAVED | {"params": self.PARAMS})
+        await peripherals.init()
+        yield peripherals.get("p1")
+        for p in list(peripherals.get_all()):
+            await p.cleanup_ports(persisted_data=True, trigger_event=False)
+            await peripherals.remove(p.get_id())
+
+    @pytest.fixture
+    def call(self, mock_api_request_maker):
+        async def call(method, func, *args, **kwargs):
+            level = core_api.ACCESS_LEVEL_ADMIN
+            return await func(mock_api_request_maker(method, "/api/peripherals", access_level=level, **kwargs), *args)
+
+        return call
+
+    async def test_get(self, call):
+        (result,) = await call("GET", peripherals_api_funcs.get_peripherals)
+        assert "does.not.Exist" in result.pop("error")
+        assert result == self.SAVED | {
+            "driver_display_name": "Exist",
+            "enabled": False,
+            "online": False,
+            "params": {"host": "set", "password": "set"},
+            "ports": [],
+        }
+
+    async def test_init_ports_starts_nothing(self, peripheral):
+        await peripheral.init_ports()
+        assert not peripheral.is_enabled()
+
+    @pytest.mark.parametrize("query", [{"secrets": "true"}, {}])
+    async def test_restore_backup(self, call, query):
+        backup = await call("GET", peripherals_api_funcs.get_peripherals, query=query)
+        await call("PUT", peripherals_api_funcs.put_peripherals, backup)
+
+        assert await persist.query("peripherals") == [self.SAVED | {"params": self.PARAMS}]
+
+    async def test_name_is_taken(self, call):
+        with pytest.raises(core_api.APIError, match="duplicate-peripheral"):
+            await call(
+                "POST",
+                peripherals_api_funcs.post_peripherals,
+                {"driver": MOCK_PERIPHERAL1_DATA["driver"], "name": "p1", "params": {"dummy_param": "v"}},
+            )
+
+    async def test_change_driver(self, call):
+        params = {"driver": MOCK_PERIPHERAL1_DATA["driver"], "params": {"dummy_param": "v"}}
+        result = await call("PATCH", peripherals_api_funcs.patch_peripheral, "p1", params)
+
+        assert result["error"] is None
+        assert result["ports"] == ["p1.id1", "p1.id2"]
+
+    async def test_delete(self, call):
+        await call("DELETE", peripherals_api_funcs.delete_peripheral, "p1")
+
+        assert not peripherals.get("p1")
+        assert await persist.query("peripherals") == []

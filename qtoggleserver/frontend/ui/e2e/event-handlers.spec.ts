@@ -279,3 +279,21 @@ test('goes back to the list for an event handler that does not exist', async ({p
     await page.goto('/ui/event-handlers/nothing')
     await expect(page).toHaveURL(/\/ui\/event-handlers$/)
 })
+
+test('keeps an event handler that can not be created, until its settings are right', async ({page, request}) => {
+    await request.put('/api/event-handlers', {data: [
+        {id: 'gone', driver: 'gone_addon.Gone', display_name: 'Gone', params: {filter: {type: 'port-add'}}},
+        {id: 'bad', driver: DRIVER, display_name: 'Bad', params: {recipients: ['me']}}
+    ]})
+    await page.goto('/ui/event-handlers')
+    await expect(row(page, 'gone')).toContainText('Not Available')
+    await expect(row(page, 'gone').locator('[data-cell="events"]')).toHaveCount(0)
+
+    await row(page, 'bad').click()
+    await expect(page.getByTestId('handler-unavailable')).toBeVisible()
+    await attr(page, 'api_key').locator('input').fill('k')
+    await page.getByTestId('handler-apply').click()
+    await expect(page.getByTestId('handler-unavailable')).toHaveCount(0)
+    const params = Object.fromEntries((await handlers(request)).map(h => [h.id, h.params]))
+    expect(params).toEqual({gone: {filter: {type: 'port-add'}}, bad: {recipients: ['me'], api_key: 'k'}})
+})

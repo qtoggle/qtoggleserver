@@ -6,7 +6,7 @@ from typing import Any
 
 from qtoggleserver.conf import settings
 from qtoggleserver.lib.filter_migration import convert_filter
-from qtoggleserver.utils.drivers import ID_PATTERN, DriverManager
+from qtoggleserver.utils.drivers import ID_PATTERN, DriverManager, UnavailableMixin
 
 from .base import Event, Handler
 
@@ -51,8 +51,15 @@ async def trigger(event: Event) -> None:
             handler.dispatch_event(event)
 
 
+class UnavailableHandler(UnavailableMixin, Handler):
+    async def handle_event(self, event: Event) -> None:
+        pass
+
+
 class HandlerManager(DriverManager[Handler]):
     """Creates, saves and loads the handlers that users add. The server's own ones are only in `_handlers`."""
+
+    UNAVAILABLE_CLASS = UnavailableHandler
 
     async def init_instance(self, handler: Handler) -> None:
         if handler.is_enabled():
@@ -98,6 +105,7 @@ get_all = _manager.get_all
 get = _manager.get
 get_drivers = _manager.get_drivers
 add = _manager.add
+restore = _manager.restore
 check_params = _manager.check_params
 restore_hidden_params = _manager.restore_hidden_params
 remove = _manager.remove

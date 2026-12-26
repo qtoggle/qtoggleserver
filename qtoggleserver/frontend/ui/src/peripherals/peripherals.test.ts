@@ -15,7 +15,7 @@ import type {PeripheralFormValues} from './peripherals'
 const {addBody, formValuesEqual, hasBrokenJSON, inView, patchBody, withJSON} = peripheralForm
 
 function peripheral(id: string, extra: Partial<Peripheral> = {}): Peripheral {
-    return {id, name: id, display_name: '', driver: 'pkg.mod.Driver', driver_display_name: 'Driver',
+    return {id, name: id, display_name: '', driver: 'pkg.mod.Driver', error: null, driver_display_name: 'Driver',
         params: {}, force_enabled: null, enabled: true, online: true, ports: [], ...extra}
 }
 
@@ -35,6 +35,10 @@ describe('peripheralStatus', () => {
         expect(peripheralStatus(peripheral('a'))).toBe('online')
         expect(peripheralStatus(peripheral('a', {online: false}))).toBe('offline')
         expect(peripheralStatus(peripheral('a', {enabled: false, online: false}))).toBe('disabled')
+    })
+
+    it('tells when the server could not create one, even if it should run', () => {
+        expect(peripheralStatus(peripheral('a', {error: 'No module', enabled: true}))).toBe('unavailable')
     })
 
     it('counts a missing online state as online', () => {

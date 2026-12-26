@@ -81,7 +81,9 @@ describe('data store', () => {
 
     it('applies event handler events and answers', () => {
         const store = useDataStore()
-        const handler = {id: 'h', driver: 'a.B', driver_display_name: 'B', display_name: '', enabled: true, params: {}}
+        const handler = {
+            id: 'h', driver: 'a.B', driver_display_name: 'B', display_name: '', enabled: true, params: {}, error: null
+        }
         store.applyEvent({type: 'event-handler-add', params: handler})
         store.applyEvent({type: 'event-handler-update', params: {...handler, enabled: false}})
         expect(store.eventHandlers).toEqual({h: {...handler, enabled: false}})
@@ -94,7 +96,7 @@ describe('data store', () => {
 
     it('applies peripheral events and answers', () => {
         const store = useDataStore()
-        const peripheral = {id: 'p', name: 'p', display_name: '', driver: 'a.B', driver_display_name: 'B',
+        const peripheral = {id: 'p', name: 'p', display_name: '', driver: 'a.B', error: null, driver_display_name: 'B',
             params: {}, force_enabled: null,
             enabled: true, online: true, ports: []}
         store.applyEvent({type: 'peripheral-add', params: peripheral})
@@ -109,7 +111,7 @@ describe('data store', () => {
 
     it('finds the peripheral of a port, following peripheral events', () => {
         const store = useDataStore()
-        const peripheral = {id: 'p', name: 'p', display_name: '', driver: 'a.B', driver_display_name: 'B',
+        const peripheral = {id: 'p', name: 'p', display_name: '', driver: 'a.B', error: null, driver_display_name: 'B',
             params: {}, force_enabled: null,
             enabled: true, online: true, ports: []}
         store.applyEvent({type: 'peripheral-add', params: peripheral})

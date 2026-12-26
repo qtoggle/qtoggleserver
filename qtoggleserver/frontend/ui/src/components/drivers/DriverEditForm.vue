@@ -1,4 +1,4 @@
-<script setup lang="ts" generic="I extends DriverItem & {id: string}, V extends DriverFormValues">
+<script setup lang="ts" generic="I extends DriverItem & {id: string, error: string | null}, V extends DriverFormValues">
 import {computed, ref, useTemplateRef, watch} from 'vue'
 import type {Ref} from 'vue'
 import {useRouter} from 'vue-router'
@@ -7,9 +7,10 @@ import type {Driver} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
 import FormActionBar from '@/components/FormActionBar.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
-import {unknownParams} from '@/drivers/form'
+import {findDriver, unknownParams} from '@/drivers/form'
 import type {DriverFormLogic, DriverFormValues, DriverItem} from '@/drivers/form'
 import {useConnectionStore} from '@/stores/connection'
+import {strings} from '@/strings'
 import {usePageActions} from '@/utils/page-actions'
 import {showFirstError} from '@/utils/show-first-error'
 import {confirm} from '@/utils/use-confirm'
@@ -57,11 +58,16 @@ const apiError = ref<string | null>(null)
 
 const dirty = computed(() => !props.logic.formValuesEqual(values.value, base.value, props.drivers))
 
+/** Without its driver, nothing can be told about its params, so it can only be removed. */
+const locked = computed(() => !!props.item.error && !findDriver(props.drivers, props.item.driver)?.params)
+
 usePageActions(() => [
-    {
-        label: props.texts.duplicate, icon: 'i-bi-copy', testid: `${props.testPrefix}-duplicate`,
-        to: `${props.pathOf(props.item.id)}/duplicate`
-    },
+    ...(locked.value
+        ? []
+        : [{
+                label: props.texts.duplicate, icon: 'i-bi-copy', testid: `${props.testPrefix}-duplicate`,
+                to: `${props.pathOf(props.item.id)}/duplicate`
+            }]),
     {
         label: props.texts.remove, icon: 'i-bi-trash', danger: true, testid: `${props.testPrefix}-remove`,
         onSelect: confirmRemove
@@ -167,7 +173,26 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
         :data-testid="`${testPrefix}-form`"
         @submit.prevent="apply"
     >
+        <UAlert
+            v-if="item.error"
+            :title="strings.drivers.unavailableTitle"
+            color="error"
+            variant="subtle"
+            icon="i-bi-exclamation-triangle"
+            class="mb-6"
+            :data-testid="`${testPrefix}-unavailable`"
+        >
+            <template #description>
+                <p class="wrap-break-word">
+                    {{ item.error }}
+                </p>
+                <p class="mt-2">
+                    {{ locked ? strings.drivers.unavailableLocked : strings.drivers.unavailableFix }}
+                </p>
+            </template>
+        </UAlert>
         <slot
+            v-if="!locked"
             :values="values"
             :update="(next: V) => values = next"
             :saved="base"

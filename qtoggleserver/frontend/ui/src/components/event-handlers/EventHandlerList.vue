@@ -39,7 +39,7 @@ const rows = (key?: 'events' | DriverSortKey, descending?: boolean) => (
             </td>
         </template>
         <template #card="{row}">
-            <span class="flex items-center gap-2 text-sm text-toned">
+            <span v-if="row.events" class="flex items-center gap-2 text-sm text-toned">
                 <UIcon name="i-bi-lightning" class="size-4 shrink-0 text-muted" />
                 <span class="truncate" :title="row.events" data-cell="events">{{ row.events }}</span>
             </span>

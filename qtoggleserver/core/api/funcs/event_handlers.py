@@ -133,7 +133,7 @@ async def put_event_handlers(request: core_api.APIRequest, params: GenericJSONLi
                 # A backup may have hidden secrets, which only this device still knows
                 old_handler = old_handlers.get(args.get("id"))
                 stored_params = old_handler.get_params() if old_handler else {}
-                handler = await event_handlers.add(event_handlers.restore_hidden_params(_to_args(args), stored_params))
+                handler = await event_handlers.restore(_to_args(args), stored_params)
             except Exception:
                 logger.exception('failed to restore event handler "%s"', args.get("id") or args["driver"])
                 continue

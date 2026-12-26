@@ -1,5 +1,6 @@
 import type {Router} from 'vue-router'
 
+import type {DriverStatus} from '@/drivers/rows'
 import type {DeviceStatus} from '@/ports/devices'
 import type {PortStatus} from '@/ports/ports'
 import {pageSlot} from '@/utils/page-slot'
@@ -12,7 +13,7 @@ export interface PageCrumb {
     to?: string
     icon?: string
     /** The status of the thing the crumb names, shown as a dot before it. */
-    status?: DeviceStatus | PortStatus
+    status?: DeviceStatus | DriverStatus | PortStatus
     testid?: string
 }
 

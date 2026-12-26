@@ -341,7 +341,7 @@ class TestReplace:
 
 class TestLoad:
     async def test_ok(self, manager):
-        """Should load saved handlers as they were, except for those that can't be created."""
+        """Should load saved handlers as they were, and dispatch no events to those that can't be created."""
 
         for record in (
             make_args("a", display_name="A"),
@@ -354,7 +354,13 @@ class TestLoad:
         await event_handlers._manager.load()
         await trigger()
 
-        assert {h.get_id(): h.is_enabled() for h in manager.get_all()} == {"a": True, "good": True, "off": False}
+        assert {h.get_id(): h.is_enabled() for h in manager.get_all()} == {
+            "a": True,
+            "bad": True,
+            "good": True,
+            "off": False,
+        }
+        assert [h.get_id() for h in event_handlers._handlers] == ["a", "good", "off"]
         assert manager.get("a").get_display_name() == "A"
         assert manager.get("a").calls == ["start", "end"]
         assert manager.get("off").calls == ["cleanup"]
@@ -419,7 +425,7 @@ class TestConfigImport:
         assert [(args["display_name"], args["params"]) for args in handlers] == [("a", {"size": 1}), ("a", {"size": 2})]
 
     async def test_bad_entries(self, start):
-        """They must not stop the others. One whose add-on is missing is saved for later, with its filter converted."""
+        """They must not stop the others. One whose driver is missing is kept, with its filter converted."""
         handlers = await start(
             {"name": "no_driver"},
             {"driver": DRIVER, "filter": {"port_value_transition": [1]}},
@@ -427,7 +433,7 @@ class TestConfigImport:
             {"driver": DRIVER, "name": "b"},
         )
 
-        assert [args["id"] for args in handlers] == ["b"]
+        assert [args["id"] for args in handlers] == ["a", "b"]
         assert (await persist.get("event_handlers", "a"))["params"] == {"filter": {"port": {"id": "p1"}}}
 
 

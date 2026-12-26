@@ -11,7 +11,7 @@ import {
 
 function handler(id: string, extra: Partial<EventHandler> = {}): EventHandler {
     return {id, driver: 'pkg.Notifier', driver_display_name: 'Notifier', display_name: '', enabled: true, params: {},
-        ...extra}
+        error: null, ...extra}
 }
 
 function driver(properties: Attrdefs): Driver {
@@ -42,6 +42,11 @@ describe('handlerRows', () => {
         expect(ids('events')).toEqual(['c', 'b', 'a'])
         expect(ids('driver')).toEqual(['a', 'c', 'b'])
         expect(ids('status', true)).toEqual(['c', 'a', 'b'])
+    })
+
+    it('tells nothing about the events of an unavailable handler, whose filter is hidden', () => {
+        const [row] = handlerRows([handler('h', {error: 'No module', params: {filter: null}})])
+        expect(row).toMatchObject({status: 'unavailable', events: ''})
     })
 
     it('never shows the random id, and goes by the driver without a display name', () => {

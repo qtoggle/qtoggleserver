@@ -15,7 +15,7 @@ function slave(name: string, extra: Partial<SlaveDevice> = {}): SlaveDevice {
 }
 
 function peripheral(id: string, extra: Partial<Peripheral> = {}): Peripheral {
-    return {id, name: id, display_name: '', driver: 'a.B', driver_display_name: 'B',
+    return {id, name: id, display_name: '', driver: 'a.B', error: null, driver_display_name: 'B',
         params: {}, force_enabled: null, enabled: true, online: true,
         ports: [], ...extra}
 }
@@ -119,7 +119,8 @@ describe('describeEvents', () => {
 
     it('tells about event handlers being added, changed and removed', () => {
         const handler = (id: string, extra: Partial<EventHandler> = {}): EventHandler => (
-            {id, driver: 'a.B', driver_display_name: 'B', display_name: '', enabled: true, params: {}, ...extra}
+            {id, driver: 'a.B', driver_display_name: 'B', display_name: '', enabled: true, params: {}, error: null,
+                ...extra}
         )
         const known = {h1: handler('h1'), h2: handler('h2', {display_name: 'Alarm', enabled: false})}
         const messages = describeEvents([
