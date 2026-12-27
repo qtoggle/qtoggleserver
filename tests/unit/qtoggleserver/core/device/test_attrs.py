@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import logging
 
@@ -201,6 +202,29 @@ class TestAttrDefDriver:
 
         attrdef_driver.get_value.assert_awaited_once_with()
         assert value == 16
+
+    async def test_setter_waits_for_getter(self):
+        """Should not keep the value of a getter that was still running when the attribute was set."""
+
+        class SlowDriver(MockAttrDefDriver):
+            CACHE_LIFETIME = 100
+            value = "old"
+
+            async def get_value(self) -> Attribute:
+                value = self.value
+                await asyncio.sleep(0.01)
+                return value
+
+            async def set_value(self, value: Attribute) -> None:
+                self.value = value
+
+        driver = SlowDriver()
+        getter_task = asyncio.create_task(driver._getter())
+        await asyncio.sleep(0)
+        await driver._setter("new")
+
+        assert await getter_task == "old"
+        assert await driver._getter() == "new"
 
     async def test_setter(self, mocker):
         """Should call `set_value()` with supplied value and invalidate cache."""
@@ -785,6 +809,82 @@ class TestGetAttrs:
 
         invalidate_spy.assert_called_once()
         assert device_attrs._attrs_cache is None
+
+
+class SlowAttr:
+    """An attribute whose getter and setter take a while."""
+
+    def __init__(self, mocker) -> None:
+        self.value: str = "old"
+        self.get_count: int = 0
+        attrdef = {"type": "string", "modifiable": True, "_getter": self.get, "_setter": self.set}
+        mocker.patch.object(device_attrs, "get_attrdefs", return_value={"name1": attrdef})
+        mocker.patch.object(device_attrs, "_attrs_cache", None)
+
+    async def get(self) -> str:
+        self.get_count += 1
+        value = self.value
+        await asyncio.sleep(0.02)
+        return value
+
+    async def set(self, value: str) -> None:
+        await asyncio.sleep(0.05)
+        self.value = value
+
+
+class TestSlowAttrs:
+    @pytest.fixture
+    def slow_attr(self, mocker):
+        return SlowAttr(mocker)
+
+    async def test_get_at_once(self, slow_attr):
+        """Should call the getters once for all those who ask at the same time."""
+
+        assert await asyncio.gather(*(device_attrs.get_attrs() for _ in range(5))) == [{"name1": "old"}] * 5
+        assert slow_attr.get_count == 1
+
+    @pytest.mark.parametrize("delay", (0, 0.01, 0.04))
+    async def test_get_during_set(self, slow_attr, delay):
+        """Should not cache a value read before or during a change."""
+
+        set_task = asyncio.create_task(device_attrs.set_attrs({"name1": "new"}))
+        await asyncio.sleep(delay)
+        await asyncio.gather(set_task, device_attrs.get_attrs())
+
+        assert await device_attrs.get_attrs() == {"name1": "new"}
+
+    async def test_failed_set(self, slow_attr, mocker):
+        """Should read the attributes again after a change that failed."""
+
+        await device_attrs.get_attrs()
+        slow_attr.value = "partly set"
+        with pytest.raises(device_attrs.DeviceAttributeError):
+            await device_attrs.set_attrs({"missing": "new"})
+
+        assert await device_attrs.get_attrs() == {"name1": "partly set"}
+
+    async def test_refresh(self, slow_attr):
+        """Should give the previous values until the new ones are there."""
+
+        await device_attrs.get_attrs()
+        slow_attr.value = "new"
+        refresh_task = asyncio.create_task(device_attrs.refresh_attrs())
+        await asyncio.sleep(0.01)
+
+        assert await device_attrs.get_attrs() == {"name1": "old"}
+        assert not refresh_task.done()
+        await refresh_task
+        assert await device_attrs.get_attrs() == {"name1": "new"}
+
+    async def test_failed_refresh(self, slow_attr, mocker):
+        """Should not keep the previous values when they can't be read anymore."""
+
+        await device_attrs.get_attrs()
+        mocker.patch.object(slow_attr, "get", side_effect=RuntimeError)
+        device_attrs.get_attrdefs.return_value["name1"]["_getter"] = slow_attr.get
+        for func in (device_attrs.refresh_attrs, device_attrs.get_attrs):
+            with pytest.raises(RuntimeError):
+                await func()
 
 
 class TestSetAttrs:

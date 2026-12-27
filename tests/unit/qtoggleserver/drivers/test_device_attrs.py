@@ -1,7 +1,22 @@
+import asyncio
+
 import pytest
 
 from qtoggleserver.core.device.exceptions import DeviceAttributeException
 from qtoggleserver.drivers.device_attrs.cmdline import CmdLineAttrDef
+
+
+async def count_ticks_during(coro) -> int:
+    """Return how many times other code gets to run while `coro` does."""
+
+    ticks = 0
+    task = asyncio.create_task(coro)
+    while not task.done():
+        await asyncio.sleep(0.01)
+        ticks += 1
+    await task
+
+    return ticks
 
 
 class TestCmdLineAttrDef:
@@ -250,3 +265,17 @@ class TestCmdLineAttrDef:
             exc_class=DeviceAttributeException,
             value="true",
         )
+
+    async def test_commands_do_not_block(self):
+        """Should let other code run while a command does."""
+
+        attrdef = CmdLineAttrDef(
+            display_name="Test Attr",
+            description="Test description",
+            type="string",
+            get_cmd="sleep 0.2; echo QS_VALUE=test",
+            set_cmd="sleep 0.2",
+        )
+
+        assert await count_ticks_during(attrdef.get_value()) > 5
+        assert await count_ticks_during(attrdef.set_value("new_value")) > 5

@@ -49,6 +49,8 @@ _to_json_attrdefs_cache: AttributeDefinitions | None = None
 _attrs_update_task: asyncio.Task | None = None
 _attrs_cache: Attributes | None = None
 _disclosed_attrs_cache: Attributes | None = None
+_attrs_cache_token: object = object()  # replaced at each invalidation, so that older values aren't cached
+_attrs_lock: asyncio.Lock = asyncio.Lock()
 
 
 class AttrDefDriver(metaclass=abc.ABCMeta):
@@ -74,6 +76,8 @@ class AttrDefDriver(metaclass=abc.ABCMeta):
     def __init__(self) -> None:
         self._cached_value: Attribute | None = None
         self._cached_timestamp: float = 0
+        # A value read before a change must not be cached after it
+        self._value_lock: asyncio.Lock = asyncio.Lock()
 
     def get_display_name(self) -> str | None:
         return self.DISPLAY_NAME
@@ -138,22 +142,24 @@ class AttrDefDriver(metaclass=abc.ABCMeta):
         pass
 
     async def _getter(self) -> Attribute:
-        cache_lifetime = self.get_cache_lifetime()
-        if (
-            cache_lifetime > 0
-            and self._cached_value is not None
-            and time.time() - self._cached_timestamp < cache_lifetime
-        ):
+        async with self._value_lock:
+            cache_lifetime = self.get_cache_lifetime()
+            if (
+                cache_lifetime > 0
+                and self._cached_value is not None
+                and time.time() - self._cached_timestamp < cache_lifetime
+            ):
+                return self._cached_value
+
+            self._cached_value = await self.get_value()
+            self._cached_timestamp = time.time()
+
             return self._cached_value
 
-        self._cached_value = await self.get_value()
-        self._cached_timestamp = time.time()
-
-        return self._cached_value
-
     async def _setter(self, value: Attribute) -> None:
-        self._cached_timestamp = 0
-        await self.set_value(value)
+        async with self._value_lock:
+            self._cached_timestamp = 0
+            await self.set_value(value)
 
     def to_attrdef(self) -> AttributeDefinition:
         attrdef = {
@@ -718,12 +724,34 @@ async def get_schema(loose: bool = False) -> GenericJSONDict:
 async def get_attrs(disclose: bool = False) -> Attributes:
     """Return the attributes of the device, with the sensitive ones hidden unless `disclose` is true."""
 
+    if _attrs_cache is None:
+        async with _attrs_lock:
+            # Another call may have read the attributes while this one was waiting
+            if _attrs_cache is None:
+                attrs, disclosed_attrs = await _read_attrs()
+                return disclosed_attrs if disclose else attrs
+
+    return (_disclosed_attrs_cache if disclose else _attrs_cache).copy()
+
+
+async def refresh_attrs() -> None:
+    """Read the attributes again. Until that is done, others get the previous values, so they don't have to wait."""
+
+    async with _attrs_lock:
+        try:
+            await _read_attrs()
+        except Exception:
+            invalidate_attrs()
+            raise
+
+
+async def _read_attrs() -> tuple[Attributes, Attributes]:
+    """Read and cache the attributes, and return them twice: with the sensitive ones hidden, and with all shown."""
+
     global _attrs_cache
     global _disclosed_attrs_cache
 
-    if _attrs_cache is not None:
-        return (_disclosed_attrs_cache if disclose else _attrs_cache).copy()
-
+    token = _attrs_cache_token
     attrdefs = await get_attrdefs()
 
     # Do a first round to gather all required calls and ensure we only call each function once, caching its result
@@ -765,15 +793,25 @@ async def get_attrs(disclose: bool = False) -> Attributes:
 
         attrs[n] = value
 
-    _disclosed_attrs_cache = attrs
-    _attrs_cache = core_attrdefs.hide_sensitive(attrdefs, attrs)
+    hidden_attrs = core_attrdefs.hide_sensitive(attrdefs, attrs)
+    if token is _attrs_cache_token:
+        _disclosed_attrs_cache = attrs
+        _attrs_cache = hidden_attrs
 
-    return (_disclosed_attrs_cache if disclose else _attrs_cache).copy()
+    return hidden_attrs.copy(), attrs.copy()
 
 
 async def set_attrs(attrs: Attributes, ignore_extra: bool = False) -> bool:
+    """Set the given attributes and tell whether a reboot is required."""
+
+    try:
+        return await _set_attrs(attrs, ignore_extra)
+    finally:
+        invalidate_attrs()
+
+
+async def _set_attrs(attrs: Attributes, ignore_extra: bool) -> bool:
     core_device_attrs = sys.modules[__name__]
-    invalidate_attrs()
 
     reboot_required = False
     attrdefs = await get_attrdefs()
@@ -862,8 +900,10 @@ async def set_attrs(attrs: Attributes, ignore_extra: bool = False) -> bool:
 
 def invalidate_attrs() -> None:
     global _attrs_cache
+    global _attrs_cache_token
 
     _attrs_cache = None
+    _attrs_cache_token = object()
 
 
 def invalidate_attrdefs() -> None:
@@ -892,7 +932,7 @@ async def _attrs_update_loop() -> None:
     try:
         while True:
             try:
-                invalidate_attrs()
+                await refresh_attrs()
                 await device_events.trigger_update()
             except Exception:
                 logger.exception("Error updating attributes")
