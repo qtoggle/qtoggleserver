@@ -35,8 +35,8 @@ export interface DriverFormValues {
      * them.
      */
     kept: Record<string, KeptParam>
-    /** What the server has: the profile, and the names of the own params. */
-    saved: {profileId: string, own: string[]} | null
+    /** What the server has, if anything: the profile, and the names of the own params. */
+    saved: {profileId: string | null, own: string[]} | null
     /** The text of the JSON view, or null in the form view. While it has errors, the rest is as it was before them. */
     json: string | null
     /** It is not on the server yet. */
@@ -120,7 +120,7 @@ export function driverValuesFrom(item: DriverItem, drivers: Driver[]): DriverFor
         profileId,
         params: nestedToUI(paramsDef({driver, custom, profileId, params}, drivers), params),
         kept: {},
-        saved: profileId === null ? null : {profileId, own: Object.keys(params)},
+        saved: {profileId, own: Object.keys(params)},
         json: null,
         isNew: false
     }
@@ -270,7 +270,7 @@ export function withDriver<V extends DriverFormValues>(
 
 /**
  * The values after another profile is picked, or none. Own params stay and override those of the profile, but not those
- * that are the same, nor what a new form starts with. Without a profile, the values of the saved one stay as own ones.
+ * that are the same, nor what a form starts with. Without a profile, the values of the saved one stay as own ones.
  */
 export function withProfile<V extends DriverFormValues>(values: V, profileId: string | null, drivers: Driver[]): V {
     const def = paramsDef({...values, profileId: null}, drivers)
@@ -291,18 +291,21 @@ export function withProfile<V extends DriverFormValues>(values: V, profileId: st
     }
     const {params, kept} = takeParams(def, own)
     const start = newUIValue(def) as Record<string, unknown>
-    const fresh = values.isNew && values.copyOf === undefined
     const before = paramsDef(values, drivers).properties ?? {}
     const given = paramsDef({...values, profileId, params}, drivers).properties ?? {}
     for (const [name, value] of Object.entries(params)) {
         const inherited = given[name]?.inherited
-        // One that overrides the last profile was set by the user
-        const starting = !Object.hasOwn(own, name) || (fresh && !before[name]?.inherited)
+        if (!inherited) {
+            continue
+        }
+        // One that is saved, or that overrides the last profile, was set by the user
+        const starting = !Object.hasOwn(own, name) ||
+            (!before[name]?.inherited && !values.saved?.own.includes(name))
         const untouched = starting && deepEqual(value, start[name])
-        const [sent, theirs] = [value, inherited?.value].map(v => nestedFromUI(def.properties![name]!, v, HIDDEN))
+        const [sent, theirs] = [value, inherited.value].map(v => nestedFromUI(def.properties![name]!, v, HIDDEN))
         // Two hidden secrets may differ
         const same = deepEqual(sent, theirs) && !holdsMask(def.properties![name]!, value)
-        if (inherited && (untouched || same)) {
+        if (untouched || same) {
             delete params[name]
             if (!untouched) {
                 kept[name] = own[name]!

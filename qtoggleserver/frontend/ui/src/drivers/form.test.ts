@@ -58,6 +58,11 @@ describe('withProfile', () => {
         }
     })
 
+    it('keeps an own object that the profile lacks', () => {
+        const values = withProfile(saved({retry: true, login: {user: 'u'}}), 'work', drivers)
+        expect(peripheralForm.addBody(values, drivers).params).toEqual({retry: true, login: {user: 'u'}})
+    })
+
     it('drops own params that are the same, and takes them back without the profile', () => {
         const values = saved({host: 'h', retry: true})
         const picked = withProfile(values, 'home', drivers)
@@ -106,6 +111,11 @@ describe('leaving the saved profile', () => {
 
         const changed = {...left, params: {...left.params as object, host: 'mine'}}
         expect(withProfile(changed, 'work', drivers).params).toEqual({host: 'mine', retry: false})
+    })
+
+    it('has no starting values of another profile left as overrides', () => {
+        const values = withProfile(withProfile(saved({}, 'home'), 'work', drivers), 'cabin', drivers)
+        expect(values.params).toEqual({})
     })
 
     it('takes them when another driver is picked and then the first one', () => {
