@@ -74,7 +74,10 @@ The old frontend (`qui-server` dependency) has its framework source in a sibling
 To handle attribute writes, implement `attr_set_<name>(value)`. Declare custom attributes in the `ADDITIONAL_ATTRDEFS` class dict.
 
 ### Attribute groups and order
-Attribute definitions may set `group` (a human-readable name, such as "Network") and `order` (a number). The UI groups and sorts form fields by them. Standard attributes have fixed ones, from the API 1.4 spec tables; the UI keeps them in `frontend/ui/src/attrdefs/`. Additional attributes set their own, as in `core/device/attrs.py`, `slaves/ports.py` and addon `ADDITIONAL_ATTRDEFS`. Entries in the `core.device_attrs` config can set them too; the server takes them out before it builds the driver.
+Attribute definitions may set `group` (a human-readable name, such as "Network") and `order` (a number). The UI groups and sorts form fields by them. Standard attributes have fixed ones, from the API 1.4 spec tables; the UI keeps them in `frontend/ui/src/attrdefs/`. Additional attributes set their own, as in `core/device/attrs.py`, `slaves/ports.py` and addon `ADDITIONAL_ATTRDEFS`. Entries in the `core.device_attrs` config can set them too, see below.
+
+### Device attribute drivers
+Attributes from the `core.device_attrs` config have drivers, which subclass `AttrDefDriver`. The driver gives the definition in its `ATTRDEF` dict, or in `get_attrdef()` if it depends on the params. The config may set any field in `CONFIG_ATTRDEFS`; its other options are the params of the driver. A wrong option leaves the attribute out, with a line in the log.
 
 ### Port ids and prefixes
 Port ids match `ID_PATTERN` in `core/ports.py`: up to 256 characters, dots allowed. A dot splits an id into a prefix and the rest:

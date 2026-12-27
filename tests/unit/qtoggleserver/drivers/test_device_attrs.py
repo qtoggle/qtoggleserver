@@ -20,88 +20,17 @@ async def count_ticks_during(coro) -> int:
 
 
 class TestCmdLineAttrDef:
-    def test_init_valid_types(self):
-        """Should initialize with valid attribute types."""
+    def test_modifiable(self):
+        """Should be modifiable only with a `set_cmd`."""
 
-        for type_ in ["boolean", "number", "string"]:
-            attrdef = CmdLineAttrDef(
-                display_name="Test Attr",
-                description="Test description",
-                type=type_,
-                get_cmd="echo 'QS_VALUE=test'",
-                set_cmd="echo 'set'",
-            )
-            assert attrdef.get_type() == type_
-
-    def test_init_invalid_type(self):
-        """Should raise `ValueError` when initialized with invalid type."""
-
-        with pytest.raises(ValueError, match="Invalid attribute type"):
-            CmdLineAttrDef(
-                display_name="Test Attr",
-                description="Test description",
-                type="invalid_type",
-                get_cmd="echo 'QS_VALUE=test'",
-                set_cmd="echo 'set'",
-            )
-
-    def test_get_display_name(self):
-        """Should return the display name provided during initialization."""
-
-        attrdef = CmdLineAttrDef(
-            display_name="Test Display Name",
-            description="Test description",
-            type="string",
-            get_cmd="echo 'QS_VALUE=test'",
-        )
-        assert attrdef.get_display_name() == "Test Display Name"
-
-    def test_get_description(self):
-        """Should return the description provided during initialization."""
-
-        attrdef = CmdLineAttrDef(
-            display_name="Test Attr",
-            description="Test Description Text",
-            type="string",
-            get_cmd="echo 'QS_VALUE=test'",
-        )
-        assert attrdef.get_description() == "Test Description Text"
-
-    def test_get_type(self):
-        """Should return the type provided during initialization."""
-
-        attrdef = CmdLineAttrDef(
-            display_name="Test Attr", description="Test description", type="number", get_cmd="echo 'QS_VALUE=123'"
-        )
-        assert attrdef.get_type() == "number"
-
-    def test_is_modifiable_with_set_cmd(self):
-        """Should return `True` when set_cmd is provided."""
-
-        attrdef = CmdLineAttrDef(
-            display_name="Test Attr",
-            description="Test description",
-            type="string",
-            get_cmd="echo 'QS_VALUE=test'",
-            set_cmd="echo 'set'",
-        )
-        assert attrdef.is_modifiable() is True
-
-    def test_is_modifiable_without_set_cmd(self):
-        """Should return `False` when `set_cmd` is not provided."""
-
-        attrdef = CmdLineAttrDef(
-            display_name="Test Attr", description="Test description", type="string", get_cmd="echo 'QS_VALUE=test'"
-        )
-        assert attrdef.is_modifiable() is False
+        assert CmdLineAttrDef(get_cmd="true").to_attrdef()["modifiable"] is False
+        assert CmdLineAttrDef(get_cmd="true", set_cmd="true").to_attrdef()["modifiable"] is True
 
     def test_get_cache_lifetime(self):
         """Should return the supplied `cache_lifetime` value."""
 
         attrdef = CmdLineAttrDef(
-            display_name="Test Attr",
-            description="Test description",
-            type="string",
+            attrdef={"type": "string"},
             get_cmd="echo 'QS_VALUE=test'",
             set_cmd="echo 'set'",
             cache_lifetime=12345,
@@ -115,9 +44,7 @@ class TestCmdLineAttrDef:
             "qtoggleserver.drivers.device_attrs.cmdline.run_get_cmd", return_value={"value": "test_string_value"}
         )
 
-        attrdef = CmdLineAttrDef(
-            display_name="Test Attr", description="Test description", type="string", get_cmd="echo 'QS_VALUE=test'"
-        )
+        attrdef = CmdLineAttrDef(attrdef={"type": "string"}, get_cmd="echo 'QS_VALUE=test'")
         value = await attrdef.get_value()
 
         assert value == "test_string_value"
@@ -128,9 +55,7 @@ class TestCmdLineAttrDef:
 
         mocker.patch("qtoggleserver.drivers.device_attrs.cmdline.run_get_cmd", return_value={"value": str_value})
 
-        attrdef = CmdLineAttrDef(
-            display_name="Test Attr", description="Test description", type="boolean", get_cmd="echo 'QS_VALUE=true'"
-        )
+        attrdef = CmdLineAttrDef(attrdef={"type": "boolean"}, get_cmd="echo 'QS_VALUE=true'")
         assert await attrdef.get_value() is True
 
     @pytest.mark.parametrize("str_value", ("false", "FALSE", "something else"))
@@ -139,9 +64,7 @@ class TestCmdLineAttrDef:
 
         mocker.patch("qtoggleserver.drivers.device_attrs.cmdline.run_get_cmd", return_value={"value": str_value})
 
-        attrdef = CmdLineAttrDef(
-            display_name="Test Attr", description="Test description", type="boolean", get_cmd="echo 'QS_VALUE=false'"
-        )
+        attrdef = CmdLineAttrDef(attrdef={"type": "boolean"}, get_cmd="echo 'QS_VALUE=false'")
         assert await attrdef.get_value() is False
 
     async def test_get_value_number_int(self, mocker):
@@ -149,9 +72,7 @@ class TestCmdLineAttrDef:
 
         mocker.patch("qtoggleserver.drivers.device_attrs.cmdline.run_get_cmd", return_value={"value": "42"})
 
-        attrdef = CmdLineAttrDef(
-            display_name="Test Attr", description="Test description", type="number", get_cmd="echo 'QS_VALUE=42'"
-        )
+        attrdef = CmdLineAttrDef(attrdef={"type": "number"}, get_cmd="echo 'QS_VALUE=42'")
         value = await attrdef.get_value()
 
         assert isinstance(value, int)
@@ -162,9 +83,7 @@ class TestCmdLineAttrDef:
 
         mocker.patch("qtoggleserver.drivers.device_attrs.cmdline.run_get_cmd", return_value={"value": "3.14"})
 
-        attrdef = CmdLineAttrDef(
-            display_name="Test Attr", description="Test description", type="number", get_cmd="echo 'QS_VALUE=3.14'"
-        )
+        attrdef = CmdLineAttrDef(attrdef={"type": "number"}, get_cmd="echo 'QS_VALUE=3.14'")
         assert await attrdef.get_value() == 3.14
 
     async def test_get_value_number_invalid(self, mocker):
@@ -173,9 +92,7 @@ class TestCmdLineAttrDef:
         mocker.patch("qtoggleserver.drivers.device_attrs.cmdline.run_get_cmd", return_value={"value": "not_a_number"})
 
         attrdef = CmdLineAttrDef(
-            display_name="Test Attr",
-            description="Test description",
-            type="number",
+            attrdef={"type": "number"},
             get_cmd="echo 'QS_VALUE=not_a_number'",
         )
         assert await attrdef.get_value() is None
@@ -188,9 +105,7 @@ class TestCmdLineAttrDef:
         )
 
         attrdef = CmdLineAttrDef(
-            display_name="Test Attr",
-            description="Test description",
-            type="string",
+            attrdef={"type": "string"},
             get_cmd="echo 'QS_VALUE=test'",
         )
         await attrdef.get_value()
@@ -208,9 +123,7 @@ class TestCmdLineAttrDef:
         mock_run_set_cmd = mocker.patch("qtoggleserver.drivers.device_attrs.cmdline.run_set_cmd")
 
         attrdef = CmdLineAttrDef(
-            display_name="Test Attr",
-            description="Test description",
-            type="string",
+            attrdef={"type": "string"},
             get_cmd="echo 'QS_VALUE=test'",
             set_cmd="echo 'set'",
         )
@@ -229,9 +142,7 @@ class TestCmdLineAttrDef:
         mock_run_set_cmd = mocker.patch("qtoggleserver.drivers.device_attrs.cmdline.run_set_cmd")
 
         attrdef = CmdLineAttrDef(
-            display_name="Test Attr",
-            description="Test description",
-            type="number",
+            attrdef={"type": "number"},
             get_cmd="echo 'QS_VALUE=42'",
             set_cmd="echo 'set'",
         )
@@ -250,9 +161,7 @@ class TestCmdLineAttrDef:
         mock_run_set_cmd = mocker.patch("qtoggleserver.drivers.device_attrs.cmdline.run_set_cmd")
 
         attrdef = CmdLineAttrDef(
-            display_name="Test Attr",
-            description="Test description",
-            type="boolean",
+            attrdef={"type": "boolean"},
             get_cmd="echo 'QS_VALUE=true'",
             set_cmd="echo 'set'",
         )
@@ -270,9 +179,7 @@ class TestCmdLineAttrDef:
         """Should let other code run while a command does."""
 
         attrdef = CmdLineAttrDef(
-            display_name="Test Attr",
-            description="Test description",
-            type="string",
+            attrdef={"type": "string"},
             get_cmd="sleep 0.2; echo QS_VALUE=test",
             set_cmd="sleep 0.2",
         )

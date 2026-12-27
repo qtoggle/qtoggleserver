@@ -15,6 +15,7 @@ from typing import Any
 from qtoggleserver import system, version
 from qtoggleserver.conf import settings
 from qtoggleserver.core import attrdefs as core_attrdefs
+from qtoggleserver.core.drivers import DriverMixin, InvalidParamError
 from qtoggleserver.core.typing import Attribute, AttributeDefinition, AttributeDefinitions, Attributes, GenericJSONDict
 from qtoggleserver.system import fwupdate
 from qtoggleserver.utils import cache as cache_utils
@@ -53,82 +54,57 @@ _attrs_cache_token: object = object()  # replaced at each invalidation, so that 
 _attrs_lock: asyncio.Lock = asyncio.Lock()
 
 
-class AttrDefDriver(metaclass=abc.ABCMeta):
-    DISPLAY_NAME: str | None = None
-    DESCRIPTION: str | None = None
-    TYPE: str = "boolean"
-    MODIFIABLE: bool = False
-    UNIT: str | None = None
-    MIN: float | None = None
-    MAX: float | None = None
-    INTEGER: bool = False
-    STEP: float | None = None
-    CHOICES: list[dict] | None = None
-    PATTERN: str | None = None
-    SENSITIVE: bool = False
-    RECONNECT: bool = False
-    GROUP: str | None = None
-    ORDER: float | None = None
+# Fields of an attribute definition that the config may set, whatever the driver
+CONFIG_ATTRDEFS = {
+    "display_name": {"type": "string"},
+    "description": {"type": "string"},
+    "type": {"type": "string", "choices": [{"value": "boolean"}, {"value": "number"}, {"value": "string"}]},
+    "modifiable": {"type": "boolean"},
+    "unit": {"type": "string"},
+    "min": {"type": "number"},
+    "max": {"type": "number"},
+    "integer": {"type": "boolean"},
+    "step": {"type": "number"},
+    "choices": {
+        "type": "list",
+        "items": {
+            "type": "object",
+            "properties": {"value": {"required": True}, "display_name": {"type": "string"}},
+        },
+    },
+    "pattern": {"type": "string"},
+    "sensitive": {"type": "boolean"},
+    "reconnect": {"type": "boolean"},
+    "group": {"type": "string"},
+    "order": {"type": "number"},
+}
 
-    PERSISTED: bool = False
+
+class AttrDefDriver(DriverMixin, metaclass=abc.ABCMeta):
+    BASE_FIELDS = ("attrdef",)
+
+    # The definition of the attribute, to which the config may add
+    ATTRDEF: AttributeDefinition = {}
+
     CACHE_LIFETIME: int = 0
 
-    def __init__(self) -> None:
+    def __init__(self, *, attrdef: AttributeDefinition | None = None) -> None:
+        super().__init__()
+
+        own_attrdef = {"description": "", "type": "boolean", "modifiable": False} | self.get_attrdef()
+        self._attrdef: AttributeDefinition = own_attrdef | (attrdef or {})
+        if self._attrdef["modifiable"] and not own_attrdef["modifiable"]:
+            raise InvalidParamError("invalid", "modifiable")
+
         self._cached_value: Attribute | None = None
         self._cached_timestamp: float = 0
         # A value read before a change must not be cached after it
         self._value_lock: asyncio.Lock = asyncio.Lock()
 
-    def get_display_name(self) -> str | None:
-        return self.DISPLAY_NAME
+    def get_attrdef(self) -> AttributeDefinition:
+        """Return the definition without what the config sets. Override it if it depends on the params."""
 
-    def get_description(self) -> str | None:
-        return self.DESCRIPTION
-
-    def get_type(self) -> str:
-        return self.TYPE
-
-    def is_modifiable(self) -> bool:
-        return self.MODIFIABLE
-
-    def get_unit(self) -> str | None:
-        return self.UNIT
-
-    def get_min(self) -> float | None:
-        return self.MIN
-
-    def get_max(self) -> float | None:
-        return self.MAX
-
-    def is_integer(self) -> bool:
-        return self.INTEGER
-
-    def get_step(self) -> float | None:
-        return self.STEP
-
-    def get_choices(self) -> list[dict] | None:
-        return self.CHOICES
-
-    def get_pattern(self) -> str | None:
-        return self.PATTERN
-
-    def is_sensitive(self) -> bool:
-        return self.SENSITIVE
-
-    def needs_reconnect(self) -> bool:
-        return self.RECONNECT
-
-    def get_group(self) -> str | None:
-        return self.GROUP
-
-    def get_order(self) -> float | None:
-        return self.ORDER
-
-    def is_enabled(self) -> bool:
-        return True
-
-    def is_persisted(self) -> bool:
-        return self.PERSISTED
+        return self.ATTRDEF
 
     def get_cache_lifetime(self) -> int:
         return self.CACHE_LIFETIME
@@ -162,30 +138,7 @@ class AttrDefDriver(metaclass=abc.ABCMeta):
             await self.set_value(value)
 
     def to_attrdef(self) -> AttributeDefinition:
-        attrdef = {
-            "_enabled": self.is_enabled,  # intentionally supplied as callable
-            "display_name": self.get_display_name(),
-            "description": self.get_description(),
-            "type": self.get_type(),
-            "modifiable": self.is_modifiable(),
-            "unit": self.get_unit(),
-            "min": self.get_min(),
-            "max": self.get_max(),
-            "integer": self.is_integer() or None,
-            "step": self.get_step(),
-            "choices": self.get_choices(),
-            "pattern": self.get_pattern(),
-            "sensitive": self.is_sensitive() or None,
-            "reconnect": self.needs_reconnect() or None,
-            "group": self.get_group(),
-            "order": self.get_order(),
-            "_persisted": self.is_persisted() or None,
-            "_getter": self._getter,
-            "_setter": self._setter,
-        }
-
-        # Keep only non-null fields
-        return {k: v for k, v in attrdef.items() if v is not None}
+        return self._attrdef | {"_getter": self._getter, "_setter": self._setter}
 
 
 def attr_get_name() -> str:
@@ -659,35 +612,40 @@ ATTRDEFS = {
 }
 
 
-def load_dynamic_attrdef(name: str, params: dict[str, Any]) -> AttributeDefinition:
-    params = params.copy()
-    class_path = params.pop("driver")
-    # The config may place any attribute, whatever its driver says
-    layout = {k: params.pop(k) for k in ("group", "order") if k in params}
+def load_dynamic_attrdef(name: str, args: dict[str, Any]) -> AttributeDefinition:
+    class_path = args["driver"]
+    attrdef = {k: v for k, v in args.items() if k in CONFIG_ATTRDEFS}
+    params = {k: v for k, v in args.items() if k not in ("driver", *CONFIG_ATTRDEFS)}
 
     logger.debug('creating device attribute "%s" with driver "%s"', name, class_path)
     try:
-        attrdef_driver_class = dynload_utils.load_attr(class_path)
+        driver_class = dynload_utils.load_attr(class_path)
     except Exception:
         raise NoSuchDriver(class_path)
 
-    return attrdef_driver_class(**params).to_attrdef() | layout
+    error = json_utils.find_schema_error(
+        attrdef, core_attrdefs.to_schema({"type": "object", "properties": CONFIG_ATTRDEFS})
+    )
+    if error:
+        raise InvalidParamError(*error)
+    driver_class.check_params(params)
+
+    return driver_class.create(class_path, {"attrdef": attrdef}, params, id_=name).to_attrdef()
 
 
 def load_dynamic_attrdefs() -> AttributeDefinitions:
     attrdefs = {}
 
-    for params in settings.core.device_attrs:
-        params = params.copy()
-        name = params.pop("name")
+    for args in settings.core.device_attrs:
+        args = args.copy()
+        name = args.pop("name")
 
         try:
-            attrdef = load_dynamic_attrdef(name, params)
+            attrdefs[name] = load_dynamic_attrdef(name, args)
+        except InvalidParamError as e:
+            logger.error('failed to load device attribute "%s": %s', name, e)
         except Exception:
-            logger.exception('failed to load dynamic attribute "%s"', name)
-            continue
-
-        attrdefs[name] = attrdef
+            logger.exception('failed to load device attribute "%s"', name)
 
     return attrdefs
 

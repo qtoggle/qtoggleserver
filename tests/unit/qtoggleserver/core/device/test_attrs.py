@@ -10,142 +10,18 @@ import pytest
 from qtoggleserver.conf import settings
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core.device import attrs as device_attrs
+from qtoggleserver.core.drivers import InvalidParamError
 from qtoggleserver.core.typing import Attribute
 
 
 class MockAttrDefDriver(device_attrs.AttrDefDriver):
+    ATTRDEF = {"type": "number", "unit": "V"}
+
     async def get_value(self) -> Attribute:
         return 13
 
 
 class TestAttrDefDriver:
-    def test_get_display_name(self):
-        """Should return the `DISPLAY_NAME` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        attrdef_driver.DISPLAY_NAME = "dummy_display_name"
-        assert attrdef_driver.get_display_name() == "dummy_display_name"
-
-    def test_get_description(self):
-        """Should return the `DESCRIPTION` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        attrdef_driver.DESCRIPTION = "dummy_description"
-        assert attrdef_driver.get_description() == "dummy_description"
-
-    def test_get_type(self):
-        """Should return the `TYPE` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        attrdef_driver.TYPE = "string"
-        assert attrdef_driver.get_type() == "string"
-
-    def test_is_modifiable(self):
-        """Should return the `MODIFIABLE` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        attrdef_driver.MODIFIABLE = True
-        assert attrdef_driver.is_modifiable()
-
-    def test_get_unit(self):
-        """Should return the `UNIT` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        attrdef_driver.UNIT = "dummy_unit"
-        assert attrdef_driver.get_unit() == "dummy_unit"
-
-    def test_get_min(self):
-        """Should return the `MIN` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        attrdef_driver.MIN = -123
-        assert attrdef_driver.get_min() == -123
-
-    def test_get_max(self):
-        """Should return the `MAX` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        attrdef_driver.MAX = 123
-        assert attrdef_driver.get_max() == 123
-
-    def test_is_integer(self):
-        """Should return the `INTEGER` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        attrdef_driver.INTEGER = True
-        assert attrdef_driver.is_integer()
-
-    def test_get_step(self):
-        """Should return the `STEP` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        attrdef_driver.STEP = 100
-        assert attrdef_driver.get_step() == 100
-
-    def test_get_choices(self):
-        """Should return the `CHOICES` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        choices = [{"value": 1, "display_name": "One"}, {"value": 2, "display_name": "Two"}]
-        attrdef_driver.CHOICES = choices
-        assert attrdef_driver.get_choices() == choices
-
-    def test_get_pattern(self):
-        """Should return the `PATTERN` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        attrdef_driver.PATTERN = "^a-z$"
-        assert attrdef_driver.get_pattern() == "^a-z$"
-
-    def test_is_sensitive(self):
-        """Should return the `SENSITIVE` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        assert not attrdef_driver.is_sensitive()
-        attrdef_driver.SENSITIVE = True
-        assert attrdef_driver.is_sensitive()
-
-    def test_needs_reconnect(self):
-        """Should return the `RECONNECT` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        attrdef_driver.RECONNECT = True
-        assert attrdef_driver.needs_reconnect()
-
-    def test_get_group(self):
-        """Should return the `GROUP` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        attrdef_driver.GROUP = "Network"
-        assert attrdef_driver.get_group() == "Network"
-
-    def test_get_order(self):
-        """Should return the `ORDER` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        attrdef_driver.ORDER = 450
-        assert attrdef_driver.get_order() == 450
-
-    def test_is_enabled(self):
-        """Should return `True` by default."""
-
-        attrdef_driver = MockAttrDefDriver()
-        assert attrdef_driver.is_enabled()
-
-    def test_is_persisted(self):
-        """Should return the `PERSISTED` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        attrdef_driver.PERSISTED = True
-        assert attrdef_driver.is_persisted()
-
-    def test_get_cache_lifetime(self):
-        """Should return the `CACHE_LIFETIME` class attribute."""
-
-        attrdef_driver = MockAttrDefDriver()
-        attrdef_driver.CACHE_LIFETIME = 12345
-        assert attrdef_driver.get_cache_lifetime() == 12345
-
     async def test_getter_first_call(self, mocker):
         """Should call `get_value()` to obtain the returned value."""
 
@@ -238,88 +114,35 @@ class TestAttrDefDriver:
         attrdef_driver.set_value.assert_awaited_once_with(16)
         assert attrdef_driver._cached_timestamp == 0
 
-    async def test_to_attrdef_all_set(self, mocker):
-        """Should call all the getter methods to obtain various attribute definition fields. Should not call those that
-        are meant to be called at runtime. Should return all fields."""
+    def test_to_attrdef(self):
+        """Should give the definition of the driver, on top of the mandatory fields."""
 
-        choices = [{"value": 1, "display_name": "One"}, {"value": 2, "display_name": "Two"}]
-
-        attrdef_driver = MockAttrDefDriver()
-        mocker.patch.object(attrdef_driver, "is_enabled")
-        mocker.patch.object(attrdef_driver, "get_display_name", return_value="dummy_display_name")
-        mocker.patch.object(attrdef_driver, "get_description", return_value="dummy_description")
-        mocker.patch.object(attrdef_driver, "get_type", return_value="string")
-        mocker.patch.object(attrdef_driver, "is_modifiable", return_value=True)
-        mocker.patch.object(attrdef_driver, "get_unit", return_value="dummy_unit")
-        mocker.patch.object(attrdef_driver, "get_min", return_value=-123)
-        mocker.patch.object(attrdef_driver, "get_max", return_value=123)
-        mocker.patch.object(attrdef_driver, "is_integer", return_value=True)
-        mocker.patch.object(attrdef_driver, "get_step", return_value=100)
-        mocker.patch.object(attrdef_driver, "get_choices", return_value=choices)
-        mocker.patch.object(attrdef_driver, "get_pattern", return_value="^a-z$")
-        mocker.patch.object(attrdef_driver, "is_sensitive", return_value=True)
-        mocker.patch.object(attrdef_driver, "needs_reconnect", return_value=True)
-        mocker.patch.object(attrdef_driver, "get_group", return_value="Network")
-        mocker.patch.object(attrdef_driver, "get_order", return_value=450)
-        mocker.patch.object(attrdef_driver, "is_persisted", return_value=True)
-        mocker.patch.object(attrdef_driver, "_getter")
-        mocker.patch.object(attrdef_driver, "_setter")
-
-        assert attrdef_driver.to_attrdef() == {
-            "_enabled": attrdef_driver.is_enabled,
-            "display_name": "dummy_display_name",
-            "description": "dummy_description",
-            "type": "string",
-            "modifiable": True,
-            "unit": "dummy_unit",
-            "min": -123,
-            "max": 123,
-            "integer": True,
-            "step": 100,
-            "choices": choices,
-            "pattern": "^a-z$",
-            "sensitive": True,
-            "reconnect": True,
-            "group": "Network",
-            "order": 450,
-            "_persisted": True,
-            "_getter": attrdef_driver._getter,
-            "_setter": attrdef_driver._setter,
-        }
-
-        attrdef_driver.is_enabled.assert_not_called()
-        attrdef_driver.get_display_name.assert_called_once_with()
-        attrdef_driver.get_description.assert_called_once_with()
-        attrdef_driver.get_type.assert_called_once_with()
-        attrdef_driver.is_modifiable.assert_called_once_with()
-        attrdef_driver.get_unit.assert_called_once_with()
-        attrdef_driver.get_min.assert_called_once_with()
-        attrdef_driver.get_max.assert_called_once_with()
-        attrdef_driver.is_integer.assert_called_once_with()
-        attrdef_driver.get_step.assert_called_once_with()
-        attrdef_driver.get_choices.assert_called_once_with()
-        attrdef_driver.get_pattern.assert_called_once_with()
-        attrdef_driver.is_sensitive.assert_called_once_with()
-        attrdef_driver.needs_reconnect.assert_called_once_with()
-        attrdef_driver.get_group.assert_called_once_with()
-        attrdef_driver.get_order.assert_called_once_with()
-        attrdef_driver.is_persisted.assert_called_once_with()
-        attrdef_driver._getter.assert_not_called()
-        attrdef_driver._setter.assert_not_called()
-
-    async def test_to_attrdef_no_return_none(self):
-        """Should call all the getter methods to obtain various attribute definition fields, but should leave out fields
-        that are None."""
-
-        attrdef_driver = MockAttrDefDriver()
-
-        assert attrdef_driver.to_attrdef() == {
-            "_enabled": attrdef_driver.is_enabled,
-            "type": "boolean",
+        driver = MockAttrDefDriver()
+        assert driver.to_attrdef() == {
+            "description": "",
+            "type": "number",
             "modifiable": False,
-            "_getter": attrdef_driver._getter,
-            "_setter": attrdef_driver._setter,
+            "unit": "V",
+            "_getter": driver._getter,
+            "_setter": driver._setter,
         }
+
+    def test_to_attrdef_with_config(self):
+        """Should let the config replace and add fields, without changing the definition of the class."""
+
+        attrdef = MockAttrDefDriver(attrdef={"unit": "mV", "max": 10}).to_attrdef()
+        assert (attrdef["type"], attrdef["unit"], attrdef["max"]) == ("number", "mV", 10)
+        assert MockAttrDefDriver.ATTRDEF == {"type": "number", "unit": "V"}
+
+    def test_modifiable(self):
+        """Should let the config turn `modifiable` off, but not on."""
+
+        class ModifiableDriver(MockAttrDefDriver):
+            ATTRDEF = {"modifiable": True}
+
+        assert ModifiableDriver(attrdef={"modifiable": False}).to_attrdef()["modifiable"] is False
+        with pytest.raises(InvalidParamError, match="invalid param modifiable"):
+            MockAttrDefDriver(attrdef={"modifiable": True})
 
 
 class TestNameAttr:
@@ -1166,244 +989,99 @@ class TestToJSON:
         get_attrdefs_mock.assert_called_once()
 
 
-class TestLoadDynamicAttrDef:
-    def test_successful_load(self, mocker):
-        """Should successfully load a dynamic attribute definition from a valid driver class."""
+class TestLoadDynamicAttrDefs:
+    CMD_LINE = {"name": "serial", "driver": "qtoggleserver.drivers.device_attrs.CmdLineAttrDef", "get_cmd": "true"}
+    DUMMY = {"name": "dummy", "driver": "qtoggleserver.drivers.device_attrs.DummyAttrDef"}
 
-        mock_driver_instance = mocker.Mock(spec=device_attrs.AttrDefDriver)
-        mock_attrdef = {
+    @pytest.fixture
+    def load(self, mocker):
+        def load(*config):
+            mocker.patch("qtoggleserver.conf.settings.core.device_attrs", list(config))
+            return device_attrs.load_dynamic_attrdefs()
+
+        return load
+
+    def test_load(self, load):
+        """Should take the definition from the driver, and what the config adds to it."""
+
+        attrdefs = load(
+            self.CMD_LINE | {"display_name": "Serial Number", "cache_lifetime": 10, "group": "General", "order": 160},
+            self.DUMMY
+            | {"type": "number", "unit": "V", "choices": [{"value": 1, "display_name": "One"}, {"value": 2}]},
+        )
+
+        assert {n: {f: v for f, v in d.items() if f not in ("_getter", "_setter")} for n, d in attrdefs.items()} == {
+            "serial": {
+                "display_name": "Serial Number",
+                "description": "",
+                "type": "string",
+                "modifiable": False,
+                "group": "General",
+                "order": 160,
+            },
+            "dummy": {
+                "description": "",
+                "type": "number",
+                "modifiable": True,
+                "unit": "V",
+                "choices": [{"value": 1, "display_name": "One"}, {"value": 2}],
+                "_persisted": True,
+            },
+        }
+
+    def test_all_fields(self, load):
+        """Should accept every field that the config may set."""
+
+        fields = {
+            "display_name": "Name",
+            "description": "Text",
             "type": "string",
             "modifiable": True,
-            "_getter": mocker.Mock(),
-            "_setter": mocker.Mock(),
+            "unit": "V",
+            "min": 1,
+            "max": 2.5,
+            "integer": False,
+            "step": 0.5,
+            "choices": [],
+            "pattern": "^a$",
+            "sensitive": True,
+            "reconnect": True,
+            "group": "Network",
+            "order": 1,
         }
-        mock_driver_instance.to_attrdef.return_value = mock_attrdef
+        assert fields.keys() == device_attrs.CONFIG_ATTRDEFS.keys()
+        assert load(self.DUMMY | fields)["dummy"].items() >= fields.items()
 
-        mock_driver_class = mocker.Mock(return_value=mock_driver_instance)
-        spy_load_attr = mocker.patch(
-            "qtoggleserver.utils.dynload.load_attr",
-            return_value=mock_driver_class,
-        )
+    @pytest.mark.parametrize(
+        "wrong, error",
+        (
+            ({"displya_name": "Name"}, "unexpected param displya_name"),
+            ({"type": "text"}, "invalid param type"),
+            ({"order": "first"}, "invalid param order"),
+            ({"cache_lifetime": "long"}, "invalid param cache_lifetime"),
+            ({"modifiable": True}, "invalid param modifiable"),
+        ),
+    )
+    def test_wrong_option(self, load, caplog, wrong, error):
+        """Should skip the attribute and tell which option is wrong, without a traceback."""
 
-        params = {"driver": "module.path.DriverClass", "param1": "value1", "param2": "value2"}
-        result = device_attrs.load_dynamic_attrdef("test_attr", params)
-
-        spy_load_attr.assert_called_once_with("module.path.DriverClass")
-        mock_driver_class.assert_called_once_with(param1="value1", param2="value2")
-        mock_driver_instance.to_attrdef.assert_called_once()
-        assert result == mock_attrdef
-
-    def test_successful_load_no_params(self, mocker):
-        """Should successfully load a dynamic attribute definition without additional parameters."""
-
-        mock_driver_instance = mocker.Mock(spec=device_attrs.AttrDefDriver)
-        mock_attrdef = {"type": "boolean", "_getter": mocker.Mock()}
-        mock_driver_instance.to_attrdef.return_value = mock_attrdef
-
-        mock_driver_class = mocker.Mock(return_value=mock_driver_instance)
-        spy_load_attr = mocker.patch(
-            "qtoggleserver.utils.dynload.load_attr",
-            return_value=mock_driver_class,
-        )
-
-        params = {"driver": "module.path.DriverClass"}
-        result = device_attrs.load_dynamic_attrdef("test_attr", params)
-
-        spy_load_attr.assert_called_once_with("module.path.DriverClass")
-        mock_driver_class.assert_called_once_with()
-        assert result == mock_attrdef
-
-    def test_driver_not_found(self, mocker):
-        """Should raise `NoSuchDriver` exception when the driver class cannot be loaded."""
-
-        spy_load_attr = mocker.patch(
-            "qtoggleserver.utils.dynload.load_attr",
-            side_effect=AttributeError("Module not found"),
-        )
-
-        params = {"driver": "module.path.NonExistentDriver"}
-
-        with pytest.raises(device_attrs.NoSuchDriver) as exc_info:
-            device_attrs.load_dynamic_attrdef("test_attr", params)
-
-        assert str(exc_info.value) == "module.path.NonExistentDriver"
-        spy_load_attr.assert_called_once_with("module.path.NonExistentDriver")
-
-    def test_import_error(self, mocker):
-        """Should raise NoSuchDriver exception when the driver module fails to import."""
-
-        spy_load_attr = mocker.patch(
-            "qtoggleserver.utils.dynload.load_attr",
-            side_effect=ImportError("Cannot import module"),
-        )
-
-        params = {"driver": "module.path.DriverClass"}
-
-        with pytest.raises(device_attrs.NoSuchDriver):
-            device_attrs.load_dynamic_attrdef("test_attr", params)
-
-        spy_load_attr.assert_called_once()
-
-    def test_group_and_order_from_config(self, mocker):
-        """Should place the attribute as the config says, not passing `group` and `order` to the driver."""
-
-        mock_driver_instance = mocker.Mock(spec=device_attrs.AttrDefDriver)
-        mock_driver_instance.to_attrdef.return_value = {"type": "string", "group": "System", "order": 680}
-        mock_driver_class = mocker.Mock(return_value=mock_driver_instance)
-        mocker.patch("qtoggleserver.utils.dynload.load_attr", return_value=mock_driver_class)
-
-        params = {"driver": "module.path.DriverClass", "param1": "value1", "group": "General", "order": 160}
-        result = device_attrs.load_dynamic_attrdef("test_attr", params)
-
-        mock_driver_class.assert_called_once_with(param1="value1")
-        assert result == {"type": "string", "group": "General", "order": 160}
-
-    def test_params_not_mutated(self, mocker):
-        """Should not mutate the original params dictionary."""
-
-        mock_driver_instance = mocker.Mock(spec=device_attrs.AttrDefDriver)
-        mock_driver_instance.to_attrdef.return_value = {}
-        mock_driver_class = mocker.Mock(return_value=mock_driver_instance)
-        mocker.patch("qtoggleserver.utils.dynload.load_attr", return_value=mock_driver_class)
-
-        original_params = {"driver": "module.path.DriverClass", "param1": "value1"}
-        params_copy = original_params.copy()
-
-        device_attrs.load_dynamic_attrdef("test_attr", original_params)
-
-        assert original_params == params_copy
-
-
-class TestLoadDynamicAttrDefs:
-    def test_load_multiple_attrdefs(self, mocker):
-        """Should successfully load multiple dynamic attribute definitions from configuration."""
-
-        mock_driver_instance1 = mocker.Mock(spec=device_attrs.AttrDefDriver)
-        mock_attrdef1 = {"type": "string", "_getter": mocker.Mock()}
-        mock_driver_instance1.to_attrdef.return_value = mock_attrdef1
-
-        mock_driver_instance2 = mocker.Mock(spec=device_attrs.AttrDefDriver)
-        mock_attrdef2 = {"type": "number", "_getter": mocker.Mock()}
-        mock_driver_instance2.to_attrdef.return_value = mock_attrdef2
-
-        mock_driver_class1 = mocker.Mock(return_value=mock_driver_instance1)
-        mock_driver_class2 = mocker.Mock(return_value=mock_driver_instance2)
-
-        def load_attr_side_effect(class_path):
-            if class_path == "module.Driver1":
-                return mock_driver_class1
-            elif class_path == "module.Driver2":
-                return mock_driver_class2
-            else:
-                return None
-
-        spy_load_attr = mocker.patch(
-            "qtoggleserver.utils.dynload.load_attr",
-            side_effect=load_attr_side_effect,
-        )
-
-        mocker.patch(
-            "qtoggleserver.conf.settings.core.device_attrs",
-            [
-                {"name": "attr1", "driver": "module.Driver1", "param": "value1"},
-                {"name": "attr2", "driver": "module.Driver2", "param": "value2"},
-            ],
-        )
-
-        result = device_attrs.load_dynamic_attrdefs()
-
-        assert len(result) == 2
-        assert "attr1" in result
-        assert "attr2" in result
-        assert result["attr1"] == mock_attrdef1
-        assert result["attr2"] == mock_attrdef2
-
-        assert spy_load_attr.call_count == 2
-        mock_driver_class1.assert_called_once_with(param="value1")
-        mock_driver_class2.assert_called_once_with(param="value2")
-
-    def test_load_empty_config(self, mocker):
-        """Should return an empty dictionary when no dynamic attributes are configured."""
-
-        mocker.patch("qtoggleserver.conf.settings.core.device_attrs", [])
-
-        result = device_attrs.load_dynamic_attrdefs()
-
-        assert result == {}
-
-    def test_skip_failed_attribute(self, mocker):
-        """Should log error and skip attributes that fail to load, but continue loading others."""
-
-        mock_driver_instance = mocker.Mock(spec=device_attrs.AttrDefDriver)
-        mock_attrdef = {"type": "boolean", "_getter": mocker.Mock()}
-        mock_driver_instance.to_attrdef.return_value = mock_attrdef
-        mock_driver_class = mocker.Mock(return_value=mock_driver_instance)
-
-        def load_attr_side_effect(class_path):
-            if class_path == "module.FailingDriver":
-                raise ImportError("Cannot import module")
-            return mock_driver_class
-
-        mocker.patch("qtoggleserver.utils.dynload.load_attr", side_effect=load_attr_side_effect)
-
-        mocker.patch(
-            "qtoggleserver.conf.settings.core.device_attrs",
-            [
-                {"name": "attr1", "driver": "module.FailingDriver"},
-                {"name": "attr2", "driver": "module.WorkingDriver"},
-            ],
-        )
-
-        spy_logger_error = mocker.patch("qtoggleserver.core.device.attrs.logger.error")
-
-        result = device_attrs.load_dynamic_attrdefs()
-
-        assert len(result) == 1
-        assert "attr2" in result
-        assert "attr1" not in result
-        assert result["attr2"] == mock_attrdef
-
-        spy_logger_error.assert_called_once()
-        assert "attr1" in str(spy_logger_error.call_args[0])
-
-    def test_all_attributes_fail(self, mocker):
-        """Should return an empty dictionary and log errors when all attributes fail to load."""
-
-        mocker.patch(
-            "qtoggleserver.utils.dynload.load_attr",
-            side_effect=ImportError("Cannot import module"),
-        )
-
-        mocker.patch(
-            "qtoggleserver.conf.settings.core.device_attrs",
-            [
-                {"name": "attr1", "driver": "module.Driver1"},
-                {"name": "attr2", "driver": "module.Driver2"},
-            ],
-        )
-
-        spy_logger_error = mocker.patch("qtoggleserver.core.device.attrs.logger.error")
-
-        result = device_attrs.load_dynamic_attrdefs()
-
-        assert result == {}
-        assert spy_logger_error.call_count == 2
-
-    def test_original_config_not_mutated(self, mocker):
-        """Should not mutate the original configuration items."""
-
-        mock_driver_instance = mocker.Mock(spec=device_attrs.AttrDefDriver)
-        mock_driver_instance.to_attrdef.return_value = {}
-        mock_driver_class = mocker.Mock(return_value=mock_driver_instance)
-        mocker.patch("qtoggleserver.utils.dynload.load_attr", return_value=mock_driver_class)
-
-        original_config = [
-            {"name": "attr1", "driver": "module.Driver1", "param": "value1"},
+        assert load(self.CMD_LINE | wrong, self.DUMMY).keys() == {"dummy"}
+        assert [r.getMessage() for r in caplog.records if r.levelname == "ERROR"] == [
+            f'failed to load device attribute "serial": {error}'
         ]
-        config_copy = [item.copy() for item in original_config]
+        assert not any(r.exc_info for r in caplog.records)
 
-        mocker.patch("qtoggleserver.conf.settings.core.device_attrs", original_config)
+    def test_missing_param(self, load, caplog):
+        assert load({k: v for k, v in self.CMD_LINE.items() if k != "get_cmd"}) == {}
+        assert "missing param get_cmd" in caplog.text
 
-        device_attrs.load_dynamic_attrdefs()
+    def test_no_such_driver(self, load, caplog):
+        """Should skip an attribute whose driver can't be loaded."""
 
-        assert original_config == config_copy
+        assert load(self.CMD_LINE | {"driver": "missing.Driver"}, self.DUMMY).keys() == {"dummy"}
+        assert "NoSuchDriver: missing.Driver" in caplog.text
+
+    def test_config_not_changed(self, load):
+        config = self.DUMMY | {"order": 1}
+        load(config)
+        assert config == self.DUMMY | {"order": 1}
