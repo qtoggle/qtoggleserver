@@ -945,7 +945,7 @@ export const strings = {
         sections: {general: 'General'},
         profile: {
             label: 'Profile',
-            description: 'Gives parameters that are shared with others.',
+            description: 'Holds parameters that are shared with others.',
             noneYet: 'There are no profiles for this driver yet.',
             none: 'None',
             unknown: 'Unknown Profile',
