@@ -65,6 +65,16 @@ watch(open, (isOpen) => {
     }
 }, {immediate: true})
 
+/** The user may have closed the dialog in the meantime. */
+function fail(e: unknown): void {
+    if (open.value) {
+        error.value = errorText(e)
+    }
+    else {
+        showError(e)
+    }
+}
+
 async function create(): Promise<void> {
     const body = profileBodyFrom(props.item, name.value.trim(), chosen.value)
     let profile: DriverProfile
@@ -72,7 +82,7 @@ async function create(): Promise<void> {
         profile = await postDriverProfile(props.kind, body)
     }
     catch (e) {
-        error.value = errorText(e)
+        fail(e)
         return
     }
 
@@ -102,7 +112,7 @@ async function useForOthers({id}: DriverProfile): Promise<void> {
         open.value = false
     }
     catch (e) {
-        error.value = errorText(e)
+        fail(e)
     }
 }
 
