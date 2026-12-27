@@ -49,7 +49,7 @@ _to_json_attrdefs_cache: AttributeDefinitions | None = None
 _attrs_update_task: asyncio.Task | None = None
 _attrs_cache: Attributes | None = None
 _disclosed_attrs_cache: Attributes | None = None
-_attrs_version: object = object()  # replaced at each invalidation, so that older values aren't cached
+_attrs_cache_token: object = object()  # replaced at each invalidation, so that older values aren't cached
 _attrs_lock: asyncio.Lock = asyncio.Lock()
 
 
@@ -751,7 +751,7 @@ async def _read_attrs() -> tuple[Attributes, Attributes]:
     global _attrs_cache
     global _disclosed_attrs_cache
 
-    version = _attrs_version
+    token = _attrs_cache_token
     attrdefs = await get_attrdefs()
 
     # Do a first round to gather all required calls and ensure we only call each function once, caching its result
@@ -794,7 +794,7 @@ async def _read_attrs() -> tuple[Attributes, Attributes]:
         attrs[n] = value
 
     hidden_attrs = core_attrdefs.hide_sensitive(attrdefs, attrs)
-    if version is _attrs_version:
+    if token is _attrs_cache_token:
         _disclosed_attrs_cache = attrs
         _attrs_cache = hidden_attrs
 
@@ -900,10 +900,10 @@ async def _set_attrs(attrs: Attributes, ignore_extra: bool) -> bool:
 
 def invalidate_attrs() -> None:
     global _attrs_cache
-    global _attrs_version
+    global _attrs_cache_token
 
     _attrs_cache = None
-    _attrs_version = object()
+    _attrs_cache_token = object()
 
 
 def invalidate_attrdefs() -> None:
