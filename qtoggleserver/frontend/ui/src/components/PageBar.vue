@@ -27,6 +27,8 @@ const crumbs = computed<PageCrumb[]>(() => {
 const current = computed(() => crumbs.value.at(-1))
 const currentTitle = computed(() => current.value && (current.value.title ?? current.value.label))
 const status = computed(() => crumbStatus(crumbs.value))
+/** Where the page is, above its name on small screens. */
+const trail = computed(() => crumbs.value.slice(0, -1).map(crumb => crumb.label).join(' › '))
 const parent = computed(() => parentCrumb(crumbs.value))
 </script>
 
@@ -56,9 +58,18 @@ const parent = computed(() => parentCrumb(crumbs.value))
             data-testid="up"
             @click="goUp(router, parent.to!)"
         />
-        <h1 class="flex min-w-0 items-center gap-1.5" :data-testid="current.testid">
-            <StatusDot v-if="status" :status="status" />
-            <span class="truncate" :title="currentTitle">{{ currentTitle }}</span>
-        </h1>
+        <div class="flex min-w-0 flex-col">
+            <!-- Written right to left, so that a long path loses its start, not its end. -->
+            <span
+                v-if="trail"
+                class="truncate text-left text-xs/4 font-normal text-toned [direction:rtl]"
+                :title="trail"
+                data-testid="page-trail"
+            ><bdi dir="ltr">{{ trail }}</bdi></span>
+            <h1 class="flex min-w-0 items-center gap-1.5" :class="trail && 'leading-5'" :data-testid="current.testid">
+                <StatusDot v-if="status" :status="status" />
+                <span class="truncate" :title="currentTitle">{{ currentTitle }}</span>
+            </h1>
+        </div>
     </div>
 </template>

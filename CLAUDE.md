@@ -297,7 +297,7 @@ The UI lives in `qtoggleserver/frontend/ui/`. It is a Vue 3 + TypeScript single-
 - Page forms group fields with `FormSection`. Dialogs and side panels use `FormGroup`.
 - Dialog titles have no icon. Only `ConfirmDialog` shows one, for severity.
 - Requests the UI sends on its own, such as polls and reloads, run as background work: poll with `useBackgroundPoll()`, or wrap the call in `inBackground()`. The sync icon in the top bar is only for what the user waits for.
-- Pages set their top bar path with `usePageCrumbs()`. A component inside a page may call it too, to add to the page's path; when the component goes, the page's own path shows again. `usePageActions()` works the same way.
+- Pages set their top bar path with `usePageCrumbs()`. Phones show it as a small line above the name of the page. A component inside a page may call it too, to add to the page's path; when the component goes, the page's own path shows again. `usePageActions()` works the same way.
 - Port lists group ports by the dots in their ids (`ports/groups.ts`). The open group is in the URL as `?group=<prefix>`. Group names are saved in the shared settings, under `port_groups.<prefix>.display_name`.
 - Icons come from Bootstrap Icons (`i-bi-*`), the only icon set installed. Below 16 px, use filled icons: thin outlines blur.
 - Show durations with `formatSpan()` (`src/utils/format.ts`): "3 days 4 h", "4 h 12 min", "12 min", "5 s". Don't write new duration text by hand. Fixed choice labels, such as "1 week", stay as they are.

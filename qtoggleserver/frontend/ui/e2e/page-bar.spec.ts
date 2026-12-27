@@ -73,7 +73,17 @@ test.describe('small screen', () => {
         await expect(bar.getByTestId('up')).toBeVisible()
         await expect(bar.getByTestId('port-title')).toHaveText('relay1')
         await expect(bar.getByTestId('port-title').locator('[data-status="online"]')).toBeVisible()
-        await expect(bar.getByTestId('breadcrumbs')).toHaveText('relay1')
+    })
+
+    test('shows where the page is above its name', async ({page}) => {
+        const trail = page.getByTestId('page-trail')
+        await page.goto('/ui/ports')
+        await expect(page.getByTestId('breadcrumbs')).toHaveText('Ports')
+        await expect(trail).toHaveCount(0)
+        await openRelay(page)
+        await expect(trail).toHaveText(/^Ports › \S/)
+        await page.goto('/ui/profiles/peripherals/add/new')
+        await expect(trail).toHaveText('Peripherals › Profiles')
     })
 
     test('names the history page after its port, with the port\'s status', async ({page}) => {
