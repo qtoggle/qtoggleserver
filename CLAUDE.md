@@ -105,7 +105,7 @@ Subclasses add to their parents' `PARAMS`. What isn't described, such as a plain
 
 The API refuses wrong and unknown params with `check_params()`. Saved ones load anyway, with a warning. A driver gets the defaults inside its params filled in, so it doesn't have to repeat them; the defaults of missing params come from its constructor.
 
-Params marked `sensitive` read as `"set"` in the API and in events, through `get_params(hide_sensitive=True)`. When a client sends that back, the server keeps the saved value; a param that is left out is gone, like any other. In a `POST`, `copy_of` names the peripheral whose hidden values to take. `GET /peripherals?secrets=true` shows the actual values, for backups only. Don't put sensitive values inside lists or maps: hidden ones can't be restored there.
+Params marked `sensitive` read as `"set"` in the API and in events, through `get_params(hide_sensitive=True)`. When a client sends that back, the server keeps the value in use, its own or that of its profile; a param that is left out is gone, like any other. In a `POST`, `copy_of` names the peripheral whose hidden values to take. `GET /peripherals?secrets=true` shows the actual values, for backups only. Don't put sensitive values inside lists or maps: hidden ones can't be restored there.
 
 `GET /peripherals/drivers` lists the available drivers with their params, and with the `DISPLAY_NAME` and the `DESCRIPTION` of their class. Give each driver both, the description as one short sentence. Subclasses don't inherit them; without a `DISPLAY_NAME`, a driver goes by its class name, and the UI shows the path of one without a `DESCRIPTION`. A package lists its drivers as entry points in its `pyproject.toml`; without that, a driver still works, but only shows up while it is in use. The name on the left is required by the format, but not used:
 ```toml
@@ -115,7 +115,7 @@ my-peripheral = "qtoggleserver.myaddon:MyPeripheral"
 
 Event handlers work the same way, with calls under `/event-handlers` and with entry points in `qtoggleserver.event_handlers`.
 
-Driver profiles are not core functionality: their calls, schemas and events live in `driver_profiles/`, which `core` must not import. The calls are the same for every kind, under `/peripheral-profiles` and `/event-handler-profiles`. Whoever changes instances or profiles must hold the `lock` of their manager; API calls do so with `@with_lock()` from `utils/drivers_api.py`.
+Driver profiles are not core functionality: their calls, schemas and events live in `driver_profiles/`, which `core` must not import. The calls are the same for every kind, under `/peripheral-profiles` and `/event-handler-profiles`. Whoever changes instances or profiles must hold the `lock` of their manager; API calls do so with `@with_lock()` from `utils/drivers_api.py`. In a `POST` of a profile, `copy_of_instance` names the instance whose hidden values to take. `/<profile>/matching-instances` gives the instances with the same values, which clients can't tell because of the secrets, and a `POST` there makes them use the profile without a restart.
 
 ### Dynamic class loading
 Classes are referenced by dotted Python path in config and are loaded at runtime via `dynload_utils.load_attr("module.path.ClassName")`.

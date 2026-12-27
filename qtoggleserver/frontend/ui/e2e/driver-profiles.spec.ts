@@ -204,6 +204,23 @@ test('changes and removes the profile of a peripheral, with links to the profile
     await expect(page).toHaveURL(/\/profiles\/peripherals$/)
 })
 
+test('keeps the values of the profile when leaving it, secrets included', async ({page, request}) => {
+    await api(request, 'POST', '/peripheral-profiles', {
+        id: 'one', driver: PERIPHERAL, display_name: 'Server one', params: {dummy: 'x', password: 'p1'}
+    })
+    await api(request, 'POST', '/peripherals', {name: 'e2e_p', driver: PERIPHERAL, profile_id: 'one', params: {}})
+    await page.goto('/ui/peripherals/e2e_p')
+    await page.getByTestId('peripheral-profile').click()
+    await page.getByRole('option', {name: 'None'}).click()
+    await expect(param(page, 'dummy')).toHaveValue('x')
+    await page.getByTestId('peripheral-apply').click()
+    await expect(page.getByTestId('peripheral-apply')).toBeHidden()
+
+    expect((await list(request, 'peripherals'))[0]).toMatchObject({
+        profile_id: null, params: {dummy: 'x', password: 'p1'}
+    })
+})
+
 test('a copy keeps the profile, and the JSON view refuses an unknown one', async ({page, request}) => {
     await addPush(request)
     await api(request, 'POST', '/event-handlers', {id: 'alarm', driver: NOTIFIER, profile_id: 'push', params: {}})
@@ -219,4 +236,62 @@ test('a copy keeps the profile, and the JSON view refuses an unknown one', async
     await expect(page).toHaveURL(/\/event-handlers$/)
     expect((await list(request, 'event-handlers')).map(h => (h as Info & {profile_id: string}).profile_id))
         .toEqual(['push', 'push'])
+})
+
+test('creates a profile from an event handler, and uses it for others like it', async ({page, request}) => {
+    const add = (id: string, params: Record<string, unknown>) => (
+        api(request, 'POST', '/event-handlers', {id, driver: NOTIFIER, display_name: `Handler ${id}`, params})
+    )
+    await add('a', {api_key: 'k1', recipients: ['ana']})
+    await add('b', {api_key: 'k1', recipients: ['dan']})
+    await add('c', {api_key: 'k1'})
+    await add('d', {api_key: 'other'})
+    await page.goto('/ui/event-handlers/a')
+    await chooseMenuAction(page, 'handler-create-profile')
+    const dialog = page.getByTestId('create-profile-dialog')
+    await expect(dialog.locator('[data-choice="api_key"]')).not.toContainText('k1')
+    await expect(page.getByTestId('create-profile-submit')).toBeDisabled()
+    await page.getByTestId('create-profile-name').fill('Family')
+    await dialog.locator('[data-choice="recipients"]').getByRole('switch').click()
+    await page.getByTestId('create-profile-submit').click()
+
+    // Only the one with another secret is not offered
+    await expect(dialog.locator('[data-choice]')).toHaveText(['Handler b', 'Handler c'])
+    await dialog.locator('[data-choice="c"]').getByRole('switch').click()
+    await page.getByTestId('create-profile-submit').click()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByTestId('handler-profile')).toContainText('Family')
+    await expect(page.getByTestId('param-api_key')).toContainText('From the profile')
+    await expect(page.getByTestId('handler-apply')).toBeHidden()
+
+    const [profile] = await list(request, 'event-handler-profiles')
+    expect(profile).toMatchObject({display_name: 'Family', params: {api_key: 'k1'}})
+    const handlers = await list(request, 'event-handlers') as (Info & {profile_id: string | null})[]
+    expect(Object.fromEntries(handlers.map(h => [h.id, [h.profile_id, h.params]]))).toEqual({
+        a: [profile!.id, {recipients: ['ana']}], b: [profile!.id, {recipients: ['dan']}],
+        c: [null, {api_key: 'k1'}], d: [null, {api_key: 'other'}]
+    })
+
+    // It has a profile now
+    await page.getByTestId('page-menu').click()
+    await expect(page.getByTestId('handler-remove')).toBeVisible()
+    await expect(page.getByTestId('handler-create-profile')).toHaveCount(0)
+})
+
+test('creates a profile from a peripheral, but not while it is being changed', async ({page, request}) => {
+    await api(request, 'POST', '/peripherals', {name: 'e2e_p', driver: PERIPHERAL, params: {dummy: 'x'}})
+    await page.goto('/ui/peripherals/e2e_p')
+    await param(page, 'dummy').fill('y')
+    await page.getByTestId('page-menu').click()
+    await expect(page.getByTestId('peripheral-create-profile')).toHaveAttribute('data-disabled')
+    await page.keyboard.press('Escape')
+    await page.getByTestId('peripheral-discard').click()
+
+    await chooseMenuAction(page, 'peripheral-create-profile')
+    await expect(page.locator('[data-choice="dummy"]')).toContainText('x')
+    await page.getByTestId('create-profile-name').fill('Server')
+    await page.getByTestId('create-profile-name').press('Enter')
+    await expect(page.getByTestId('create-profile-dialog')).toBeHidden()
+    await expect(page.getByTestId('param-dummy')).toContainText('From the profile')
+    expect((await list(request, 'peripherals'))[0]!.params).toEqual({})
 })

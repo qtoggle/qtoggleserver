@@ -27,6 +27,7 @@ declare module 'vue' {
     ChoiceSelect: typeof import('./src/components/attrdefs/ChoiceSelect.vue')['default']
     ComboField: typeof import('./src/components/attrdefs/ComboField.vue')['default']
     ConfirmDialog: typeof import('./src/components/ConfirmDialog.vue')['default']
+    CreateProfileDialog: typeof import('./src/components/driver-profiles/CreateProfileDialog.vue')['default']
     DeviceForm: typeof import('./src/components/devices/DeviceForm.vue')['default']
     DeviceList: typeof import('./src/components/ports/DeviceList.vue')['default']
     DeviceProgress: typeof import('./src/components/devices/DeviceProgress.vue')['default']

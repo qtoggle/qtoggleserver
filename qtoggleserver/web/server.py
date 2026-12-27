@@ -74,6 +74,11 @@ def _make_routing_table() -> list[URLSpec]:
             handlers.DriverProfileHandler,
             {"manager": peripherals.manager},
         ),
+        URLSpec(
+            r"^/api/peripheral-profiles/(?P<profile_id>[A-Za-z0-9_.-]+)/matching-instances/?$",
+            handlers.DriverProfileMatchingInstancesHandler,
+            {"manager": peripherals.manager},
+        ),
         # Event handler management
         URLSpec(r"^/api/event-handlers/?$", handlers.EventHandlersHandler),
         URLSpec(r"^/api/event-handlers/drivers/?$", handlers.EventHandlerDriversHandler),
@@ -84,6 +89,11 @@ def _make_routing_table() -> list[URLSpec]:
         URLSpec(
             r"^/api/event-handler-profiles/(?P<profile_id>[A-Za-z0-9_.-]+)/?$",
             handlers.DriverProfileHandler,
+            {"manager": event_handlers.manager},
+        ),
+        URLSpec(
+            r"^/api/event-handler-profiles/(?P<profile_id>[A-Za-z0-9_.-]+)/matching-instances/?$",
+            handlers.DriverProfileMatchingInstancesHandler,
             {"manager": event_handlers.manager},
         ),
     ]
