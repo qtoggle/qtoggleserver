@@ -298,6 +298,19 @@ test('links a port to its page', async ({page}) => {
     await expect(page).toHaveURL(/\/ui\/ports\/[^/]+\/relay1$/)
 })
 
+test('shows the hand over the label of a switch, but not over the name of a field', async ({page}) => {
+    await page.getByTestId('add-port').click()
+    const form = page.getByTestId('add-port-form')
+    await form.getByText('Number', {exact: true}).click()
+    const minimum = form.locator('label', {hasText: 'Minimum'})
+    await expect(minimum).toHaveCSS('cursor', 'default')
+    await expect(form.locator('label', {hasText: 'Integer'})).toHaveCSS('cursor', 'pointer')
+
+    // It still leads to its field, as for screen readers
+    await minimum.click()
+    await expect(form.getByTestId('add-port-min')).toBeFocused()
+})
+
 test('closes the add port dialog with Back or Escape, and submits it with Enter', async ({page, request}) => {
     await page.getByTestId('add-port').click()
     await expect(page.getByTestId('add-port-form')).toBeVisible()
