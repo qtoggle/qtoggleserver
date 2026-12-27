@@ -4,8 +4,8 @@ import type {Driver} from '@/api/endpoints'
 import type {DriverProfile, EventHandler, Peripheral} from '@/api/types'
 
 import {
-    addProfilePath, copyOfProfile, dependentInstances, emptyFormValues, formValuesFrom, instancesText, profileForm,
-    profileFormErrors, profilePath, profileRows, withOptionalParams
+    addProfilePath, copyOfProfile, dependentInstances, emptyFormValues, formValuesFrom, instancesText, profileBodyFrom,
+    profileForm, profileFormErrors, profilePath, profileRows, shareableParams, withOptionalParams
 } from './driver-profiles'
 
 function profile(id: string, extra: Partial<DriverProfile> = {}): DriverProfile {
@@ -112,6 +112,40 @@ describe('profile form', () => {
         const copy = copyOfProfile(profile('p', {display_name: 'Home', params: {host: 'h'}}), DRIVERS)
         expect(profileForm.addBody(copy, DRIVERS)).toEqual({
             driver: 'pkg.Client', display_name: 'Home', params: {host: 'h'}, copy_of: 'p'
+        })
+    })
+})
+
+describe('a profile made from an instance', () => {
+    const drivers: Driver[] = [{
+        driver: 'pkg.Client', display_name: 'Client', description: null, params: {type: 'object', properties: {
+            hosts: {type: 'list', items: {type: 'string'}},
+            password: {type: 'string', sensitive: true, display_name: 'Secret', order: 2},
+            mode: {type: 'string', choices: [{value: 'a', display_name: 'Mode A'}], order: 1},
+            port: {type: 'number'},
+            debug: {type: 'boolean'}
+        }}
+    }]
+    const item = peripheral('x', {params: {password: 'set', mode: 'a', debug: true, hosts: ['h'], gone: 1}})
+
+    it('offers the params that are set, in the order of the form', () => {
+        expect(shareableParams(item, drivers)).toEqual([
+            {name: 'mode', label: 'Mode', value: 'Mode A'},
+            {name: 'password', label: 'Secret', value: '*****'},
+            {name: 'hosts', label: 'Hosts', value: ''},
+            {name: 'debug', label: 'Debug', value: 'Yes'}
+        ])
+    })
+
+    it('offers all params of a driver without definitions', () => {
+        expect(shareableParams(peripheral('x', {driver: 'pkg.Other', params: {tcp_port: 1}}), drivers)).toEqual([
+            {name: 'tcp_port', label: 'Tcp Port', value: ''}
+        ])
+    })
+
+    it('sends the chosen params, with the instance that has the secrets', () => {
+        expect(profileBodyFrom(item, 'Home', ['password'])).toEqual({
+            driver: 'pkg.Client', display_name: 'Home', params: {password: 'set'}, copy_of_instance: 'x'
         })
     })
 })

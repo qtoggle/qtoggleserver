@@ -12,14 +12,14 @@ import {formatText} from '@/utils/format'
 export interface EventMessage {
     text: string
     type: 'info' | 'warning'
-    /** For "N ports ..." messages: the ports, and what later batches must match to join the same toast. */
+    /** For messages such as "N ports ...": the ids of all, and what later batches must match to join the same toast. */
     group?: MessageGroup
 }
 
 export interface MessageGroup {
     key: string
     ids: string[]
-    /** The text for many ports, with a `count` placeholder. */
+    /** The text for many of them, with a `count` placeholder. */
     many: string
 }
 
@@ -119,6 +119,15 @@ export function describeEvents(
             {key: `${kind}:${device?.name ?? ''}`, ids, many})
     }
 
+    /** One change may update many peripherals or event handlers, such as that of a profile. */
+    function addUpdated(kind: string, id: string, text: string, many: string): void {
+        const key = `updated:${kind}`
+        const ids = [...new Set([...messages.get(key)?.group?.ids ?? [], id])]
+        messages.set(key, {
+            text: ids.length > 1 ? formatText(many, {count: ids.length}) : text, type: 'info', group: {key, ids, many}
+        })
+    }
+
     for (const event of relevant) {
         switch (event.type) {
             case 'slave-device-update': {
@@ -166,7 +175,8 @@ export function describeEvents(
                 const peripheral = peripherals[event.params.id]
                 const label = peripheralLabel(event.params)
                 if (!peripheral || changedBesides(peripheral, event.params, PERIPHERAL_STATE_FIELDS)) {
-                    add(E.peripheralUpdated, 'info', {peripheral: label})
+                    const text = formatText(E.peripheralUpdated, {peripheral: label})
+                    addUpdated('peripheral', event.params.id, text, E.peripheralsUpdated)
                 }
                 else if (!peripheral.enabled && event.params.enabled) {
                     add(E.peripheralEnabled, 'info', {peripheral: label})
@@ -194,7 +204,8 @@ export function describeEvents(
                 const old = eventHandlers[event.params.id]
                 const handler = handlerLabel(event.params)
                 if (!old || changedBesides(old, event.params, HANDLER_STATE_FIELDS)) {
-                    add(E.eventHandlerUpdated, 'info', {handler})
+                    const text = formatText(E.eventHandlerUpdated, {handler})
+                    addUpdated('event-handler', event.params.id, text, E.eventHandlersUpdated)
                 }
                 else if (old.enabled !== event.params.enabled) {
                     add(event.params.enabled ? E.eventHandlerEnabled : E.eventHandlerDisabled, 'info', {handler})

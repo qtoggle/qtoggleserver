@@ -1019,6 +1019,26 @@ export const strings = {
             'peripheral': 'No peripheral uses this profile.',
             'event-handler': 'No event handler uses this profile.'
         },
+        create: {
+            action: 'Create Profile',
+            title: 'Create Profile',
+            description: {
+                'peripheral': 'Choose the parameters that other peripherals can share. This one will use the ' +
+                    'profile, too.',
+                'event-handler': 'Choose the parameters that other event handlers can share. This one will use the ' +
+                    'profile, too.'
+            },
+            create: 'Create',
+            othersTitle: 'Use the Profile for Others?',
+            others: {
+                'peripheral': 'These peripherals have the same values as "%(name)s". They can use it instead, and go ' +
+                    'on running as they are.',
+                'event-handler': 'These event handlers have the same values as "%(name)s". They can use it instead, ' +
+                    'and go on running as they are.'
+            },
+            use: 'Use Profile',
+            notNow: 'Not Now'
+        },
         form: {
             generalDescription: 'Basic information about this profile.',
             driverDescription: 'This profile holds parameters of this driver.',
@@ -1118,6 +1138,7 @@ export const strings = {
         profileRemoved: 'Profile %(profile)s has been removed.',
         peripheralAdded: 'Peripheral %(peripheral)s has been added.',
         peripheralUpdated: 'Peripheral %(peripheral)s has been updated.',
+        peripheralsUpdated: '%(count)s peripherals have been updated.',
         peripheralRemoved: 'Peripheral %(peripheral)s has been removed.',
         peripheralEnabled: 'Peripheral %(peripheral)s has been enabled.',
         peripheralDisabled: 'Peripheral %(peripheral)s has been disabled.',
@@ -1125,6 +1146,7 @@ export const strings = {
         peripheralOffline: 'Peripheral %(peripheral)s is offline.',
         eventHandlerAdded: 'Event handler %(handler)s has been added.',
         eventHandlerUpdated: 'Event handler %(handler)s has been updated.',
+        eventHandlersUpdated: '%(count)s event handlers have been updated.',
         eventHandlerRemoved: 'Event handler %(handler)s has been removed.',
         eventHandlerEnabled: 'Event handler %(handler)s has been enabled.',
         eventHandlerDisabled: 'Event handler %(handler)s has been disabled.'

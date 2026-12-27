@@ -177,6 +177,19 @@ export function deleteDriverProfile(kind: DriverProfileKind, id: string): Promis
     return apiCall({method: 'DELETE', path: `/${kind}-profiles/${encodeURIComponent(id)}`, timeout: LONG_TIMEOUT})
 }
 
+/** The ids of what uses no profile, but has the same values as this one. */
+export function getMatchingInstances(kind: DriverProfileKind, id: string): Promise<string[]> {
+    return apiCall({path: `/${kind}-profiles/${encodeURIComponent(id)}/matching-instances`})
+}
+
+/** Make some of what matches a profile use it, instead of its own values. */
+export function postMatchingInstances(kind: DriverProfileKind, id: string, instances: string[]): Promise<void> {
+    return apiCall({
+        method: 'POST', path: `/${kind}-profiles/${encodeURIComponent(id)}/matching-instances`, body: instances,
+        timeout: LONG_TIMEOUT
+    })
+}
+
 export function getPrefs(): Promise<Prefs> {
     return apiCall({path: '/frontend/prefs'})
 }

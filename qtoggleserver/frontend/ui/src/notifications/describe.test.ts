@@ -117,6 +117,19 @@ describe('describeEvents', () => {
             .toEqual(['info: Peripheral new has been updated.'])
     })
 
+    it('groups updates of many peripherals or event handlers', () => {
+        const known = {p1: peripheral('p1'), p2: peripheral('p2')}
+        const update = (id: string): ServerEvent => (
+            {type: 'peripheral-update', params: peripheral(id, {profile_id: 'p'})}
+        )
+
+        expect(describeEvents([update('p1'), update('p2'), update('p1')], {}, {}, known)).toEqual([{
+            text: '2 peripherals have been updated.', type: 'info', group: {
+                key: 'updated:peripheral', ids: ['p1', 'p2'], many: '%(count)s peripherals have been updated.'
+            }
+        }])
+    })
+
     it('tells about event handlers being added, changed and removed', () => {
         const handler = (id: string, extra: Partial<EventHandler> = {}): EventHandler => (
             {id, driver: 'a.B', driver_display_name: 'B', display_name: '', enabled: true, profile_id: null, params: {},

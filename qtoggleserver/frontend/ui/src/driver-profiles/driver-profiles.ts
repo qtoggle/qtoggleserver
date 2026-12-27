@@ -1,7 +1,9 @@
 import type {Driver} from '@/api/endpoints'
 import type {DriverProfile, DriverProfileKind, EventHandler, Peripheral} from '@/api/types'
-import {copiedValues, driverFormLogic, driverValuesFrom, emptyDriverValues} from '@/drivers/form'
-import type {DriverFormErrors, DriverFormValues, ProfiledDriver} from '@/drivers/form'
+import {attrLabel, orderedProperties, simpleText} from '@/attrdefs/build'
+import {PASSWORD_MASK, isLarge, isMasked, nestedToUI} from '@/attrdefs/nested'
+import {copiedValues, driverFormLogic, driverValuesFrom, emptyDriverValues, findDriver} from '@/drivers/form'
+import type {DriverFormErrors, DriverFormValues, DriverItem, ProfiledDriver} from '@/drivers/form'
 import {sortRows} from '@/drivers/rows'
 import type {DriverRow, DriverSortKey, DriverStatus} from '@/drivers/rows'
 import {handlerLabel, handlerPath, handlerStatus} from '@/event-handlers/event-handlers'
@@ -47,8 +49,8 @@ export function profileLabel(profile: Pick<DriverProfile, 'display_name' | 'driv
     return profile.display_name || profile.driver_display_name
 }
 
-/** What uses a profile, as a link to it. */
-export interface DependentInstance {
+/** A link to what can use a profile. */
+export interface InstanceLink {
     id: string
     label: string
     status: DriverStatus
@@ -61,18 +63,60 @@ interface Instances {
     eventHandlers: Record<string, EventHandler>
 }
 
-export function dependentInstances(
-    kind: DriverProfileKind, id: string, {peripherals, eventHandlers}: Instances
-): DependentInstance[] {
-    const dependent = kind === 'peripheral'
-        ? Object.values(peripherals).filter(p => p.profile_id === id).map(p => (
+/** Links to the peripherals or event handlers that pass the test, by label. */
+export function instanceLinks(
+    kind: DriverProfileKind, {peripherals, eventHandlers}: Instances,
+    test: (instance: Peripheral | EventHandler) => boolean
+): InstanceLink[] {
+    const links = kind === 'peripheral'
+        ? Object.values(peripherals).filter(test).map(p => (
                 {id: p.id, label: peripheralLabel(p), status: peripheralStatus(p), path: peripheralPath(p.id)}
             ))
-        : Object.values(eventHandlers).filter(h => h.profile_id === id).map(h => (
+        : Object.values(eventHandlers).filter(test).map(h => (
                 {id: h.id, label: handlerLabel(h), status: handlerStatus(h), path: handlerPath(h.id)}
             ))
 
-    return dependent.sort((a, b) => collator.compare(a.label, b.label) || collator.compare(a.id, b.id))
+    return links.sort((a, b) => collator.compare(a.label, b.label) || collator.compare(a.id, b.id))
+}
+
+/** What uses a profile. */
+export function dependentInstances(kind: DriverProfileKind, id: string, instances: Instances): InstanceLink[] {
+    return instanceLinks(kind, instances, instance => instance.profile_id === id)
+}
+
+/** A param that can go into a new profile. */
+interface ShareableParam {
+    name: string
+    label: string
+    /** Empty if it's too large to show. */
+    value: string
+}
+
+/** The params that something has and its driver takes, as in its form. */
+export function shareableParams({driver, params}: DriverItem, drivers: Driver[]): ShareableParam[] {
+    const properties = findDriver(drivers, driver)?.params?.properties ??
+        Object.fromEntries(Object.keys(params).map(name => [name, {}]))
+    const own = Object.fromEntries(Object.entries(properties).filter(([name]) => Object.hasOwn(params, name)))
+
+    return orderedProperties(own).map(({name, def}) => {
+        const value = nestedToUI(def, params[name])
+        const large = isLarge(def) || value == null
+
+        return {
+            name, label: attrLabel(name, def),
+            value: isMasked(def, value) ? PASSWORD_MASK : large ? '' : simpleText(def, value)
+        }
+    })
+}
+
+/** The body for adding a profile with some params of what is on the server, which knows their hidden values. */
+export function profileBodyFrom(
+    {id, driver, params}: DriverItem & {id: string}, displayName: string, names: string[]
+): Record<string, unknown> {
+    return {
+        driver, display_name: displayName, copy_of_instance: id,
+        params: Object.fromEntries(names.map(name => [name, params[name]]))
+    }
 }
 
 /** Such as "2 peripherals". */
