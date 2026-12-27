@@ -2,15 +2,15 @@
 import DriversLoader from '@/components/drivers/DriversLoader.vue'
 import EventHandlerForm from '@/components/event-handlers/EventHandlerForm.vue'
 import PageContainer from '@/components/PageContainer.vue'
+import {useInstanceDrivers} from '@/driver-profiles/drivers'
 import {useDriverItem} from '@/drivers/item-page'
-import {useHandlerDrivers} from '@/event-handlers/drivers'
 import {handlerLabel, handlerStatus} from '@/event-handlers/event-handlers'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {usePageCrumbs} from '@/utils/page-crumbs'
 
 const data = useDataStore()
-const {drivers, reload: reloadDrivers} = useHandlerDrivers()
+const {drivers, reload: reloadDrivers} = useInstanceDrivers('event-handler')
 const {id, item: handler, leaving} = useDriverItem('handler', () => data.eventHandlers, '/event-handlers')
 
 usePageCrumbs(() => [

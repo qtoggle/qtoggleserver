@@ -238,7 +238,7 @@ describe('request bodies', () => {
             forceEnabled: 'enabled'
         }
         expect(addBody(values, DRIVERS)).toEqual({
-            driver: 'a.B', name: null, display_name: 'Lamp', force_enabled: true, params: {x: 2}
+            driver: 'a.B', name: null, display_name: 'Lamp', force_enabled: true, profile_id: null, params: {x: 2}
         })
     })
 
@@ -254,7 +254,7 @@ describe('request bodies', () => {
     it('leave out params that stay the same', () => {
         const values = saved({host: 'h'})
         expect(patchBody({...values, displayName: 'x'}, values, DRIVERS)).toEqual({
-            driver: 'a.Tcp', name: 'p', display_name: 'x', force_enabled: null
+            driver: 'a.Tcp', name: 'p', display_name: 'x', force_enabled: null, profile_id: null
         })
     })
 })
@@ -269,7 +269,7 @@ describe('the JSON view', () => {
 
     it('shows all values, and is no change by itself', () => {
         expect(JSON.parse(view.json!)).toEqual({
-            name: 'p', display_name: '', driver: 'a.Tcp', force_enabled: null,
+            name: 'p', display_name: '', driver: 'a.Tcp', force_enabled: null, profile_id: null,
             params: {host: 'h', password: 'set', ports: {x: {reg: 1}}}
         })
         expect(formValuesEqual(view, base, DRIVERS)).toBe(true)

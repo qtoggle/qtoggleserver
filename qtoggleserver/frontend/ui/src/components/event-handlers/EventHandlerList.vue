@@ -19,7 +19,7 @@ const columns: {key: HandlerSortKey, label: string, class: string}[] = [
     {key: 'events', label: t.columns.events, class: 'w-1/4'}
 ]
 const rows = (key?: 'events' | DriverSortKey, descending?: boolean) => (
-    handlerRows(Object.values(data.eventHandlers), key, descending)
+    handlerRows(Object.values(data.eventHandlers), data.driverProfiles['event-handler'], key, descending)
 )
 </script>
 

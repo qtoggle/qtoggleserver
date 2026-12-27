@@ -26,6 +26,7 @@ const t = strings.eventHandlers.form
         :errors="errors"
         :show-missing="showMissing"
         :unknown-params="unknownParams"
+        profile-kind="event-handler"
         :texts="t"
         :test-prefix="testPrefix"
     >

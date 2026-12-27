@@ -294,7 +294,7 @@ test('edits everything as JSON, in step with the form', async ({page, request}) 
     await param(page, 'host').fill('g')
     await view('JSON')
     expect(await shown()).toEqual({
-        name: 'e2e_lamp', display_name: 'Lamp', driver: METER, force_enabled: null,
+        name: 'e2e_lamp', display_name: 'Lamp', driver: METER, force_enabled: null, profile_id: null,
         params: {host: 'g', password: 'set', ports: {a: {reg: 'r1'}}}
     })
     const changed = {...await shown(), display_name: 'Big Lamp', params: {...params, password: 'set', tcp_port: 99}}

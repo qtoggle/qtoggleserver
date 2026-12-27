@@ -3,11 +3,13 @@ import {computed} from 'vue'
 
 import {OTHER_GROUP, attrdefSections, groupKey, groupTitle, innerDef, orderedAttrdefs} from '@/attrdefs/build'
 import type {EntryPath} from '@/attrdefs/entries'
+import {overriddenValue} from '@/attrdefs/nested'
 import type {Attrdef, FieldErrors} from '@/attrdefs/types'
 import FormGroup from '@/components/FormGroup.vue'
 import FormSection from '@/components/FormSection.vue'
 
 import AttrdefField from './AttrdefField.vue'
+import InheritedField from './InheritedField.vue'
 
 /** The fields of an object with fixed keys. */
 const props = defineProps<{
@@ -53,8 +55,22 @@ function titleOf(section: {key: string, name: string}): string | undefined {
 function set(name: string, def: Attrdef, value: unknown): void {
     const empty = value === undefined || (value === null && !def.nullable) ||
         (!def.required && (value === '' || (Array.isArray(value) && !value.length)))
-    const others = Object.fromEntries(Object.entries(model.value).filter(([key]) => key !== name))
-    model.value = empty ? others : {...others, [name]: value}
+    if (empty) {
+        remove(name)
+    }
+    else {
+        model.value = {...model.value, [name]: value}
+    }
+}
+
+/** An overridden property left empty stays, as an error. Without it, the inherited value would silently come back. */
+function setOverridden(name: string, def: Attrdef, value: unknown): void {
+    const empty = value === '' || (value === null && !def.nullable)
+    model.value = {...model.value, [name]: empty ? undefined : value}
+}
+
+function remove(name: string): void {
+    model.value = Object.fromEntries(Object.entries(model.value).filter(([key]) => key !== name))
 }
 </script>
 
@@ -68,18 +84,32 @@ function set(name: string, def: Attrdef, value: unknown): void {
             :class="holderClass"
             :data-group="section.key"
         >
-            <AttrdefField
-                v-for="entry in section.entries"
-                :key="entry.name"
-                :name="entry.name"
-                :def="entry.def"
-                :path="[...path, entry.name]"
-                :model-value="model[entry.name]"
-                :error="errors?.[entry.name]?.message"
-                :inside="errors?.[entry.name]?.inside"
-                :clearable="!entry.def.required"
-                @update:model-value="set(entry.name, entry.def, $event)"
-            />
+            <template v-for="entry in section.entries" :key="entry.name">
+                <InheritedField
+                    v-if="entry.def.inherited"
+                    :name="entry.name"
+                    :def="entry.def"
+                    :path="[...path, entry.name]"
+                    :model-value="model[entry.name]"
+                    :overridden="Object.hasOwn(model, entry.name)"
+                    :error="errors?.[entry.name]?.message"
+                    :inside="errors?.[entry.name]?.inside"
+                    @update:model-value="setOverridden(entry.name, entry.def, $event)"
+                    @override="setOverridden(entry.name, entry.def, overriddenValue(entry.def))"
+                    @reset="remove(entry.name)"
+                />
+                <AttrdefField
+                    v-else
+                    :name="entry.name"
+                    :def="entry.def"
+                    :path="[...path, entry.name]"
+                    :model-value="model[entry.name]"
+                    :error="errors?.[entry.name]?.message"
+                    :inside="errors?.[entry.name]?.inside"
+                    :clearable="!entry.def.required"
+                    @update:model-value="set(entry.name, entry.def, $event)"
+                />
+            </template>
         </component>
     </div>
 </template>

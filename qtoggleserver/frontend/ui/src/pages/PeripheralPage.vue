@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 
-import {getPeripheralDrivers} from '@/api/endpoints'
 import DriversLoader from '@/components/drivers/DriversLoader.vue'
 import PeripheralForm from '@/components/peripherals/PeripheralForm.vue'
 import PageContainer from '@/components/PageContainer.vue'
-import {useDrivers} from '@/drivers/drivers'
+import {useInstanceDrivers} from '@/driver-profiles/drivers'
 import {useDriverItem} from '@/drivers/item-page'
 import {peripheralLabel, peripheralStatus} from '@/peripherals/peripherals'
 import {useDataStore} from '@/stores/data'
@@ -13,7 +12,7 @@ import {strings} from '@/strings'
 import {usePageCrumbs} from '@/utils/page-crumbs'
 
 const data = useDataStore()
-const {drivers, reload: reloadDrivers} = useDrivers(getPeripheralDrivers)
+const {drivers, reload: reloadDrivers} = useInstanceDrivers('peripheral')
 const {id, item: peripheral, leaving} = useDriverItem('peripheral', () => data.peripherals, '/peripherals')
 const title = computed(() => peripheral.value ? peripheralLabel(peripheral.value) : '')
 
