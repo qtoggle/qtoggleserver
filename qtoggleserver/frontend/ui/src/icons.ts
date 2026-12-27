@@ -1,11 +1,20 @@
 import {addIcon, getIcon} from '@iconify/vue'
 
+const STROKE = 'fill="none" stroke="currentColor"'
+/** What the arrows of "download" and "upload" go into or out of. It is 15px wide, so that its middle is a pixel. */
+const TRAY = `<path ${STROKE} d="M.5 10v3A1.5 1.5 0 0 0 2 14.5h11a1.5 1.5 0 0 0 1.5-1.5v-3"/>`
+
 // These Bootstrap icons have 1px strokes centered on a pixel edge, so they blur. These sit on whole pixels.
 const SHARP_ICONS: Record<string, string> = {
-    plus: '<path fill="currentColor" d="M7 3h1v4h4v1H8v4H7V8H3V7h4z"/>',
-    dash: '<path fill="currentColor" d="M3 7h9v1H3z"/>',
-    sliders2: '<path fill="currentColor" d="M1 3h9v1H1zM10 1h1v5h-1zM12 3h3v1h-3zM1 7h3v1H1zM5 5h1v5H5zM6 7h9v1H6z' +
-        'M1 11h9v1H1zM10 9h1v5h-1zM12 11h3v1h-3z"/>'
+    'plus': '<path fill="currentColor" d="M7 3h1v4h4v1H8v4H7V8H3V7h4z"/>',
+    'dash': '<path fill="currentColor" d="M3 7h9v1H3z"/>',
+    'sliders2': '<path fill="currentColor" d="M1 3h9v1H1zM10 1h1v5h-1zM12 3h3v1h-3zM1 7h3v1H1zM5 5h1v5H5zM6 7h9v1H6z' +
+        'M1 11h9v1H1zM10 9h1v5h-1zM12 11h3v1h-3z"/>',
+    'card-list': `<path ${STROKE} d="M2 1.5h12A1.5 1.5 0 0 1 15.5 3v9a1.5 1.5 0 0 1-1.5 1.5H2` +
+        'A1.5 1.5 0 0 1 .5 12V3A1.5 1.5 0 0 1 2 1.5z"/>' +
+        '<path fill="currentColor" d="M3 4h1v1H3zM5 4h8v1H5zM3 7h1v1H3zM5 7h8v1H5zM3 10h1v1H3zM5 10h8v1H5z"/>',
+    'download': `${TRAY}<path ${STROKE} d="M7.5 1v10.5M4.5 8.5l3 3 3-3"/>`,
+    'upload': `${TRAY}<path ${STROKE} d="M7.5 12V1.5M4.5 4.5l3-3 3 3"/>`
 }
 
 // Other Bootstrap icons whose 1px lines straddle two pixels. Half a pixel right or down makes them sharp.
