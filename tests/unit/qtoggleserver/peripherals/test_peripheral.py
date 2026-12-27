@@ -1,6 +1,8 @@
 import asyncio
 import inspect
 import re
+import threading
+import time
 
 import pytest
 
@@ -574,131 +576,70 @@ class TestPortManagement:
         assert port_args[1]["peripheral"] is p
 
 
-class TestThreadedRunner:
-    """Tests for threaded runner functionality (Priority 2)."""
-
-    async def test_get_runner_creates_and_caches_runner(self, mocker):
-        """get_runner should create runner on first call and cache it."""
+class TestRunThreaded:
+    @pytest.fixture
+    async def peripheral(self):
         p = MockPeripheral(name="test", dummy_param="v")
-        spy_make_runner = mocker.patch.object(p, "make_runner")
-        fake_runner = mocker.MagicMock()
-        spy_make_runner.return_value = fake_runner
+        yield p
+        await p.handle_cleanup()
 
-        runner1 = p.get_runner()
-        runner2 = p.get_runner()
+    async def test_result(self, peripheral):
+        """Should pass the arguments and return the result."""
 
-        assert runner1 is fake_runner
-        assert runner2 is fake_runner
-        spy_make_runner.assert_called_once()
+        assert await peripheral.run_threaded(lambda a, b, c: f"{a}-{b}-{c}", "x", "y", c="z") == "x-y-z"
 
-    async def test_make_runner_starts_threaded_runner(self, mocker):
-        """make_runner should instantiate and start a ThreadedRunner."""
-        p = MockPeripheral(name="test", dummy_param="v")
-        fake_runner = mocker.MagicMock()
-        mock_runner_class = mocker.patch.object(p, "RUNNER_CLASS", return_value=fake_runner)
+    async def test_exception(self, peripheral):
+        """Should raise the exception of the function."""
 
-        runner = p.make_runner()
+        with pytest.raises(ValueError, match="invalid literal"):
+            await peripheral.run_threaded(int, "x")
 
-        mock_runner_class.assert_called_once_with(queue_size=p.RUNNER_QUEUE_SIZE)
-        fake_runner.start.assert_called_once()
-        assert runner is fake_runner
+    async def test_one_at_a_time(self, peripheral):
+        """Should run the calls in order, one at a time, in a single thread that isn't the main one."""
 
-    async def test_run_threaded_executes_func_in_runner(self, mocker):
-        """run_threaded should schedule function and await result."""
-        p = MockPeripheral(name="test", dummy_param="v")
-        fake_runner = mocker.MagicMock()
-        p._runner = fake_runner
+        steps = []
 
-        def test_func(x, y):
-            return x + y
+        def func(n: int) -> int:
+            steps.append(("start", n))
+            time.sleep(0.01)
+            steps.append(("end", n))
+            return threading.get_ident()
 
-        # Simulate successful execution
-        def schedule_func(func_partial, callback):
-            result = func_partial()
-            callback(result, None)
+        threads = set(await asyncio.gather(*(peripheral.run_threaded(func, n) for n in range(3))))
 
-        fake_runner.schedule_func = schedule_func
+        assert steps == [(step, n) for n in range(3) for step in ("start", "end")]
+        assert len(threads) == 1
+        assert threads != {threading.get_ident()}
 
-        result = await p.run_threaded(test_func, 5, 10)
+    async def test_cancelled_while_waiting(self, peripheral):
+        """Should not run a call that was cancelled before its turn."""
 
-        assert result == 15
-
-    async def test_run_threaded_propagates_exceptions(self, mocker):
-        """run_threaded should raise exceptions from the threaded function."""
-        p = MockPeripheral(name="test", dummy_param="v")
-        fake_runner = mocker.MagicMock()
-        p._runner = fake_runner
-
-        def failing_func():
-            raise ValueError("Test error")
-
-        # Simulate exception in execution
-        def schedule_func(func_partial, callback):
-            try:
-                func_partial()
-            except Exception as e:
-                callback(None, e)
-
-        fake_runner.schedule_func = schedule_func
-
-        try:
-            await p.run_threaded(failing_func)
-            assert False, "Should have raised ValueError"
-        except ValueError as e:
-            assert str(e) == "Test error"
-
-    async def test_run_threaded_handles_cancelled_future(self, mocker):
-        """run_threaded should handle cancelled futures gracefully."""
-        p = MockPeripheral(name="test", dummy_param="v")
-        fake_runner = mocker.MagicMock()
-        p._runner = fake_runner
-
-        # Store the callback for later invocation
-        stored_callback = None
-
-        def schedule_func(func_partial, callback):
-            nonlocal stored_callback
-            stored_callback = callback
-
-        fake_runner.schedule_func = schedule_func
-
-        # Start the run_threaded call
-        task = asyncio.create_task(p.run_threaded(lambda: 42))
-
-        # Give it a moment to set up
+        calls = []
+        running = asyncio.create_task(peripheral.run_threaded(time.sleep, 0.05))
+        waiting = asyncio.create_task(peripheral.run_threaded(calls.append, 1))
         await asyncio.sleep(0.01)
+        waiting.cancel()
+        await running
+        await peripheral.run_threaded(calls.append, 2)
 
-        # Cancel the task
-        task.cancel()
+        assert calls == [2]
 
-        try:
-            await task
-        except asyncio.CancelledError:
-            pass
+    async def test_cleanup(self, peripheral):
+        """Should wait for the running call without blocking, and drop those that still wait."""
 
-        # Now try to invoke the callback - should not raise
-        if stored_callback:
-            stored_callback(42, None)
+        calls = []
+        running = asyncio.create_task(peripheral.run_threaded(time.sleep, 0.1))
+        waiting = asyncio.create_task(peripheral.run_threaded(calls.append, 1))
+        await asyncio.sleep(0.01)
+        cleanup = asyncio.create_task(peripheral.handle_cleanup())
+        await asyncio.sleep(0.01)
+        assert not cleanup.done()
 
-    async def test_run_threaded_passes_args_and_kwargs(self, mocker):
-        """run_threaded should pass through args and kwargs correctly."""
-        p = MockPeripheral(name="test", dummy_param="v")
-        fake_runner = mocker.MagicMock()
-        p._runner = fake_runner
-
-        def test_func(a, b, c=None, d=None):
-            return f"{a}-{b}-{c}-{d}"
-
-        # Simulate successful execution
-        def schedule_func(func_partial, callback):
-            result = func_partial()
-            callback(result, None)
-
-        fake_runner.schedule_func = schedule_func
-
-        result = await p.run_threaded(test_func, "x", "y", c="z", d="w")
-
-        assert result == "x-y-z-w"
+        await cleanup
+        await running
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(waiting, timeout=1)
+        assert calls == []
 
 
 class TestPortUpdate:

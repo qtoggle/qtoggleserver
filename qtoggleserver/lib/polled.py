@@ -168,8 +168,7 @@ class PolledPeripheral(Peripheral, metaclass=abc.ABCMeta):
         self._retry_counter = 0
 
     async def handle_cleanup(self) -> None:
-        await super().handle_cleanup()
-
+        # Stop polling first, as it may need the thread that the base class stops
         if self._poll_task and not self._poll_task.done():
             self._polling = False
             self._poll_wakeup.set()  # wake up any ongoing sleep so it exits asap
@@ -178,6 +177,8 @@ class PolledPeripheral(Peripheral, metaclass=abc.ABCMeta):
                 await self._poll_task
             except asyncio.CancelledError:
                 pass
+
+        await super().handle_cleanup()
 
 
 class PolledPort(PeripheralPort, metaclass=abc.ABCMeta):
