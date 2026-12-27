@@ -295,6 +295,18 @@ class TestInstances:
         assert "profile_id" not in await persist.get("event_handlers", "a")
         assert (await call_handlers("patch_event_handler", "a", {"profile_id": "p"}))["profile_id"] == "p"
 
+    @pytest.mark.parametrize("own, api_key", [({}, "secret"), ({"api_key": "own"}, "own")])
+    async def test_take_over_params(self, call_handlers, profile, own, api_key):
+        """Without the profile, or in a copy without it, hidden secrets should stay what they were in use."""
+
+        await add_handler(**own)
+        args = {"profile_id": None, "params": HIDDEN}
+        copy = await call_handlers("post_event_handlers", args | {"driver": DRIVER, "copy_of": "a"})
+        await call_handlers("patch_event_handler", "a", args)
+
+        for id_ in ("a", copy["id"]):
+            assert event_handlers.get(id_).get_params() == {"api_key": api_key, "size": 1}
+
     async def test_wrong_profile(self, call_handlers, profile):
         await add_handler(profile=None)
         for func, args in (

@@ -73,6 +73,48 @@ describe('withProfile', () => {
     })
 })
 
+describe('leaving the saved profile', () => {
+    const own = {password: 'set', host: 'x'}
+    const all = {host: 'x', password: 'set', retry: true, login: {user: 'u', key: 'set'}}
+
+    it('takes its params as own ones, but for those that were already overridden', () => {
+        for (const values of [saved(own, 'home'), copyOfPeripheral(peripheral(own, 'home'), drivers)]) {
+            const left = withProfile(values, null, drivers)
+            expect(peripheralForm.addBody(left, drivers)).toMatchObject({profile_id: null, params: all})
+            expect(valid(left)).toBe(true)
+        }
+    })
+
+    it('also takes those that were overridden until now', () => {
+        const values = {...saved({host: 'x'}, 'home'), params: {}}
+        expect(peripheralForm.addBody(withProfile(values, null, drivers), drivers).params).toMatchObject({host: 'h'})
+    })
+
+    it('changes nothing if it is picked again', () => {
+        const values = saved(own, 'home')
+        const back = withProfile(withProfile(values, null, drivers), 'home', drivers)
+        expect(peripheralForm.formValuesEqual(back, values, drivers)).toBe(true)
+    })
+
+    it('gives the same params for another profile, whether through none or not', () => {
+        const values = saved({}, 'home')
+        const left = withProfile(values, null, drivers)
+        const direct = withProfile(values, 'work', drivers)
+        expect(direct.params).toEqual({retry: false})
+        expect(withProfile(left, 'work', drivers).params).toEqual(direct.params)
+        expect(withProfile(direct, null, drivers).params).toEqual(left.params)
+
+        const changed = {...left, params: {...left.params as object, host: 'mine'}}
+        expect(withProfile(changed, 'work', drivers).params).toEqual({host: 'mine', retry: false})
+    })
+
+    it('takes them when another driver is picked and then the first one', () => {
+        const other = withDriver(saved({}, 'home'), '', true, drivers)
+        expect(peripheralForm.addBody(withDriver(other, 'a.Tcp', false, drivers), drivers).params)
+            .toEqual({...all, host: 'h'})
+    })
+})
+
 describe('a form with a profile', () => {
     it('needs only the params that the profile lacks', () => {
         expect(valid(saved({}, 'home'))).toBe(true)

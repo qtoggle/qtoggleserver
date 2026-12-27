@@ -60,7 +60,7 @@ async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict
         original = peripherals.get(args.pop("copy_of"))
         if not original:
             raise core_api.APIError(404, "no-such-peripheral")
-        stored_params = original.get_params()
+        stored_params = peripherals.get_merged_params(original)
 
     name = args.get("name")
     if name and peripherals.get(name):
@@ -123,10 +123,10 @@ async def patch_peripheral(
     if not p:
         raise core_api.APIError(404, "no-such-peripheral")
 
-    # Clients send back secrets as they got them, hidden
+    # Clients send back secrets as they got them, hidden. They may also take over those of the profile.
     if "params" in params:
         try:
-            params = peripherals.restore_hidden_params(params, p.get_params())
+            params = peripherals.restore_hidden_params(params, peripherals.get_merged_params(p))
         except Exception as e:
             raise _to_api_error(e)
 

@@ -204,6 +204,23 @@ test('changes and removes the profile of a peripheral, with links to the profile
     await expect(page).toHaveURL(/\/profiles\/peripherals$/)
 })
 
+test('keeps the values of the profile when leaving it, secrets included', async ({page, request}) => {
+    await api(request, 'POST', '/peripheral-profiles', {
+        id: 'one', driver: PERIPHERAL, display_name: 'Server one', params: {dummy: 'x', password: 'p1'}
+    })
+    await api(request, 'POST', '/peripherals', {name: 'e2e_p', driver: PERIPHERAL, profile_id: 'one', params: {}})
+    await page.goto('/ui/peripherals/e2e_p')
+    await page.getByTestId('peripheral-profile').click()
+    await page.getByRole('option', {name: 'None'}).click()
+    await expect(param(page, 'dummy')).toHaveValue('x')
+    await page.getByTestId('peripheral-apply').click()
+    await expect(page.getByTestId('peripheral-apply')).toBeHidden()
+
+    expect((await list(request, 'peripherals'))[0]).toMatchObject({
+        profile_id: null, params: {dummy: 'x', password: 'p1'}
+    })
+})
+
 test('a copy keeps the profile, and the JSON view refuses an unknown one', async ({page, request}) => {
     await addPush(request)
     await api(request, 'POST', '/event-handlers', {id: 'alarm', driver: NOTIFIER, profile_id: 'push', params: {}})

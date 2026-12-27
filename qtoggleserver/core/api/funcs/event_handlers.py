@@ -51,7 +51,9 @@ async def post_event_handlers(request: core_api.APIRequest, params: GenericJSOND
     core_api_schema.validate(params, core_api_schema.POST_EVENT_HANDLERS)
 
     # The secrets of a copy come hidden, as clients only know them so
-    stored_params = _get_handler(params["copy_of"]).get_params() if "copy_of" in params else {}
+    stored_params = {}
+    if "copy_of" in params:
+        stored_params = event_handlers.get_merged_params(_get_handler(params["copy_of"]))
     try:
         args = event_handlers.restore_hidden_params(_to_args(params), stored_params)
         event_handlers.check_params(args)
@@ -78,9 +80,9 @@ async def patch_event_handler(
     old_args = handler.to_persisted() | {"id": handler_id, "profile_id": handler.get_profile_id()}
     args = old_args | {k: v for k, v in params.items() if k in _FIELDS}
     try:
-        # Clients send back secrets as they got them, hidden
+        # Clients send back secrets as they got them, hidden. They may also take over those of the profile.
         if "params" in params:
-            args = event_handlers.restore_hidden_params(args, handler.get_params())
+            args = event_handlers.restore_hidden_params(args, event_handlers.get_merged_params(handler))
 
         # Unchanged params may be wrong since an upgrade of the driver
         if any(not json_utils.equals(args[f], old_args[f]) for f in ("driver", "profile_id", "params")):

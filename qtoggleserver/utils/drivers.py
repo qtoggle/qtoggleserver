@@ -762,6 +762,11 @@ class DriverManager[T: DriverMixin]:
         own = instance.get_params()
         return {n: v for n, v in profile.get_params().items() if n not in own} if profile else {}
 
+    def get_merged_params(self, instance: T) -> dict[str, Any]:
+        """Return the params that an instance runs with: those of its profile, if it can use it, and its own ones."""
+
+        return (self._get_profile_params(instance) or {}) | instance.get_params()
+
     def _make_profile_id(self) -> str:
         while (id_ := _make_random_id(DriverProfile.ID_PREFIX)) in self._profiles:
             pass

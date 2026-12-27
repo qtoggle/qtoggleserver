@@ -35,6 +35,8 @@ export interface DriverFormValues {
      * them.
      */
     kept: Record<string, KeptParam>
+    /** What the server has: the profile, and the names of the own params. */
+    saved: {profileId: string, own: string[]} | null
     /** The text of the JSON view, or null in the form view. While it has errors, the rest is as it was before them. */
     json: string | null
     /** It is not on the server yet. */
@@ -44,7 +46,7 @@ export interface DriverFormValues {
 }
 
 /** The values that are not in the JSON view. */
-type FormState = 'kept' | 'json' | 'isNew' | 'copyOf'
+type FormState = 'kept' | 'saved' | 'json' | 'isNew' | 'copyOf'
 
 /** What the server tells about something that a driver runs, such as a peripheral. */
 export interface DriverItem {
@@ -102,7 +104,8 @@ export function paramsDef(
 
 export function emptyDriverValues(): DriverFormValues {
     return {
-        displayName: '', driver: '', custom: false, profileId: null, params: '', kept: {}, json: null, isNew: true
+        displayName: '', driver: '', custom: false, profileId: null, params: '', kept: {}, saved: null, json: null,
+        isNew: true
     }
 }
 
@@ -117,6 +120,7 @@ export function driverValuesFrom(item: DriverItem, drivers: Driver[]): DriverFor
         profileId,
         params: nestedToUI(paramsDef({driver, custom, profileId, params}, drivers), params),
         kept: {},
+        saved: profileId === null ? null : {profileId, own: Object.keys(params)},
         json: null,
         isNew: false
     }
@@ -213,6 +217,35 @@ function takeParams(
     return {params, kept: rest}
 }
 
+/**
+ * What the saved profile gives, for a form that no longer uses it. The server knows the secrets among them, and takes
+ * them from there.
+ */
+function savedProfileParams(values: DriverFormValues, drivers: Driver[]): Record<string, unknown> {
+    const {saved} = values
+    if (!saved) {
+        return {}
+    }
+    const {properties = {}} = paramsDef({...values, profileId: saved.profileId, params: {}}, drivers)
+
+    return Object.fromEntries(Object.entries(properties)
+        .flatMap(([name, {inherited}]) => inherited ? [[name, inherited.value]] : []))
+}
+
+/** Like `takeParams()`, for a form without a profile. The params that the saved one gives become own ones. */
+function takeOwnParams(
+    values: DriverFormValues, def: Attrdef, kept: Record<string, KeptParam>, drivers: Driver[]
+): ReturnType<typeof takeParams> {
+    const taken = takeParams(def, kept)
+    const start = newUIValue(def) as Record<string, unknown>
+    // What only has a starting value is not a choice of the user, but comes from a profile or a driver without it
+    const chosen = (name: string): boolean => Object.hasOwn(kept, name) && !Object.hasOwn(taken.kept, name) &&
+        (!!values.saved?.own.includes(name) || !deepEqual(taken.params[name], start[name]))
+    const given = Object.entries(savedProfileParams(values, drivers)).filter(([name]) => !chosen(name))
+
+    return {...taken, params: {...taken.params, ...Object.fromEntries(given)}}
+}
+
 /** The values after another driver is picked, or after its path is typed. The profile was for the old one. */
 export function withDriver<V extends DriverFormValues>(
     old: V, driver: string, custom: boolean, drivers: Driver[]
@@ -226,7 +259,9 @@ export function withDriver<V extends DriverFormValues>(
 
     const kept = keepParams(values, oldDef)
     if (def.type) {
-        return {...values, driver, custom, ...takeParams(def, kept)}
+        const next = {...values, driver, custom}
+
+        return {...next, ...takeOwnParams(next, def, kept, drivers)}
     }
     const params = paramsFrom(oldDef, values.params) ?? {}
 
@@ -235,7 +270,7 @@ export function withDriver<V extends DriverFormValues>(
 
 /**
  * The values after another profile is picked, or none. Own params stay and override those of the profile, but not those
- * that are the same, nor what a new form starts with.
+ * that are the same, nor what a new form starts with. Without a profile, the values of the saved one stay as own ones.
  */
 export function withProfile<V extends DriverFormValues>(values: V, profileId: string | null, drivers: Driver[]): V {
     const def = paramsDef({...values, profileId: null}, drivers)
@@ -243,6 +278,17 @@ export function withProfile<V extends DriverFormValues>(values: V, profileId: st
         return {...values, profileId}
     }
     const own = keepParams(values, def)
+    if (profileId === null) {
+        return {...values, profileId, ...takeOwnParams(values, def, own, drivers)}
+    }
+    // Those that came from the saved profile, and that the user hasn't changed, don't override another one
+    if (values.profileId === null) {
+        for (const [name, value] of Object.entries(savedProfileParams(values, drivers))) {
+            if (Object.hasOwn(own, name) && !values.saved?.own.includes(name) && deepEqual(own[name]!.value, value)) {
+                delete own[name]
+            }
+        }
+    }
     const {params, kept} = takeParams(def, own)
     const start = newUIValue(def) as Record<string, unknown>
     const fresh = values.isNew && values.copyOf === undefined
