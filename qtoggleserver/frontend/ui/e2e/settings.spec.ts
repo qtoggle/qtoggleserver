@@ -80,6 +80,19 @@ test('changes the time zone, starting from one that the browser does not list', 
     }
 })
 
+test('shows the hand over the name of a field only when a click there changes the value', async ({page}) => {
+    await openSettings(page)
+    for (const name of ['version', 'display_name']) {
+        await expect(field(page, name).locator('label')).toHaveCSS('cursor', 'default')
+    }
+
+    await page.goto('/ui/event-handlers/add/new')
+    const enabled = page.locator('label', {hasText: 'Enabled'})
+    await expect(enabled).toHaveCSS('cursor', 'pointer')
+    await enabled.click()
+    await expect(page.getByTestId('add-handler-enabled')).toHaveAttribute('aria-checked', 'false')
+})
+
 test('changes the display name', async ({page, request}) => {
     await openSettings(page)
     await input(page, 'display_name').fill('Hub of tests')

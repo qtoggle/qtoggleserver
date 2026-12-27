@@ -317,13 +317,15 @@
     backdrop-filter: none !important;
 }
 
-/* Tailwind 4 no longer gives buttons a pointer cursor. Disabled controls keep the default one. */
+/* Tailwind 4 no longer gives buttons a pointer cursor. Disabled controls keep the default one, and so do the names of
+   form fields, unless a click there flips a switch. */
 @layer base {
     button:not(:disabled),
     [role="button"]:not([aria-disabled="true"]),
     a[href],
     summary,
-    label[for],
+    label[for]:not([data-slot="labelWrapper"] > label),
+    [data-slot="root"]:has(> div > * > * > [role="switch"]:not(:disabled)) > * > [data-slot="labelWrapper"] > label,
     select:not(:disabled),
     [role="tab"],
     [role="menuitem"],
