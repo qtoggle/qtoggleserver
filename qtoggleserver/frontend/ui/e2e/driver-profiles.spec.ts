@@ -125,3 +125,98 @@ test('removes a profile that nothing uses', async ({page, request}) => {
     await expect(toast(page, 'Profile Old Server has been removed.')).toBeVisible()
     expect(await list(request, 'peripheral-profiles')).toEqual([])
 })
+
+test('picks a profile for a new event handler, which then needs no own values', async ({page, request}) => {
+    await addPush(request, {params: {api_key: 'k1', recipients: ['ana', 'dan']}})
+    await page.goto('/ui/event-handlers/add/new')
+    await expect(page.getByTestId('add-handler-profile')).toHaveCount(0)
+    await page.getByTestId('add-handler-driver').click()
+    await page.getByRole('option', {name: 'E2E Notifier'}).click()
+    await page.getByTestId('add-handler-profile').click()
+    await page.getByRole('option', {name: 'Push Account'}).click()
+
+    await expect(page.getByTestId('param-api_key')).toContainText('From the profile')
+    await expect(page.getByTestId('param-api_key')).not.toContainText('k1')
+    await expect(page.getByTestId('param-recipients')).toContainText('ana')
+    await page.getByTestId('add-handler-submit').click()
+    await expect(page).toHaveURL(/\/event-handlers$/)
+    expect((await list(request, 'event-handlers'))[0]).toMatchObject({profile_id: 'push', params: {}})
+})
+
+test('overrides a param of the profile, and goes back to that of the profile', async ({page, request}) => {
+    await addPush(request, {params: {api_key: 'k1', recipients: ['ana']}})
+    await api(request, 'POST', '/event-handlers', {id: 'alarm', driver: NOTIFIER, profile_id: 'push', params: {}})
+    await page.goto('/ui/event-handlers/alarm')
+    const key = page.getByTestId('param-api_key')
+    const recipients = page.getByTestId('param-recipients')
+    const apply = page.getByTestId('handler-apply')
+
+    // A secret can't be copied, and an empty one is an error
+    await key.getByTestId('param-override').click()
+    await apply.click()
+    await expect(key).toContainText('This field is required.')
+    await param(page, 'api_key').fill('mine')
+    await recipients.getByTestId('param-override').click()
+    await expect(recipients.locator('input')).toHaveValue('ana')
+    await recipients.locator('input').fill('eva')
+    await apply.click()
+    await expect(apply).toBeHidden()
+    expect((await list(request, 'event-handlers'))[0]!.params).toEqual({api_key: 'mine', recipients: ['eva']})
+
+    await key.getByTestId('param-reset').click()
+    await expect(key).toContainText('From the profile')
+    await apply.click()
+    await expect(apply).toBeHidden()
+    expect((await list(request, 'event-handlers'))[0]!.params).toEqual({recipients: ['eva']})
+})
+
+test('changes and removes the profile of a peripheral, with links to the profiles', async ({page, request}) => {
+    for (const [id, dummy] of [['one', 'x'], ['two', 'y']]) {
+        await api(request, 'POST', '/peripheral-profiles', {
+            id, driver: PERIPHERAL, display_name: `Server ${id}`, params: {dummy}
+        })
+    }
+    await api(request, 'POST', '/peripherals', {name: 'e2e_p', driver: PERIPHERAL, params: {dummy: 'x'}})
+    await page.goto('/ui/peripherals/e2e_p')
+    const dummy = page.getByTestId('param-dummy')
+    const pick = async (name: string) => {
+        await page.getByTestId('peripheral-profile').click()
+        await page.getByRole('option', {name}).click()
+    }
+
+    // The same value as in the profile goes away, and comes back without it
+    await pick('Server one')
+    await expect(dummy).toContainText('From the profile')
+    await pick('Server two')
+    await expect(dummy).toContainText('Overrides the profile')
+    await pick('None')
+    await expect(param(page, 'dummy')).toHaveValue('x')
+    await expect(page.getByTestId('peripheral-apply')).toBeHidden()
+
+    await pick('Server one')
+    await page.getByTestId('peripheral-apply').click()
+    await expect(page.getByTestId('peripheral-apply')).toBeHidden()
+    expect((await list(request, 'peripherals'))[0]).toMatchObject({profile_id: 'one', params: {}})
+    await page.getByTestId('peripheral-open-profile').click()
+    await expect(page).toHaveURL(/\/profiles\/peripherals\/one$/)
+    await page.goBack()
+    await page.getByTestId('peripheral-all-profiles').click()
+    await expect(page).toHaveURL(/\/profiles\/peripherals$/)
+})
+
+test('a copy keeps the profile, and the JSON view refuses an unknown one', async ({page, request}) => {
+    await addPush(request)
+    await api(request, 'POST', '/event-handlers', {id: 'alarm', driver: NOTIFIER, profile_id: 'push', params: {}})
+    await page.goto('/ui/event-handlers/alarm/duplicate')
+    await expect(page.getByTestId('add-handler-profile')).toContainText('Push Account')
+    await page.getByTestId('add-handler-view').getByText('JSON').click()
+    const text = page.getByTestId('add-handler-json')
+    const json = await text.inputValue()
+    await text.fill(json.replace('push', 'gone'))
+    await expect(page.getByTestId('add-handler-problems')).toContainText('profile_id: There is no such profile')
+    await text.fill(json)
+    await page.getByTestId('add-handler-submit').click()
+    await expect(page).toHaveURL(/\/event-handlers$/)
+    expect((await list(request, 'event-handlers')).map(h => (h as Info & {profile_id: string}).profile_id))
+        .toEqual(['push', 'push'])
+})

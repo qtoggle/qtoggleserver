@@ -1,6 +1,7 @@
 import type {Driver} from '@/api/endpoints'
+import type {DriverProfile} from '@/api/types'
 import {fieldErrors, validateAttr} from '@/attrdefs/build'
-import {nestedFromUI, nestedToUI, newUIValue, parseJSON} from '@/attrdefs/nested'
+import {PASSWORD_MASK, nestedFromUI, nestedToUI, newUIValue, parseJSON} from '@/attrdefs/nested'
 import type {Problem} from '@/attrdefs/problems'
 import {fieldProblems, shapeProblem} from '@/attrdefs/problems'
 import type {Attrdef, FieldErrors} from '@/attrdefs/types'
@@ -27,7 +28,12 @@ export interface DriverFormValues {
     custom: boolean
     /** What the fields of the params hold, or a JSON text when the driver has no definitions for them. */
     params: unknown
-    /** The params of drivers picked before that this one doesn't take, in case that another one does. */
+    /** The id of the profile, which gives the params that are not here. */
+    profileId: string | null
+    /**
+     * The params that were dropped when another driver or profile was picked, in case that the next one leaves room for
+     * them.
+     */
     kept: Record<string, KeptParam>
     /** The text of the JSON view, or null in the form view. While it has errors, the rest is as it was before them. */
     json: string | null
@@ -44,7 +50,14 @@ type FormState = 'kept' | 'json' | 'isNew' | 'copyOf'
 export interface DriverItem {
     display_name: string
     driver: string
+    /** Only for what can use profiles. */
+    profile_id?: string | null
     params: Record<string, unknown>
+}
+
+/** A driver, with the profiles that there are for it. */
+export interface ProfiledDriver extends Driver {
+    profiles?: DriverProfile[]
 }
 
 /** What the server shows instead of a sensitive param; sending it back keeps the saved value. */
@@ -53,30 +66,56 @@ const HIDDEN = 'set'
 /** The definition of params that the UI knows nothing about, which are edited as one JSON text. */
 const UNKNOWN_PARAMS: Attrdef = {}
 
-export function findDriver(drivers: Driver[], path: string): Driver | undefined {
+export function findDriver(drivers: ProfiledDriver[], path: string): ProfiledDriver | undefined {
     return drivers.find(({driver}) => driver === path)
+}
+
+/** The profiles that can be picked, which are those of the driver. */
+export function availableProfiles(
+    {driver, custom}: Pick<DriverFormValues, 'driver' | 'custom'>, drivers: ProfiledDriver[]
+): DriverProfile[] {
+    return (!custom && findDriver(drivers, driver)?.profiles) || []
+}
+
+/** The definition of the params, with what the profile gives. It must have a value for those that are overridden. */
+function withInherited(def: Attrdef, profile: DriverProfile, params: unknown): Attrdef {
+    const given = nestedToUI(def, profile.params) as Record<string, unknown>
+    const properties = Object.fromEntries(Object.entries(def.properties ?? {}).map(([name, inner]) => [
+        name,
+        Object.hasOwn(given, name)
+            ? {...inner, required: Object.hasOwn(Object(params), name), inherited: {value: given[name]}}
+            : inner
+    ]))
+
+    return {...def, properties}
 }
 
 /** The definition of the params, as an object, or one without a type for a driver that has none. */
 export function paramsDef(
-    {driver, custom}: Pick<DriverFormValues, 'driver' | 'custom'>, drivers: Driver[]
+    values: Pick<DriverFormValues, 'driver' | 'custom' | 'profileId' | 'params'>, drivers: Driver[]
 ): Attrdef {
-    return (!custom && findDriver(drivers, driver)?.params) || UNKNOWN_PARAMS
+    const def = (!values.custom && findDriver(drivers, values.driver)?.params) || UNKNOWN_PARAMS
+    const profile = availableProfiles(values, drivers).find(({id}) => id === values.profileId)
+
+    return def.type && profile ? withInherited(def, profile, values.params) : def
 }
 
 export function emptyDriverValues(): DriverFormValues {
-    return {displayName: '', driver: '', custom: false, params: '', kept: {}, json: null, isNew: true}
+    return {
+        displayName: '', driver: '', custom: false, profileId: null, params: '', kept: {}, json: null, isNew: true
+    }
 }
 
 export function driverValuesFrom(item: DriverItem, drivers: Driver[]): DriverFormValues {
-    const {driver} = item
+    const {driver, profile_id: profileId = null, params = {}} = item
     const custom = !findDriver(drivers, driver)
 
     return {
         displayName: item.display_name || '',
         driver,
         custom,
-        params: nestedToUI(paramsDef({driver, custom}, drivers), item.params ?? {}),
+        profileId,
+        params: nestedToUI(paramsDef({driver, custom, profileId, params}, drivers), params),
         kept: {},
         json: null,
         isNew: false
@@ -105,11 +144,18 @@ export function paramsFrom(def: Attrdef, params: unknown): Record<string, unknow
     return 'value' in parsed ? parsed.value : undefined
 }
 
-/** Remember the params before the driver changes. */
+/** The params without the overridden ones that have no value yet, which JSON can't show. */
+function withoutEmptyOverrides(params: unknown): unknown {
+    return params && typeof params === 'object'
+        ? Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined))
+        : params
+}
+
+/** Remember the params before the driver or the profile changes. */
 function keepParams({params, kept}: DriverFormValues, def: Attrdef): Record<string, KeptParam> {
     if (def.properties) {
         const {properties} = def
-        const own = Object.entries(params as Record<string, unknown>)
+        const own = Object.entries(withoutEmptyOverrides(params) as Record<string, unknown>)
             .map(([name, value]) => [name, {def: properties[name] ?? {}, value}])
 
         return {...kept, ...Object.fromEntries(own)}
@@ -121,6 +167,11 @@ function keepParams({params, kept}: DriverFormValues, def: Attrdef): Record<stri
 
         return [name, same ? old : {def: {}, value: nestedToUI({}, value)}]
     }))
+}
+
+/** Whether a value has a hidden secret at any depth. */
+function holdsMask(def: Attrdef, value: unknown): boolean {
+    return holdsSecret(def) && JSON.stringify(value)?.includes(JSON.stringify(PASSWORD_MASK))
 }
 
 function holdsSecret(def: Attrdef): boolean {
@@ -162,12 +213,13 @@ function takeParams(
     return {params, kept: rest}
 }
 
-/** The values after another driver is picked, or after its path is typed. */
+/** The values after another driver is picked, or after its path is typed. The profile was for the old one. */
 export function withDriver<V extends DriverFormValues>(
-    values: V, driver: string, custom: boolean, drivers: Driver[]
+    old: V, driver: string, custom: boolean, drivers: Driver[]
 ): V {
+    const values = {...old, profileId: null}
     const oldDef = paramsDef(values, drivers)
-    const def = paramsDef({driver, custom}, drivers)
+    const def = paramsDef({...values, driver, custom}, drivers)
     if (!def.type && !oldDef.type) {
         return {...values, driver, custom}
     }
@@ -179,6 +231,40 @@ export function withDriver<V extends DriverFormValues>(
     const params = paramsFrom(oldDef, values.params) ?? {}
 
     return {...values, driver, custom, kept, params: Object.keys(params).length ? nestedToUI(def, params) : ''}
+}
+
+/**
+ * The values after another profile is picked, or none. Own params stay and override those of the profile, but not those
+ * that are the same, nor what a new form starts with.
+ */
+export function withProfile<V extends DriverFormValues>(values: V, profileId: string | null, drivers: Driver[]): V {
+    const def = paramsDef({...values, profileId: null}, drivers)
+    if (!def.type) {
+        return {...values, profileId}
+    }
+    const own = keepParams(values, def)
+    const {params, kept} = takeParams(def, own)
+    const start = newUIValue(def) as Record<string, unknown>
+    const fresh = values.isNew && values.copyOf === undefined
+    const before = paramsDef(values, drivers).properties ?? {}
+    const given = paramsDef({...values, profileId, params}, drivers).properties ?? {}
+    for (const [name, value] of Object.entries(params)) {
+        const inherited = given[name]?.inherited
+        // One that overrides the last profile was set by the user
+        const starting = !Object.hasOwn(own, name) || (fresh && !before[name]?.inherited)
+        const untouched = starting && deepEqual(value, start[name])
+        const [sent, theirs] = [value, inherited?.value].map(v => nestedFromUI(def.properties![name]!, v, HIDDEN))
+        // Two hidden secrets may differ
+        const same = deepEqual(sent, theirs) && !holdsMask(def.properties![name]!, value)
+        if (inherited && (untouched || same)) {
+            delete params[name]
+            if (!untouched) {
+                kept[name] = own[name]!
+            }
+        }
+    }
+
+    return {...values, profileId, params, kept}
 }
 
 function sameParams(a: DriverFormValues, b: DriverFormValues, drivers: Driver[]): boolean {
@@ -222,6 +308,7 @@ function syntaxProblem(text: string): Problem {
 /** What is wrong with the fields that all kinds of drivers have. */
 export interface DriverFormErrors {
     driver: string | null
+    profile: string | null
     params: FieldErrors | null
     /** All errors one by one, and those of a JSON text that the fields can't show. */
     problems: Problem[]
@@ -230,6 +317,8 @@ export interface DriverFormErrors {
 
 /** What only one kind of driver has, such as peripherals. */
 export interface DriverKind<V extends DriverFormValues> {
+    /** It can use a profile. */
+    hasProfile: boolean
     /** The definitions of its own fields, as in the JSON view. */
     defs: Record<string, Attrdef>
     /** All fields as the server takes them, given those that all kinds have. */
@@ -263,6 +352,7 @@ export function driverFormLogic<V extends DriverFormValues>(kind: DriverKind<V>)
         return kind.toJSON(values, {
             display_name: values.displayName,
             driver: values.driver.trim(),
+            ...(kind.hasProfile ? {profile_id: values.profileId} : {}),
             params: paramsFrom(paramsDef(values, drivers), values.params) ?? {}
         })
     }
@@ -277,9 +367,11 @@ export function driverFormLogic<V extends DriverFormValues>(kind: DriverKind<V>)
         }
         const driver = typeof json?.driver === 'string' ? json.driver : ''
         const custom = !!driver && !findDriver(drivers, driver)
-        const def = paramsDef({driver, custom}, drivers)
+        const profileId = typeof json?.profile_id === 'string' ? json.profile_id : null
+        const def = paramsDef({driver, custom, profileId, params: json?.params}, drivers)
         const problem = shapeProblem({type: 'object', properties: {
             ...kind.defs, display_name: {type: 'string'}, driver: {type: 'string'},
+            ...(kind.hasProfile ? {profile_id: {type: 'string', nullable: true}} : {}),
             params: def.type ? def : {type: 'object', values: {}}
         }}, json, '', isNew && copyOf === undefined ? HIDDEN : undefined)
         if (problem) {
@@ -289,6 +381,7 @@ export function driverFormLogic<V extends DriverFormValues>(kind: DriverKind<V>)
             displayName: json.display_name as string | undefined ?? '',
             driver,
             custom,
+            profileId,
             params: nestedToUI(def, json.params ?? {}, HIDDEN)
         }
 
@@ -301,7 +394,8 @@ export function driverFormLogic<V extends DriverFormValues>(kind: DriverKind<V>)
         }
 
         return a.displayName === b.displayName && a.driver === b.driver && a.custom === b.custom &&
-            deepEqual(kind.toJSON(a, {}), kind.toJSON(b, {})) && sameParams(a, b, drivers)
+            a.profileId === b.profileId && deepEqual(kind.toJSON(a, {}), kind.toJSON(b, {})) &&
+            sameParams(a, b, drivers)
     }
 
     return {
@@ -314,7 +408,13 @@ export function driverFormLogic<V extends DriverFormValues>(kind: DriverKind<V>)
         },
 
         inView: (values, json, drivers) => (
-            {...values, json: json ? JSON.stringify(toJSON(values, drivers), null, 4) : null}
+            json
+                ? {
+                        ...values,
+                        params: withoutEmptyOverrides(values.params),
+                        json: JSON.stringify(toJSON(values, drivers), null, 4)
+                    }
+                : {...values, json: null}
         ),
 
         hasBrokenJSON: (values, drivers) => (
@@ -334,21 +434,30 @@ export function driverFormLogic<V extends DriverFormValues>(kind: DriverKind<V>)
                 const parsed = parseParams(String(values.params))
                 params = 'error' in parsed ? {message: parsed.error} : null
             }
+            const unchanged = !!saved && saved.driver === values.driver && saved.profileId === values.profileId &&
+                sameParams(values, saved, drivers)
+            const {profileId} = values
+            const missing = profileId !== null && !availableProfiles(values, drivers).some(({id}) => id === profileId)
+            const profile = missing ? F.profile.missing : null
             const displayName = validateAttr({type: 'string', max: MAX_DISPLAY_NAME}, values.displayName)
             const read = values.json === null ? null : readJSON(values.json, drivers, values)
             if (read && 'problems' in read) {
-                return {driver, params, problems: read.problems, valid: false}
+                return {driver, profile, params, problems: read.problems, valid: false}
             }
             const problems = [
                 ...own,
                 ...fieldProblems({}, null, displayName ? {message: displayName} : null, 'display_name'),
                 ...fieldProblems({}, null, driver ? {message: driver} : null, 'driver'),
+                ...fieldProblems({}, null, profile ? {message: profile} : null, 'profile_id'),
                 ...fieldProblems(def, values.params, params, 'params')
             ]
-            const unchanged = !!saved && saved.driver === values.driver && sameParams(values, saved, drivers)
 
             return {
-                driver, params, problems, valid: !own.length && !displayName && !driver && (!params || unchanged)
+                driver,
+                profile,
+                params,
+                problems,
+                valid: !own.length && !displayName && !driver && ((!profile && !params) || unchanged)
             }
         },
 

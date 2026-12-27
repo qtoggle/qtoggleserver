@@ -36,6 +36,8 @@ export interface Attrdef {
     required?: boolean
     /** For object properties: what the server uses when the key is missing. */
     default?: unknown
+    /** For object properties: what the field holds when the key is missing, and something else gives the value. */
+    inherited?: {value: unknown}
     unit?: string
     /** The name of the group the field shows in, such as "Network"; names match without regard to case. */
     group?: string

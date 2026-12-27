@@ -1,5 +1,5 @@
 import type {Driver} from '@/api/endpoints'
-import type {EventHandler} from '@/api/types'
+import type {DriverProfile, EventHandler} from '@/api/types'
 import type {AttrChoice, Attrdef} from '@/attrdefs/types'
 import {copiedValues, driverFormLogic, driverValuesFrom, emptyDriverValues} from '@/drivers/form'
 import type {DriverFormValues} from '@/drivers/form'
@@ -30,9 +30,9 @@ export function handlerStatus(handler: EventHandler): DriverStatus {
     return handler.enabled ? 'online' : 'disabled'
 }
 
-/** The events that a handler reacts to, going by the filter that most drivers have. */
-export function eventsText({params}: EventHandler): string {
-    const type = (params?.filter as {type?: string | string[]} | null | undefined)?.type
+/** The events that a handler reacts to, going by the filter that most drivers have. Its profile may give that. */
+export function eventsText({params}: EventHandler, profile?: DriverProfile): string {
+    const type = ({...profile?.params, ...params}.filter as {type?: string | string[]} | null | undefined)?.type
     if (!type) {
         return t.allEvents
     }
@@ -47,13 +47,14 @@ export interface HandlerRow extends DriverRow {
 export type HandlerSortKey = DriverSortKey | 'events'
 
 export function handlerRows(
-    handlers: EventHandler[], key: HandlerSortKey = 'label', descending = false
+    handlers: EventHandler[], profiles: Record<string, DriverProfile>, key: HandlerSortKey = 'label',
+    descending = false
 ): HandlerRow[] {
     const rows = handlers.map(h => ({
         id: h.id, label: handlerLabel(h), driver: h.driver, driverName: h.driver_display_name,
         status: handlerStatus(h),
         // A missing driver hides all params, also the filter
-        events: h.error ? '' : eventsText(h)
+        events: h.error ? '' : eventsText(h, profiles[h.profile_id ?? ''])
     }))
 
     return sortRows(rows, key, descending, (a, b) => collator.compare(a.events, b.events))
@@ -78,6 +79,7 @@ export function copyOfHandler(handler: EventHandler, drivers: Driver[]): Handler
 }
 
 export const handlerForm = driverFormLogic<HandlerFormValues>({
+    hasProfile: true,
     defs: {enabled: {type: 'boolean'}},
     toJSON: ({enabled}, common) => ({...common, enabled}),
     fromJSON: json => ({enabled: json.enabled as boolean | undefined ?? true})

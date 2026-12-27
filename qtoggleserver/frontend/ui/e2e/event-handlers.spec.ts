@@ -206,7 +206,7 @@ test('edits an event handler as JSON', async ({page, request}) => {
     await page.getByTestId('handler-view').getByText('JSON').click()
     const text = page.getByTestId('handler-json')
     const json = JSON.parse(await text.inputValue())
-    expect(json).toEqual({driver: DRIVER, display_name: '', enabled: true, params: {api_key: 'set'}})
+    expect(json).toEqual({driver: DRIVER, display_name: '', enabled: true, profile_id: null, params: {api_key: 'set'}})
 
     await text.fill(JSON.stringify({...json, display_name: 'Alarm', params: {...json.params, skip_startup: 60}}))
     await page.getByTestId('handler-apply').click()
@@ -257,7 +257,7 @@ test('duplicates an event handler as JSON', async ({page, request}) => {
     await page.getByTestId('add-handler-view').getByText('JSON').click()
     const text = page.getByTestId('add-handler-json')
     const json = JSON.parse(await text.inputValue())
-    expect(json).toEqual({driver: DRIVER, display_name: '', enabled: true, params: {api_key: 'set'}})
+    expect(json).toEqual({driver: DRIVER, display_name: '', enabled: true, profile_id: null, params: {api_key: 'set'}})
     await text.fill(JSON.stringify({...json, display_name: 'Copy'}))
     await page.getByTestId('add-handler-submit').click()
     await expect(page).toHaveURL(/\/ui\/event-handlers$/)

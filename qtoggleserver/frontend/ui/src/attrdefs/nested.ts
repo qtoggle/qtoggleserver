@@ -145,6 +145,13 @@ export function nestedFromUI(def: Attrdef, value: unknown, unchanged?: string): 
         .map(entry => [entry.key, nestedFromUI(def.values ?? {}, entry.value, unchanged)]))
 }
 
+/** What a field starts with when the user overrides an inherited value. Hidden secrets can't be copied. */
+export function overriddenValue(def: Attrdef): unknown {
+    const value = def.inherited?.value
+
+    return isMasked(def, value) ? undefined : nestedToUI(def, nestedFromUI(def, value))
+}
+
 /** What a field starts with when the user adds an item, an entry or an optional object. */
 export function newUIValue(def: Attrdef): unknown {
     if (def.nullable && !isLarge(def)) {

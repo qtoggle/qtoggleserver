@@ -943,6 +943,20 @@ export const strings = {
             'They go away once you change any other parameter.',
         paramsNotObject: 'Enter a JSON object, such as {"key": "value"}.',
         sections: {general: 'General'},
+        profile: {
+            label: 'Profile',
+            description: 'Gives parameters that are shared with others.',
+            noneYet: 'There are no profiles for this driver yet.',
+            none: 'None',
+            unknown: 'Unknown Profile',
+            missing: 'There is no such profile for this driver.',
+            all: 'All Profiles',
+            open: 'Open Profile',
+            inherited: 'From the profile',
+            overridden: 'Overrides the profile',
+            override: 'Override',
+            reset: 'Use Profile Value'
+        },
         cancel: 'Cancel',
         add: 'Add'
     },
