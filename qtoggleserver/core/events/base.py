@@ -7,9 +7,9 @@ from collections import deque
 
 from qtoggleserver import system
 from qtoggleserver.core import api as core_api
+from qtoggleserver.core.drivers import DriverMixin
 from qtoggleserver.core.typing import GenericJSONDict
 from qtoggleserver.utils import logging as logging_utils
-from qtoggleserver.utils.drivers import DriverMixin
 
 
 logger = logging.getLogger(__package__)

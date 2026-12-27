@@ -6,7 +6,7 @@ from typing import Annotated, Any
 import pytest
 
 from qtoggleserver import persist
-from qtoggleserver.utils.drivers import (
+from qtoggleserver.core.drivers import (
     DriverLoadError,
     DriverManager,
     DriverMixin,
@@ -447,7 +447,7 @@ class TestManagerAdd:
     async def test_random_id_is_taken(self, manager, mocker):
         """Should make another random id, rather than replace the instance that has the first one."""
 
-        mocker.patch("qtoggleserver.utils.drivers.secrets.token_hex", side_effect=["1", "1", "1", "2"])
+        mocker.patch("qtoggleserver.core.drivers.secrets.token_hex", side_effect=["1", "1", "1", "2"])
 
         first = await manager.add(make_args(None))
         second = await manager.add(make_args(None))

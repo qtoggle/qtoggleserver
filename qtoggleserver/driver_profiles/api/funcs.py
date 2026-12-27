@@ -4,11 +4,11 @@ import logging
 
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import events as core_events
+from qtoggleserver.core.api import drivers as core_api_drivers
 from qtoggleserver.core.api import schema as core_api_schema
+from qtoggleserver.core.drivers import DriverManager, DriverProfile, DriverProfileInUse
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
 from qtoggleserver.driver_profiles import events as driver_profiles_events
-from qtoggleserver.utils import drivers_api as drivers_api_utils
-from qtoggleserver.utils.drivers import DriverManager, DriverProfile, DriverProfileInUse
 
 from . import schema as api_schema
 
@@ -26,10 +26,10 @@ def _to_args(params: GenericJSONDict) -> GenericJSONDict:
 def _to_api_error(e: Exception) -> core_api.APIError:
     if isinstance(e, DriverProfileInUse):
         # The field tells which param some of the instances can't do without, or can't take
-        cause = {"field": drivers_api_utils.get_param_field(e.cause)} if e.cause else {}
+        cause = {"field": core_api_drivers.get_param_field(e.cause)} if e.cause else {}
         return core_api.APIError(400, "profile-in-use", instances=[i.get_id() for i in e.instances], **cause)
 
-    return drivers_api_utils.to_api_error(e, duplicate_code="duplicate-profile")
+    return core_api_drivers.to_api_error(e, duplicate_code="duplicate-profile")
 
 
 def _get_profile(manager: DriverManager, profile_id: str) -> DriverProfile:
@@ -49,7 +49,7 @@ async def get_driver_profiles(request: core_api.APIRequest, manager: DriverManag
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@drivers_api_utils.with_lock()
+@core_api_drivers.with_lock()
 async def post_driver_profiles(
     request: core_api.APIRequest, manager: DriverManager, params: GenericJSONDict
 ) -> GenericJSONDict:
@@ -77,7 +77,7 @@ async def post_driver_profiles(
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@drivers_api_utils.with_lock()
+@core_api_drivers.with_lock()
 async def patch_driver_profile(
     request: core_api.APIRequest, manager: DriverManager, profile_id: str, params: GenericJSONDict
 ) -> GenericJSONDict:
@@ -99,7 +99,7 @@ async def patch_driver_profile(
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@drivers_api_utils.with_lock()
+@core_api_drivers.with_lock()
 async def delete_driver_profile(request: core_api.APIRequest, manager: DriverManager, profile_id: str) -> None:
     profile = _get_profile(manager, profile_id)
     try:
@@ -120,7 +120,7 @@ async def get_matching_instances(request: core_api.APIRequest, manager: DriverMa
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@drivers_api_utils.with_lock()
+@core_api_drivers.with_lock()
 async def post_matching_instances(
     request: core_api.APIRequest, manager: DriverManager, profile_id: str, params: list[str]
 ) -> None:
@@ -137,7 +137,7 @@ async def post_matching_instances(
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@drivers_api_utils.with_lock()
+@core_api_drivers.with_lock()
 async def put_driver_profiles(request: core_api.APIRequest, manager: DriverManager, params: GenericJSONList) -> None:
     core_api_schema.validate(params, api_schema.PUT_DRIVER_PROFILES)
 

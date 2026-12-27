@@ -5,8 +5,8 @@ import re
 from typing import Any
 
 from qtoggleserver.conf import settings
+from qtoggleserver.core.drivers import ID_PATTERN, DriverManager, UnavailableMixin
 from qtoggleserver.lib.filter_migration import convert_filter
-from qtoggleserver.utils.drivers import ID_PATTERN, DriverManager, UnavailableMixin
 
 from .base import Event, Handler
 from .handler import HandlerUpdate

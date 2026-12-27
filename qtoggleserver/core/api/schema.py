@@ -3,9 +3,9 @@ from typing import Any
 
 from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import ports as core_ports
+from qtoggleserver.core.drivers import ID_PATTERN
 from qtoggleserver.core.typing import GenericJSONDict
 from qtoggleserver.utils import json as json_utils
-from qtoggleserver.utils.drivers import ID_PATTERN
 
 from . import APIError
 

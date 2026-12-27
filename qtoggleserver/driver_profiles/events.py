@@ -1,7 +1,7 @@
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import events as core_events
+from qtoggleserver.core.drivers import DriverProfile
 from qtoggleserver.core.typing import GenericJSONDict
-from qtoggleserver.utils.drivers import DriverProfile
 
 
 class DriverProfileEvent(core_events.Event):

@@ -6,8 +6,8 @@ from typing import Any
 from qtoggleserver import persist
 from qtoggleserver.conf import settings
 from qtoggleserver.core import ports as core_ports
+from qtoggleserver.core.drivers import DriverManager, UnavailableMixin
 from qtoggleserver.core.ports import BasePort
-from qtoggleserver.utils.drivers import DriverManager, UnavailableMixin
 
 from .exceptions import InvalidPeripheralName
 from .peripheral import NAME_PATTERN, Peripheral

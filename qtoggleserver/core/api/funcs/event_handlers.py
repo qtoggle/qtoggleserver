@@ -3,10 +3,10 @@ import logging
 
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import events as core_events
+from qtoggleserver.core.api import drivers as core_api_drivers
 from qtoggleserver.core.api import schema as core_api_schema
 from qtoggleserver.core.events import handlers as event_handlers
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
-from qtoggleserver.utils import drivers_api as drivers_api_utils
 from qtoggleserver.utils import json as json_utils
 
 
@@ -21,7 +21,7 @@ def _to_args(params: GenericJSONDict) -> GenericJSONDict:
 
 
 def _to_api_error(e: Exception) -> core_api.APIError:
-    return drivers_api_utils.to_api_error(e, duplicate_code="duplicate-event-handler")
+    return core_api_drivers.to_api_error(e, duplicate_code="duplicate-event-handler")
 
 
 def _get_handler(handler_id: str) -> core_events.Handler:
@@ -46,7 +46,7 @@ async def get_event_handler_drivers(request: core_api.APIRequest) -> GenericJSON
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@drivers_api_utils.with_lock(event_handlers.manager)
+@core_api_drivers.with_lock(event_handlers.manager)
 async def post_event_handlers(request: core_api.APIRequest, params: GenericJSONDict) -> GenericJSONDict:
     core_api_schema.validate(params, core_api_schema.POST_EVENT_HANDLERS)
 
@@ -67,7 +67,7 @@ async def post_event_handlers(request: core_api.APIRequest, params: GenericJSOND
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@drivers_api_utils.with_lock(event_handlers.manager)
+@core_api_drivers.with_lock(event_handlers.manager)
 async def patch_event_handler(
     request: core_api.APIRequest, handler_id: str, params: GenericJSONDict
 ) -> GenericJSONDict:
@@ -101,7 +101,7 @@ async def patch_event_handler(
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@drivers_api_utils.with_lock(event_handlers.manager)
+@core_api_drivers.with_lock(event_handlers.manager)
 async def delete_event_handler(request: core_api.APIRequest, handler_id: str) -> None:
     handler = _get_handler(handler_id)
     await event_handlers.remove(handler_id)
@@ -110,7 +110,7 @@ async def delete_event_handler(request: core_api.APIRequest, handler_id: str) ->
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@drivers_api_utils.with_lock(event_handlers.manager)
+@core_api_drivers.with_lock(event_handlers.manager)
 async def put_event_handlers(request: core_api.APIRequest, params: GenericJSONList) -> None:
     core_api_schema.validate(params, core_api_schema.PUT_EVENT_HANDLERS)
 

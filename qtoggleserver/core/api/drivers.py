@@ -1,4 +1,4 @@
-"""What the API calls for all kinds of configurable drivers share. It's apart from `drivers`, which `core.api` needs."""
+"""What the API calls for all kinds of configurable drivers share. It's apart from what `core.api` itself needs."""
 
 import functools
 import inspect
@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from qtoggleserver.core import api as core_api
-from qtoggleserver.utils.drivers import (
+from qtoggleserver.core.drivers import (
     DriverLoadError,
     DriverManager,
     DriverProfileError,

@@ -12,6 +12,7 @@ from qtoggleserver.core.api.funcs import ports as ports_api_funcs
 from qtoggleserver.core.api.funcs import reverse as reverse_api_funcs
 from qtoggleserver.core.api.funcs import various as various_api_funcs
 from qtoggleserver.core.api.funcs import webhooks as webhooks_api_funcs
+from qtoggleserver.core.drivers import DriverManager
 from qtoggleserver.driver_profiles.api import funcs as driver_profiles_api_funcs
 from qtoggleserver.frontend import web as frontend_web
 from qtoggleserver.frontend.api import funcs as frontend_api_funcs
@@ -19,7 +20,6 @@ from qtoggleserver.peripherals.api import funcs as peripherals_api_funcs
 from qtoggleserver.slaves.api.funcs import devices as slaves_devices_api_funcs
 from qtoggleserver.slaves.api.funcs import discovered as slaves_discovered_api_funcs
 from qtoggleserver.system.api import funcs as system_api_funcs
-from qtoggleserver.utils.drivers import DriverManager
 
 from .base import APIHandler, BaseHandler, NoSuchFunction
 

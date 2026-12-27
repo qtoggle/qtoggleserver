@@ -1,4 +1,4 @@
-from qtoggleserver.utils.drivers import ID_PATTERN
+from qtoggleserver.core.drivers import ID_PATTERN
 
 
 _DRIVER_PROFILE_PROPERTIES = {
