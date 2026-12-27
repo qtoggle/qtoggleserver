@@ -3,9 +3,9 @@ from unittest import mock
 import pytest
 
 from qtoggleserver.core import events as core_events
+from qtoggleserver.core.drivers import InvalidParamError
 from qtoggleserver.lib.template_notifications import TemplateNotificationsHandler
 from qtoggleserver.utils import expressions as expressions_utils
-from qtoggleserver.utils.drivers import InvalidParamError
 
 
 class ConcreteTemplateNotificationsHandler(TemplateNotificationsHandler):

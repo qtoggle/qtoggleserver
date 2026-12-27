@@ -3,11 +3,11 @@ import logging
 from qtoggleserver import peripherals
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import ports as core_ports
+from qtoggleserver.core.api import drivers as core_api_drivers
 from qtoggleserver.core.api import schema as core_api_schema
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
 from qtoggleserver.peripherals.api import schema as peripherals_api_schema
 from qtoggleserver.slaves import devices as slaves_devices
-from qtoggleserver.utils import drivers_api as drivers_api_utils
 
 
 logger = logging.getLogger(__name__)
@@ -31,7 +31,7 @@ def _to_api_error(e: Exception) -> core_api.APIError:
     if isinstance(e, core_ports.DuplicatePort):
         return core_api.APIError(400, "duplicate-port", id=e.port_id)
 
-    return drivers_api_utils.to_api_error(e, duplicate_code="duplicate-peripheral")
+    return core_api_drivers.to_api_error(e, duplicate_code="duplicate-peripheral")
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
@@ -48,7 +48,7 @@ async def get_peripheral_drivers(request: core_api.APIRequest) -> GenericJSONLis
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@drivers_api_utils.with_lock(peripherals.manager)
+@core_api_drivers.with_lock(peripherals.manager)
 async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict) -> GenericJSONDict:
     core_api_schema.validate(params, peripherals_api_schema.POST_PERIPHERALS)
     args = _without_output_fields(params)
@@ -101,7 +101,7 @@ async def post_peripherals(request: core_api.APIRequest, params: GenericJSONDict
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@drivers_api_utils.with_lock(peripherals.manager)
+@core_api_drivers.with_lock(peripherals.manager)
 async def delete_peripheral(request: core_api.APIRequest, peripheral_id: str) -> None:
     p = peripherals.get(peripheral_id)
     if not p:
@@ -113,7 +113,7 @@ async def delete_peripheral(request: core_api.APIRequest, peripheral_id: str) ->
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@drivers_api_utils.with_lock(peripherals.manager)
+@core_api_drivers.with_lock(peripherals.manager)
 async def patch_peripheral(
     request: core_api.APIRequest, peripheral_id: str, params: GenericJSONDict
 ) -> GenericJSONDict:
@@ -183,7 +183,7 @@ async def patch_peripheral(
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
-@drivers_api_utils.with_lock(peripherals.manager)
+@core_api_drivers.with_lock(peripherals.manager)
 async def put_peripherals(request: core_api.APIRequest, params: GenericJSONList) -> None:
     core_api_schema.validate(params, peripherals_api_schema.PUT_PERIPHERALS)
 

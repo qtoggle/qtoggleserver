@@ -8,13 +8,13 @@ from typing import Any, cast
 
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import ports as core_ports
+from qtoggleserver.core.drivers import ID_PATTERN, DriverMixin
 from qtoggleserver.core.typing import GenericJSONDict
 from qtoggleserver.utils import asyncio as asyncio_utils
 from qtoggleserver.utils import json as json_utils
 from qtoggleserver.utils import logging as logging_utils
 from qtoggleserver.utils import runner as runner_utils
 from qtoggleserver.utils.debounced import Debounced
-from qtoggleserver.utils.drivers import ID_PATTERN, DriverMixin
 
 from .exceptions import NotOurPort
 
