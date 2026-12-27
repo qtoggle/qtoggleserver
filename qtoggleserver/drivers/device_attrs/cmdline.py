@@ -1,3 +1,4 @@
+import asyncio
 import logging
 
 from qtoggleserver.core.device import attrs as core_device_attrs
@@ -47,7 +48,8 @@ class CmdLineAttrDef(core_device_attrs.AttrDefDriver):
         return self._cache_lifetime
 
     async def get_value(self) -> Attribute:
-        result = run_get_cmd(
+        result = await asyncio.to_thread(
+            run_get_cmd,
             self._get_cmd,
             cmd_name="attrdef getter",
             required_fields=["value"],
@@ -73,4 +75,10 @@ class CmdLineAttrDef(core_device_attrs.AttrDefDriver):
             value_str = ["false", "true"][value]
         else:
             value_str = str(value)
-        run_set_cmd(self._set_cmd, cmd_name="attrdef setter", exc_class=DeviceAttributeException, value=value_str)
+        await asyncio.to_thread(
+            run_set_cmd,
+            self._set_cmd,
+            cmd_name="attrdef setter",
+            exc_class=DeviceAttributeException,
+            value=value_str,
+        )
