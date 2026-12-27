@@ -56,7 +56,15 @@ async def post_driver_profiles(
     core_api_schema.validate(params, api_schema.POST_DRIVER_PROFILES)
 
     # The secrets of a copy come hidden, as clients only know them so
-    stored_params = _get_profile(manager, params["copy_of"]).get_params() if "copy_of" in params else {}
+    stored_params = {}
+    if "copy_of" in params:
+        stored_params = _get_profile(manager, params["copy_of"]).get_params()
+    elif "copy_of_instance" in params:
+        instance = manager.get(params["copy_of_instance"])
+        if not instance:
+            raise core_api.APIError(400, "invalid-field", field="copy_of_instance")
+        stored_params = instance.get_params()
+
     try:
         args = manager.restore_hidden_params({"params": {}} | _to_args(params), stored_params)
         profile = await manager.add_profile(args)
@@ -100,6 +108,32 @@ async def delete_driver_profile(request: core_api.APIRequest, manager: DriverMan
         raise _to_api_error(e)
 
     await core_events.trigger(driver_profiles_events.DriverProfileRemove(manager.get_kind(), profile))
+
+
+@core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+async def get_matching_instances(request: core_api.APIRequest, manager: DriverManager, profile_id: str) -> list[str]:
+    """Clients can't compare the secrets themselves, as they only know them hidden."""
+
+    _get_profile(manager, profile_id)
+
+    return [i.get_id() for i in manager.get_matching_instances(profile_id)]
+
+
+@core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+@drivers_api_utils.with_lock()
+async def post_matching_instances(
+    request: core_api.APIRequest, manager: DriverManager, profile_id: str, params: list[str]
+) -> None:
+    """Make the given instances use the profile, if all of them match it."""
+
+    core_api_schema.validate(params, api_schema.POST_MATCHING_INSTANCES)
+
+    _get_profile(manager, profile_id)
+    matching = {i.get_id(): i for i in manager.get_matching_instances(profile_id)}
+    if others := [id_ for id_ in params if id_ not in matching]:
+        raise core_api.APIError(400, "instances-not-matching", instances=others)
+
+    await manager.use_profile(profile_id, [matching[id_] for id_ in dict.fromkeys(params)])
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)

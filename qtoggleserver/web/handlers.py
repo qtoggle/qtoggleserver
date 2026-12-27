@@ -280,6 +280,24 @@ class DriverProfileHandler(APIHandler):
         )
 
 
+class DriverProfileMatchingInstancesHandler(APIHandler):
+    def initialize(self, manager: DriverManager) -> None:
+        self.manager: DriverManager = manager
+
+    async def get(self, profile_id: str) -> None:
+        await self.call_api_func(
+            driver_profiles_api_funcs.get_matching_instances, manager=self.manager, profile_id=profile_id
+        )
+
+    async def post(self, profile_id: str) -> None:
+        await self.call_api_func(
+            driver_profiles_api_funcs.post_matching_instances,
+            manager=self.manager,
+            profile_id=profile_id,
+            default_status=204,
+        )
+
+
 class DashboardPanelsHandler(APIHandler):
     async def get(self) -> None:
         await self.call_api_func(frontend_api_funcs.get_panels)

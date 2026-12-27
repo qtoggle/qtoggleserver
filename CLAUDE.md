@@ -115,7 +115,7 @@ my-peripheral = "qtoggleserver.myaddon:MyPeripheral"
 
 Event handlers work the same way, with calls under `/event-handlers` and with entry points in `qtoggleserver.event_handlers`.
 
-Driver profiles are not core functionality: their calls, schemas and events live in `driver_profiles/`, which `core` must not import. The calls are the same for every kind, under `/peripheral-profiles` and `/event-handler-profiles`. Whoever changes instances or profiles must hold the `lock` of their manager; API calls do so with `@with_lock()` from `utils/drivers_api.py`.
+Driver profiles are not core functionality: their calls, schemas and events live in `driver_profiles/`, which `core` must not import. The calls are the same for every kind, under `/peripheral-profiles` and `/event-handler-profiles`. Whoever changes instances or profiles must hold the `lock` of their manager; API calls do so with `@with_lock()` from `utils/drivers_api.py`. In a `POST` of a profile, `copy_of_instance` names the instance whose hidden values to take. `/<profile>/matching-instances` gives the instances with the same values, which clients can't tell because of the secrets, and a `POST` there makes them use the profile without a restart.
 
 ### Dynamic class loading
 Classes are referenced by dotted Python path in config and are loaded at runtime via `dynload_utils.load_attr("module.path.ClassName")`.

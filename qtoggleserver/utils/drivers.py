@@ -266,6 +266,13 @@ class DriverMixin:
 
         return params
 
+    def use_profile(self, profile: DriverProfile) -> None:
+        """Take the params of a profile from there, instead of keeping own copies of them. The values must be the same,
+        so that the instance can go on running."""
+
+        self._profile_id = profile.get_id()
+        self._params = {n: v for n, v in self.get_params().items() if n not in profile.get_params()}
+
     def to_json(self, hide_sensitive: bool = True) -> dict[str, Any]:
         """Describe the instance to API clients. The base class of each kind of driver adds its own fields."""
 
@@ -650,6 +657,32 @@ class DriverManager[T: DriverMixin]:
 
     def get_dependent_instances(self, id_: str) -> list[T]:
         return [i for i in self._instances.values() if i.get_profile_id() == id_]
+
+    def get_matching_instances(self, id_: str) -> list[T]:
+        """Return the instances that use no profile, but have the same values as this one for all its params."""
+
+        profile = self._profiles[id_]
+        params = profile.get_params()
+        if not params:
+            return []
+
+        return [
+            i
+            for i in self._instances.values()
+            if not i.get_profile_id()
+            and i.get_driver() == profile.get_driver()
+            and json_utils.equals({n: v for n, v in i.get_params().items() if n in params}, params)
+        ]
+
+    async def use_profile(self, id_: str, instances: list[T]) -> None:
+        """Make matching instances use a profile. They get the same params as before, so they aren't rebuilt."""
+
+        profile = self._profiles[id_]
+        for instance in instances:
+            instance.use_profile(profile)
+            await self.update(instance)
+            logger.debug("%s now uses %s", instance, profile)
+            await self.trigger_update(instance)
 
     async def update_profile(self, id_: str, args: dict[str, Any]) -> DriverProfile:
         """Change the display name or the params of a profile, and rebuild the instances whose params change with it.

@@ -96,6 +96,14 @@ class TestPost:
 
         assert event_handlers.manager.get_profile("q").get_params() == PARAMS
 
+    async def test_copy_of_instance(self, call):
+        """Should take the secrets from an event handler."""
+
+        await add_handler(profile=None, **PARAMS)
+        await call("post_driver_profiles", {"id": "p", "driver": DRIVER, "params": HIDDEN, "copy_of_instance": "a"})
+
+        assert get_stored() == PARAMS
+
     async def test_driver_is_listed(self, call):
         """Should describe a driver that only a profile uses, for its form."""
 
@@ -111,6 +119,7 @@ class TestPost:
             ({"params": {"color": 1}}, (400, "invalid-field", {"field": "params.color"})),
             ({"driver": "does.not.Exist"}, (404, "no-such-driver", {})),
             ({"copy_of": "gone"}, (404, "no-such-profile", {})),
+            ({"copy_of_instance": "gone"}, (400, "invalid-field", {"field": "copy_of_instance"})),
             ({"enabled": True}, (400, "invalid-request", {"field": "enabled"})),
         ],
     )
@@ -160,6 +169,40 @@ class TestPatch:
             with pytest.raises(core_api.APIError) as e:
                 await call(func, "gone", *args)
             assert (e.value.status, e.value.code) == (404, "no-such-profile")
+
+
+class TestMatchingInstances:
+    async def test_ok(self, call, profile, recorder):
+        for id_ in ("a", "b"):
+            await add_handler(id_, profile=None, **PARAMS)
+        await add_handler("c", profile=None, api_key="other", size=1)
+        assert await call("get_matching_instances", "p") == ["a", "b"]
+
+        await call("post_matching_instances", "p", ["b", "b"])
+
+        assert await call("get_matching_instances", "p") == ["a"]
+        assert [(type_, e["id"], e["profile_id"], e["params"]) for type_, e in recorder.events] == [
+            ("event-handler-update", "b", "p", {})
+        ]
+
+    async def test_not_matching(self, call, profile):
+        """Should change nothing if any of them doesn't match."""
+
+        await add_handler("a", profile=None, **PARAMS)
+        await add_handler("b", profile=None, api_key="other")
+        with pytest.raises(core_api.APIError) as e:
+            await call("post_matching_instances", "p", ["a", "b", "gone"])
+
+        assert (e.value.status, e.value.code) == (400, "instances-not-matching")
+        assert e.value.params == {"instances": ["b", "gone"]}
+        assert event_handlers.get("a").get_profile_id() is None
+
+    @pytest.mark.parametrize("func, args", [("get_matching_instances", ()), ("post_matching_instances", ([],))])
+    async def test_unknown(self, call, func, args):
+        with pytest.raises(core_api.APIError) as e:
+            await call(func, "gone", *args)
+
+        assert (e.value.status, e.value.code) == (404, "no-such-profile")
 
 
 class TestDelete:
@@ -271,6 +314,8 @@ class TestInstances:
         ("put_driver_profiles", ([],)),
         ("patch_driver_profile", ("p", {})),
         ("delete_driver_profile", ("p",)),
+        ("get_matching_instances", ("p",)),
+        ("post_matching_instances", ("p", [])),
     ],
 )
 async def test_only_admins(call, func, args):

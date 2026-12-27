@@ -12,7 +12,7 @@ _DRIVER_PROFILE_PROPERTIES = {
 
 POST_DRIVER_PROFILES = {
     "type": "object",
-    "properties": _DRIVER_PROFILE_PROPERTIES | {"copy_of": {"type": "string"}},
+    "properties": _DRIVER_PROFILE_PROPERTIES | {"copy_of": {"type": "string"}, "copy_of_instance": {"type": "string"}},
     "additionalProperties": False,
     "required": ["driver"],
 }
@@ -22,6 +22,8 @@ PATCH_DRIVER_PROFILE = {
     "properties": _DRIVER_PROFILE_PROPERTIES,
     "additionalProperties": False,
 }
+
+POST_MATCHING_INSTANCES = {"type": "array", "items": {"type": "string"}}
 
 PUT_DRIVER_PROFILES = {
     "type": "array",
