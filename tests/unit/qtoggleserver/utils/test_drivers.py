@@ -901,6 +901,55 @@ class TestManagerChangeProfile:
             await restarted.remove_profile("other")
 
 
+class TestManagerMatchingInstances:
+    """The profile has the same host and password as `a` and `b`."""
+
+    PARAMS = {"host": "h", "password": "secret"}
+
+    @pytest.fixture(autouse=True)
+    async def instances(self, manager) -> None:
+        await manager.add_profile({"id": "p", "driver": PROFILED, "params": self.PARAMS})
+        for id_, driver, profile, params in (
+            ("a", PROFILED, None, self.PARAMS),
+            ("b", PROFILED, None, self.PARAMS | {"size": 2}),
+            ("other-secret", PROFILED, None, self.PARAMS | {"password": "x"}),
+            ("missing", PROFILED, None, {"host": "h"}),
+            ("profiled", PROFILED, "p", self.PARAMS),
+            ("other-driver", f"{__name__}.ProfiledSubclass", None, self.PARAMS),
+        ):
+            await manager.add({"id": id_, "driver": driver, "profile_id": profile, "params": params})
+        manager.calls.clear()
+
+    async def test_match(self, manager):
+        assert [i.get_id() for i in manager.get_matching_instances("p")] == ["a", "b"]
+
+    async def test_empty_profile(self, manager):
+        await manager.add_profile({"id": "empty", "driver": PROFILED})
+
+        assert manager.get_matching_instances("empty") == []
+
+    async def test_use(self, manager):
+        """Should drop the own copies without touching what runs, and load the same params later."""
+
+        before = manager.get("b")
+        await manager.use_profile("p", [before])
+
+        assert manager.calls == [("update", "b")]
+        assert manager.get("b") is before
+        assert before.get_params() == {"size": 2}
+        assert await persist.get("test_drivers", "b") == {
+            "id": "b",
+            "driver": PROFILED,
+            "profile_id": "p",
+            "params": {"size": 2},
+        }
+        assert [i.get_id() for i in manager.get_matching_instances("p")] == ["a"]
+
+        restarted = Manager()
+        await restarted.load()
+        assert restarted.get("b").taken == before.taken
+
+
 class TestManagerCleanup:
     async def test_ok(self, manager):
         await manager.add(make_args("a"))

@@ -118,6 +118,15 @@ export function orderedAttrdefs(defs: Attrdefs): OrderedAttrdef[] {
     return entries.map(({name, def}) => ({name, def}))
 }
 
+/** Goes after any order that a definition sets. */
+const BASE_ORDER = 1e6
+
+/** Like `orderedAttrdefs()`, but for the keys of an object: those without an order stay as they are defined. */
+export function orderedProperties(properties: Attrdefs): OrderedAttrdef[] {
+    return orderedAttrdefs(Object.fromEntries(Object.entries(properties)
+        .map(([name, def], i) => [name, {...def, order: def.order ?? BASE_ORDER + i}])))
+}
+
 export interface AttrdefSection {
     key: string
     name: string

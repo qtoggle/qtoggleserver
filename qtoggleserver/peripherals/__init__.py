@@ -132,6 +132,7 @@ get_drivers = manager.get_drivers
 add = manager.add
 restore = manager.restore
 check_params = manager.check_params
+get_merged_params = manager.get_merged_params
 restore_hidden_params = manager.restore_hidden_params
 remove = manager.remove
 update = manager.update

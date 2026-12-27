@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 
-import {OTHER_GROUP, attrdefSections, groupKey, groupTitle, innerDef, orderedAttrdefs} from '@/attrdefs/build'
+import {OTHER_GROUP, attrdefSections, groupKey, groupTitle, innerDef, orderedProperties} from '@/attrdefs/build'
 import type {EntryPath} from '@/attrdefs/entries'
 import {overriddenValue} from '@/attrdefs/nested'
 import type {Attrdef, FieldErrors} from '@/attrdefs/types'
@@ -21,14 +21,8 @@ const props = defineProps<{
 }>()
 const model = defineModel<Record<string, unknown>>({required: true})
 
-// Goes after any order that a definition sets.
-const BASE_ORDER = 1e6
-
 const sections = computed(() => {
-    // Properties without an order keep the one they are defined in, rather than going by label.
-    const properties = Object.fromEntries(Object.entries(props.def.properties ?? {})
-        .map(([name, def], i) => [name, {...def, order: def.order ?? BASE_ORDER + i}]))
-    const entries = orderedAttrdefs(properties)
+    const entries = orderedProperties(props.def.properties ?? {})
         // A read-only object shows only what it has.
         .filter(({name}) => props.def.modifiable || Object.hasOwn(model.value, name))
         .map(({name, def}) => ({name, def: {...innerDef(def, !!props.def.modifiable), group: def.group}}))

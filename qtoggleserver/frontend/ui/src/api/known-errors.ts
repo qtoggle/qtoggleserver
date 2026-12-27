@@ -25,6 +25,7 @@ export const KNOWN_ERRORS: {status?: number, code: string, text: string}[] = [
     {status: 400, code: 'duplicate-profile', text: 'This ID is already in use by another profile.'},
     {status: 400, code: 'profile-in-use', text: 'Some of what uses this profile needs another value for "%(field)s".'},
     {status: 400, code: 'profile-in-use', text: 'This profile is in use.'},
+    {status: 400, code: 'instances-not-matching', text: 'Some of these no longer have the values of the profile.'},
     {status: 400, code: 'forbidden', text: 'The supplied credentials are incorrect.'},
     {status: 400, code: 'duplicate-device', text: 'The device is already added, or its name is already in use.'},
     {status: 400, code: 'no-listen-support', text: 'The device does not support listening.'},

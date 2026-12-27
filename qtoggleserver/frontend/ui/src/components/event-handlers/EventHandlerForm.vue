@@ -38,6 +38,7 @@ async function refresh(): Promise<void> {
         :refresh="refresh"
         :path-of="handlerPath"
         list-path="/event-handlers"
+        profile-kind="event-handler"
         :texts="strings.eventHandlers.form"
         test-prefix="handler"
         @leaving="emit('leaving', $event)"

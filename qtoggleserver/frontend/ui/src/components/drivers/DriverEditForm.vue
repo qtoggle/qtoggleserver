@@ -5,8 +5,11 @@ import {useRouter} from 'vue-router'
 
 import type {Driver} from '@/api/endpoints'
 import {APIError} from '@/api/errors'
+import type {DriverProfileKind} from '@/api/types'
+import CreateProfileDialog from '@/components/driver-profiles/CreateProfileDialog.vue'
 import FormActionBar from '@/components/FormActionBar.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
+import {shareableParams} from '@/driver-profiles/driver-profiles'
 import {findDriver, unknownParams} from '@/drivers/form'
 import type {DriverFormLogic, DriverFormValues, DriverItem} from '@/drivers/form'
 import {useConnectionStore} from '@/stores/connection'
@@ -33,6 +36,8 @@ const props = defineProps<{
     remove: () => Promise<void>
     /** Something else needs it, so it can't be removed. */
     inUse?: boolean
+    /** The kind of profiles that it can use, if any. */
+    profileKind?: DriverProfileKind
     /** Load everything again, after a change failed. */
     refresh: () => Promise<void>
     pathOf: (id: string) => string
@@ -57,11 +62,17 @@ const tried = ref(false)
 const busy = ref(false)
 const leaving = ref(false)
 const apiError = ref<string | null>(null)
+const creatingProfile = ref(false)
 
 const dirty = computed(() => !props.logic.formValuesEqual(values.value, base.value, props.drivers))
 
 /** Without its driver, nothing can be told about its params, so it can only be removed. */
 const locked = computed(() => !!props.item.error && !findDriver(props.drivers, props.item.driver)?.params)
+
+const canCreateProfile = computed(() => (
+    props.profileKind && !locked.value && !props.item.profile_id &&
+    shareableParams(props.item, props.drivers).length > 0
+))
 
 usePageActions(() => [
     ...(locked.value
@@ -70,6 +81,17 @@ usePageActions(() => [
                 label: props.texts.duplicate, icon: 'i-bi-copy', testid: `${props.testPrefix}-duplicate`,
                 to: `${props.pathOf(props.item.id)}/duplicate`
             }]),
+    ...(canCreateProfile.value
+        ? [{
+                label: strings.driverProfiles.create.action, icon: 'i-bi-card-list',
+                testid: `${props.testPrefix}-create-profile`,
+                // The profile gets the saved values, not those that are being edited
+                disabled: dirty.value,
+                onSelect: () => {
+                    creatingProfile.value = true
+                }
+            }]
+        : []),
     {
         label: props.texts.remove, icon: 'i-bi-trash', danger: true, testid: `${props.testPrefix}-remove`,
         disabled: props.inUse, onSelect: confirmRemove
@@ -220,6 +242,13 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
             submit
             @discard="discard"
             @apply="apply"
+        />
+        <CreateProfileDialog
+            v-if="profileKind"
+            v-model:open="creatingProfile"
+            :kind="profileKind"
+            :item="item"
+            :drivers="drivers"
         />
         <LeaveModal :open="leaveGuard.pending()" @answer="leaveGuard.respond" />
     </form>

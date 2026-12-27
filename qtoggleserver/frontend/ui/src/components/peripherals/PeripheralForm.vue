@@ -52,6 +52,7 @@ async function refresh(): Promise<void> {
         :refresh="refresh"
         :path-of="peripheralPath"
         list-path="/peripherals"
+        profile-kind="peripheral"
         :texts="t"
         test-prefix="peripheral"
         @leaving="emit('leaving', $event)"
