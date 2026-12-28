@@ -3,7 +3,7 @@ import logging
 
 from qtoggleserver.core.device import attrs as core_device_attrs
 from qtoggleserver.core.device.exceptions import DeviceAttributeException
-from qtoggleserver.core.typing import Attribute
+from qtoggleserver.core.typing import Attribute, AttributeDefinition
 from qtoggleserver.utils.cmd import run_get_cmd, run_set_cmd
 
 
@@ -11,38 +11,17 @@ logger = logging.getLogger(__name__)
 
 
 class CmdLineAttrDef(core_device_attrs.AttrDefDriver):
-    def __init__(
-        self,
-        display_name: str,
-        description: str,
-        type: str,
-        get_cmd: str,
-        set_cmd: str | None = None,
-        cache_lifetime: int = 0,
-    ) -> None:
-        if type not in ("boolean", "number", "string"):
-            raise ValueError(f"Invalid attribute type {type}")
+    ATTRDEF = {"type": "string"}
 
-        self._display_name: str = display_name
-        self._description: str = description
-        self._type: str = type
+    def __init__(self, *, get_cmd: str, set_cmd: str | None = None, cache_lifetime: int = 0, **kwargs) -> None:
         self._get_cmd: str = get_cmd
         self._set_cmd: str | None = set_cmd
         self._cache_lifetime: int = cache_lifetime
 
-        super().__init__()
+        super().__init__(**kwargs)
 
-    def get_display_name(self) -> str:
-        return self._display_name
-
-    def get_description(self) -> str:
-        return self._description
-
-    def get_type(self) -> str:
-        return self._type
-
-    def is_modifiable(self) -> bool:
-        return self._set_cmd is not None
+    def get_attrdef(self) -> AttributeDefinition:
+        return self.ATTRDEF | {"modifiable": self._set_cmd is not None}
 
     def get_cache_lifetime(self) -> int:
         return self._cache_lifetime
@@ -56,9 +35,9 @@ class CmdLineAttrDef(core_device_attrs.AttrDefDriver):
             exc_class=DeviceAttributeException,
         )
         value = result["value"]
-        if self._type == "boolean":
+        if self._attrdef["type"] == "boolean":
             return value.lower() == "true"
-        elif self._type == "number":
+        elif self._attrdef["type"] == "number":
             try:
                 return int(value)
             except ValueError:
@@ -71,7 +50,7 @@ class CmdLineAttrDef(core_device_attrs.AttrDefDriver):
             return value
 
     async def set_value(self, value: Attribute) -> None:
-        if self._type == "boolean":
+        if self._attrdef["type"] == "boolean":
             value_str = ["false", "true"][value]
         else:
             value_str = str(value)
