@@ -15,6 +15,7 @@ import type {DriverFormLogic, DriverFormValues, DriverItem} from '@/drivers/form
 import {useConnectionStore} from '@/stores/connection'
 import {strings} from '@/strings'
 import {usePageActions} from '@/utils/page-actions'
+import type {PageAction} from '@/utils/page-actions'
 import {showFirstError} from '@/utils/show-first-error'
 import {confirm} from '@/utils/use-confirm'
 import {useErrorToast} from '@/utils/use-error-toast'
@@ -44,6 +45,8 @@ const props = defineProps<{
     listPath: string
     texts: {duplicate: string, remove: string, removeTitle: string, removeText: string}
     testPrefix: string
+    /** Actions that use the saved values, so they wait until changes are applied. */
+    actions?: PageAction[]
 }>()
 const emit = defineEmits<{
     leaving: [leaving: boolean]
@@ -75,6 +78,7 @@ const canCreateProfile = computed(() => (
 ))
 
 usePageActions(() => [
+    ...(props.actions ?? []).map(action => ({...action, disabled: action.disabled || dirty.value})),
     ...(locked.value
         ? []
         : [{

@@ -14,6 +14,8 @@ class E2ENotifier(TemplateNotificationsHandler):
 
     def __init__(self, *, api_key: str, recipients: list[str] | None = None, **kwargs) -> None:
         super().__init__(**kwargs)
+        self._api_key: str = api_key
 
     async def push_message(self, event: core_events.Event, title: str, body: str | None = None, **kwargs) -> None:
-        pass
+        if self._api_key == "wrong":
+            raise ValueError(f'can\'t send "{title}"')

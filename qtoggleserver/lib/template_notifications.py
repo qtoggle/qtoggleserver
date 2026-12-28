@@ -162,10 +162,21 @@ class TemplateNotificationsHandler(FilterEventHandler, metaclass=abc.ABCMeta):
 
     async def push_template_message(self, event: core_events.Event, context: dict) -> None:
         rendered = await self.render(event.get_type(), context)
-        if isinstance(rendered, dict):
+        if isinstance(rendered, str):
+            rendered = {"title": rendered}
+        if self.is_testing():
+            if rendered is None:
+                raise ValueError(f"no template for {event.get_type()} events")
+            rendered["title"] = f"[Test] {rendered['title']}"
+        if rendered is not None:
             await self.push_message(event, **rendered)
-        elif isinstance(rendered, str):
-            await self.push_message(event, title=rendered)
+
+    def is_testable(self) -> bool:
+        # Tests are made-up value changes
+        types = self._filter_event_types
+        return (types is None or core_events.ValueChange.TYPE in types) and all(
+            issubclass(core_events.ValueChange, cls) for cls in self._filter_event_classes
+        )
 
     async def accepts(self, *args, **kwargs) -> bool:
         # Skip notifications during startup

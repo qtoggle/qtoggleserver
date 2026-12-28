@@ -124,6 +124,7 @@ _EVENT_HANDLER_PROPERTIES = {
     "driver": {"type": "string"},
     "driver_display_name": {},  # clients may send it back
     "error": {"type": ["string", "null"]},
+    "testable": {},
     "display_name": {"type": "string", "maxLength": 64},
     "enabled": {"type": "boolean"},
     "profile_id": {"type": ["string", "null"]},
@@ -141,6 +142,13 @@ PATCH_EVENT_HANDLER = {
     "type": "object",
     "properties": _EVENT_HANDLER_PROPERTIES,
     "additionalProperties": False,
+}
+
+POST_EVENT_HANDLER_TEST = {
+    "type": "object",
+    "properties": {"port": {"type": "string"}, "value": {"type": ["boolean", "number"]}},
+    "additionalProperties": False,
+    "required": ["port", "value"],
 }
 
 PUT_EVENT_HANDLERS = {

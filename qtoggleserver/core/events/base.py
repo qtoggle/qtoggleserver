@@ -79,6 +79,7 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
         self._queue: deque[Event] = deque(maxlen=self.QUEUE_SIZE)  # drops the oldest when full
         self._falling_behind: bool = False
         self._worker_task: asyncio.Task | None = None  # runs while there are events to handle
+        self._handling_lock: asyncio.Lock = asyncio.Lock()  # one event at a time, also during a test
 
         logging_utils.LoggableMixin.__init__(self, self.get_id(), self.logger)
 
@@ -105,8 +106,17 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
     def is_enabled(self) -> bool:
         return self._enabled
 
+    def is_testable(self) -> bool:
+        """Tell whether `test()` works, given the params."""
+
+        return False
+
     def to_json(self, hide_sensitive: bool = True) -> GenericJSONDict:
-        return super().to_json(hide_sensitive) | {"display_name": self._display_name, "enabled": self._enabled}
+        return super().to_json(hide_sensitive) | {
+            "display_name": self._display_name,
+            "enabled": self._enabled,
+            "testable": self.is_testable(),
+        }
 
     def to_persisted(self) -> GenericJSONDict:
         return super().to_persisted() | {"display_name": self._display_name, "enabled": self._enabled}
@@ -126,14 +136,15 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
         try:
             while self._queue:
                 event = self._queue.popleft()
-                try:
-                    async with asyncio.timeout(self.HANDLE_TIMEOUT) as timeout:
-                        await self.handle_event(event)
-                except Exception:
-                    if timeout.expired():
-                        self.error("gave up on %s after %d seconds", event, self.HANDLE_TIMEOUT)
-                    else:
-                        self.error("failed to handle %s", event, exc_info=True)
+                async with self._handling_lock:
+                    try:
+                        async with asyncio.timeout(self.HANDLE_TIMEOUT) as timeout:
+                            await self.handle_event(event)
+                    except Exception:
+                        if timeout.expired():
+                            self.error("gave up on %s after %d seconds", event, self.HANDLE_TIMEOUT)
+                        else:
+                            self.error("failed to handle %s", event, exc_info=True)
                 await asyncio.sleep(0)  # let others run, in case that handling the event didn't
             self._falling_behind = False
         finally:
@@ -161,6 +172,15 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
 
     @abc.abstractmethod
     async def handle_event(self, event: Event) -> None:
+        raise NotImplementedError()
+
+    async def test(self, event: Event) -> None:
+        """Handle a made-up event, before those in the queue. Errors reach the caller, unlike those of real events."""
+
+        async with self._handling_lock, asyncio.timeout(self.HANDLE_TIMEOUT):
+            await self.handle_test_event(event)
+
+    async def handle_test_event(self, event: Event) -> None:
         raise NotImplementedError()
 
     async def cleanup(self) -> None:
