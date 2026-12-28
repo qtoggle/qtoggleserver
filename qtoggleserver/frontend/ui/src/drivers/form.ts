@@ -1,7 +1,9 @@
 import type {Driver} from '@/api/endpoints'
 import type {DriverProfile} from '@/api/types'
 import {fieldErrors, validateAttr} from '@/attrdefs/build'
-import {PASSWORD_MASK, nestedFromUI, nestedToUI, newUIValue, parseJSON} from '@/attrdefs/nested'
+import {
+    HIDDEN, holdsMask, holdsSecret, nestedFromUI, nestedToUI, newUIValue, parseJSON
+} from '@/attrdefs/nested'
 import type {Problem} from '@/attrdefs/problems'
 import {fieldProblems, shapeProblem} from '@/attrdefs/problems'
 import type {Attrdef, FieldErrors} from '@/attrdefs/types'
@@ -61,9 +63,6 @@ export interface DriverItem {
 export interface ProfiledDriver extends Driver {
     profiles?: DriverProfile[]
 }
-
-/** What the server shows instead of a sensitive param; sending it back keeps the saved value. */
-const HIDDEN = 'set'
 
 /** The definition of params that the UI knows nothing about, which are edited as one JSON text. */
 const UNKNOWN_PARAMS: Attrdef = {}
@@ -171,17 +170,6 @@ function keepParams({params, kept}: DriverFormValues, def: Attrdef): Record<stri
 
         return [name, same ? old : {def: {}, value: nestedToUI({}, value)}]
     }))
-}
-
-/** Whether a value has a hidden secret at any depth. */
-function holdsMask(def: Attrdef, value: unknown): boolean {
-    return holdsSecret(def) && JSON.stringify(value)?.includes(JSON.stringify(PASSWORD_MASK))
-}
-
-function holdsSecret(def: Attrdef): boolean {
-    return !!def.sensitive || [
-        def.items, def.values, ...(def.variants ?? []), ...Object.values(def.properties ?? {})
-    ].some(inner => !!inner && holdsSecret(inner))
 }
 
 /** A kept param as a field with another definition holds it, or undefined if it doesn't fit there. */

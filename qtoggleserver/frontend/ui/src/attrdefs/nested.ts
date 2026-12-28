@@ -40,6 +40,21 @@ export function isMasked(def: Attrdef, value: unknown): boolean {
     return !!resolved.def.sensitive && resolved.value === PASSWORD_MASK
 }
 
+/** What the server shows instead of a sensitive param; sending it back keeps the saved value. */
+export const HIDDEN = 'set'
+
+/** Whether a value has a hidden secret at any depth. */
+export function holdsMask(def: Attrdef, value: unknown): boolean {
+    return holdsSecret(def) && JSON.stringify(value)?.includes(JSON.stringify(PASSWORD_MASK))
+}
+
+/** Whether values of a definition may have secrets at any depth. */
+export function holdsSecret(def: Attrdef): boolean {
+    return !!def.sensitive || [
+        def.items, def.values, ...(def.variants ?? []), ...Object.values(def.properties ?? {})
+    ].some(inner => !!inner && holdsSecret(inner))
+}
+
 /** Whether any value will do, since the definition has no type; its field edits it as JSON text. */
 export function isJSON(def: Attrdef): boolean {
     return !def.type && !def.sensitive && !def.choices && !def.widget
@@ -57,7 +72,7 @@ export function isLarge(def: Attrdef): boolean {
     return def.type === 'union' ? !!def.variants?.some(isLarge) : isNested(def) || isJSON(def)
 }
 
-function isObject(value: unknown): value is JSONObject {
+export function isObject(value: unknown): value is JSONObject {
     return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 

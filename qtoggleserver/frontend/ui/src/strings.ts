@@ -954,6 +954,11 @@ export const strings = {
             open: 'Open Profile',
             inherited: 'From the profile',
             overridden: 'Overrides the profile',
+            same: 'Same as in the profile',
+            differs: 'Differs from the profile',
+            differsFrom: 'Differs from the profile, which has "%(value)s"',
+            differsIn: 'Differs from the profile in %(names)s',
+            differsInMore: 'Differs from the profile in %(names)s and %(more)s more',
             override: 'Override',
             reset: 'Use Profile Value'
         },
