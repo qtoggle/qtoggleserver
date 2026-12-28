@@ -449,6 +449,7 @@ class TestTest:
             ({"type": "value-change", "params": {"id": "nid1", "value": 1, "old_value": "a"}}, "params.old_value"),
             ({"type": "port-update", "params": {"id": ["bid1"]}}, "params"),
             ({"type": "port-update", "params": {}}, "params.id"),
+            ({"type": "port-update", "params": {"id": "nid1", "value": "abc"}}, "params.value"),
             ({"type": "slave-device-update", "params": {"name": "missing"}}, "params.name"),
             ({"type": "slave-device-update", "params": {"name": "hub", "attrs": 1}}, "params"),
             ({"type": "peripheral-remove", "params": {"id": "missing"}}, "params.id"),

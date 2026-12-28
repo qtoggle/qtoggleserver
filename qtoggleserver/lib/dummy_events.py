@@ -58,7 +58,8 @@ def _make_port_args(params: GenericJSONDict) -> dict[str, Any]:
 
     methods = {"get_attr": get_attr}
     if "value" in params:
-        methods["get_last_value"] = methods["get_last_read_value"] = lambda: params["value"]
+        value = _get_port_value(port, params, "value")
+        methods["get_last_value"] = methods["get_last_read_value"] = lambda: value
 
     return {"port": _make_stand_in(port, params, **methods)}
 

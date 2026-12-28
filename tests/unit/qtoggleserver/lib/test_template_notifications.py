@@ -391,12 +391,11 @@ class TestTemplateNotificationsTest:
         assert handler.push_message.await_args.kwargs["title"] == "[Test] Power 8W 5 nid1"
         assert await mock_num_port1.get_pretty_name() == "nid1"
 
-    @pytest.mark.parametrize("value, text", [(7, "7 7 7"), (None, "unknown None None")])
+    @pytest.mark.parametrize("value, text", [(7, "7.0 7.0 7.0"), (None, "unknown None None")])
     @pytest.mark.parametrize("type_", ["port-update", "value-change"])
-    async def test_port_payload_value(self, make_handler, mock_num_port1, mocker, type_, value, text):
+    async def test_port_payload_value(self, make_handler, mock_num_port1, type_, value, text):
         """Should show the value of the event wherever templates ask for it, instead of the actual one."""
 
-        mocker.patch.object(mock_num_port1, "is_integer", return_value=True)
         mock_num_port1.set_read_value(5)
         handler = make_handler(
             template="{{port.get_pretty_value()}} {{port.get_last_read_value()}} {{port.get_last_value()}}"
