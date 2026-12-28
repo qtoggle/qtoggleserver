@@ -96,6 +96,7 @@ declare module 'vue' {
     StarIcon: typeof import('./src/components/StarIcon.vue')['default']
     StatusDot: typeof import('./src/components/ports/StatusDot.vue')['default']
     StatusIndicator: typeof import('./src/components/StatusIndicator.vue')['default']
+    TestDialog: typeof import('./src/components/event-handlers/TestDialog.vue')['default']
     TipButton: typeof import('./src/components/TipButton.vue')['default']
     UAlert: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Alert.vue')['default']
     UApp: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/App.vue')['default']

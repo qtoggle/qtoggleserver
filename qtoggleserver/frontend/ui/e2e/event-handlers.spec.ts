@@ -297,3 +297,63 @@ test('keeps an event handler that can not be created, until its settings are rig
     const params = Object.fromEntries((await handlers(request)).map(h => [h.id, h.params]))
     expect(params).toEqual({gone: {filter: {type: 'port-add'}}, bad: {recipients: ['me'], api_key: 'k'}})
 })
+
+test('tests an event handler with a made-up value of a port', async ({page, request}) => {
+    await addHandler(request, 'smoke', {
+        display_name: 'Smoke Alarm',
+        params: {api_key: 'k', filter: {type: 'value-change', port: {id: ['e2e_smoke', 'e2e_door'], value: true}}}
+    })
+    await page.goto('/ui/event-handlers/smoke')
+    await page.getByTestId('handler-test').click()
+    const dialog = page.getByTestId('test-handler-dialog')
+    // The filter tells what to start with, and which ports there are
+    await expect(page.getByTestId('test-handler-port')).toContainText('Kitchen Smoke')
+    await expect(dialog.getByRole('tab', {name: 'On'})).toHaveAttribute('aria-selected', 'true')
+    await page.getByTestId('test-handler-port').click()
+    await expect(page.getByRole('option')).toHaveCount(2)
+    await page.getByRole('option', {name: 'Garage Door'}).click()
+
+    const sent = page.waitForRequest(r => r.url().endsWith('/api/event-handlers/smoke/test'))
+    await page.getByTestId('test-handler-send').click()
+    expect((await sent).postDataJSON()).toEqual({port: 'e2e_door', value: true})
+    await expect(toast(page, 'The test message has been sent.')).toBeVisible()
+    await expect(dialog).toBeHidden()
+
+    // The test uses what is saved, so changes come first
+    await page.getByTestId('handler-display-name').fill('Fire Alarm')
+    await expect(page.getByTestId('handler-test')).toBeDisabled()
+})
+
+test('shows why the test of an event handler fails', async ({page, request}) => {
+    await addHandler(request, 'smoke', {params: {api_key: 'wrong', template: '{{port.get_pretty_name()}}!'}})
+    await page.goto('/ui/event-handlers/smoke')
+    await page.getByTestId('handler-test').click()
+    await expect(page.getByTestId('test-handler-send')).toBeDisabled()
+    await page.getByTestId('test-handler-port').click()
+    await page.getByRole('option', {name: 'Kitchen Smoke'}).click()
+    await page.getByTestId('test-handler-send').click()
+    await expect(page.getByTestId('test-handler-error'))
+        .toContainText('The test failed: can\'t send "[Test] Kitchen Smoke!"')
+})
+
+test('offers no test where it makes no sense', async ({page, request}) => {
+    await addHandler(request, 'devices', {params: {api_key: 'k', filter: {type: 'device-update'}}})
+    await page.goto('/ui/event-handlers/devices')
+    await expect(page.getByTestId('handler-form')).toBeVisible()
+    await expect(page.getByTestId('handler-test')).toHaveCount(0)
+})
+
+test('tests an event handler with a number that is not on the step of the port', async ({page, request}) => {
+    await request.post('/api/ports', {data: {id: 'e2e_temp', type: 'number', min: 0, max: 100, step: 5}})
+    await addHandler(request, 'hot', {params: {api_key: 'k', filter: {port: {id: 'e2e_temp', value: 21.3}}}})
+    await page.goto('/ui/event-handlers/hot')
+    await page.getByTestId('handler-test').click()
+    const input = page.getByTestId('test-handler-dialog').getByTestId('attr-value').locator('input')
+    await expect(input).toHaveValue('21.3')
+    await input.fill('200')
+    await expect(page.getByTestId('test-handler-send')).toBeDisabled()
+    await input.fill('22')
+    await page.getByTestId('test-handler-send').click()
+    await expect(toast(page, 'The test message has been sent.')).toBeVisible()
+    await request.delete('/api/ports/e2e_temp')
+})

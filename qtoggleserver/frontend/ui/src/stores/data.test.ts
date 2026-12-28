@@ -82,8 +82,8 @@ describe('data store', () => {
     it('applies event handler events and answers', () => {
         const store = useDataStore()
         const handler = {
-            id: 'h', driver: 'a.B', driver_display_name: 'B', display_name: '', enabled: true, profile_id: null,
-            params: {}, error: null
+            id: 'h', driver: 'a.B', driver_display_name: 'B', display_name: '', enabled: true, testable: false,
+            profile_id: null, params: {}, error: null
         }
         store.applyEvent({type: 'event-handler-add', params: handler})
         store.applyEvent({type: 'event-handler-update', params: {...handler, enabled: false}})

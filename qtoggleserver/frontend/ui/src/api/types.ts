@@ -69,6 +69,8 @@ export interface EventHandler {
     driver_display_name: string
     display_name: string
     enabled: boolean
+    /** Whether it can handle a made-up value change. */
+    testable: boolean
     /** The id of its profile, which gives the params that it doesn't have itself. */
     profile_id: string | null
     params: Record<string, unknown>

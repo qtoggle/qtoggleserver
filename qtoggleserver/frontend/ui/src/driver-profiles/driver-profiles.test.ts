@@ -19,8 +19,8 @@ function peripheral(id: string, extra: Partial<Peripheral> = {}): Peripheral {
 }
 
 function handler(id: string, extra: Partial<EventHandler> = {}): EventHandler {
-    return {id, driver: 'pkg.Push', driver_display_name: 'Push', display_name: '', enabled: true, profile_id: null,
-        params: {}, error: null, ...extra}
+    return {id, driver: 'pkg.Push', driver_display_name: 'Push', display_name: '', enabled: true, testable: false,
+        profile_id: null, params: {}, error: null, ...extra}
 }
 
 const instances = {

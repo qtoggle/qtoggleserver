@@ -168,6 +168,7 @@ class _HandledEvent:
     event: core_events.Event
     attrs: Attributes = dataclasses.field(default_factory=dict)
     eval_context: EvalContext | None = None
+    is_test: bool = False
 
 
 class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
@@ -479,6 +480,29 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
             await self._handle_event(event)
         finally:
             self._handled_event = None
+
+    async def handle_test_event(self, event: core_events.ValueChange) -> None:
+        """Pass a value change to the hooks, whatever the filter says."""
+
+        self._handled_event = _HandledEvent(event, is_test=True)
+        try:
+            _, _, attrs, *_ = await self._update_from_event(event)
+            self._handled_event.attrs = attrs
+
+            # The port still has its actual value
+            port = event.get_port()
+            eval_context = await self.get_eval_context(event)
+            eval_context.port_values[port.get_id()] = event.new_value
+
+            await self.on_event(event)
+            await self.on_value_change(event, port, event.old_value, event.new_value, attrs)
+        finally:
+            self._handled_event = None
+
+    def is_testing(self) -> bool:
+        """Tell whether the event being handled is a made-up one."""
+
+        return self._handled_event is not None and self._handled_event.is_test
 
     async def _handle_event(self, event: core_events.Event) -> None:
         (value_pair, old_attrs, new_attrs, changed_attrs, added_attrs, removed_attrs) = await self._update_from_event(

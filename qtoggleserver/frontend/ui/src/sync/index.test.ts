@@ -96,7 +96,7 @@ describe('sync', () => {
     it('loads event handlers', async () => {
         const handler = {
             id: 'h', driver: 'a.B', error: null, driver_display_name: 'B', display_name: '', enabled: true,
-            profile_id: null, params: {}
+            testable: false, profile_id: null, params: {}
         }
         vi.mocked(getEventHandlers).mockResolvedValueOnce([handler])
         startSync(AccessLevel.Admin)

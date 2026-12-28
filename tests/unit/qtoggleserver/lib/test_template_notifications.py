@@ -1,3 +1,5 @@
+import asyncio
+
 from unittest import mock
 
 import pytest
@@ -226,3 +228,95 @@ class TestTemplateNotificationsParams:
             ConcreteTemplateNotificationsHandler.check_params(params)
 
         assert e.value.name == name
+
+
+class TestTemplateNotificationsTest:
+    @pytest.fixture
+    def make_handler(self, mock_num_port1, mocker):
+        mocker.patch.object(mock_num_port1, "get_attrs", new=mocker.AsyncMock(return_value={}))
+        mocker.patch("qtoggleserver.core.ports.get_all", return_value=[mock_num_port1])
+        mocker.patch.object(mock_num_port1, "get_last_value", return_value=5)
+
+        def make(**params) -> ConcreteTemplateNotificationsHandler:
+            handler = ConcreteTemplateNotificationsHandler(**params)
+            mocker.patch.object(handler, "push_message", new=mocker.AsyncMock())
+            return handler
+
+        return make
+
+    async def test_message(self, make_handler, mock_num_port1):
+        """Should send a marked message, whatever the filter and the startup say, with the made-up value."""
+
+        handler = make_handler(
+            template={"title": "{{old_value}} to {{new_value}}", "body": "{{port_values['nid1']}}"},
+            filter={"port": {"id": "nid1", "value": 100}},
+            skip_startup=True,
+        )
+        event = core_events.ValueChange(5, 7, mock_num_port1)
+
+        await handler.test(event)
+
+        handler.push_message.assert_awaited_once_with(event, title="[Test] 5 to 7", body="7")
+
+        # Real events are still filtered, and their messages have no mark
+        assert not handler.is_testing()
+        await handler.handle_event(event)
+        handler.push_message.assert_awaited_once()
+
+    async def test_errors(self, make_handler, mock_num_port1):
+        """Should let the errors of templates and of the delivery through, and be ready for the next event."""
+
+        event = core_events.ValueChange(5, 7, mock_num_port1)
+
+        with pytest.raises(Exception, match="nope"):
+            await make_handler(template="{{nope.nope}}").test(event)
+        with pytest.raises(ValueError, match="no template"):
+            await make_handler(templates={"value-change": None}).test(event)
+
+        handler = make_handler(template="Hello")
+        handler.push_message.side_effect = RuntimeError("no network")
+        with pytest.raises(RuntimeError, match="no network"):
+            await handler.test(event)
+        assert not handler.is_testing()
+
+    async def test_between_events(self, make_handler, mock_num_port1, mocker):
+        """Should wait for the event being handled, and not mix with it."""
+
+        mocker.patch("qtoggleserver.lib.template_notifications.core_main.is_ready", return_value=True)
+        handler = make_handler(template="{{new_value}}")
+        handler._handling_lock = asyncio.locks.Lock()  # the port fixtures replace `asyncio.Lock`
+        pushing, go_on = asyncio.Event(), asyncio.Event()
+
+        async def push_message(event: core_events.Event, title: str) -> None:
+            titles.append(f"{title} starts")
+            pushing.set()
+            await go_on.wait()
+            await asyncio.sleep(0.01)
+            titles.append(f"{title} ends")
+
+        titles = []
+        handler.push_message.side_effect = push_message
+        handler.dispatch_event(core_events.ValueChange(5, 6, mock_num_port1))
+        await pushing.wait()
+        handler.dispatch_event(core_events.ValueChange(6, 8, mock_num_port1))
+        test_task = asyncio.create_task(handler.test(core_events.ValueChange(5, 7, mock_num_port1)))
+        await asyncio.sleep(0)
+        go_on.set()
+        await test_task
+        await handler.stop()
+
+        assert titles == [f"{title} {step}" for title in ("6", "[Test] 7", "8") for step in ("starts", "ends")]
+
+    @pytest.mark.parametrize(
+        "filter_, testable",
+        [
+            (None, True),
+            ({"type": "value-change"}, True),
+            ({"type": ["port-add", "value-change"], "port": {}}, True),
+            ({"type": "port-update"}, False),
+            ({"device": {}}, False),
+            ({"slave": {}}, False),
+        ],
+    )
+    async def test_testable(self, make_handler, filter_, testable):
+        assert make_handler(filter=filter_).is_testable() is testable

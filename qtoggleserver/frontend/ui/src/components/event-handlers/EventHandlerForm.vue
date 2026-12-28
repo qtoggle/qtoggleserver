@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {computed, ref} from 'vue'
+
 import {deleteEventHandler, getEventHandlers, patchEventHandler} from '@/api/endpoints'
 import type {Driver} from '@/api/endpoints'
 import type {EventHandler} from '@/api/types'
@@ -6,10 +8,12 @@ import DriverEditForm from '@/components/drivers/DriverEditForm.vue'
 import {formValuesFrom, handlerForm, handlerLabel, handlerPath} from '@/event-handlers/event-handlers'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import type {PageAction} from '@/utils/page-actions'
 
 import EventHandlerFields from './EventHandlerFields.vue'
+import TestDialog from './TestDialog.vue'
 
-defineProps<{
+const props = defineProps<{
     handler: EventHandler
     drivers: Driver[]
     reloadDrivers: () => Promise<void>
@@ -17,6 +21,17 @@ defineProps<{
 const emit = defineEmits<{leaving: [leaving: boolean]}>()
 
 const data = useDataStore()
+
+const testing = ref(false)
+const actions = computed((): PageAction[] => props.handler.testable
+    ? [{
+            label: strings.eventHandlers.test.action, icon: 'i-bi-send', button: 'neutral', testid: 'handler-test',
+            disabled: !props.handler.enabled,
+            onSelect: () => {
+                testing.value = true
+            }
+        }]
+    : [])
 
 async function refresh(): Promise<void> {
     data.setEventHandlers(await getEventHandlers())
@@ -41,6 +56,7 @@ async function refresh(): Promise<void> {
         profile-kind="event-handler"
         :texts="strings.eventHandlers.form"
         test-prefix="handler"
+        :actions="actions"
         @leaving="emit('leaving', $event)"
     >
         <EventHandlerFields
@@ -53,4 +69,5 @@ async function refresh(): Promise<void> {
             @update:model-value="update"
         />
     </DriverEditForm>
+    <TestDialog v-model:open="testing" :handler="handler" />
 </template>

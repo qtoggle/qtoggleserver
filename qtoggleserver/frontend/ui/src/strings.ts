@@ -1084,6 +1084,16 @@ export const strings = {
             remove: 'Remove Event Handler',
             removeTitle: 'Remove event handler %(name)s?',
             removeText: 'It stops working, and its settings are lost.'
+        },
+        test: {
+            action: 'Test',
+            title: 'Test Event Handler',
+            description: 'Sends a real message, as if this port had just changed. The port keeps its value, and the ' +
+                'filter is ignored.',
+            port: 'Port',
+            value: 'New Value',
+            send: 'Send',
+            sent: 'The test message has been sent.'
         }
     },
     form: {

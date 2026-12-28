@@ -3,6 +3,7 @@ import logging
 
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import events as core_events
+from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.api import drivers as core_api_drivers
 from qtoggleserver.core.api import schema as core_api_schema
 from qtoggleserver.core.events import handlers as event_handlers
@@ -107,6 +108,36 @@ async def delete_event_handler(request: core_api.APIRequest, handler_id: str) ->
     await event_handlers.remove(handler_id)
 
     await core_events.trigger(core_events.HandlerRemove(handler))
+
+
+@core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)
+async def post_event_handler_test(request: core_api.APIRequest, handler_id: str, params: GenericJSONDict) -> None:
+    core_api_schema.validate(params, core_api_schema.POST_EVENT_HANDLER_TEST)
+
+    handler = _get_handler(handler_id)
+    if not handler.is_testable():
+        raise core_api.APIError(400, "event-handler-not-testable")
+    if not handler.is_enabled():
+        raise core_api.APIError(400, "event-handler-disabled")
+
+    port = core_ports.get(params["port"])
+    if port is None:
+        raise core_api.APIError(400, "invalid-field", field="port")
+
+    value = params["value"]
+    is_boolean = port.get_type() == core_ports.TYPE_BOOLEAN
+    if isinstance(value, bool) != is_boolean:
+        raise core_api.APIError(400, "invalid-field", field="value")
+
+    # Only the handler gets the event. The port keeps its value, and nobody else is told.
+    old_value = not value if is_boolean else port.get_last_value()
+    event = core_events.ValueChange(old_value, port.adapt_value_type(value), port)
+    await event.init_params()
+    try:
+        await handler.test(event)
+    except Exception as e:
+        handler.error("test failed", exc_info=True)
+        raise core_api.APIError(502, "event-handler-error", message=str(e) or type(e).__name__) from e
 
 
 @core_api.api_call(core_api.ACCESS_LEVEL_ADMIN)

@@ -83,6 +83,7 @@ def _make_routing_table() -> list[URLSpec]:
         URLSpec(r"^/api/event-handlers/?$", handlers.EventHandlersHandler),
         URLSpec(r"^/api/event-handlers/drivers/?$", handlers.EventHandlerDriversHandler),
         URLSpec(r"^/api/event-handlers/(?P<handler_id>[A-Za-z0-9_.-]+)/?$", handlers.EventHandlerHandler),
+        URLSpec(r"^/api/event-handlers/(?P<handler_id>[A-Za-z0-9_.-]+)/test/?$", handlers.EventHandlerTestHandler),
         URLSpec(
             r"^/api/event-handler-profiles/?$", handlers.DriverProfilesHandler, {"manager": event_handlers.manager}
         ),

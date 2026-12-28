@@ -239,6 +239,13 @@ class EventHandlerHandler(APIHandler):
         )
 
 
+class EventHandlerTestHandler(APIHandler):
+    async def post(self, handler_id: str) -> None:
+        await self.call_api_func(
+            event_handlers_api_funcs.post_event_handler_test, handler_id=handler_id, default_status=204
+        )
+
+
 class EventHandlerDriversHandler(APIHandler):
     async def get(self) -> None:
         await self.call_api_func(event_handlers_api_funcs.get_event_handler_drivers)

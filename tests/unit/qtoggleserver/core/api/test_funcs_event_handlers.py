@@ -28,6 +28,19 @@ class SomeHandler(core_events.Handler):
         pass
 
 
+class TestableHandler(SomeHandler):
+    __test__ = False
+    failure: Exception | None = None
+
+    def is_testable(self) -> bool:
+        return True
+
+    async def handle_test_event(self, event: core_events.Event) -> None:
+        if self.failure:
+            raise self.failure
+        self.tested = (event.get_params(), event.old_value)
+
+
 class EventRecorder(core_events.ImmediateHandler):
     def __init__(self) -> None:
         super().__init__()
@@ -44,6 +57,7 @@ def make_json(id_: str = "a", **fields) -> dict:
         "driver_display_name": "Some Handler",
         "display_name": "",
         "enabled": True,
+        "testable": False,
         "profile_id": None,
         "params": HIDDEN,
         "error": None,
@@ -74,7 +88,9 @@ def call(mock_api_request_maker):
             "PUT": "put_event_handlers",
             "PATCH": "patch_event_handler",
             "DELETE": "delete_event_handler",
+            "TEST": "post_event_handler_test",
         }[method]
+        method = "POST" if method == "TEST" else method
         request = mock_api_request_maker(method, "/api/event-handlers", access_level=level, **kwargs)
         return await getattr(event_handlers_api_funcs, name)(request, *args)
 
@@ -360,3 +376,73 @@ class TestBackup:
         endpoints = await backup_api_funcs.get_backup_endpoints(request)
 
         assert max(endpoints, key=lambda e: e["order"])["path"] == "/event-handlers"
+
+
+class TestTest:
+    @pytest.fixture
+    async def handler(self) -> core_events.Handler:
+        return await event_handlers.add({"id": "a", "driver": f"{__name__}.TestableHandler", "params": {}})
+
+    async def test_boolean(self, call, handler, recorder, mock_bool_port1):
+        """Should give the change only to the tested handler, and leave the port alone."""
+
+        recorder.events.clear()
+        await call("TEST", "a", {"port": "bid1", "value": True})
+
+        assert handler.tested == ({"id": "bid1", "value": True, "old_value": False}, False)
+        assert recorder.events == []
+        assert mock_bool_port1.get_last_value() is None
+
+    async def test_number(self, call, handler, mock_num_port1):
+        mock_num_port1.set_read_value(5)
+
+        await call("TEST", "a", {"port": "nid1", "value": 7})
+
+        assert handler.tested == ({"id": "nid1", "value": 7, "old_value": 5}, 5)
+
+    @pytest.mark.parametrize(
+        "error, message", [(ValueError("wrong token"), "wrong token"), (TimeoutError(), "TimeoutError")]
+    )
+    async def test_error(self, call, handler, mock_bool_port1, error, message):
+        handler.failure = error
+
+        with pytest.raises(core_api.APIError) as exc_info:
+            await call("TEST", "a", {"port": "bid1", "value": True})
+
+        assert (exc_info.value.status, exc_info.value.code) == (502, "event-handler-error")
+        assert exc_info.value.params == {"message": message}
+
+    @pytest.mark.parametrize(
+        "params, field",
+        [
+            ({"port": "missing", "value": True}, "port"),
+            ({"port": "bid1", "value": 1}, "value"),
+            ({"port": "nid1", "value": True}, "value"),
+            ({"port": "nid1", "value": None}, "value"),
+        ],
+    )
+    async def test_invalid(self, call, handler, mock_bool_port1, mock_num_port1, params, field):
+        with pytest.raises(core_api.APIError) as exc_info:
+            await call("TEST", "a", params)
+
+        assert (exc_info.value.status, exc_info.value.code) == (400, "invalid-field")
+        assert exc_info.value.params == {"field": field}
+
+    async def test_not_testable(self, call, mock_bool_port1):
+        await event_handlers.add({"id": "b", "driver": DRIVER, "params": PARAMS})
+        await event_handlers.add({"id": "c", "driver": f"{__name__}.TestableHandler", "enabled": False, "params": {}})
+
+        for id_, status, code in (
+            ("b", 400, "event-handler-not-testable"),
+            ("c", 400, "event-handler-disabled"),
+            ("d", 404, "no-such-event-handler"),
+        ):
+            with pytest.raises(core_api.APIError) as exc_info:
+                await call("TEST", id_, {"port": "bid1", "value": True})
+            assert (exc_info.value.status, exc_info.value.code) == (status, code)
+
+    async def test_forbidden(self, call, handler):
+        with pytest.raises(core_api.APIError) as exc_info:
+            await call("TEST", "a", {"port": "bid1", "value": True}, level=core_api.ACCESS_LEVEL_NORMAL)
+
+        assert exc_info.value.status == 403

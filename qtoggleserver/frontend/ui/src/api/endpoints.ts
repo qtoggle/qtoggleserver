@@ -155,6 +155,14 @@ export function deleteEventHandler(id: string): Promise<void> {
     return apiCall({method: 'DELETE', path: `/event-handlers/${encodeURIComponent(id)}`, timeout: LONG_TIMEOUT})
 }
 
+/** Let an event handler handle a made-up value change of a port, which itself stays the same. */
+export function postEventHandlerTest(id: string, port: string, value: boolean | number): Promise<void> {
+    return apiCall({
+        method: 'POST', path: `/event-handlers/${encodeURIComponent(id)}/test`, body: {port, value},
+        timeout: LONG_TIMEOUT
+    })
+}
+
 export function getDriverProfiles(kind: DriverProfileKind): Promise<DriverProfile[]> {
     return apiCall({path: `/${kind}-profiles`})
 }
