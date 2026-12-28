@@ -6,8 +6,10 @@ import pytest
 
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core.drivers import InvalidParamError
+from qtoggleserver.lib import fake_events
 from qtoggleserver.lib.template_notifications import TemplateNotificationsHandler
 from qtoggleserver.peripherals import events as peripherals_events
+from qtoggleserver.slaves.devices import Slave
 from qtoggleserver.utils import expressions as expressions_utils
 from tests.unit.qtoggleserver.mock.peripherals import make_mock_peripheral
 
@@ -52,7 +54,7 @@ class TestTemplateNotificationsCommonContext:
 
         handler = ConcreteTemplateNotificationsHandler(skip_startup=False)
         mocker.patch.object(handler, "push_template_message", new=mocker.AsyncMock())
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         context = handler.push_template_message.call_args.args[1]
         assert context["value"] == 5
@@ -72,7 +74,7 @@ class TestTemplateNotificationsCommonContext:
         handler = ConcreteTemplateNotificationsHandler(skip_startup=False, filter={"expression": "EQ($nid1, 10)"})
         mocker.patch.object(handler, "push_template_message", new=mocker.AsyncMock())
         mock_num_port1.set_read_value(10)
-        await handler.handle_event(core_events.ValueChange(9, 10, mock_num_port1))
+        await handler.process_event(core_events.ValueChange(9, 10, mock_num_port1))
 
         build_context.assert_called_once()
         context = handler.push_template_message.call_args.args[1]
@@ -89,7 +91,7 @@ class TestTemplateNotificationsCommonContext:
 
         handler = ConcreteTemplateNotificationsHandler(skip_startup=False)
         mocker.patch.object(handler, "push_template_message", new=mocker.AsyncMock())
-        await handler.handle_event(core_events.ValueChange(9, 10, mock_num_port1))
+        await handler.process_event(core_events.ValueChange(9, 10, mock_num_port1))
 
         context = handler.push_template_message.call_args.args[1]
         assert (context["old_value"], context["new_value"]) == (9, 10)
@@ -105,7 +107,7 @@ class TestTemplateNotificationsCommonContext:
         handler = ConcreteTemplateNotificationsHandler(skip_startup=False)
         handler._port_attrs = {"nid1": {"display_name": "A"}}
         mocker.patch.object(handler, "push_template_message", new=mocker.AsyncMock())
-        await handler.handle_event(core_events.PortRemove(mock_num_port1))
+        await handler.process_event(core_events.PortRemove(mock_num_port1))
 
         context = handler.push_template_message.call_args.args[1]
         assert context["value"] == 5
@@ -125,7 +127,7 @@ class TestTemplateNotificationsCommonContext:
 
         handler = ConcreteTemplateNotificationsHandler(skip_startup=False)
         mocker.patch.object(handler, "push_message", new=mocker.AsyncMock())
-        await handler.handle_event(core_events.ValueChange(9, 10, mock_num_port1))
+        await handler.process_event(core_events.ValueChange(9, 10, mock_num_port1))
 
         title = handler.push_message.call_args.kwargs["title"]
         assert title == f"{await mock_num_port1.get_pretty_name()} is {await mock_num_port1.get_pretty_value(10)}"
@@ -147,7 +149,7 @@ class TestTemplateNotificationsCommonContext:
 
         handler = ConcreteTemplateNotificationsHandler(skip_startup=False)
         mocker.patch.object(handler, "push_template_message", new=mocker.AsyncMock())
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         context = handler.push_template_message.call_args.args[1]
         assert context["new_attrs"] == {"name": "d"}
@@ -199,7 +201,7 @@ class TestTemplateNotificationsTemplates:
                 p._enabled, p._online = True, online
                 event = peripherals_events.PeripheralUpdate(p)
                 await event.init_params()
-                await handler.handle_event(event)
+                await handler.process_event(event)
 
         bodies = [c.kwargs["body"] for c in handler.push_message.call_args_list]
         assert bodies == ["p1 can't be reached.", "Inverter can't be reached."]
@@ -276,46 +278,46 @@ class TestTemplateNotificationsTest:
         return make
 
     async def test_message(self, make_handler, mock_num_port1):
-        """Should send a marked message, whatever the filter and the startup say, with the made-up value."""
+        """Should send a marked message, whatever the filter and the startup say, with the fake value."""
 
         handler = make_handler(
             template={"title": "{{old_value}} to {{new_value}}", "body": "{{port_values['nid1']}}"},
             filter={"port": {"id": "nid1", "value": 100}},
             skip_startup=True,
         )
-        event = core_events.ValueChange(5, 7, mock_num_port1)
+        event = fake_events.make("value-change", {"id": "nid1", "value": 7, "old_value": 5})
 
-        await handler.test(event)
+        await handler.handle_fake_event(event)
 
-        handler.push_message.assert_awaited_once_with(event, title="[Test] 5 to 7", body="7")
+        handler.push_message.assert_awaited_once_with(event, title="[Test] 5.0 to 7.0", body="7.0")
 
         # Real events are still filtered, and their messages have no mark
-        assert not handler.is_testing()
-        await handler.handle_event(event)
+        assert not handler.is_event_fake()
+        await handler.process_event(event)
         handler.push_message.assert_awaited_once()
 
     async def test_errors(self, make_handler, mock_num_port1):
         """Should let the errors of templates and of the delivery through, and be ready for the next event."""
 
-        event = core_events.ValueChange(5, 7, mock_num_port1)
+        event = fake_events.make("value-change", {"id": "nid1", "value": 7, "old_value": 5})
 
         with pytest.raises(Exception, match="nope"):
-            await make_handler(template="{{nope.nope}}").test(event)
+            await make_handler(template="{{nope.nope}}").handle_fake_event(event)
         with pytest.raises(ValueError, match="no template"):
-            await make_handler(templates={"value-change": None}).test(event)
+            await make_handler(templates={"value-change": None}).handle_fake_event(event)
 
         handler = make_handler(template="Hello")
         handler.push_message.side_effect = RuntimeError("no network")
         with pytest.raises(RuntimeError, match="no network"):
-            await handler.test(event)
-        assert not handler.is_testing()
+            await handler.handle_fake_event(event)
+        assert not handler.is_event_fake()
 
     async def test_between_events(self, make_handler, mock_num_port1, mocker):
         """Should wait for the event being handled, and not mix with it."""
 
         mocker.patch("qtoggleserver.lib.template_notifications.core_main.is_ready", return_value=True)
         handler = make_handler(template="{{new_value}}")
-        handler._handling_lock = asyncio.locks.Lock()  # the port fixtures replace `asyncio.Lock`
+        handler._processing_lock = asyncio.locks.Lock()  # the port fixtures replace `asyncio.Lock`
         pushing, go_on = asyncio.Event(), asyncio.Event()
 
         async def push_message(event: core_events.Event, title: str) -> None:
@@ -327,28 +329,97 @@ class TestTemplateNotificationsTest:
 
         titles = []
         handler.push_message.side_effect = push_message
-        handler.dispatch_event(core_events.ValueChange(5, 6, mock_num_port1))
+        handler.handle_event(core_events.ValueChange(5, 6, mock_num_port1))
         await pushing.wait()
-        handler.dispatch_event(core_events.ValueChange(6, 8, mock_num_port1))
-        test_task = asyncio.create_task(handler.test(core_events.ValueChange(5, 7, mock_num_port1)))
+        handler.handle_event(core_events.ValueChange(6, 8, mock_num_port1))
+        test_task = asyncio.create_task(
+            handler.handle_fake_event(fake_events.make("value-change", {"id": "nid1", "value": 7, "old_value": 5}))
+        )
         await asyncio.sleep(0)
         go_on.set()
         await test_task
         await handler.stop()
 
-        assert titles == [f"{title} {step}" for title in ("6", "[Test] 7", "8") for step in ("starts", "ends")]
+        assert titles == [f"{title} {step}" for title in ("6", "[Test] 7.0", "8") for step in ("starts", "ends")]
 
-    @pytest.mark.parametrize(
-        "filter_, testable",
-        [
-            (None, True),
-            ({"type": "value-change"}, True),
-            ({"type": ["port-add", "value-change"], "port": {}}, True),
-            ({"type": "port-update"}, False),
-            ({"device": {}}, False),
-            ({"slave": {}}, False),
-            ({"peripheral": {}}, False),
-        ],
-    )
-    async def test_testable(self, make_handler, filter_, testable):
-        assert make_handler(filter=filter_).is_testable() is testable
+    async def test_offline(self, make_handler, mock_num_port1):
+        """Should use the fake attributes, without mistaking them later for what was real."""
+
+        handler = make_handler(
+            template="{{old_attrs['online']}} to {{new_attrs['online']}}, {{port_values['nid1']}}",
+            filter={"port": {"attr_transitions": {"online": {"from": True, "to": False}}}},
+            skip_startup=False,
+        )
+        online = fake_events.make("port-update", {"id": "nid1", "online": True, "value": 5})
+        offline = fake_events.make("port-update", {"id": "nid1", "online": False, "value": 7})
+        await handler.process_event(online)
+
+        await handler.handle_fake_event(offline)
+        await handler.handle_fake_event(offline)
+        assert [c.kwargs["title"] for c in handler.push_message.await_args_list] == ["[Test] True to False, 7"] * 2
+
+        handler.push_message.reset_mock()
+        await handler.process_event(offline)
+        handler.push_message.assert_awaited_once()
+
+    async def test_peripheral(self, make_handler, mocker):
+        peripheral = make_mock_peripheral(display_name="Inverter")
+        mocker.patch("qtoggleserver.peripherals.get", return_value=peripheral)
+        handler = make_handler(
+            template="{{peripheral.get_pretty_name()}}: {{old_attrs['online']}} to {{new_attrs['online']}}",
+            skip_startup=False,
+        )
+
+        await handler.process_event(fake_events.make("peripheral-update", {"id": "inverter", "online": True}))
+        for params, title in (
+            ({"online": False}, "Inverter: True to False"),
+            ({"online": False, "display_name": "Other"}, "Other: True to False"),
+            ({}, "Inverter: True to "),
+        ):
+            await handler.handle_fake_event(fake_events.make("peripheral-update", {"id": "inverter"} | params))
+            assert handler.push_message.await_args.kwargs["title"] == f"[Test] {title}"
+        assert peripheral.get_pretty_name() == "Inverter"
+
+    async def test_port_payload(self, make_handler, mock_num_port1):
+        """Should describe the port as the event does, and as it is for the rest."""
+
+        handler = make_handler(
+            template="{{port.get_pretty_name()}} {{port.get_pretty_value(8)}} {{port_values['nid1']}} {{port.get_id()}}"
+        )
+
+        await handler.handle_fake_event(
+            fake_events.make("port-update", {"id": "nid1", "display_name": "Power", "unit": "W"})
+        )
+        assert handler.push_message.await_args.kwargs["title"] == "[Test] Power 8W 5 nid1"
+        assert await mock_num_port1.get_pretty_name() == "nid1"
+
+    @pytest.mark.parametrize("value, text", [(7, "7.0 7.0 7.0"), (None, "unknown None None")])
+    @pytest.mark.parametrize("type_", ["port-update", "value-change"])
+    async def test_port_payload_value(self, make_handler, mock_num_port1, type_, value, text):
+        """Should show the value of the event wherever templates ask for it, instead of the actual one."""
+
+        mock_num_port1.set_read_value(5)
+        handler = make_handler(
+            template="{{port.get_pretty_value()}} {{port.get_last_read_value()}} {{port.get_last_value()}}"
+        )
+
+        await handler.handle_fake_event(fake_events.make(type_, {"id": "nid1", "value": value}))
+
+        assert handler.push_message.await_args.kwargs["title"] == f"[Test] {text}"
+        assert mock_num_port1.get_last_value() == mock_num_port1.get_last_read_value() == 5
+
+    async def test_slave(self, make_handler, mocker):
+        slave = Slave("hub", "http", "hub", 80, "", attrs={"display_name": "Hub"})
+        mocker.patch("qtoggleserver.slaves.devices.get", return_value=slave)
+        handler = make_handler(template="{{slave.get_pretty_name()}}: {{new_attrs}} {{slave.is_online()}}")
+
+        params = {"name": "hub", "online": True, "attrs": {"display_name": "Other"}}
+        await handler.handle_fake_event(fake_events.make("slave-device-update", params))
+        await handler.handle_fake_event(fake_events.make("slave-device-update", {"name": "hub"}))
+
+        titles = [c.kwargs["title"] for c in handler.push_message.await_args_list]
+        assert titles == [
+            "[Test] Other: {'name': 'hub', 'online': True, 'display_name': 'Other'} True",
+            "[Test] Hub: {'name': 'hub'} False",
+        ]
+        assert (slave.get_pretty_name(), slave.is_online()) == ("Hub", False)

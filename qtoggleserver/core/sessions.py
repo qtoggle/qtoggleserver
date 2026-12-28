@@ -123,7 +123,7 @@ class SessionsEventHandler(core_events.ImmediateHandler):
 
         super().__init__()
 
-    def handle_event_now(self, event: core_events.Event) -> None:
+    def process_event_now(self, event: core_events.Event) -> None:
         for session in self._sessions_by_id.values():
             if session.access_level < event.REQUIRED_ACCESS:
                 continue

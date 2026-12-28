@@ -2430,7 +2430,7 @@ class TestPortExpiresAttr:
         freezer.tick(11)
         await self.run_timers()
         assert [type(e).__name__ for e in events] == ["PortUpdate"]
-        await main._attr_change_handler.handle_event(events[0])
+        await main._attr_change_handler.process_event(events[0])
 
         assert events[0].get_params()["online"] is False
         assert "$nid1" in main._pending_dep_changes

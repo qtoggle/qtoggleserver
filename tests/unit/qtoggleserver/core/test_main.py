@@ -865,7 +865,7 @@ class TestAttrChangeHandler:
 
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"$nid1:", "$nid1", "$nid1?", "$nid1!"}
 
     async def test_port_add_adds_attr_dep(self, mock_num_port1):
@@ -874,7 +874,7 @@ class TestAttrChangeHandler:
 
         event = core_events.PortAdd(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"$nid1:", "$nid1", "$nid1?", "$nid1!"}
 
     async def test_port_add_while_disabled_does_not_add_value_dep(self, mocker, mock_num_port1):
@@ -884,7 +884,7 @@ class TestAttrChangeHandler:
         mocker.patch.object(mock_num_port1, "to_json", new_callable=mocker.AsyncMock, return_value={"enabled": False})
         event = core_events.PortAdd(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"$nid1:"}
 
     async def test_port_add_seeds_availability_so_later_update_does_not_repeat(self, mock_num_port1):
@@ -895,13 +895,13 @@ class TestAttrChangeHandler:
 
         add_event = core_events.PortAdd(mock_num_port1)
         await add_event.init_params()
-        await core_main._attr_change_handler.handle_event(add_event)
+        await core_main._attr_change_handler.process_event(add_event)
         assert core_main._pending_dep_changes == {"$nid1:", "$nid1", "$nid1?", "$nid1!"}
         core_main._pending_dep_changes.clear()
 
         update_event = core_events.PortUpdate(mock_num_port1)
         await update_event.init_params()
-        await core_main._attr_change_handler.handle_event(update_event)
+        await core_main._attr_change_handler.process_event(update_event)
         assert core_main._pending_dep_changes == {"$nid1:"}
 
     async def test_port_remove_adds_attr_dep(self, mock_num_port1):
@@ -909,7 +909,7 @@ class TestAttrChangeHandler:
 
         event = core_events.PortRemove(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"$nid1:"}
 
     async def test_enabled_transition_adds_value_dep(self, mocker, mock_num_port1):
@@ -918,21 +918,21 @@ class TestAttrChangeHandler:
         mocker.patch.object(mock_num_port1, "to_json", new_callable=mocker.AsyncMock, return_value={"enabled": False})
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"$nid1:"}
         core_main._pending_dep_changes.clear()
 
         mock_num_port1.to_json.return_value = {"enabled": True}
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"$nid1:", "$nid1", "$nid1?", "$nid1!"}  # rising edge
         core_main._pending_dep_changes.clear()
 
         mock_num_port1.to_json.return_value = {"enabled": False}
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"$nid1:", "$nid1", "$nid1?", "$nid1!"}  # falling edge
 
     async def test_enabled_steady_state_does_not_repeat(self, mocker, mock_num_port1):
@@ -941,12 +941,12 @@ class TestAttrChangeHandler:
         mocker.patch.object(mock_num_port1, "to_json", new_callable=mocker.AsyncMock, return_value={"enabled": True})
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         core_main._pending_dep_changes.clear()
 
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"$nid1:"}
 
     async def test_disabled_steady_state_does_not_repeat(self, mocker, mock_num_port1):
@@ -955,12 +955,12 @@ class TestAttrChangeHandler:
         mocker.patch.object(mock_num_port1, "to_json", new_callable=mocker.AsyncMock, return_value={"enabled": False})
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         core_main._pending_dep_changes.clear()
 
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"$nid1:"}
 
     async def test_online_transition_adds_value_dep(self, mocker, mock_num_port1):
@@ -974,7 +974,7 @@ class TestAttrChangeHandler:
         )
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {
             "$nid1:",
             "$nid1",
@@ -986,14 +986,14 @@ class TestAttrChangeHandler:
         mock_num_port1.to_json.return_value = {"enabled": True, "online": True}
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"$nid1:", "$nid1", "$nid1?", "$nid1!"}  # from the `online` transition
         core_main._pending_dep_changes.clear()
 
         mock_num_port1.to_json.return_value = {"enabled": True, "online": False}
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {
             "$nid1:",
             "$nid1",
@@ -1012,7 +1012,7 @@ class TestAttrChangeHandler:
         )
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"$nid1:", "$nid1", "$nid1?", "$nid1!"}
 
     async def test_enabled_and_online_same_event_removes_dep_once(self, mocker, mock_num_port1):
@@ -1026,13 +1026,13 @@ class TestAttrChangeHandler:
         )
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         core_main._pending_dep_changes.clear()
 
         mock_num_port1.to_json.return_value = {"enabled": False, "online": False}
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"$nid1:", "$nid1", "$nid1?", "$nid1!"}
 
     async def test_port_remove_while_available_adds_value_dep(self, mocker, mock_num_port1):
@@ -1042,12 +1042,12 @@ class TestAttrChangeHandler:
         mocker.patch.object(mock_num_port1, "to_json", new_callable=mocker.AsyncMock, return_value={"enabled": True})
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         core_main._pending_dep_changes.clear()
 
         event = core_events.PortRemove(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"$nid1:", "$nid1", "$nid1?", "$nid1!"}
 
     async def test_port_remove_while_unavailable_does_not_add_value_dep(self, mocker, mock_num_port1):
@@ -1056,12 +1056,12 @@ class TestAttrChangeHandler:
         mocker.patch.object(mock_num_port1, "to_json", new_callable=mocker.AsyncMock, return_value={"enabled": False})
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         core_main._pending_dep_changes.clear()
 
         event = core_events.PortRemove(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"$nid1:"}
 
     async def test_port_remove_clears_availability_tracking(self, mocker, mock_num_port1):
@@ -1070,17 +1070,17 @@ class TestAttrChangeHandler:
         mocker.patch.object(mock_num_port1, "to_json", new_callable=mocker.AsyncMock, return_value={"enabled": True})
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         core_main._pending_dep_changes.clear()
 
         event = core_events.PortRemove(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         core_main._pending_dep_changes.clear()
 
         event = core_events.PortAdd(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"$nid1:", "$nid1", "$nid1?", "$nid1!"}
 
     async def test_device_update_adds_device_dep(self):
@@ -1088,7 +1088,7 @@ class TestAttrChangeHandler:
 
         event = core_events.DeviceUpdate()
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"#:"}
 
     async def test_value_change_ignored(self, mock_num_port1):
@@ -1096,7 +1096,7 @@ class TestAttrChangeHandler:
 
         event = core_events.ValueChange(None, 42, mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == set()
 
     async def test_multiple_events_accumulate(self, mock_num_port1, mock_num_port2):
@@ -1104,11 +1104,11 @@ class TestAttrChangeHandler:
 
         event1 = core_events.PortUpdate(mock_num_port1)
         await event1.init_params()
-        await core_main._attr_change_handler.handle_event(event1)
+        await core_main._attr_change_handler.process_event(event1)
 
         event2 = core_events.PortUpdate(mock_num_port2)
         await event2.init_params()
-        await core_main._attr_change_handler.handle_event(event2)
+        await core_main._attr_change_handler.process_event(event2)
 
         assert core_main._pending_dep_changes == {
             "$nid1:",
@@ -1126,11 +1126,11 @@ class TestAttrChangeHandler:
 
         port_event = core_events.PortUpdate(mock_num_port1)
         await port_event.init_params()
-        await core_main._attr_change_handler.handle_event(port_event)
+        await core_main._attr_change_handler.process_event(port_event)
 
         device_event = core_events.DeviceUpdate()
         await device_event.init_params()
-        await core_main._attr_change_handler.handle_event(device_event)
+        await core_main._attr_change_handler.process_event(device_event)
 
         assert core_main._pending_dep_changes == {"$nid1:", "$nid1", "$nid1?", "$nid1!", "#:"}
 
@@ -1185,7 +1185,7 @@ class TestAttrChangeHandler:
 
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         changes = _pop_pending_dep_changes()
         assert "$nid1" in changes
 
@@ -1206,13 +1206,13 @@ class TestAttrChangeHandler:
 
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         _pop_pending_dep_changes()  # discard the initial rising-edge dep
 
         mock_num_port1.to_json.return_value = {"enabled": False}
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         changes = _pop_pending_dep_changes()
         assert "$nid1" in changes
 
@@ -1231,12 +1231,12 @@ class TestAttrChangeHandler:
 
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         _pop_pending_dep_changes()  # discard the initial rising-edge dep
 
         event = core_events.PortRemove(mock_num_port1)
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         changes = _pop_pending_dep_changes()
         assert "$nid1" in changes
 
@@ -1260,7 +1260,7 @@ class TestAttrChangeHandler:
 
         event = slaves_events.SlaveDeviceUpdate(_make_mock_slave("slave1"))
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"#slave1:"}
 
     async def test_slave_device_add_adds_slave_dep(self):
@@ -1268,7 +1268,7 @@ class TestAttrChangeHandler:
 
         event = slaves_events.SlaveDeviceAdd(_make_mock_slave("slave1"))
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"#slave1:"}
 
     async def test_slave_device_remove_adds_slave_dep(self):
@@ -1276,7 +1276,7 @@ class TestAttrChangeHandler:
 
         event = slaves_events.SlaveDeviceRemove(_make_mock_slave("slave1"))
         await event.init_params()
-        await core_main._attr_change_handler.handle_event(event)
+        await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"#slave1:"}
 
     async def test_multiple_slave_events_accumulate(self):
@@ -1284,11 +1284,11 @@ class TestAttrChangeHandler:
 
         event1 = slaves_events.SlaveDeviceUpdate(_make_mock_slave("slave1"))
         await event1.init_params()
-        await core_main._attr_change_handler.handle_event(event1)
+        await core_main._attr_change_handler.process_event(event1)
 
         event2 = slaves_events.SlaveDeviceUpdate(_make_mock_slave("slave2"))
         await event2.init_params()
-        await core_main._attr_change_handler.handle_event(event2)
+        await core_main._attr_change_handler.process_event(event2)
 
         assert core_main._pending_dep_changes == {"#slave1:", "#slave2:"}
 

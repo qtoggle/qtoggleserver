@@ -3,12 +3,12 @@ import {computed, ref, watch} from 'vue'
 
 import {postEventHandlerTest} from '@/api/endpoints'
 import type {EventHandler} from '@/api/types'
-import {validateAttr, valueFromUI, valueToUI} from '@/attrdefs/build'
-import {valueAttrdef} from '@/attrdefs/port'
-import type {Attrdef} from '@/attrdefs/types'
-import AttrdefField from '@/components/attrdefs/AttrdefField.vue'
+import type {ChoiceItem} from '@/attrdefs/build'
+import {parseJSON} from '@/attrdefs/nested'
 import ChoiceSelect from '@/components/attrdefs/ChoiceSelect.vue'
-import {testPortIds, testValue} from '@/event-handlers/test-event'
+import {eventSubject, hasTestAttrs, testIds, testParams, testType} from '@/event-handlers/test-event'
+import {peripheralLabel} from '@/peripherals/peripherals'
+import {collator} from '@/ports/devices'
 import {usePortChoices} from '@/ports/port-choices'
 import {useConnectionStore} from '@/stores/connection'
 import {useDataStore} from '@/stores/data'
@@ -16,7 +16,7 @@ import {strings} from '@/strings'
 import {useDialogHistory} from '@/utils/dialog-history'
 import {errorText, useErrorToast} from '@/utils/use-error-toast'
 
-/** Sends the message of an event handler for a made-up value change, which starts with what its filter waits for. */
+/** Lets an event handler handle a fake event, whose payload starts with what the filter waits for. */
 const props = defineProps<{handler: EventHandler}>()
 const open = defineModel<boolean>('open', {required: true})
 useDialogHistory(() => open.value, () => {
@@ -29,43 +29,75 @@ const data = useDataStore()
 const connection = useConnectionStore()
 const toast = useToast()
 const showError = useErrorToast()
-const allChoices = usePortChoices()
+const portChoices = usePortChoices()
 
-const portId = ref<string>()
-/** As the field holds it. */
-const value = ref<unknown>(null)
+const type = ref('')
+/** The id or the name of what the event is about. */
+const subjectId = ref<string>()
+/** The params of the event, as JSON. */
+const payload = ref('')
 const error = ref<string | null>(null)
 const busy = ref(false)
 
+const typeChoices = Object.entries(strings.eventHandlers.eventTypes).map(([value, label]): ChoiceItem => ({
+    value, label: label.replace(/\b[a-z]/g, letter => letter.toUpperCase())
+}))
 const profile = computed(() => data.driverProfiles['event-handler'][props.handler.profile_id ?? ''])
-const port = computed(() => (portId.value ? data.ports[portId.value] : undefined))
-const choices = computed(() => {
-    const known = testPortIds(props.handler, profile.value).filter(id => data.ports[id])
+const subject = computed(() => eventSubject(type.value))
+const items = computed(() => ({port: data.ports, slave: data.slaves, peripheral: data.peripherals}))
 
-    return known.length
-        ? known.map(id => allChoices.value.find(c => c.value === id) ?? {value: id, label: id})
-        : allChoices.value
+const namedChoice = (value: string, label: string): ChoiceItem => ({
+    value, label, id: label === value ? undefined : value, phrase: `${label} ${value}`
 })
-// Ports may read values that aren't on their step
-const valueDef = computed((): Attrdef | null => port.value
-    ? {...valueAttrdef(port.value), display_name: t.value, modifiable: true, required: true, step: undefined}
-    : null)
-const valueError = computed(() => (valueDef.value ? validateAttr(valueDef.value, value.value) : null))
-const canSend = computed(() => !!port.value && !valueError.value && connection.canWrite)
+const allChoices = computed((): ChoiceItem[] => {
+    if (subject.value === 'port') {
+        return portChoices.value
+    }
+    const choices = subject.value === 'slave'
+        ? Object.values(data.slaves).map(({name, attrs}) => namedChoice(name, attrs.display_name || name))
+        : Object.values(data.peripherals).map(p => namedChoice(p.id, peripheralLabel(p)))
+
+    return choices.sort((a, b) => collator.compare(a.label, b.label))
+})
+/** What the filter asks for, as far as it exists. */
+const knownIds = computed(() => subject.value
+    ? testIds(subject.value, props.handler, profile.value).filter(id => items.value[subject.value!][id])
+    : [])
+const choices = computed((): ChoiceItem[] => {
+    if (knownIds.value.length) {
+        return knownIds.value.map(id => allChoices.value.find(c => c.value === id) ?? {value: id, label: id})
+    }
+
+    return allChoices.value.filter(({value}) =>
+        hasTestAttrs(subject.value!, items.value[subject.value!][value]!, props.handler, profile.value))
+})
+
+const params = computed(() => {
+    const value = parseJSON(payload.value)
+
+    return typeof value === 'object' && value && !Array.isArray(value) ? value as Record<string, unknown> : null
+})
+const ready = computed(() => !subject.value || !!subjectId.value)
+const canSend = computed(() => ready.value && !!params.value && connection.canWrite)
 
 function pick(id: string | number | undefined): void {
-    portId.value = id as string | undefined
+    subjectId.value = id as string | undefined
     error.value = null
-    if (port.value && valueDef.value) {
-        value.value = valueToUI(valueDef.value, testValue(port.value, props.handler, profile.value))
-    }
+    const item = subject.value ? items.value[subject.value][id ?? ''] : data.mainDevice
+    payload.value = JSON.stringify(testParams(type.value, item ?? null, props.handler, profile.value), null, 4)
+}
+
+function pickType(newType: string | number | undefined): void {
+    const oldSubject = subject.value
+    type.value = newType as string
+    // Without any in the filter, picking one would be a wild guess
+    pick(subject.value === oldSubject && subjectId.value ? subjectId.value : knownIds.value[0])
 }
 
 watch(open, (isOpen) => {
     if (isOpen) {
-        // Without ports in the filter, any would be a wild guess
-        const known = testPortIds(props.handler, profile.value).find(id => data.ports[id])
-        pick(known)
+        subjectId.value = undefined
+        pickType(testType(props.handler, profile.value))
     }
 }, {immediate: true})
 
@@ -76,9 +108,7 @@ async function send(): Promise<void> {
     busy.value = true
     error.value = null
     try {
-        await postEventHandlerTest(
-            props.handler.id, portId.value!, valueFromUI(valueDef.value!, value.value) as boolean | number
-        )
+        await postEventHandlerTest(props.handler.id, type.value, params.value!)
         open.value = false
         toast.add({title: t.sent, color: 'success'})
     }
@@ -108,23 +138,41 @@ async function send(): Promise<void> {
                 data-testid="test-handler-dialog"
                 @submit.prevent="send"
             >
-                <UFormField :label="t.port">
+                <UFormField :label="t.type">
                     <ChoiceSelect
-                        :model-value="portId"
+                        :model-value="type"
+                        :items="typeChoices"
+                        data-testid="test-handler-type"
+                        @update:model-value="pickType"
+                    />
+                </UFormField>
+                <UFormField v-if="subject" :key="subject" :label="t.subjects[subject]">
+                    <ChoiceSelect
+                        :model-value="subjectId"
                         :items="choices"
-                        :placeholder="strings.widgets.pickPort"
-                        data-testid="test-handler-port"
+                        :placeholder="t.pick"
+                        data-testid="test-handler-subject"
                         @update:model-value="pick"
                     />
                 </UFormField>
-                <AttrdefField
-                    v-if="valueDef"
-                    :key="portId"
-                    v-model="value"
-                    name="value"
-                    :def="valueDef"
-                    :error="valueError"
-                />
+                <UFormField
+                    v-if="ready"
+                    :label="t.payload"
+                    :description="t.payloadDescription"
+                    :error="params ? undefined : t.payloadError"
+                >
+                    <UTextarea
+                        v-model="payload"
+                        :rows="4"
+                        :maxrows="16"
+                        :ui="{base: 'font-mono text-sm'}"
+                        autoresize
+                        spellcheck="false"
+                        autocomplete="off"
+                        class="w-full"
+                        data-testid="test-handler-payload"
+                    />
+                </UFormField>
                 <UAlert
                     v-if="error"
                     :description="error"

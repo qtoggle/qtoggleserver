@@ -907,7 +907,7 @@ class Slave(logging_utils.LoggableMixin):
 
                     events_since_ms = started_ms
 
-                    # _handle_event() indirectly stopped listening or removed this slave; this happens when the slave
+                    # handle_event() indirectly stopped listening or removed this slave; this happens when the slave
                     # device is renamed
                     if self not in _slaves_by_name.values() or not self._listen_session_id:
                         break

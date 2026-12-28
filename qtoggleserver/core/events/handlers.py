@@ -49,11 +49,11 @@ async def trigger(event: Event) -> None:
 
     for handler in _handlers:
         if handler.is_enabled():
-            handler.dispatch_event(event)
+            handler.handle_event(event)
 
 
 class UnavailableHandler(UnavailableMixin, Handler):
-    async def handle_event(self, event: Event) -> None:
+    async def process_event(self, event: Event) -> None:
         pass
 
 

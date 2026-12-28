@@ -16,7 +16,7 @@ OTHER_DRIVER = f"{__name__}.OtherHandler"
 
 
 class OtherHandler(core_events.Handler):
-    async def handle_event(self, event: core_events.Event) -> None:
+    async def process_event(self, event: core_events.Event) -> None:
         pass
 
 

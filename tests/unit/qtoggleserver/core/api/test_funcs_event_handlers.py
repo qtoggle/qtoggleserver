@@ -1,5 +1,7 @@
 import asyncio
 
+from types import SimpleNamespace
+
 import pytest
 
 from qtoggleserver import persist
@@ -13,6 +15,7 @@ from qtoggleserver.core.events import handlers as event_handlers
 DRIVER = f"{__name__}.SomeHandler"
 PARAMS = {"api_key": "secret", "size": 1}
 HIDDEN = {"api_key": "set", "size": 1}
+EVENT = {"type": "value-change", "params": {"id": "bid1", "value": True}}
 
 
 class SomeHandler(core_events.Handler):
@@ -24,7 +27,7 @@ class SomeHandler(core_events.Handler):
         if size == 13:
             raise ValueError("bad luck")
 
-    async def handle_event(self, event: core_events.Event) -> None:
+    async def process_event(self, event: core_events.Event) -> None:
         pass
 
 
@@ -32,13 +35,13 @@ class TestableHandler(SomeHandler):
     __test__ = False
     failure: Exception | None = None
 
-    def is_testable(self) -> bool:
+    def supports_fake_events(self) -> bool:
         return True
 
-    async def handle_test_event(self, event: core_events.Event) -> None:
+    async def process_fake_event(self, event: core_events.Event) -> None:
         if self.failure:
             raise self.failure
-        self.tested = (event.get_params(), event.old_value)
+        self.tested = event
 
 
 class EventRecorder(core_events.ImmediateHandler):
@@ -46,7 +49,7 @@ class EventRecorder(core_events.ImmediateHandler):
         super().__init__()
         self.events: list[tuple[str, dict]] = []
 
-    def handle_event_now(self, event: core_events.Event) -> None:
+    def process_event_now(self, event: core_events.Event) -> None:
         self.events.append((event.get_type(), event.get_params()))
 
 
@@ -383,22 +386,45 @@ class TestTest:
     async def handler(self) -> core_events.Handler:
         return await event_handlers.add({"id": "a", "driver": f"{__name__}.TestableHandler", "params": {}})
 
-    async def test_boolean(self, call, handler, recorder, mock_bool_port1):
-        """Should give the change only to the tested handler, and leave the port alone."""
+    async def test_value_change(self, call, handler, recorder, mock_bool_port1):
+        """Should give the event only to the tested handler, exactly as sent, and leave the port alone."""
 
+        params = {"id": "bid1", "value": True, "old_value": None}
         recorder.events.clear()
-        await call("TEST", "a", {"port": "bid1", "value": True})
+        await call("TEST", "a", {"type": "value-change", "params": params})
 
-        assert handler.tested == ({"id": "bid1", "value": True, "old_value": False}, False)
+        event = handler.tested
+        assert isinstance(event, core_events.ValueChange)
+        assert (event.get_port().get_id(), event.old_value, event.new_value) == ("bid1", None, True)
+        assert event.get_params() == params
         assert recorder.events == []
         assert mock_bool_port1.get_last_value() is None
 
-    async def test_number(self, call, handler, mock_num_port1):
-        mock_num_port1.set_read_value(5)
+    async def test_other_types(self, call, handler, mock_num_port1, mocker):
+        """Should make up events about anything, with params that may differ from the actual ones."""
 
-        await call("TEST", "a", {"port": "nid1", "value": 7})
+        slave, peripheral = SimpleNamespace(key="hub"), SimpleNamespace(key="inverter")
+        mocker.patch("qtoggleserver.slaves.devices._slaves_by_name", {"hub": slave})
+        mocker.patch("qtoggleserver.peripherals.get", side_effect={"inverter": peripheral}.get)
 
-        assert handler.tested == ({"id": "nid1", "value": 7, "old_value": 5}, 5)
+        for type_, params, get_subject, subject in (
+            ("port-update", {"id": "nid1", "online": False}, lambda e: e.get_port().get_id(), "nid1"),
+            ("port-remove", {"id": "nid1", "permanent": True}, lambda e: e.is_permanent(), True),
+            ("slave-device-update", {"name": "hub", "online": False}, lambda e: e.get_slave().key, "hub"),
+            (
+                "peripheral-update",
+                {"id": "inverter", "name": None, "online": False},
+                lambda e: e.get_peripheral().key,
+                "inverter",
+            ),
+            ("device-update", {"name": "other"}, type, core_events.DeviceUpdate),
+            ("full-update", {}, type, core_events.FullUpdate),
+        ):
+            await call("TEST", "a", {"type": type_, "params": params})
+
+            event = handler.tested
+            assert (event.get_type(), event.get_params()) == (type_, params)
+            assert get_subject(event) == subject
 
     @pytest.mark.parametrize(
         "error, message", [(ValueError("wrong token"), "wrong token"), (TimeoutError(), "TimeoutError")]
@@ -407,7 +433,7 @@ class TestTest:
         handler.failure = error
 
         with pytest.raises(core_api.APIError) as exc_info:
-            await call("TEST", "a", {"port": "bid1", "value": True})
+            await call("TEST", "a", EVENT)
 
         assert (exc_info.value.status, exc_info.value.code) == (502, "event-handler-error")
         assert exc_info.value.params == {"message": message}
@@ -415,10 +441,18 @@ class TestTest:
     @pytest.mark.parametrize(
         "params, field",
         [
-            ({"port": "missing", "value": True}, "port"),
-            ({"port": "bid1", "value": 1}, "value"),
-            ({"port": "nid1", "value": True}, "value"),
-            ({"port": "nid1", "value": None}, "value"),
+            ({"type": "nope", "params": {}}, "type"),
+            ({"type": "event-handler-update", "params": {"id": "a"}}, "type"),
+            ({"type": "value-change", "params": {"id": "missing", "value": True}}, "params.id"),
+            ({"type": "value-change", "params": {"id": "bid1", "value": 1}}, "params.value"),
+            ({"type": "value-change", "params": {"id": "nid1", "value": True}}, "params.value"),
+            ({"type": "value-change", "params": {"id": "nid1", "value": 1, "old_value": "a"}}, "params.old_value"),
+            ({"type": "port-update", "params": {"id": ["bid1"]}}, "params"),
+            ({"type": "port-update", "params": {}}, "params.id"),
+            ({"type": "port-update", "params": {"id": "nid1", "value": "abc"}}, "params.value"),
+            ({"type": "slave-device-update", "params": {"name": "missing"}}, "params.name"),
+            ({"type": "slave-device-update", "params": {"name": "hub", "attrs": 1}}, "params"),
+            ({"type": "peripheral-remove", "params": {"id": "missing"}}, "params.id"),
         ],
     )
     async def test_invalid(self, call, handler, mock_bool_port1, mock_num_port1, params, field):
@@ -438,11 +472,11 @@ class TestTest:
             ("d", 404, "no-such-event-handler"),
         ):
             with pytest.raises(core_api.APIError) as exc_info:
-                await call("TEST", id_, {"port": "bid1", "value": True})
+                await call("TEST", id_, EVENT)
             assert (exc_info.value.status, exc_info.value.code) == (status, code)
 
     async def test_forbidden(self, call, handler):
         with pytest.raises(core_api.APIError) as exc_info:
-            await call("TEST", "a", {"port": "bid1", "value": True}, level=core_api.ACCESS_LEVEL_NORMAL)
+            await call("TEST", "a", EVENT, level=core_api.ACCESS_LEVEL_NORMAL)
 
         assert exc_info.value.status == 403

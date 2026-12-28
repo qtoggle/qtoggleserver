@@ -24,7 +24,7 @@ class AttrChangeHandler(core_events.ImmediateHandler):
         super().__init__()
         self._last_availability: dict[tuple[str, str], bool] = {}
 
-    def handle_event_now(self, event: core_events.Event) -> None:
+    def process_event_now(self, event: core_events.Event) -> None:
         from qtoggleserver.core import main as core_main  # imported here, as core.main imports this module
 
         if isinstance(event, (core_events.PortAdd, core_events.PortRemove, core_events.PortUpdate)):

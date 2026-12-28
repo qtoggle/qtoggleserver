@@ -31,7 +31,7 @@ _pending_remove_samples: list[tuple[core_ports.BasePort, int | None, int | None]
 class HistoryEventHandler(core_events.Handler):
     _id = "history"
 
-    async def handle_event(self, event: core_events.Event) -> None:
+    async def process_event(self, event: core_events.Event) -> None:
         if not isinstance(event, core_events.ValueChange):
             return  # we're only interested in port value changes
 

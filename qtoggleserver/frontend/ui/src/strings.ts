@@ -1091,10 +1091,14 @@ export const strings = {
         test: {
             action: 'Test',
             title: 'Test Event Handler',
-            description: 'Sends a real message, as if this port had just changed. The port keeps its value, and the ' +
-                'filter is ignored.',
-            port: 'Port',
-            value: 'New Value',
+            description: 'Sends a real message, as if this event had just happened. Nothing changes on the device, ' +
+                'and the filter is ignored.',
+            type: 'Event Type',
+            subjects: {port: 'Port', slave: 'Slave Device', peripheral: 'Peripheral'},
+            pick: 'Pick one',
+            payload: 'Payload',
+            payloadDescription: 'What the event carries. Change anything you like.',
+            payloadError: 'Enter a JSON object.',
             send: 'Send',
             sent: 'The test message has been sent.'
         }

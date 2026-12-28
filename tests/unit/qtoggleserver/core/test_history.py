@@ -55,7 +55,7 @@ class TestValueChangeSample:
         mock_num_port1.set_read_value(6)
         event = core_events.ValueChange(4, 5, mock_num_port1, timestamp=1234.5)
 
-        await core_history.HistoryEventHandler().handle_event(event)
+        await core_history.HistoryEventHandler().process_event(event)
 
         mock_save_sample.assert_called_once_with("value_history", "nid1", 1234500, 5.0)
         assert mock_num_port1.get_history_last_timestamp() == 1234500
@@ -64,7 +64,7 @@ class TestValueChangeSample:
         mocker.patch.object(mock_num_port1, "get_history_interval", return_value=-1)
         mock_num_port1.set_read_value(6)
 
-        await core_history.HistoryEventHandler().handle_event(core_events.ValueChange(4, None, mock_num_port1))
+        await core_history.HistoryEventHandler().process_event(core_events.ValueChange(4, None, mock_num_port1))
 
         mock_save_sample.assert_not_called()
 
@@ -74,7 +74,7 @@ class TestValueChangeSample:
         mocker.patch.object(mock_num_port1, "get_history_interval", return_value=-1)
         real_date_time.return_value = False
 
-        await core_history.HistoryEventHandler().handle_event(core_events.ValueChange(4, 5, mock_num_port1))
+        await core_history.HistoryEventHandler().process_event(core_events.ValueChange(4, 5, mock_num_port1))
 
         mock_save_sample.assert_not_called()
 
@@ -83,7 +83,7 @@ class TestValueChangeSample:
         mock_num_port1.set_read_value(5)
         mock_num_port1.set_online(True)
 
-        await core_history.HistoryEventHandler().handle_event(core_events.ValueChange(4, 5, mock_num_port1))
+        await core_history.HistoryEventHandler().process_event(core_events.ValueChange(4, 5, mock_num_port1))
 
         mock_save_sample.assert_called_once()
 
@@ -92,6 +92,6 @@ class TestValueChangeSample:
         mock_num_port1.set_read_value(5)
         mock_num_port1.set_online(False)
 
-        await core_history.HistoryEventHandler().handle_event(core_events.ValueChange(4, 5, mock_num_port1))
+        await core_history.HistoryEventHandler().process_event(core_events.ValueChange(4, 5, mock_num_port1))
 
         mock_save_sample.assert_not_called()

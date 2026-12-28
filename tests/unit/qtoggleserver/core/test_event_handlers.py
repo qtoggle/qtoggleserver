@@ -25,7 +25,7 @@ class RecordingHandler(core_events.Handler):
         self.release.set()
         self.created.append(self)
 
-    async def handle_event(self, event: core_events.Event) -> None:
+    async def process_event(self, event: core_events.Event) -> None:
         self.calls.append("start")
         await self.release.wait()
         self.calls.append("end")
@@ -42,7 +42,7 @@ class SteppedHandler(core_events.Handler):
         self.steps: list[float | Exception] = list(steps)
         self.handled: list[int] = []
 
-    async def handle_event(self, event: core_events.Event) -> None:
+    async def process_event(self, event: core_events.Event) -> None:
         no = event.no
         step = self.steps[no]
         if isinstance(step, Exception):
@@ -161,7 +161,7 @@ class TestQueue:
     async def test_timeout(self, manager, monkeypatch, caplog):
         """Should give up on an event that takes too long and go on with the next one."""
 
-        monkeypatch.setattr(SteppedHandler, "HANDLE_TIMEOUT", 0.01)
+        monkeypatch.setattr(SteppedHandler, "PROCESS_TIMEOUT", 0.01)
         handler = SteppedHandler(0, 10, 0)
 
         await self.handle(handler, 3)
@@ -193,14 +193,14 @@ class TestQueue:
         """Should let others run between events, even if handling them never waits for anything."""
 
         handler = RecordingHandler()
-        mocker.patch.object(handler, "handle_event")
+        mocker.patch.object(handler, "process_event")
         core_events.register_handler(handler)
         for no in range(3):
             await core_events.trigger(DummyEvent(no))
 
         await asyncio.sleep(0)
 
-        assert handler.handle_event.call_count == 1
+        assert handler.process_event.call_count == 1
 
     async def test_idle_handler_has_no_task(self, manager):
         """Should run a task only while there are events, also for those that come later."""
@@ -225,7 +225,7 @@ class TestImmediateHandler:
                 self.fails: bool = fails
                 self.handled: int = 0
 
-            def handle_event_now(self, event: core_events.Event) -> None:
+            def process_event_now(self, event: core_events.Event) -> None:
                 if self.fails:
                     raise RuntimeError("oops")
                 self.handled += 1

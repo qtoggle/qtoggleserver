@@ -393,7 +393,7 @@ class TestFilterEventHandlerHandleEvent(FilterEventHandlerTestBase):
         handler.on_value_change = mocker.AsyncMock()
 
         event = core_events.ValueChange(None, 42, mock_num_port1)
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         handler.on_event.assert_not_called()
         handler.on_value_change.assert_not_called()
@@ -408,7 +408,7 @@ class TestFilterEventHandlerHandleEvent(FilterEventHandlerTestBase):
 
         mock_num_port1.set_read_value(42)
         event = core_events.ValueChange(None, 42, mock_num_port1)
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         handler.on_event.assert_called_once_with(event)
         handler.on_value_change.assert_called_once()
@@ -423,7 +423,7 @@ class TestFilterEventHandlerHandleEvent(FilterEventHandlerTestBase):
 
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         handler.on_event.assert_called_once_with(event)
         handler.on_port_update.assert_called_once()
@@ -438,7 +438,7 @@ class TestFilterEventHandlerHandleEvent(FilterEventHandlerTestBase):
 
         event = core_events.PortAdd(mock_num_port1)
         await event.init_params()
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         handler.on_event.assert_called_once_with(event)
         handler.on_port_add.assert_called_once()
@@ -452,7 +452,7 @@ class TestFilterEventHandlerHandleEvent(FilterEventHandlerTestBase):
         handler.on_port_remove = mocker.AsyncMock()
 
         event = core_events.PortRemove(mock_num_port1)
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         handler.on_event.assert_called_once_with(event)
         handler.on_port_remove.assert_called_once()
@@ -467,7 +467,7 @@ class TestFilterEventHandlerHandleEvent(FilterEventHandlerTestBase):
 
         event = core_events.DeviceUpdate()
         await event.init_params()
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         handler.on_event.assert_called_once_with(event)
         handler.on_device_update.assert_called_once()
@@ -481,7 +481,7 @@ class TestFilterEventHandlerHandleEvent(FilterEventHandlerTestBase):
         handler.on_full_update = mocker.AsyncMock()
 
         event = core_events.FullUpdate()
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         handler.on_event.assert_called_once_with(event)
         handler.on_full_update.assert_called_once_with(event)
@@ -528,7 +528,7 @@ class TestFilterEventHandlerEventValues(FilterEventHandlerTestBase):
 
         handler = ConcreteFilterEventHandler(filter={"port": {"value": 10, "value_transition": {"from": 9, "to": 10}}})
         mocker.patch.object(handler, "on_value_change", new=mocker.AsyncMock())
-        await handler.handle_event(core_events.ValueChange(9, 10, mock_num_port1))
+        await handler.process_event(core_events.ValueChange(9, 10, mock_num_port1))
 
         handler.on_value_change.assert_called_once()
         assert handler.on_value_change.call_args.args[2:4] == (9, 10)
@@ -565,7 +565,7 @@ class TestFilterEventHandlerEventValues(FilterEventHandlerTestBase):
 
         handler = ConcreteFilterEventHandler(filter={"port": {"value": 5, "attrs": {"display_name": "A"}}})
         handler.on_port_update = mocker.AsyncMock()
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         handler.on_port_update.assert_called_once()
         assert handler.on_port_update.call_args.args[2] == 5
@@ -586,7 +586,7 @@ class TestFilterEventHandlerEventValues(FilterEventHandlerTestBase):
 
         handler = ConcreteFilterEventHandler(filter={"device": {"attrs": {"name": "a"}}})
         handler.on_device_update = mocker.AsyncMock()
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         handler.on_device_update.assert_called_once()
         assert handler.on_device_update.call_args.args[2] == {"name": "a"}
@@ -598,13 +598,13 @@ class TestFilterEventHandlerEventValues(FilterEventHandlerTestBase):
         handler = ConcreteFilterEventHandler(filter={"port": {"attrs": {"display_name": "A"}}})
         update_event = core_events.PortUpdate(mock_num_port1)
         await update_event.init_params()
-        await handler.handle_event(update_event)
+        await handler.process_event(update_event)
 
         # Changed again, with its port update not handled yet
         mock_num_port1.get_attrs.return_value = {"display_name": "B"}
 
         handler.on_value_change = mocker.AsyncMock()
-        await handler.handle_event(core_events.ValueChange(9, 10, mock_num_port1))
+        await handler.process_event(core_events.ValueChange(9, 10, mock_num_port1))
 
         handler.on_value_change.assert_called_once()
         assert handler.on_value_change.call_args.args[4] == {"display_name": "A"}
@@ -615,7 +615,7 @@ class TestFilterEventHandlerEventValues(FilterEventHandlerTestBase):
         mocker.patch.object(mock_num_port1, "get_attrs", new=mocker.AsyncMock(return_value={"display_name": "A"}))
         handler = ConcreteFilterEventHandler(filter={"port": {"attrs": {"display_name": "A"}}})
         handler.on_value_change = mocker.AsyncMock()
-        await handler.handle_event(core_events.ValueChange(9, 10, mock_num_port1))
+        await handler.process_event(core_events.ValueChange(9, 10, mock_num_port1))
 
         handler.on_value_change.assert_called_once()
         assert handler.on_value_change.call_args.args[4] == {"display_name": "A"}
@@ -627,11 +627,11 @@ class TestFilterEventHandlerEventValues(FilterEventHandlerTestBase):
         handler = ConcreteFilterEventHandler()
         update_event = core_events.PortUpdate(mock_num_port1)
         await update_event.init_params()
-        await handler.handle_event(update_event)
+        await handler.process_event(update_event)
 
         mock_num_port1.get_attrs.reset_mock()
         handler.on_port_remove = mocker.AsyncMock()
-        await handler.handle_event(core_events.PortRemove(mock_num_port1))
+        await handler.process_event(core_events.PortRemove(mock_num_port1))
 
         mock_num_port1.get_attrs.assert_not_called()
         assert handler._port_attrs == {}
@@ -738,7 +738,7 @@ class TestFilterEventHandlerUpdateFromEvent(FilterEventHandlerTestBase):
         handler = ConcreteFilterEventHandler(filter={"port": {"attr_transitions": {"enabled": {"to": True}}}})
         handler.on_value_change = mocker.AsyncMock()
 
-        await handler.handle_event(core_events.ValueChange(9, 10, mock_num_port1))
+        await handler.process_event(core_events.ValueChange(9, 10, mock_num_port1))
 
         handler.on_value_change.assert_not_called()
 
@@ -1066,7 +1066,7 @@ class TestFilterEventHandlerDispatch(FilterEventHandlerTestBase):
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
 
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         handler.on_port_update.assert_not_called()
         assert handler._port_attrs == {"nid1": {"display_name": "A"}}
@@ -1082,7 +1082,7 @@ class TestFilterEventHandlerDispatch(FilterEventHandlerTestBase):
         event = core_events.PortUpdate(mock_num_port1)
         await event.init_params()
 
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         handler.on_port_update.assert_called_once_with(
             event,
@@ -1104,7 +1104,7 @@ class TestFilterEventHandlerDispatch(FilterEventHandlerTestBase):
         event = slaves_events.SlaveDeviceAdd(slave)
         await event.init_params()
 
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         handler.on_slave_device_add.assert_called_once_with(event, slave, {"name": "s1", "uptime": 1})
 
@@ -1118,7 +1118,7 @@ class TestFilterEventHandlerDispatch(FilterEventHandlerTestBase):
         event = slaves_events.SlaveDeviceUpdate(slave)
         await event.init_params()
 
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         handler.on_slave_device_update.assert_called_once_with(
             event, slave, {"name": "s1", "uptime": 1}, {"name": "s1", "uptime": 2}, {"uptime": (1, 2)}, {}, {}
@@ -1132,7 +1132,7 @@ class TestFilterEventHandlerDispatch(FilterEventHandlerTestBase):
         handler.on_slave_device_remove = mocker.AsyncMock()
         event = slaves_events.SlaveDeviceRemove(slave)
 
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         handler.on_slave_device_remove.assert_called_once_with(event, slave, {"name": "s1", "uptime": 1})
 
@@ -1144,7 +1144,7 @@ class TestFilterEventHandlerDispatch(FilterEventHandlerTestBase):
         handler.on_event = mocker.AsyncMock(side_effect=Exception("on_event"))
         handler.on_value_change = mocker.AsyncMock(side_effect=Exception("on_value_change"))
 
-        await handler.handle_event(core_events.ValueChange(9, 10, mock_num_port1))
+        await handler.process_event(core_events.ValueChange(9, 10, mock_num_port1))
 
         handler.on_value_change.assert_called_once()
 
@@ -1165,7 +1165,7 @@ class TestFilterEventHandlerSharedEvalContext(FilterEventHandlerTestBase):
         handler.on_value_change = mocker.AsyncMock()
 
         mock_num_port1.set_read_value(10)
-        await handler.handle_event(core_events.ValueChange(9, 10, mock_num_port1))
+        await handler.process_event(core_events.ValueChange(9, 10, mock_num_port1))
 
         handler.on_value_change.assert_called_once()
         build_context.assert_called_once()
@@ -1192,7 +1192,7 @@ class TestFilterEventHandlerSharedEvalContext(FilterEventHandlerTestBase):
 
         handler = ConcreteFilterEventHandler(filter={"port": {"value": 5}})
         handler.on_port_add = mocker.AsyncMock()
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         handler.on_port_add.assert_called_once_with(event, mock_num_port1, 5, {})
 
@@ -1207,7 +1207,7 @@ class TestFilterEventHandlerSharedEvalContext(FilterEventHandlerTestBase):
 
         handler = ConcreteFilterEventHandler(filter={"expression": "EQ($nid1:step, 1)"})
         handler.on_port_update = mocker.AsyncMock()
-        await handler.handle_event(event)
+        await handler.process_event(event)
 
         handler.on_port_update.assert_called_once()
 
@@ -1437,7 +1437,7 @@ class TestFilterEventHandlerPeripherals(RunningFilterEventHandlerTestBase):
 
         async def handle(event: core_events.Event) -> None:
             await event.init_params()
-            await handler.handle_event(event)
+            await handler.process_event(event)
 
         old_attrs = {n: v for n, v in p.to_json().items() if n != "params"}
         new_attrs = old_attrs | {"display_name": "B"}
