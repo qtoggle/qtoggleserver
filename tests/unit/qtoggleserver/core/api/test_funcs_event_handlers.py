@@ -1,5 +1,7 @@
 import asyncio
 
+from types import SimpleNamespace
+
 import pytest
 
 from qtoggleserver import persist
@@ -8,7 +10,6 @@ from qtoggleserver.core import events as core_events
 from qtoggleserver.core.api.funcs import backup as backup_api_funcs
 from qtoggleserver.core.api.funcs import event_handlers as event_handlers_api_funcs
 from qtoggleserver.core.events import handlers as event_handlers
-from qtoggleserver.lib import filter_event_handler  # noqa: F401 - loads all types of events
 
 
 DRIVER = f"{__name__}.SomeHandler"
@@ -402,23 +403,28 @@ class TestTest:
     async def test_other_types(self, call, handler, mock_num_port1, mocker):
         """Should make up events about anything, with params that may differ from the actual ones."""
 
-        slave, peripheral = object(), object()
+        slave, peripheral = SimpleNamespace(key="hub"), SimpleNamespace(key="inverter")
         mocker.patch("qtoggleserver.slaves.devices._slaves_by_name", {"hub": slave})
         mocker.patch("qtoggleserver.peripherals.get", side_effect={"inverter": peripheral}.get)
 
         for type_, params, get_subject, subject in (
-            ("port-update", {"id": "nid1", "online": False}, "get_type", "port-update"),
-            ("port-remove", {"id": "nid1", "permanent": True}, "is_permanent", True),
-            ("slave-device-update", {"name": "hub", "online": False}, "get_slave", slave),
-            ("peripheral-update", {"id": "inverter", "name": None, "online": False}, "get_peripheral", peripheral),
-            ("device-update", {"name": "other"}, "get_type", "device-update"),
-            ("full-update", {}, "get_type", "full-update"),
+            ("port-update", {"id": "nid1", "online": False}, lambda e: e.get_port().get_id(), "nid1"),
+            ("port-remove", {"id": "nid1", "permanent": True}, lambda e: e.is_permanent(), True),
+            ("slave-device-update", {"name": "hub", "online": False}, lambda e: e.get_slave().key, "hub"),
+            (
+                "peripheral-update",
+                {"id": "inverter", "name": None, "online": False},
+                lambda e: e.get_peripheral().key,
+                "inverter",
+            ),
+            ("device-update", {"name": "other"}, type, core_events.DeviceUpdate),
+            ("full-update", {}, type, core_events.FullUpdate),
         ):
             await call("TEST", "a", {"type": type_, "params": params})
 
             event = handler.tested
             assert (event.get_type(), event.get_params()) == (type_, params)
-            assert getattr(event, get_subject)() == subject
+            assert get_subject(event) == subject
 
     @pytest.mark.parametrize(
         "error, message", [(ValueError("wrong token"), "wrong token"), (TimeoutError(), "TimeoutError")]

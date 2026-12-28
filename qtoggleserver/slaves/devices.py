@@ -1,5 +1,4 @@
 import asyncio
-import copy
 import hashlib
 import logging
 import random
@@ -209,14 +208,6 @@ class Slave(logging_utils.LoggableMixin):
         hidden_names = {n for n, v in self.get_cached_attrs().items() if v != self._cached_attrs[n]}
 
         return {n: v for n, v in attrs.items() if n not in hidden_names or v != core_attrdefs.HIDDEN_VALUE}
-
-    def with_cached_attrs(self, attrs: Attributes) -> Slave:
-        """Return a copy with other attributes, for made-up events."""
-
-        slave = copy.copy(self)
-        slave._cached_attrs = attrs
-
-        return slave
 
     async def update_cached_attrs(self, attrs: Attributes, partial: bool = False) -> None:
         # If the name has changed remove the device and re-add the device from scratch

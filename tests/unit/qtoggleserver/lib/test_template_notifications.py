@@ -6,9 +6,9 @@ import pytest
 
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core.drivers import InvalidParamError
+from qtoggleserver.lib import dummy_events
 from qtoggleserver.lib.template_notifications import TemplateNotificationsHandler
 from qtoggleserver.peripherals import events as peripherals_events
-from qtoggleserver.slaves import events as slaves_events
 from qtoggleserver.slaves.devices import Slave
 from qtoggleserver.utils import expressions as expressions_utils
 from tests.unit.qtoggleserver.mock.peripherals import make_mock_peripheral
@@ -285,7 +285,7 @@ class TestTemplateNotificationsTest:
             filter={"port": {"id": "nid1", "value": 100}},
             skip_startup=True,
         )
-        event = core_events.ValueChange.from_params({"id": "nid1", "value": 7, "old_value": 5})
+        event = dummy_events.make("value-change", {"id": "nid1", "value": 7, "old_value": 5})
 
         await handler.test(event)
 
@@ -299,7 +299,7 @@ class TestTemplateNotificationsTest:
     async def test_errors(self, make_handler, mock_num_port1):
         """Should let the errors of templates and of the delivery through, and be ready for the next event."""
 
-        event = core_events.ValueChange.from_params({"id": "nid1", "value": 7, "old_value": 5})
+        event = dummy_events.make("value-change", {"id": "nid1", "value": 7, "old_value": 5})
 
         with pytest.raises(Exception, match="nope"):
             await make_handler(template="{{nope.nope}}").test(event)
@@ -333,7 +333,7 @@ class TestTemplateNotificationsTest:
         await pushing.wait()
         handler.dispatch_event(core_events.ValueChange(6, 8, mock_num_port1))
         test_task = asyncio.create_task(
-            handler.test(core_events.ValueChange.from_params({"id": "nid1", "value": 7, "old_value": 5}))
+            handler.test(dummy_events.make("value-change", {"id": "nid1", "value": 7, "old_value": 5}))
         )
         await asyncio.sleep(0)
         go_on.set()
@@ -350,8 +350,8 @@ class TestTemplateNotificationsTest:
             filter={"port": {"attr_transitions": {"online": {"from": True, "to": False}}}},
             skip_startup=False,
         )
-        online = core_events.PortUpdate.from_params({"id": "nid1", "online": True, "value": 5})
-        offline = core_events.PortUpdate.from_params({"id": "nid1", "online": False, "value": 7})
+        online = dummy_events.make("port-update", {"id": "nid1", "online": True, "value": 5})
+        offline = dummy_events.make("port-update", {"id": "nid1", "online": False, "value": 7})
         await handler.handle_event(online)
 
         await handler.test(offline)
@@ -370,13 +370,13 @@ class TestTemplateNotificationsTest:
             skip_startup=False,
         )
 
-        await handler.handle_event(peripherals_events.PeripheralUpdate.from_params({"id": "inverter", "online": True}))
+        await handler.handle_event(dummy_events.make("peripheral-update", {"id": "inverter", "online": True}))
         for params, title in (
             ({"online": False}, "Inverter: True to False"),
             ({"online": False, "display_name": "Other"}, "Other: True to False"),
             ({}, "Inverter: True to "),
         ):
-            await handler.test(peripherals_events.PeripheralUpdate.from_params({"id": "inverter"} | params))
+            await handler.test(dummy_events.make("peripheral-update", {"id": "inverter"} | params))
             assert handler.push_message.await_args.kwargs["title"] == f"[Test] {title}"
         assert peripheral.get_pretty_name() == "Inverter"
 
@@ -387,13 +387,13 @@ class TestTemplateNotificationsTest:
             template="{{port.get_pretty_name()}} {{port.get_pretty_value(8)}} {{port_values['nid1']}} {{port.get_id()}}"
         )
 
-        await handler.test(core_events.PortUpdate.from_params({"id": "nid1", "display_name": "Power", "unit": "W"}))
+        await handler.test(dummy_events.make("port-update", {"id": "nid1", "display_name": "Power", "unit": "W"}))
         assert handler.push_message.await_args.kwargs["title"] == "[Test] Power 8W 5 nid1"
         assert await mock_num_port1.get_pretty_name() == "nid1"
 
     @pytest.mark.parametrize("value, text", [(7, "7 7 7"), (None, "unknown None None")])
-    @pytest.mark.parametrize("event_class", [core_events.PortUpdate, core_events.ValueChange])
-    async def test_port_payload_value(self, make_handler, mock_num_port1, mocker, event_class, value, text):
+    @pytest.mark.parametrize("type_", ["port-update", "value-change"])
+    async def test_port_payload_value(self, make_handler, mock_num_port1, mocker, type_, value, text):
         """Should show the value of the event wherever templates ask for it, instead of the actual one."""
 
         mocker.patch.object(mock_num_port1, "is_integer", return_value=True)
@@ -402,7 +402,7 @@ class TestTemplateNotificationsTest:
             template="{{port.get_pretty_value()}} {{port.get_last_read_value()}} {{port.get_last_value()}}"
         )
 
-        await handler.test(event_class.from_params({"id": "nid1", "value": value}))
+        await handler.test(dummy_events.make(type_, {"id": "nid1", "value": value}))
 
         assert handler.push_message.await_args.kwargs["title"] == f"[Test] {text}"
         assert mock_num_port1.get_last_value() == mock_num_port1.get_last_read_value() == 5
@@ -410,12 +410,15 @@ class TestTemplateNotificationsTest:
     async def test_slave(self, make_handler, mocker):
         slave = Slave("hub", "http", "hub", 80, "", attrs={"display_name": "Hub"})
         mocker.patch("qtoggleserver.slaves.devices.get", return_value=slave)
-        handler = make_handler(template="{{slave.get_pretty_name()}}: {{new_attrs}}")
+        handler = make_handler(template="{{slave.get_pretty_name()}}: {{new_attrs}} {{slave.is_online()}}")
 
-        await handler.test(
-            slaves_events.SlaveDeviceUpdate.from_params({"name": "hub", "attrs": {"display_name": "Other"}})
-        )
-        await handler.test(slaves_events.SlaveDeviceUpdate.from_params({"name": "hub"}))
+        params = {"name": "hub", "online": True, "attrs": {"display_name": "Other"}}
+        await handler.test(dummy_events.make("slave-device-update", params))
+        await handler.test(dummy_events.make("slave-device-update", {"name": "hub"}))
 
         titles = [c.kwargs["title"] for c in handler.push_message.await_args_list]
-        assert titles == ["[Test] Other: {'name': 'hub', 'display_name': 'Other'}", "[Test] Hub: {'name': 'hub'}"]
+        assert titles == [
+            "[Test] Other: {'name': 'hub', 'online': True, 'display_name': 'Other'} True",
+            "[Test] Hub: {'name': 'hub'} False",
+        ]
+        assert (slave.get_pretty_name(), slave.is_online()) == ("Hub", False)

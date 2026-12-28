@@ -4,7 +4,6 @@ import logging
 import time
 
 from collections import deque
-from typing import Any
 
 from qtoggleserver import system
 from qtoggleserver.core import api as core_api
@@ -14,13 +13,6 @@ from qtoggleserver.utils import logging as logging_utils
 
 
 logger = logging.getLogger(__package__)
-
-
-class InvalidEventParam(Exception):
-    def __init__(self, name: str) -> None:
-        self.name: str = name
-
-        super().__init__(f"invalid event param {name}")
 
 
 class Event(metaclass=abc.ABCMeta):
@@ -40,21 +32,6 @@ class Event(metaclass=abc.ABCMeta):
 
     def __str__(self) -> str:
         return f"{self._type} event"
-
-    @classmethod
-    def from_params(cls, params: GenericJSONDict) -> Event:
-        """Make up an event with exactly the given params, to test handlers with."""
-
-        event = cls(**cls.args_from_params(params))
-        event._params = params
-
-        return event
-
-    @classmethod
-    def args_from_params(cls, params: GenericJSONDict) -> dict[str, Any]:
-        """Return the arguments of the constructor that go with some params. Wrong ones raise `InvalidEventParam`."""
-
-        raise NotImplementedError()  # can't be made up
 
     async def to_json(self) -> GenericJSONDict:
         return {
@@ -82,19 +59,6 @@ class Event(metaclass=abc.ABCMeta):
 
     def is_duplicate(self, event: Event) -> bool:
         return False
-
-
-def find_class(type_: str) -> type[Event] | None:
-    """Find the class of the events of a type, among all those that are loaded."""
-
-    classes = [Event]
-    while classes:
-        cls = classes.pop()
-        if cls.TYPE == type_:
-            return cls
-        classes += cls.__subclasses__()
-
-    return None
 
 
 class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
@@ -143,7 +107,7 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
         return self._enabled
 
     def is_testable(self) -> bool:
-        """Tell whether `test()` works."""
+        """Tell whether `test()` works, given the params."""
 
         return False
 

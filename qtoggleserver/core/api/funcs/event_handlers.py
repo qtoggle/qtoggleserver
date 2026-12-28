@@ -7,6 +7,7 @@ from qtoggleserver.core.api import drivers as core_api_drivers
 from qtoggleserver.core.api import schema as core_api_schema
 from qtoggleserver.core.events import handlers as event_handlers
 from qtoggleserver.core.typing import GenericJSONDict, GenericJSONList
+from qtoggleserver.lib import dummy_events
 from qtoggleserver.utils import json as json_utils
 
 
@@ -119,17 +120,11 @@ async def post_event_handler_test(request: core_api.APIRequest, handler_id: str,
     if not handler.is_enabled():
         raise core_api.APIError(400, "event-handler-disabled")
 
-    event_class = core_events.find_class(params["type"])
-    if event_class is None:
-        raise core_api.APIError(400, "invalid-field", field="type")
-
     # Only the handler gets the event. What it is about doesn't change, and nobody else is told.
     try:
-        event = event_class.from_params(params["params"])
-    except NotImplementedError as e:
-        raise core_api.APIError(400, "invalid-field", field="type") from e
-    except core_events.InvalidEventParam as e:
-        raise core_api.APIError(400, "invalid-field", field=f"params.{e.name}") from e
+        event = dummy_events.make(params["type"], params["params"])
+    except dummy_events.DummyEventError as e:
+        raise core_api.APIError(400, "invalid-field", field=e.field) from e
 
     try:
         await handler.test(event)
