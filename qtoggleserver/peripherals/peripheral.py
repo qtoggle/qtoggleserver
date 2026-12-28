@@ -50,6 +50,7 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
         self._ports_by_id: dict[str, PeripheralPort] = {}
         self._enabled: bool = False
         self._online: bool = False
+        self._stopped: bool = False
         # The thread itself only starts with the first call
         self._executor: ThreadPoolExecutor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=self.get_id())
         self._port_update_task: asyncio.Task | None = None
@@ -68,6 +69,10 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
 
     def get_display_name(self) -> str:
         return self._display_name
+
+    def get_pretty_name(self) -> str:
+        # This one is used in templates
+        return self._display_name or self.get_id()
 
     def set_display_name(self, display_name: str) -> None:
         self._display_name = display_name
@@ -302,6 +307,9 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
         await core_events.trigger(PeripheralRemove(self))
 
     async def trigger_update(self) -> None:
+        if self._stopped:
+            return
+
         from .events import PeripheralUpdate
 
         await core_events.trigger(PeripheralUpdate(self))
@@ -309,8 +317,10 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
     async def _trigger_ports_update(self, *_) -> None:
         await self.trigger_update()
 
-    async def stop_ports_update(self) -> None:
-        """Drop a pending ports update, so that no update event follows the removal of the peripheral."""
+    async def stop_updates(self) -> None:
+        """Send no more update events, since the peripheral is going away."""
+
+        self._stopped = True
         await self._ports_update_debounced.stop()
 
     async def handle_enable(self) -> None:

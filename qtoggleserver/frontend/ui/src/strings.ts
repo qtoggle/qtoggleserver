@@ -1072,7 +1072,10 @@ export const strings = {
             'full-update': 'Full update',
             'slave-device-update': 'Slave device update',
             'slave-device-add': 'Slave device add',
-            'slave-device-remove': 'Slave device remove'
+            'slave-device-remove': 'Slave device remove',
+            'peripheral-update': 'Peripheral update',
+            'peripheral-add': 'Peripheral add',
+            'peripheral-remove': 'Peripheral remove'
         } as Record<string, string>,
         form: {
             enabled: 'Enabled',

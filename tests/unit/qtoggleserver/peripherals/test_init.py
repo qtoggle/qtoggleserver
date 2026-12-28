@@ -133,11 +133,11 @@ class TestAdd:
 
 
 class TestRemove:
-    async def test_drops_pending_ports_update(self, mock_persist_driver, mocker):
+    async def test_stops_updates(self, mock_persist_driver, mocker):
         peripheral = await peripherals.add(
             {"driver": "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral", "dummy_param": "v", "name": "p1"}
         )
-        spy_stop = mocker.patch.object(peripheral, "stop_ports_update")
+        spy_stop = mocker.patch.object(peripheral, "stop_updates")
 
         await peripherals.remove(peripheral.get_id())
 

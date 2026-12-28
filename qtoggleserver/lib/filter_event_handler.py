@@ -5,6 +5,7 @@ import time
 
 from typing import Any
 
+from qtoggleserver import peripherals
 from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import expressions as core_expressions
@@ -13,7 +14,9 @@ from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.expressions import EvalContext
 from qtoggleserver.core.expressions import exceptions as expression_exceptions
 from qtoggleserver.core.expressions.exceptions import ExpressionEvalException
-from qtoggleserver.core.typing import Attribute, Attributes, NullablePortValue
+from qtoggleserver.core.typing import Attribute, Attributes, GenericJSONDict, NullablePortValue
+from qtoggleserver.peripherals import Peripheral
+from qtoggleserver.peripherals import events as peripherals_events
 from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.slaves import events as slaves_events
 from qtoggleserver.utils import expressions as expressions_utils
@@ -30,6 +33,9 @@ EVENT_TYPE_CHOICES = [
     {"value": slaves_events.SlaveDeviceUpdate.TYPE, "display_name": "Slave Device Update"},
     {"value": slaves_events.SlaveDeviceAdd.TYPE, "display_name": "Slave Device Add"},
     {"value": slaves_events.SlaveDeviceRemove.TYPE, "display_name": "Slave Device Remove"},
+    {"value": peripherals_events.PeripheralUpdate.TYPE, "display_name": "Peripheral Update"},
+    {"value": peripherals_events.PeripheralAdd.TYPE, "display_name": "Peripheral Add"},
+    {"value": peripherals_events.PeripheralRemove.TYPE, "display_name": "Peripheral Remove"},
 ]
 
 # The events that each part of the filter is about
@@ -37,6 +43,7 @@ _EVENT_CLASSES = {
     "port": core_events.PortEvent,
     "device": core_events.DeviceEvent,
     "slave": slaves_events.SlaveDeviceEvent,
+    "peripheral": peripherals_events.PeripheralEvent,
 }
 
 
@@ -144,6 +151,15 @@ FILTER_ATTRDEF = {
                 **_attrs(exclude=["name"]),
             },
         },
+        "peripheral": {
+            "type": "object",
+            "display_name": "Peripheral",
+            "description": "Handle only events about peripherals.",
+            "properties": {
+                "id": _one_or_more({"type": "string", "min": 1}, display_name="Peripheral ID"),
+                **_attrs(exclude=["id"]),
+            },
+        },
     },
 }
 
@@ -195,6 +211,7 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
         self._device_attrs: Attributes = {}
         self._port_attrs: dict[str, Attributes] = {}
         self._slave_attrs: dict[str, Attributes] = {}
+        self._peripheral_attrs: dict[str, tuple[Peripheral, Attributes]] = {}
 
         # The event being handled, with what the filter and the hooks share about it
         self._handled_event: _HandledEvent | None = None
@@ -218,7 +235,7 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
             if part_name in self._filter:
                 part = self._filter[part_name]
                 self._filter_event_classes.append(event_class)
-                # The port's id and the slave's name are also among the attrs of their events
+                # The ids and the slave's name are also among the attrs of their events
                 own = {n: part[n] for n in ("id", "name") if n in part}
                 self._filter_attrs[part_name] = part.get("attrs", {}) | own
 
@@ -235,6 +252,7 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
         events = [
             *(core_events.PortAdd(port) for port in core_ports.get_all()),
             *(slaves_events.SlaveDeviceAdd(slave) for slave in slaves_devices.get_all()),
+            *(peripherals_events.PeripheralAdd(p) for p in peripherals.get_all()),
         ]
         if core_main.is_ready():  # handlers are loaded before the device
             events.append(core_events.DeviceUpdate())
@@ -357,7 +375,29 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
             elif isinstance(event, slaves_events.SlaveDeviceRemove):
                 removed_attrs = self._slave_attrs.pop(slave.get_name(), {})
 
+        elif isinstance(event, peripherals_events.PeripheralEvent):
+            peripheral = event.get_peripheral()
+            id_ = peripheral.get_id()
+
+            old_peripheral, old_attrs = self._peripheral_attrs.get(id_, (peripheral, {}))
+            if isinstance(event, (peripherals_events.PeripheralAdd, peripherals_events.PeripheralUpdate)):
+                new_attrs = self._get_peripheral_attrs(event.get_params())
+                if old_peripheral is not peripheral:
+                    # Changing its settings starts it over, so being offline at first doesn't mean it went offline
+                    old_attrs = old_attrs | {"online": new_attrs["online"]}
+                changed_attrs, added_attrs, removed_attrs = self._make_changed_added_removed(old_attrs, new_attrs)
+                self._peripheral_attrs[id_] = (peripheral, new_attrs)
+            elif isinstance(event, peripherals_events.PeripheralRemove):
+                self._peripheral_attrs.pop(id_, None)
+                removed_attrs = old_attrs
+                new_attrs = old_attrs = dict(old_attrs) or self._get_peripheral_attrs(peripheral.to_json())
+
         return value_pair, old_attrs, new_attrs, changed_attrs, added_attrs, removed_attrs
+
+    @staticmethod
+    def _get_peripheral_attrs(peripheral_json: GenericJSONDict) -> Attributes:
+        # The params may hold secrets that their driver doesn't mark as such
+        return {n: v for n, v in peripheral_json.items() if n != "params"}
 
     @staticmethod
     async def _build_eval_context(event: core_events.Event, attrs: Attributes | None = None) -> EvalContext:
@@ -445,6 +485,9 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
     async def accepts_slave(self, event: core_events.Event, old_attrs: Attributes, new_attrs: Attributes) -> bool:
         return self._accepts_attrs("slave", old_attrs, new_attrs)
 
+    async def accepts_peripheral(self, event: core_events.Event, old_attrs: Attributes, new_attrs: Attributes) -> bool:
+        return self._accepts_attrs("peripheral", old_attrs, new_attrs)
+
     async def accepts(
         self,
         event: core_events.Event,
@@ -467,6 +510,8 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
             accepted = await self.accepts_port(event, value_pair, old_attrs, new_attrs)
         elif isinstance(event, slaves_events.SlaveDeviceEvent):
             accepted = await self.accepts_slave(event, old_attrs, new_attrs)
+        elif isinstance(event, peripherals_events.PeripheralEvent):
+            accepted = await self.accepts_peripheral(event, old_attrs, new_attrs)
         else:
             accepted = True
 
@@ -566,6 +611,14 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
                 await self.on_slave_device_add(event, event.get_slave(), new_attrs)
             elif isinstance(event, slaves_events.SlaveDeviceRemove):
                 await self.on_slave_device_remove(event, event.get_slave(), new_attrs)
+            elif isinstance(event, peripherals_events.PeripheralUpdate):
+                await self.on_peripheral_update(
+                    event, event.get_peripheral(), old_attrs, new_attrs, changed_attrs, added_attrs, removed_attrs
+                )
+            elif isinstance(event, peripherals_events.PeripheralAdd):
+                await self.on_peripheral_add(event, event.get_peripheral(), new_attrs)
+            elif isinstance(event, peripherals_events.PeripheralRemove):
+                await self.on_peripheral_remove(event, event.get_peripheral(), new_attrs)
         except Exception as e:
             self.error("failed to handle event %s: %s", event, e, exc_info=True)
 
@@ -639,4 +692,22 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
     async def on_slave_device_remove(
         self, event: core_events.Event, slave: slaves_devices.Slave, attrs: Attributes
     ) -> None:
+        pass
+
+    async def on_peripheral_update(
+        self,
+        event: core_events.Event,
+        peripheral: Peripheral,
+        old_attrs: Attributes,
+        new_attrs: Attributes,
+        changed_attrs: dict[str, tuple[Attribute, Attribute]],
+        added_attrs: Attributes,
+        removed_attrs: Attributes,
+    ) -> None:
+        pass
+
+    async def on_peripheral_add(self, event: core_events.Event, peripheral: Peripheral, attrs: Attributes) -> None:
+        pass
+
+    async def on_peripheral_remove(self, event: core_events.Event, peripheral: Peripheral, attrs: Attributes) -> None:
         pass

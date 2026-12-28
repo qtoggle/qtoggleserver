@@ -932,7 +932,7 @@ class TestPortsUpdate:
         spy_trigger_update = mocker.patch.object(p, "trigger_update")
 
         await p.remove_port("id1")
-        await p.stop_ports_update()
+        await p.stop_updates()
         await asyncio.sleep(0.01)
 
         spy_trigger_update.assert_not_called()
