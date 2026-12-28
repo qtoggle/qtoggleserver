@@ -367,7 +367,7 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
                 slave_json = slave.to_json()
 
             # Merge the slave's own attrs into the properties the master keeps about it, so filters can use both
-            new_attrs = _drop_password_hashes(dict(slave_json, **slave_json.pop("attrs")))
+            new_attrs = _drop_password_hashes(dict(slave_json, **slave_json.pop("attrs", {})))
 
             if isinstance(event, (slaves_events.SlaveDeviceAdd, slaves_events.SlaveDeviceUpdate)):
                 changed_attrs, added_attrs, removed_attrs = self._make_changed_added_removed(old_attrs, new_attrs)
@@ -382,7 +382,7 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
             old_peripheral, old_attrs = self._peripheral_attrs.get(id_, (peripheral, {}))
             if isinstance(event, (peripherals_events.PeripheralAdd, peripherals_events.PeripheralUpdate)):
                 new_attrs = self._get_peripheral_attrs(event.get_params())
-                if old_peripheral is not peripheral:
+                if old_peripheral is not peripheral and not self.is_testing():
                     # Changing its settings starts it over, so being offline at first doesn't mean it went offline
                     old_attrs = old_attrs | {"online": new_attrs["online"]}
                 changed_attrs, added_attrs, removed_attrs = self._make_changed_added_removed(old_attrs, new_attrs)
@@ -537,23 +537,26 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
         finally:
             self._handled_event = None
 
-    async def handle_test_event(self, event: core_events.ValueChange) -> None:
-        """Pass a value change to the hooks, whatever the filter says."""
+    async def handle_test_event(self, event: core_events.Event) -> None:
+        """Pass an event to the hooks, whatever the filter says."""
 
+        # The next real event must be compared with what was real before it
+        known = self._device_attrs, dict(self._port_attrs), dict(self._slave_attrs), dict(self._peripheral_attrs)
         self._handled_event = _HandledEvent(event, is_test=True)
         try:
-            _, _, attrs, *_ = await self._update_from_event(event)
-            self._handled_event.attrs = attrs
+            value_pair, old_attrs, new_attrs, *changes = await self._update_from_event(event)
+            self._handled_event.attrs = new_attrs
 
-            # The port still has its actual value
-            port = event.get_port()
-            eval_context = await self.get_eval_context(event)
-            eval_context.port_values[port.get_id()] = event.new_value
+            if isinstance(event, core_events.PortEvent) and "value" in event.get_params():
+                # The port still has its actual value
+                eval_context = await self.get_eval_context(event)
+                eval_context.port_values[event.get_port().get_id()] = value_pair[1]
 
             await self.on_event(event)
-            await self.on_value_change(event, port, event.old_value, event.new_value, attrs)
+            await self._call_hook(event, value_pair, old_attrs, new_attrs, *changes)
         finally:
             self._handled_event = None
+            self._device_attrs, self._port_attrs, self._slave_attrs, self._peripheral_attrs = known
 
     def is_testing(self) -> bool:
         """Tell whether the event being handled is a made-up one."""
@@ -581,46 +584,58 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
             self.error("failed to handle event %s: %s", event, e, exc_info=True)
 
         try:
-            if isinstance(event, core_events.ValueChange):
-                old_value, new_value = value_pair
-                await self.on_value_change(event, event.get_port(), old_value, new_value, new_attrs)
-            elif isinstance(event, core_events.PortUpdate):
-                await self.on_port_update(
-                    event,
-                    event.get_port(),
-                    value_pair[1],
-                    old_attrs,
-                    new_attrs,
-                    changed_attrs,
-                    added_attrs,
-                    removed_attrs,
-                )
-            elif isinstance(event, core_events.PortAdd):
-                await self.on_port_add(event, event.get_port(), value_pair[1], new_attrs)
-            elif isinstance(event, core_events.PortRemove):
-                await self.on_port_remove(event, event.get_port(), value_pair[1], new_attrs)
-            elif isinstance(event, core_events.DeviceUpdate):
-                await self.on_device_update(event, old_attrs, new_attrs, changed_attrs, added_attrs, removed_attrs)
-            elif isinstance(event, core_events.FullUpdate):
-                await self.on_full_update(event)
-            elif isinstance(event, slaves_events.SlaveDeviceUpdate):
-                await self.on_slave_device_update(
-                    event, event.get_slave(), old_attrs, new_attrs, changed_attrs, added_attrs, removed_attrs
-                )
-            elif isinstance(event, slaves_events.SlaveDeviceAdd):
-                await self.on_slave_device_add(event, event.get_slave(), new_attrs)
-            elif isinstance(event, slaves_events.SlaveDeviceRemove):
-                await self.on_slave_device_remove(event, event.get_slave(), new_attrs)
-            elif isinstance(event, peripherals_events.PeripheralUpdate):
-                await self.on_peripheral_update(
-                    event, event.get_peripheral(), old_attrs, new_attrs, changed_attrs, added_attrs, removed_attrs
-                )
-            elif isinstance(event, peripherals_events.PeripheralAdd):
-                await self.on_peripheral_add(event, event.get_peripheral(), new_attrs)
-            elif isinstance(event, peripherals_events.PeripheralRemove):
-                await self.on_peripheral_remove(event, event.get_peripheral(), new_attrs)
+            await self._call_hook(event, value_pair, old_attrs, new_attrs, changed_attrs, added_attrs, removed_attrs)
         except Exception as e:
             self.error("failed to handle event %s: %s", event, e, exc_info=True)
+
+    async def _call_hook(
+        self,
+        event: core_events.Event,
+        value_pair: tuple[NullablePortValue, NullablePortValue],
+        old_attrs: Attributes,
+        new_attrs: Attributes,
+        changed_attrs: dict[str, tuple[Attribute, Attribute]],
+        added_attrs: Attributes,
+        removed_attrs: Attributes,
+    ) -> None:
+        if isinstance(event, core_events.ValueChange):
+            old_value, new_value = value_pair
+            await self.on_value_change(event, event.get_port(), old_value, new_value, new_attrs)
+        elif isinstance(event, core_events.PortUpdate):
+            await self.on_port_update(
+                event,
+                event.get_port(),
+                value_pair[1],
+                old_attrs,
+                new_attrs,
+                changed_attrs,
+                added_attrs,
+                removed_attrs,
+            )
+        elif isinstance(event, core_events.PortAdd):
+            await self.on_port_add(event, event.get_port(), value_pair[1], new_attrs)
+        elif isinstance(event, core_events.PortRemove):
+            await self.on_port_remove(event, event.get_port(), value_pair[1], new_attrs)
+        elif isinstance(event, core_events.DeviceUpdate):
+            await self.on_device_update(event, old_attrs, new_attrs, changed_attrs, added_attrs, removed_attrs)
+        elif isinstance(event, core_events.FullUpdate):
+            await self.on_full_update(event)
+        elif isinstance(event, slaves_events.SlaveDeviceUpdate):
+            await self.on_slave_device_update(
+                event, event.get_slave(), old_attrs, new_attrs, changed_attrs, added_attrs, removed_attrs
+            )
+        elif isinstance(event, slaves_events.SlaveDeviceAdd):
+            await self.on_slave_device_add(event, event.get_slave(), new_attrs)
+        elif isinstance(event, slaves_events.SlaveDeviceRemove):
+            await self.on_slave_device_remove(event, event.get_slave(), new_attrs)
+        elif isinstance(event, peripherals_events.PeripheralUpdate):
+            await self.on_peripheral_update(
+                event, event.get_peripheral(), old_attrs, new_attrs, changed_attrs, added_attrs, removed_attrs
+            )
+        elif isinstance(event, peripherals_events.PeripheralAdd):
+            await self.on_peripheral_add(event, event.get_peripheral(), new_attrs)
+        elif isinstance(event, peripherals_events.PeripheralRemove):
+            await self.on_peripheral_remove(event, event.get_peripheral(), new_attrs)
 
     async def on_event(self, event: core_events.Event) -> None:
         pass

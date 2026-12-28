@@ -1,3 +1,5 @@
+from typing import Any
+
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core.device import attrs as core_device_attrs
 from qtoggleserver.core.typing import Attributes, GenericJSONDict
@@ -6,6 +8,10 @@ from .base import Event
 
 
 class DeviceEvent(Event):
+    @classmethod
+    def args_from_params(cls, params: GenericJSONDict) -> dict[str, Any]:
+        return {}
+
     async def get_attrs(self) -> Attributes:
         return await core_device_attrs.to_json()
 

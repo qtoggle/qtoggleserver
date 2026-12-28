@@ -1,3 +1,8 @@
+import copy
+
+from typing import Any
+
+from qtoggleserver import peripherals
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core.typing import GenericJSONDict
@@ -13,6 +18,18 @@ class PeripheralEvent(core_events.Event):
 
     def __str__(self) -> str:
         return f"{self._type}({self._peripheral.get_id()}) event"
+
+    @classmethod
+    def args_from_params(cls, params: GenericJSONDict) -> dict[str, Any]:
+        peripheral = peripherals.get(params.get("id"))
+        if peripheral is None:
+            raise core_api.APIError(400, "invalid-field", field="params.id")
+
+        if "display_name" in params:
+            peripheral = copy.copy(peripheral)
+            peripheral.set_display_name(params["display_name"])
+
+        return {"peripheral": peripheral}
 
     def get_peripheral(self) -> Peripheral:
         return self._peripheral

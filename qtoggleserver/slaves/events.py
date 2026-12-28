@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import events as core_events
@@ -17,6 +17,16 @@ class SlaveDeviceEvent(core_events.Event):
 
     def __str__(self) -> str:
         return f"{self._type}({self._slave.get_name()}) event"
+
+    @classmethod
+    def args_from_params(cls, params: GenericJSONDict) -> dict[str, Any]:
+        from . import devices  # which itself needs the events
+
+        slave = devices.get(params.get("name"))
+        if slave is None:
+            raise core_api.APIError(400, "invalid-field", field="params.name")
+
+        return {"slave": slave.with_cached_attrs(params["attrs"]) if "attrs" in params else slave}
 
     def get_slave(self) -> Slave:
         return self._slave

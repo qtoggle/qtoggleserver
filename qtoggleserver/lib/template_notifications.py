@@ -179,11 +179,7 @@ class TemplateNotificationsHandler(FilterEventHandler, metaclass=abc.ABCMeta):
             await self.push_message(event, **rendered)
 
     def is_testable(self) -> bool:
-        # Tests are made-up value changes
-        types = self._filter_event_types
-        return (types is None or core_events.ValueChange.TYPE in types) and all(
-            issubclass(core_events.ValueChange, cls) for cls in self._filter_event_classes
-        )
+        return True
 
     async def accepts(self, *args, **kwargs) -> bool:
         # Skip notifications during startup

@@ -4,6 +4,7 @@ import logging
 import time
 
 from collections import deque
+from typing import Any
 
 from qtoggleserver import system
 from qtoggleserver.core import api as core_api
@@ -33,6 +34,21 @@ class Event(metaclass=abc.ABCMeta):
     def __str__(self) -> str:
         return f"{self._type} event"
 
+    @classmethod
+    def make_up(cls, params: GenericJSONDict) -> Event:
+        """Make an event with exactly the given params, to test handlers with. Wrong ones raise an `APIError`."""
+
+        event = cls(**cls.args_from_params(params))
+        event._params = params
+
+        return event
+
+    @classmethod
+    def args_from_params(cls, params: GenericJSONDict) -> dict[str, Any]:
+        """Return the arguments of the constructor that go with some params."""
+
+        raise core_api.APIError(400, "invalid-field", field="type")  # can't be made up
+
     async def to_json(self) -> GenericJSONDict:
         return {
             "type": self._type,
@@ -59,6 +75,19 @@ class Event(metaclass=abc.ABCMeta):
 
     def is_duplicate(self, event: Event) -> bool:
         return False
+
+
+def find_class(type_: str) -> type[Event] | None:
+    """Find the class of the events of a type, among all those that are loaded."""
+
+    classes = [Event]
+    while classes:
+        cls = classes.pop()
+        if cls.TYPE == type_:
+            return cls
+        classes += cls.__subclasses__()
+
+    return None
 
 
 class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
@@ -107,7 +136,7 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
         return self._enabled
 
     def is_testable(self) -> bool:
-        """Tell whether `test()` works, given the params."""
+        """Tell whether `test()` works."""
 
         return False
 

@@ -146,9 +146,15 @@ PATCH_EVENT_HANDLER = {
 
 POST_EVENT_HANDLER_TEST = {
     "type": "object",
-    "properties": {"port": {"type": "string"}, "value": {"type": ["boolean", "number"]}},
+    "properties": {
+        "type": {"type": "string"},
+        "params": {
+            "type": "object",
+            "properties": {"id": {"type": "string"}, "name": {"type": ["string", "null"]}, "attrs": {"type": "object"}},
+        },
+    },
     "additionalProperties": False,
-    "required": ["port", "value"],
+    "required": ["type", "params"],
 }
 
 PUT_EVENT_HANDLERS = {
