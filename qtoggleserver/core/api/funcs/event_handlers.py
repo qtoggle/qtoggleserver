@@ -125,7 +125,7 @@ async def post_event_handler_test(request: core_api.APIRequest, handler_id: str,
 
     # Only the handler gets the event. What it is about doesn't change, and nobody else is told.
     try:
-        event = event_class.make_up(params["params"])
+        event = event_class.from_params(params["params"])
     except NotImplementedError as e:
         raise core_api.APIError(400, "invalid-field", field="type") from e
     except core_events.InvalidEventParam as e:

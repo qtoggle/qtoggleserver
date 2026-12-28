@@ -285,7 +285,7 @@ class TestTemplateNotificationsTest:
             filter={"port": {"id": "nid1", "value": 100}},
             skip_startup=True,
         )
-        event = core_events.ValueChange.make_up({"id": "nid1", "value": 7, "old_value": 5})
+        event = core_events.ValueChange.from_params({"id": "nid1", "value": 7, "old_value": 5})
 
         await handler.test(event)
 
@@ -299,7 +299,7 @@ class TestTemplateNotificationsTest:
     async def test_errors(self, make_handler, mock_num_port1):
         """Should let the errors of templates and of the delivery through, and be ready for the next event."""
 
-        event = core_events.ValueChange.make_up({"id": "nid1", "value": 7, "old_value": 5})
+        event = core_events.ValueChange.from_params({"id": "nid1", "value": 7, "old_value": 5})
 
         with pytest.raises(Exception, match="nope"):
             await make_handler(template="{{nope.nope}}").test(event)
@@ -333,7 +333,7 @@ class TestTemplateNotificationsTest:
         await pushing.wait()
         handler.dispatch_event(core_events.ValueChange(6, 8, mock_num_port1))
         test_task = asyncio.create_task(
-            handler.test(core_events.ValueChange.make_up({"id": "nid1", "value": 7, "old_value": 5}))
+            handler.test(core_events.ValueChange.from_params({"id": "nid1", "value": 7, "old_value": 5}))
         )
         await asyncio.sleep(0)
         go_on.set()
@@ -350,8 +350,8 @@ class TestTemplateNotificationsTest:
             filter={"port": {"attr_transitions": {"online": {"from": True, "to": False}}}},
             skip_startup=False,
         )
-        online = core_events.PortUpdate.make_up({"id": "nid1", "online": True, "value": 5})
-        offline = core_events.PortUpdate.make_up({"id": "nid1", "online": False, "value": 7})
+        online = core_events.PortUpdate.from_params({"id": "nid1", "online": True, "value": 5})
+        offline = core_events.PortUpdate.from_params({"id": "nid1", "online": False, "value": 7})
         await handler.handle_event(online)
 
         await handler.test(offline)
@@ -370,13 +370,13 @@ class TestTemplateNotificationsTest:
             skip_startup=False,
         )
 
-        await handler.handle_event(peripherals_events.PeripheralUpdate.make_up({"id": "inverter", "online": True}))
+        await handler.handle_event(peripherals_events.PeripheralUpdate.from_params({"id": "inverter", "online": True}))
         for params, title in (
             ({"online": False}, "Inverter: True to False"),
             ({"online": False, "display_name": "Other"}, "Other: True to False"),
             ({}, "Inverter: True to "),
         ):
-            await handler.test(peripherals_events.PeripheralUpdate.make_up({"id": "inverter"} | params))
+            await handler.test(peripherals_events.PeripheralUpdate.from_params({"id": "inverter"} | params))
             assert handler.push_message.await_args.kwargs["title"] == f"[Test] {title}"
         assert peripheral.get_pretty_name() == "Inverter"
 
@@ -387,7 +387,7 @@ class TestTemplateNotificationsTest:
             template="{{port.get_pretty_name()}} {{port.get_pretty_value(8)}} {{port_values['nid1']}} {{port.get_id()}}"
         )
 
-        await handler.test(core_events.PortUpdate.make_up({"id": "nid1", "display_name": "Power", "unit": "W"}))
+        await handler.test(core_events.PortUpdate.from_params({"id": "nid1", "display_name": "Power", "unit": "W"}))
         assert handler.push_message.await_args.kwargs["title"] == "[Test] Power 8W 5 nid1"
         assert await mock_num_port1.get_pretty_name() == "nid1"
 
@@ -402,7 +402,7 @@ class TestTemplateNotificationsTest:
             template="{{port.get_pretty_value()}} {{port.get_last_read_value()}} {{port.get_last_value()}}"
         )
 
-        await handler.test(event_class.make_up({"id": "nid1", "value": value}))
+        await handler.test(event_class.from_params({"id": "nid1", "value": value}))
 
         assert handler.push_message.await_args.kwargs["title"] == f"[Test] {text}"
         assert mock_num_port1.get_last_value() == mock_num_port1.get_last_read_value() == 5
@@ -412,8 +412,10 @@ class TestTemplateNotificationsTest:
         mocker.patch("qtoggleserver.slaves.devices.get", return_value=slave)
         handler = make_handler(template="{{slave.get_pretty_name()}}: {{new_attrs}}")
 
-        await handler.test(slaves_events.SlaveDeviceUpdate.make_up({"name": "hub", "attrs": {"display_name": "Other"}}))
-        await handler.test(slaves_events.SlaveDeviceUpdate.make_up({"name": "hub"}))
+        await handler.test(
+            slaves_events.SlaveDeviceUpdate.from_params({"name": "hub", "attrs": {"display_name": "Other"}})
+        )
+        await handler.test(slaves_events.SlaveDeviceUpdate.from_params({"name": "hub"}))
 
         titles = [c.kwargs["title"] for c in handler.push_message.await_args_list]
         assert titles == ["[Test] Other: {'name': 'hub', 'display_name': 'Other'}", "[Test] Hub: {'name': 'hub'}"]

@@ -42,8 +42,8 @@ class Event(metaclass=abc.ABCMeta):
         return f"{self._type} event"
 
     @classmethod
-    def make_up(cls, params: GenericJSONDict) -> Event:
-        """Make an event with exactly the given params, to test handlers with."""
+    def from_params(cls, params: GenericJSONDict) -> Event:
+        """Make up an event with exactly the given params, to test handlers with."""
 
         event = cls(**cls.args_from_params(params))
         event._params = params
