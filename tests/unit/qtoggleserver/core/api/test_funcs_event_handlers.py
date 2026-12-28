@@ -27,7 +27,7 @@ class SomeHandler(core_events.Handler):
         if size == 13:
             raise ValueError("bad luck")
 
-    async def handle_event(self, event: core_events.Event) -> None:
+    async def process_event(self, event: core_events.Event) -> None:
         pass
 
 
@@ -35,10 +35,10 @@ class TestableHandler(SomeHandler):
     __test__ = False
     failure: Exception | None = None
 
-    def is_testable(self) -> bool:
+    def supports_fake_events(self) -> bool:
         return True
 
-    async def handle_test_event(self, event: core_events.Event) -> None:
+    async def process_fake_event(self, event: core_events.Event) -> None:
         if self.failure:
             raise self.failure
         self.tested = event
@@ -49,7 +49,7 @@ class EventRecorder(core_events.ImmediateHandler):
         super().__init__()
         self.events: list[tuple[str, dict]] = []
 
-    def handle_event_now(self, event: core_events.Event) -> None:
+    def process_event_now(self, event: core_events.Event) -> None:
         self.events.append((event.get_type(), event.get_params()))
 
 

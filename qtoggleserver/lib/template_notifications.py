@@ -171,14 +171,14 @@ class TemplateNotificationsHandler(FilterEventHandler, metaclass=abc.ABCMeta):
         rendered = await self.render(event.get_type(), context)
         if isinstance(rendered, str):
             rendered = {"title": rendered}
-        if self.is_testing():
+        if self.is_event_fake():
             if rendered is None:
                 raise ValueError(f"no template for {event.get_type()} events")
             rendered["title"] = f"[Test] {rendered['title']}"
         if rendered is not None:
             await self.push_message(event, **rendered)
 
-    def is_testable(self) -> bool:
+    def supports_fake_events(self) -> bool:
         return True
 
     async def accepts(self, *args, **kwargs) -> bool:

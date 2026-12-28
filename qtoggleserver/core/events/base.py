@@ -65,7 +65,7 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
     ID_PREFIX = "handler"
     BASE_FIELDS = ("display_name", "enabled")
 
-    HANDLE_TIMEOUT = 30  # seconds, for each event
+    PROCESS_TIMEOUT = 30  # seconds, for each event
     STOP_TIMEOUT = 10  # seconds
     QUEUE_SIZE = 10000  # far more than there are ports, since all of them may change at once
 
@@ -79,7 +79,7 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
         self._queue: deque[Event] = deque(maxlen=self.QUEUE_SIZE)  # drops the oldest when full
         self._falling_behind: bool = False
         self._worker_task: asyncio.Task | None = None  # runs while there are events to handle
-        self._handling_lock: asyncio.Lock = asyncio.Lock()  # one event at a time, also during a test
+        self._processing_lock: asyncio.Lock = asyncio.Lock()  # one event at a time, also a fake one
 
         logging_utils.LoggableMixin.__init__(self, self.get_id(), self.logger)
 
@@ -106,8 +106,8 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
     def is_enabled(self) -> bool:
         return self._enabled
 
-    def is_testable(self) -> bool:
-        """Tell whether `test()` works, given the params."""
+    def supports_fake_events(self) -> bool:
+        """Tell whether `handle_fake_event()` works, given the params."""
 
         return False
 
@@ -115,13 +115,13 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
         return super().to_json(hide_sensitive) | {
             "display_name": self._display_name,
             "enabled": self._enabled,
-            "testable": self.is_testable(),
+            "testable": self.supports_fake_events(),
         }
 
     def to_persisted(self) -> GenericJSONDict:
         return super().to_persisted() | {"display_name": self._display_name, "enabled": self._enabled}
 
-    def dispatch_event(self, event: Event) -> None:
+    def handle_event(self, event: Event) -> None:
         """Take an event, which the handler works on in the background, after those that came before."""
 
         if len(self._queue) == self.QUEUE_SIZE and not self._falling_behind:
@@ -130,19 +130,25 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
 
         self._queue.append(event)
         if not self._worker_task:
-            self._worker_task = asyncio.create_task(self._handle_events())
+            self._worker_task = asyncio.create_task(self._process_queue())
 
-    async def _handle_events(self) -> None:
+    async def handle_fake_event(self, event: Event) -> None:
+        """Handle a fake event, before those in the queue. Errors reach the caller, unlike those of real events."""
+
+        async with self._processing_lock, asyncio.timeout(self.PROCESS_TIMEOUT):
+            await self.process_fake_event(event)
+
+    async def _process_queue(self) -> None:
         try:
             while self._queue:
                 event = self._queue.popleft()
-                async with self._handling_lock:
+                async with self._processing_lock:
                     try:
-                        async with asyncio.timeout(self.HANDLE_TIMEOUT) as timeout:
-                            await self.handle_event(event)
+                        async with asyncio.timeout(self.PROCESS_TIMEOUT) as timeout:
+                            await self.process_event(event)
                     except Exception:
                         if timeout.expired():
-                            self.error("gave up on %s after %d seconds", event, self.HANDLE_TIMEOUT)
+                            self.error("gave up on %s after %d seconds", event, self.PROCESS_TIMEOUT)
                         else:
                             self.error("failed to handle %s", event, exc_info=True)
                 await asyncio.sleep(0)  # let others run, in case that handling the event didn't
@@ -171,16 +177,14 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
             self.error("failed to clean up", exc_info=True)
 
     @abc.abstractmethod
-    async def handle_event(self, event: Event) -> None:
+    async def process_event(self, event: Event) -> None:
+        """Do the work for an event. Drivers implement it."""
+
         raise NotImplementedError()
 
-    async def test(self, event: Event) -> None:
-        """Handle a made-up event, before those in the queue. Errors reach the caller, unlike those of real events."""
+    async def process_fake_event(self, event: Event) -> None:
+        """Do the work for a fake event. Drivers that support fake events implement it."""
 
-        async with self._handling_lock, asyncio.timeout(self.HANDLE_TIMEOUT):
-            await self.handle_test_event(event)
-
-    async def handle_test_event(self, event: Event) -> None:
         raise NotImplementedError()
 
     async def cleanup(self) -> None:
@@ -191,15 +195,15 @@ class ImmediateHandler(Handler):
     """A handler whose work must be done before `trigger()` returns. Since it can't wait for anything, it can't hold up
     the server."""
 
-    def dispatch_event(self, event: Event) -> None:
+    def handle_event(self, event: Event) -> None:
         try:
-            self.handle_event_now(event)
+            self.process_event_now(event)
         except Exception:
             self.error("failed to handle %s", event, exc_info=True)
 
-    async def handle_event(self, event: Event) -> None:
-        self.handle_event_now(event)
+    async def process_event(self, event: Event) -> None:
+        self.process_event_now(event)
 
     @abc.abstractmethod
-    def handle_event_now(self, event: Event) -> None:
+    def process_event_now(self, event: Event) -> None:
         raise NotImplementedError()

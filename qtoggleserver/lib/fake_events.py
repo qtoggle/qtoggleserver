@@ -1,4 +1,4 @@
-"""Creates dummy events out of their type and params, to test event handlers with."""
+"""Creates fake events out of their type and params, to test event handlers with."""
 
 import copy
 
@@ -14,11 +14,11 @@ from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.slaves import events as slaves_events
 
 
-class DummyEventError(Exception):
+class FakeEventError(Exception):
     def __init__(self, field: str) -> None:
         self.field: str = field
 
-        super().__init__(f"invalid {field} of dummy event")
+        super().__init__(f"invalid {field} of fake event")
 
 
 def make(type_: str, params: GenericJSONDict) -> core_events.Event:
@@ -27,7 +27,7 @@ def make(type_: str, params: GenericJSONDict) -> core_events.Event:
     try:
         event_class, make_args = _EVENTS[type_]
     except KeyError:
-        raise DummyEventError("type") from None
+        raise FakeEventError("type") from None
 
     event = event_class(**make_args(params))
     event._params = params  # instead of `init_params()`, which would give the actual ones
@@ -51,7 +51,7 @@ def _make_stand_in(subject: Any, params: GenericJSONDict, **methods: Callable) -
 def _make_port_args(params: GenericJSONDict) -> dict[str, Any]:
     port = core_ports.get(params.get("id"))
     if port is None:
-        raise DummyEventError("params.id")
+        raise FakeEventError("params.id")
 
     async def get_attr(name: str) -> Attribute | None:
         return params[name] if name in params else await port.get_attr(name)
@@ -84,7 +84,7 @@ def _get_port_value(port: core_ports.BasePort, params: GenericJSONDict, name: st
 
     is_boolean = port.get_type() == core_ports.TYPE_BOOLEAN
     if not isinstance(value, (int, float)) or isinstance(value, bool) != is_boolean:
-        raise DummyEventError(f"params.{name}")
+        raise FakeEventError(f"params.{name}")
 
     return port.adapt_value_type(value)
 
@@ -96,7 +96,7 @@ def _make_device_args(params: GenericJSONDict) -> dict[str, Any]:
 def _make_slave_args(params: GenericJSONDict) -> dict[str, Any]:
     slave = slaves_devices.get(params.get("name"))
     if slave is None:
-        raise DummyEventError("params.name")
+        raise FakeEventError("params.name")
 
     methods = {}
     if "attrs" in params:
@@ -108,7 +108,7 @@ def _make_slave_args(params: GenericJSONDict) -> dict[str, Any]:
 def _make_peripheral_args(params: GenericJSONDict) -> dict[str, Any]:
     peripheral = peripherals.get(params.get("id"))
     if peripheral is None:
-        raise DummyEventError("params.id")
+        raise FakeEventError("params.id")
 
     methods = {}
     if "display_name" in params:

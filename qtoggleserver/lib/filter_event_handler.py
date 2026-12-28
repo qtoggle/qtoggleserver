@@ -190,7 +190,7 @@ class _HandledEvent:
     event: core_events.Event
     attrs: Attributes = dataclasses.field(default_factory=dict)
     eval_context: EvalContext | None = None
-    is_test: bool = False
+    is_fake: bool = False
 
 
 class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
@@ -382,7 +382,7 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
             old_peripheral, old_attrs = self._peripheral_attrs.get(id_, (peripheral, {}))
             if isinstance(event, (peripherals_events.PeripheralAdd, peripherals_events.PeripheralUpdate)):
                 new_attrs = self._get_peripheral_attrs(event.get_params())
-                if old_peripheral is not peripheral and not self.is_testing():
+                if old_peripheral is not peripheral and not self.is_event_fake():
                     # Changing its settings starts it over, so being offline at first doesn't mean it went offline
                     old_attrs = old_attrs | {"online": new_attrs["online"]}
                 changed_attrs, added_attrs, removed_attrs = self._make_changed_added_removed(old_attrs, new_attrs)
@@ -529,20 +529,20 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
 
         return True
 
-    async def handle_event(self, event: core_events.Event) -> None:
+    async def process_event(self, event: core_events.Event) -> None:
         # Share one expression context between the filter and the hooks, so they all see the same values
         self._handled_event = _HandledEvent(event)
         try:
-            await self._handle_event(event)
+            await self._process_event(event)
         finally:
             self._handled_event = None
 
-    async def handle_test_event(self, event: core_events.Event) -> None:
+    async def process_fake_event(self, event: core_events.Event) -> None:
         """Pass an event to the hooks, whatever the filter says."""
 
         # The next real event must be compared with what was real before it
         known = self._device_attrs, dict(self._port_attrs), dict(self._slave_attrs), dict(self._peripheral_attrs)
-        self._handled_event = _HandledEvent(event, is_test=True)
+        self._handled_event = _HandledEvent(event, is_fake=True)
         try:
             value_pair, old_attrs, new_attrs, *changes = await self._update_from_event(event)
             self._handled_event.attrs = new_attrs
@@ -558,12 +558,12 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
             self._handled_event = None
             self._device_attrs, self._port_attrs, self._slave_attrs, self._peripheral_attrs = known
 
-    def is_testing(self) -> bool:
-        """Tell whether the event being handled is a made-up one."""
+    def is_event_fake(self) -> bool:
+        """Tell whether the event being handled is a fake one."""
 
-        return self._handled_event is not None and self._handled_event.is_test
+        return self._handled_event is not None and self._handled_event.is_fake
 
-    async def _handle_event(self, event: core_events.Event) -> None:
+    async def _process_event(self, event: core_events.Event) -> None:
         (value_pair, old_attrs, new_attrs, changed_attrs, added_attrs, removed_attrs) = await self._update_from_event(
             event
         )

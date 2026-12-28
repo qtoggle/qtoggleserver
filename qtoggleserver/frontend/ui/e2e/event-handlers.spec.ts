@@ -304,7 +304,7 @@ async function payloadJSON(page: Page): Promise<Record<string, unknown>> {
     return JSON.parse(await payload(page).inputValue())
 }
 
-test('tests an event handler with a made-up value change', async ({page, request}) => {
+test('tests an event handler with a fake value change', async ({page, request}) => {
     await addHandler(request, 'smoke', {
         display_name: 'Smoke Alarm',
         params: {api_key: 'k', filter: {type: 'value-change', port: {id: ['e2e_smoke', 'e2e_door'], value: true}}}

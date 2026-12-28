@@ -155,7 +155,7 @@ export function deleteEventHandler(id: string): Promise<void> {
     return apiCall({method: 'DELETE', path: `/event-handlers/${encodeURIComponent(id)}`, timeout: LONG_TIMEOUT})
 }
 
-/** Let an event handler handle a made-up event. Nothing else gets it, and what it is about stays the same. */
+/** Let an event handler handle a fake event. Nothing else gets it, and what it is about stays the same. */
 export function postEventHandlerTest(id: string, type: string, params: Record<string, unknown>): Promise<void> {
     return apiCall({
         method: 'POST', path: `/event-handlers/${encodeURIComponent(id)}/test`, body: {type, params},

@@ -196,4 +196,4 @@ class TestCleanup:
         await startup.cleanup()
 
         startup.cleanup_ports.assert_called_once_with()
-        handler.dispatch_event.assert_not_called()
+        handler.handle_event.assert_not_called()

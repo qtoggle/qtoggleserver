@@ -18,6 +18,6 @@ class TestDummyEventHandler:
             core_events.PortRemove(mock_num_port1),
         ):
             await event.init_params()
-            await handler.handle_event(event)
+            await handler.process_event(event)
 
         handler.error.assert_not_called()

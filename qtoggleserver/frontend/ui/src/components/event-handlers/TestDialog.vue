@@ -16,7 +16,7 @@ import {strings} from '@/strings'
 import {useDialogHistory} from '@/utils/dialog-history'
 import {errorText, useErrorToast} from '@/utils/use-error-toast'
 
-/** Lets an event handler handle a made-up event, whose payload starts with what the filter waits for. */
+/** Lets an event handler handle a fake event, whose payload starts with what the filter waits for. */
 const props = defineProps<{handler: EventHandler}>()
 const open = defineModel<boolean>('open', {required: true})
 useDialogHistory(() => open.value, () => {
