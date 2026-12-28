@@ -1,4 +1,4 @@
-from .base import Event, Handler, ImmediateHandler, find_class
+from .base import Event, Handler, ImmediateHandler, InvalidEventParam, find_class
 from .device import DeviceEvent, DeviceUpdate, FullUpdate
 from .handler import HandlerAdd, HandlerRemove, HandlerUpdate
 from .handlers import cleanup as cleanup_handlers
@@ -17,6 +17,7 @@ __all__ = [
     "HandlerRemove",
     "HandlerUpdate",
     "ImmediateHandler",
+    "InvalidEventParam",
     "PortAdd",
     "PortEvent",
     "PortRemove",

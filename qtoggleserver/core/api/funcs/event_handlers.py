@@ -124,7 +124,13 @@ async def post_event_handler_test(request: core_api.APIRequest, handler_id: str,
         raise core_api.APIError(400, "invalid-field", field="type")
 
     # Only the handler gets the event. What it is about doesn't change, and nobody else is told.
-    event = event_class.make_up(params["params"])
+    try:
+        event = event_class.make_up(params["params"])
+    except NotImplementedError as e:
+        raise core_api.APIError(400, "invalid-field", field="type") from e
+    except core_events.InvalidEventParam as e:
+        raise core_api.APIError(400, "invalid-field", field=f"params.{e.name}") from e
+
     try:
         await handler.test(event)
     except Exception as e:

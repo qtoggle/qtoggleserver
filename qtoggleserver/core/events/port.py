@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core.typing import Attribute, GenericJSONDict, NullablePortValue
 
-from .base import Event
+from .base import Event, InvalidEventParam
 
 
 if TYPE_CHECKING:
@@ -27,7 +27,7 @@ class PortEvent(Event):
 
         port = core_ports.get(params.get("id"))
         if port is None:
-            raise core_api.APIError(400, "invalid-field", field="params.id")
+            raise InvalidEventParam("id")
 
         # Templates ask the port about itself, so give them one that answers with the params
         async def get_attr(name: str) -> Attribute | None:
@@ -102,7 +102,7 @@ class ValueChange(PortEvent):
         for name in ("value", "old_value"):
             value = params.get(name)
             if value is not None and (not isinstance(value, (int, float)) or isinstance(value, bool) != is_boolean):
-                raise core_api.APIError(400, "invalid-field", field=f"params.{name}")
+                raise InvalidEventParam(name)
             args["new_value" if name == "value" else name] = None if value is None else port.adapt_value_type(value)
 
         return args

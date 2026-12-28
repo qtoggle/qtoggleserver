@@ -23,7 +23,7 @@ class PeripheralEvent(core_events.Event):
     def args_from_params(cls, params: GenericJSONDict) -> dict[str, Any]:
         peripheral = peripherals.get(params.get("id"))
         if peripheral is None:
-            raise core_api.APIError(400, "invalid-field", field="params.id")
+            raise core_events.InvalidEventParam("id")
 
         if "display_name" in params:
             peripheral = copy.copy(peripheral)

@@ -16,6 +16,13 @@ from qtoggleserver.utils import logging as logging_utils
 logger = logging.getLogger(__package__)
 
 
+class InvalidEventParam(Exception):
+    def __init__(self, name: str) -> None:
+        self.name: str = name
+
+        super().__init__(f"invalid event param {name}")
+
+
 class Event(metaclass=abc.ABCMeta):
     REQUIRED_ACCESS = core_api.ACCESS_LEVEL_NONE
     TYPE = "base-event"
@@ -36,7 +43,7 @@ class Event(metaclass=abc.ABCMeta):
 
     @classmethod
     def make_up(cls, params: GenericJSONDict) -> Event:
-        """Make an event with exactly the given params, to test handlers with. Wrong ones raise an `APIError`."""
+        """Make an event with exactly the given params, to test handlers with."""
 
         event = cls(**cls.args_from_params(params))
         event._params = params
@@ -45,9 +52,9 @@ class Event(metaclass=abc.ABCMeta):
 
     @classmethod
     def args_from_params(cls, params: GenericJSONDict) -> dict[str, Any]:
-        """Return the arguments of the constructor that go with some params."""
+        """Return the arguments of the constructor that go with some params. Wrong ones raise `InvalidEventParam`."""
 
-        raise core_api.APIError(400, "invalid-field", field="type")  # can't be made up
+        raise NotImplementedError()  # can't be made up
 
     async def to_json(self) -> GenericJSONDict:
         return {

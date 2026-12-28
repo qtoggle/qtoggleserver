@@ -24,7 +24,7 @@ class SlaveDeviceEvent(core_events.Event):
 
         slave = devices.get(params.get("name"))
         if slave is None:
-            raise core_api.APIError(400, "invalid-field", field="params.name")
+            raise core_events.InvalidEventParam("name")
 
         return {"slave": slave.with_cached_attrs(params["attrs"]) if "attrs" in params else slave}
 
