@@ -35,6 +35,8 @@ class PortEvent(Event):
 
         stand_in = copy.copy(port)
         stand_in.get_attr = get_attr
+        if "value" in params:
+            stand_in.get_last_value = stand_in.get_last_read_value = lambda: params["value"]
 
         return {"port": stand_in}
 

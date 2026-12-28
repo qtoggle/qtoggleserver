@@ -391,6 +391,22 @@ class TestTemplateNotificationsTest:
         assert handler.push_message.await_args.kwargs["title"] == "[Test] Power 8W 5 nid1"
         assert await mock_num_port1.get_pretty_name() == "nid1"
 
+    @pytest.mark.parametrize("value, text", [(7, "7 7 7"), (None, "unknown None None")])
+    @pytest.mark.parametrize("event_class", [core_events.PortUpdate, core_events.ValueChange])
+    async def test_port_payload_value(self, make_handler, mock_num_port1, mocker, event_class, value, text):
+        """Should show the value of the event wherever templates ask for it, instead of the actual one."""
+
+        mocker.patch.object(mock_num_port1, "is_integer", return_value=True)
+        mock_num_port1.set_read_value(5)
+        handler = make_handler(
+            template="{{port.get_pretty_value()}} {{port.get_last_read_value()}} {{port.get_last_value()}}"
+        )
+
+        await handler.test(event_class.make_up({"id": "nid1", "value": value}))
+
+        assert handler.push_message.await_args.kwargs["title"] == f"[Test] {text}"
+        assert mock_num_port1.get_last_value() == mock_num_port1.get_last_read_value() == 5
+
     async def test_slave(self, make_handler, mocker):
         slave = Slave("hub", "http", "hub", 80, "", attrs={"display_name": "Hub"})
         mocker.patch("qtoggleserver.slaves.devices.get", return_value=slave)
