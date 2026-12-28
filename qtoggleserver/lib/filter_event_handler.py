@@ -79,6 +79,12 @@ def _attrs(**keys) -> dict[str, dict[str, Any]]:
             "display_name": "Attributes",
             "description": "The accepted values of attributes, by name. None is for a missing one.",
         },
+        "has_attrs": {
+            "type": "list",
+            "items": {"type": "string", "min": 1},
+            "display_name": "Existing Attributes",
+            "description": "The names of attributes that must exist, whatever their values.",
+        },
         "attr_transitions": {
             "type": "object",
             "values": _transition(_ATTR_VALUE),
@@ -387,11 +393,16 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
         return handled.eval_context
 
     def _accepts_attrs(self, part_name: str, old_attrs: Attributes, new_attrs: Attributes) -> bool:
+        part = self._filter.get(part_name, {})
         attrs = self._filter_attrs.get(part_name, {})
-        transitions = self._filter.get(part_name, {}).get("attr_transitions", {})
+        transitions = part.get("attr_transitions", {})
 
-        return all(_is_accepted(accepted, new_attrs.get(n)) for n, accepted in attrs.items()) and all(
-            _is_transition(transition, old_attrs.get(n), new_attrs.get(n)) for n, transition in transitions.items()
+        return (
+            all(new_attrs.get(n) is not None for n in part.get("has_attrs", []))
+            and all(_is_accepted(accepted, new_attrs.get(n)) for n, accepted in attrs.items())
+            and all(
+                _is_transition(transition, old_attrs.get(n), new_attrs.get(n)) for n, transition in transitions.items()
+            )
         )
 
     async def accepts_device(self, event: core_events.Event, old_attrs: Attributes, new_attrs: Attributes) -> bool:

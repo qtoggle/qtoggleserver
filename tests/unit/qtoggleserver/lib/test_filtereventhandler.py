@@ -241,6 +241,56 @@ class TestFilterEventHandlerAcceptsSlave(FilterEventHandlerTestBase):
         assert await handler.accepts_slave(self.make_dummy_event(), {"enabled": True}, {"enabled": True}) is False
 
 
+class TestFilterEventHandlerHasAttrs(FilterEventHandlerTestBase):
+    @pytest.mark.parametrize(
+        "attrs, accepted",
+        [
+            ({"address": "0x01", "level": 0}, True),
+            ({"address": "", "level": False}, True),
+            ({"address": "0x01"}, False),
+            ({"address": "0x01", "level": None}, False),
+            ({}, False),
+        ],
+    )
+    async def test_all_must_exist(self, mock_num_port1, attrs, accepted):
+        """Should accept only when all the attributes exist, even with empty or false values."""
+
+        for part_name in ("port", "device", "slave"):
+            handler = self.make_dummy_handler({part_name: {"has_attrs": ["address", "level"]}})
+            assert handler._accepts_attrs(part_name, {}, attrs) is accepted
+
+    async def test_with_other_conditions(self, mock_num_port1):
+        """Should accept only the ports that have the attribute and also meet the other conditions."""
+
+        handler = self.make_dummy_handler(
+            {
+                "port": {
+                    "has_attrs": ["address"],
+                    "attrs": {"enabled": True},
+                    "attr_transitions": {"online": {"from": True, "to": False}},
+                }
+            }
+        )
+        event = core_events.PortUpdate(mock_num_port1)
+        old_attrs = {"address": "0x01", "enabled": True, "online": True}
+        new_attrs = old_attrs | {"online": False}
+
+        async def accepts(old: dict, new: dict) -> bool:
+            return await handler.accepts_port(event, (None, None), old, new)
+
+        assert await accepts(old_attrs, new_attrs) is True
+        assert await accepts(old_attrs, old_attrs) is False
+        assert await accepts(old_attrs, new_attrs | {"enabled": False}) is False
+        assert await accepts(old_attrs | {"address": None}, new_attrs | {"address": None}) is False
+
+    @pytest.mark.parametrize("has_attrs", ["address", [1], [""]])
+    def test_invalid(self, has_attrs):
+        """Should refuse anything but a list of names."""
+
+        with pytest.raises(ValueError):
+            self.make_dummy_handler({"port": {"has_attrs": has_attrs}})
+
+
 class TestFilterEventHandlerAccepts(FilterEventHandlerTestBase):
     async def test_event_type_match_passes(self, mock_num_port1):
         """Should accept when the event type matches the type filter."""
