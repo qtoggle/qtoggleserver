@@ -4,6 +4,7 @@ import functools
 import logging
 
 from collections.abc import Awaitable, Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, cast
 
 from qtoggleserver.core import events as core_events
@@ -13,7 +14,6 @@ from qtoggleserver.core.typing import GenericJSONDict
 from qtoggleserver.utils import asyncio as asyncio_utils
 from qtoggleserver.utils import json as json_utils
 from qtoggleserver.utils import logging as logging_utils
-from qtoggleserver.utils import runner as runner_utils
 from qtoggleserver.utils.debounced import Debounced
 
 from .exceptions import NotOurPort
@@ -29,8 +29,6 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
     ID_PREFIX = "peripheral"
     BASE_FIELDS = ("name", "display_name", "force_enabled")
 
-    RUNNER_CLASS = runner_utils.ThreadedRunner
-    RUNNER_QUEUE_SIZE = 64
     PORTS_UPDATE_DELAY = 0.5  # seconds; drivers may add hundreds of ports in a burst
 
     logger = logger
@@ -52,7 +50,8 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
         self._ports_by_id: dict[str, PeripheralPort] = {}
         self._enabled: bool = False
         self._online: bool = False
-        self._runner: runner_utils.ThreadedRunner | None = None
+        # The thread itself only starts with the first call
+        self._executor: ThreadPoolExecutor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=self.get_id())
         self._port_update_task: asyncio.Task | None = None
         self._ports_update_debounced: Debounced = Debounced(self._trigger_ports_update, delay=self.PORTS_UPDATE_DELAY)
 
@@ -286,35 +285,11 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
     def trigger_update_fire_and_forget(self) -> None:
         asyncio_utils.fire_and_forget(self.trigger_update())
 
-    def get_runner(self) -> runner_utils.ThreadedRunner:
-        if self._runner is None:
-            self._runner = self.make_runner()
-
-        return self._runner
-
-    def make_runner(self) -> runner_utils.ThreadedRunner:
-        self.debug("starting threaded runner")
-        runner = self.RUNNER_CLASS(queue_size=self.RUNNER_QUEUE_SIZE)
-        runner.start()
-
-        return runner
-
     async def run_threaded(self, func: Callable, *args, **kwargs) -> Any:
-        future = asyncio.get_running_loop().create_future()
+        """Run blocking code in the thread of this peripheral, one call at a time."""
 
-        def callback(result: Any, exception: Exception | None) -> None:
-            if future.cancelled():
-                return
-
-            if exception:
-                future.set_exception(exception)
-            else:
-                future.set_result(result)
-
-        runner = self.get_runner()
-        runner.schedule_func(functools.partial(func, *args, **kwargs), callback)
-
-        return await future
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(self._executor, functools.partial(func, *args, **kwargs))
 
     async def trigger_add(self) -> None:
         from .events import PeripheralAdd
@@ -351,10 +326,8 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
         if self._port_update_task:
             await self._port_update_task
 
-        if self._runner:
-            self.debug("stopping threaded runner")
-            await self._runner.stop()
-            self.debug("threaded runner stopped")
+        # This waits for the running call, so it must not be done in the event loop
+        await asyncio.to_thread(self._executor.shutdown, cancel_futures=True)
 
 
 # This needs to be imported here to avoid circular import issues

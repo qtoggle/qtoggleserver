@@ -39,7 +39,7 @@ npm run icons          # rebuild public/icons/ from icons/launcher-icon.svg (nee
 qToggleServer is a [qToggle protocol](https://github.com/qtoggle/docs) server. The HTTP API implementation derives largely from the [qToggle API 1.4 spec](https://github.com/qtoggle/docs/wiki/The-qToggle-API-1.4). The main concepts:
 
 - **Ports** (`qtoggleserver/core/ports.py`) — the central abstraction. A port has a boolean or number value and a set of attributes. `BasePort` is the base class; hardware drivers subclass it.
-- **Peripherals** (`qtoggleserver/peripherals/`) — hardware devices that own one or more ports. Subclass `Peripheral` and implement `make_port_args()` to declare ports. Peripherals are saved, not configured: those in the config file of an older version are imported once. Peripherals may run blocking I/O in a `ThreadedRunner`.
+- **Peripherals** (`qtoggleserver/peripherals/`) — hardware devices that own one or more ports. Subclass `Peripheral` and implement `make_port_args()` to declare ports. Peripherals are saved, not configured: those in the config file of an older version are imported once. Peripherals may run blocking I/O with `run_threaded()`, in a thread of their own.
 - **Configurable drivers** (`qtoggleserver/core/drivers.py`) — `DriverMixin` gives a driver instance its id, driver path and params. `DriverManager` creates, replaces, saves and loads the instances of one kind of driver; peripherals and event handlers use it. What can't be created, such as when its driver is missing, is kept as an instance of the manager's `UNAVAILABLE_CLASS`, whose `get_error()` tells why. A manager also has the driver profiles of its kind (`DriverProfile`): named params that several instances of a driver use, through their `profile_id`. `get_params()` gives only an instance's own params; the merged ones go to the constructor.
 - **Device** (`qtoggleserver/core/device/`) — represents the local device. Attributes are module-level variables in `device/attrs.py`; `device/__init__.py` loads/saves/resets them via `persist`.
 - **Slaves** (`qtoggleserver/slaves/`) — remote qToggle devices proxied over HTTP. Master discovers and manages slave ports alongside local ports.
@@ -124,7 +124,7 @@ Driver profiles are not core functionality: their calls, schemas and events live
 Classes are referenced by dotted Python path in config and are loaded at runtime via `dynload_utils.load_attr("module.path.ClassName")`.
 
 ### Async throughout
-Everything is `async`/`await` on a single Tornado event loop. Blocking I/O must be offloaded to `ThreadedRunner` (used by `Peripheral` subclasses).
+Everything is `async`/`await` on a single Tornado event loop. Blocking I/O must run in a thread: in `Peripheral` subclasses with `run_threaded()`, which makes one call at a time, and elsewhere with `asyncio.to_thread()`.
 
 ### Type annotations
 All production code requires type annotations (ruff `ANN` rules). `*args`, `**kwargs`, and `Any` return types are exempt. Line length is 120 characters.

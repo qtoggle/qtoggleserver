@@ -87,6 +87,27 @@ class TestPollTime:
         assert peripheral.get_last_poll_time() == int(time.time() * 1000)
 
 
+class TestCleanup:
+    async def test_during_poll(self, mocker):
+        """Should stop polling before the thread, so that a poll that needs it again doesn't fail."""
+
+        class ThreadedPeripheral(MockPolledPeripheral):
+            async def poll(self) -> None:
+                await self.run_threaded(time.sleep, 0.05)
+                await self.run_threaded(time.sleep, 0.05)
+
+        mocker.patch("qtoggleserver.core.main.loop", True)
+        peripheral = ThreadedPeripheral(name="test")
+        error = mocker.patch.object(peripheral, "error")
+        await peripheral.handle_enable()
+        await asyncio.sleep(0.01)
+        poll_task = peripheral._poll_task
+        await peripheral.handle_cleanup()
+
+        assert poll_task.done()
+        error.assert_not_called()
+
+
 class TestPolledPortPollAfterWrite:
     async def test_poll_called_after_write_when_enabled(self, mocker):
         """Should call poll() after write when POLL_AFTER_WRITE is True."""
