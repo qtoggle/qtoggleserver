@@ -5,6 +5,7 @@ import {api, chooseMenuAction} from './setup'
 
 const NOTIFIER = 'e2e_event_handlers.E2ENotifier'
 const PERIPHERAL = 'e2e_peripherals.E2EPeripheral'
+const METER = 'e2e_peripherals.E2EMeter'
 
 interface Info {
     id: string
@@ -188,7 +189,7 @@ test('changes and removes the profile of a peripheral, with links to the profile
     await pick('Server one')
     await expect(dummy).toContainText('From the profile')
     await pick('Server two')
-    await expect(dummy).toContainText('Overrides the profile')
+    await expect(dummy).toContainText('Differs from the profile, which has "y"')
     await pick('None')
     await expect(param(page, 'dummy')).toHaveValue('x')
     await expect(page.getByTestId('peripheral-apply')).toBeHidden()
@@ -202,6 +203,23 @@ test('changes and removes the profile of a peripheral, with links to the profile
     await page.goBack()
     await page.getByTestId('peripheral-all-profiles').click()
     await expect(page).toHaveURL(/\/profiles\/peripherals$/)
+})
+
+test('tells where own values differ from those of the profile', async ({page, request}) => {
+    const ports = {power: {reg: 'r1'}, level: {reg: 'r2', factor: 2}}
+    await api(request, 'POST', '/peripheral-profiles', {
+        id: 'meter', driver: METER, display_name: 'Meter', params: {host: 'a', ports}
+    })
+    await api(request, 'POST', '/peripherals', {
+        name: 'e2e_p', driver: METER, profile_id: 'meter',
+        params: {host: 'a', ports: {...ports, level: {reg: 'r1', factor: 2}}}
+    })
+    await page.goto('/ui/peripherals/e2e_p')
+    const source = (name: string) => page.getByTestId(`param-${name}`).getByTestId('param-source')
+    await expect(source('host')).toHaveText('Same as in the profile')
+    await expect(source('ports')).toHaveText('Differs from the profile in level › Register')
+    await page.getByTestId('param-ports').getByTestId('param-reset').click()
+    await expect(source('ports')).toHaveText('From the profile')
 })
 
 test('keeps the values of the profile when leaving it, secrets included', async ({page, request}) => {
