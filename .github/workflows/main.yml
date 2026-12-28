@@ -215,6 +215,8 @@ jobs:
         with:
           images: qtoggle/qtoggleserver
           tags: type=match,pattern=version-(.*),group=1
+          # Prereleases, such as 0.43.0b1, must not become the latest version
+          flavor: latest=${{ !contains(github.ref_name, 'a') && !contains(github.ref_name, 'b') && !contains(github.ref_name, 'rc') }}
       - name: Build and push Docker images
         uses: docker/build-push-action@v6
         with:
