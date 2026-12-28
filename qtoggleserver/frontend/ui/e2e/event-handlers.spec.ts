@@ -357,3 +357,34 @@ test('tests an event handler with a number that is not on the step of the port',
     await expect(toast(page, 'The test message has been sent.')).toBeVisible()
     await request.delete('/api/ports/e2e_temp')
 })
+
+test('reacts to a peripheral with some attributes, picked in the form', async ({page, request}) => {
+    await request.post('/api/peripherals', {
+        data: {
+            driver: 'e2e_peripherals.E2EPeripheral', name: 'e2e_inverter', display_name: 'Inverter',
+            params: {dummy: 'x'}
+        }
+    })
+    try {
+        await addHandler(request, 'h', {params: {api_key: 'k', filter: {type: 'peripheral-update'}}})
+        await page.goto('/ui/event-handlers')
+        await expect(row(page, 'h')).toContainText('Peripheral update')
+
+        await page.goto('/ui/event-handlers/h')
+        await page.getByTestId('attr-peripheral-switch').click()
+        await attr(page, 'id').getByText('One', {exact: true}).click()
+        await attr(page, 'id').getByTestId('combo-select').click()
+        await page.getByRole('option', {name: 'Inverter'}).click()
+        await page.getByTestId('attr-has_attrs-add').click()
+        await attr(page, 'has_attrs').locator('input').fill('online')
+        await page.getByTestId('handler-apply').click()
+        await expect(page.getByTestId('handler-apply')).toBeHidden()
+        expect((await handlers(request))[0]!.params).toEqual({
+            api_key: 'k',
+            filter: {type: 'peripheral-update', peripheral: {id: 'e2e_inverter', has_attrs: ['online']}}
+        })
+    }
+    finally {
+        await request.delete('/api/peripherals/e2e_inverter')
+    }
+})

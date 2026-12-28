@@ -4,6 +4,7 @@ from unittest import mock
 
 import pytest
 
+from qtoggleserver import peripherals
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import expressions as core_expressions
 from qtoggleserver.core.events import handlers as event_handlers
@@ -11,8 +12,10 @@ from qtoggleserver.core.expressions import EvalContext, Role
 from qtoggleserver.core.expressions import exceptions as expression_exceptions
 from qtoggleserver.core.expressions.ports import PortValue, PortValueKind
 from qtoggleserver.lib.filter_event_handler import FilterEventHandler
+from qtoggleserver.peripherals import events as peripherals_events
 from qtoggleserver.slaves import events as slaves_events
 from qtoggleserver.utils import expressions as expressions_utils
+from tests.unit.qtoggleserver.mock.peripherals import MockPeripheral, make_mock_peripheral
 
 
 class ConcreteFilterEventHandler(FilterEventHandler):
@@ -239,6 +242,56 @@ class TestFilterEventHandlerAcceptsSlave(FilterEventHandlerTestBase):
 
         handler = self.make_dummy_handler({"slave": {"attr_transitions": {"enabled": {"from": False, "to": True}}}})
         assert await handler.accepts_slave(self.make_dummy_event(), {"enabled": True}, {"enabled": True}) is False
+
+
+class TestFilterEventHandlerHasAttrs(FilterEventHandlerTestBase):
+    @pytest.mark.parametrize(
+        "attrs, accepted",
+        [
+            ({"address": "0x01", "level": 0}, True),
+            ({"address": "", "level": False}, True),
+            ({"address": "0x01"}, False),
+            ({"address": "0x01", "level": None}, False),
+            ({}, False),
+        ],
+    )
+    async def test_all_must_exist(self, mock_num_port1, attrs, accepted):
+        """Should accept only when all the attributes exist, even with empty or false values."""
+
+        for part_name in ("port", "device", "slave", "peripheral"):
+            handler = self.make_dummy_handler({part_name: {"has_attrs": ["address", "level"]}})
+            assert handler._accepts_attrs(part_name, {}, attrs) is accepted
+
+    async def test_with_other_conditions(self, mock_num_port1):
+        """Should accept only the ports that have the attribute and also meet the other conditions."""
+
+        handler = self.make_dummy_handler(
+            {
+                "port": {
+                    "has_attrs": ["address"],
+                    "attrs": {"enabled": True},
+                    "attr_transitions": {"online": {"from": True, "to": False}},
+                }
+            }
+        )
+        event = core_events.PortUpdate(mock_num_port1)
+        old_attrs = {"address": "0x01", "enabled": True, "online": True}
+        new_attrs = old_attrs | {"online": False}
+
+        async def accepts(old: dict, new: dict) -> bool:
+            return await handler.accepts_port(event, (None, None), old, new)
+
+        assert await accepts(old_attrs, new_attrs) is True
+        assert await accepts(old_attrs, old_attrs) is False
+        assert await accepts(old_attrs, new_attrs | {"enabled": False}) is False
+        assert await accepts(old_attrs | {"address": None}, new_attrs | {"address": None}) is False
+
+    @pytest.mark.parametrize("has_attrs", ["address", [1], [""]])
+    def test_invalid(self, has_attrs):
+        """Should refuse anything but a list of names."""
+
+        with pytest.raises(ValueError):
+            self.make_dummy_handler({"port": {"has_attrs": has_attrs}})
 
 
 class TestFilterEventHandlerAccepts(FilterEventHandlerTestBase):
@@ -814,6 +867,7 @@ class TestFilterEventHandlerPrepareFilter(FilterEventHandlerTestBase):
                 },
                 "device": attrs,
                 "slave": {"name": "s1", **attrs},
+                "peripheral": {"id": ["p1", "p2"], **attrs},
             }
         )
 
@@ -822,6 +876,7 @@ class TestFilterEventHandlerPrepareFilter(FilterEventHandlerTestBase):
             "port": attrs["attrs"] | {"id": ["nid1", "nid2"]},
             "device": attrs["attrs"],
             "slave": attrs["attrs"] | {"name": "s1"},
+            "peripheral": attrs["attrs"] | {"id": ["p1", "p2"]},
         }
 
     def test_port_value_expression(self):
@@ -1251,9 +1306,7 @@ class RecordingFilterEventHandler(FilterEventHandler):
         self.accepted.append(str(event))
 
 
-class TestFilterEventHandlerAddedWhileRunning(FilterEventHandlerTestBase):
-    """Handlers can be added or changed at any time, long after the ports and the devices they are about."""
-
+class RunningFilterEventHandlerTestBase(FilterEventHandlerTestBase):
     @pytest.fixture
     def add(self, mock_persist_driver, monkeypatch):
         manager = event_handlers.HandlerManager("event-handler")
@@ -1271,6 +1324,10 @@ class TestFilterEventHandlerAddedWhileRunning(FilterEventHandlerTestBase):
     async def trigger(event: core_events.Event) -> None:
         await core_events.trigger(event)
         await asyncio.sleep(0.01)
+
+
+class TestFilterEventHandlerAddedWhileRunning(RunningFilterEventHandlerTestBase):
+    """Handlers can be added or changed at any time, long after the ports and the devices they are about."""
 
     async def test_port(self, mock_num_port1, add):
         """An attribute that was already so has not changed when another one does."""
@@ -1306,3 +1363,92 @@ class TestFilterEventHandlerAddedWhileRunning(FilterEventHandlerTestBase):
         json["poll_interval"] = 5
         await self.trigger(slaves_events.SlaveDeviceUpdate(slave))
         assert accepted == []
+
+
+class DisconnectingPeripheral(MockPeripheral):
+    async def make_port_args(self) -> list:
+        return []
+
+    async def handle_cleanup(self) -> None:
+        self.set_online(False)
+        await super().handle_cleanup()
+
+
+class TestFilterEventHandlerPeripherals(RunningFilterEventHandlerTestBase):
+    OFFLINE = {"online": {"from": True, "to": False}}
+
+    @pytest.fixture
+    async def peripheral(self, mock_persist_driver):
+        args = {"driver": f"{__name__}.DisconnectingPeripheral", "name": "p1", "params": {"dummy_param": "v"}}
+        p = await peripherals.add(args)
+        await p.enable()
+        p.set_online(True)
+        await asyncio.sleep(0.01)
+        yield p
+        await peripherals.remove("p1")
+
+    async def test_goes_offline(self, peripheral, add):
+        """Should accept a peripheral that goes offline, once, even if it was online before the handler was added."""
+
+        accepted = await add("peripheral", **self.OFFLINE)
+
+        peripheral.set_online(False)
+        await asyncio.sleep(0.01)
+        await self.trigger(peripherals_events.PeripheralUpdate(peripheral))
+        assert accepted == ["peripheral-update(p1) event"]
+
+    @pytest.mark.parametrize("transition", [{"from": True, "to": False}, {"to": False}])
+    async def test_settings_changed(self, peripheral, add, transition):
+        """Should not take a peripheral that starts over with new settings for one that went offline."""
+
+        accepted = await add("peripheral", online=transition)
+
+        new_p = await peripherals.rebuild(peripheral, peripheral.to_persisted() | {"display_name": "New"})
+        await asyncio.sleep(0.01)
+        assert not new_p.is_online()
+        assert accepted == []
+
+        await new_p.enable()
+        new_p.set_online(True)
+        await asyncio.sleep(0.01)
+        new_p.set_online(False)
+        await asyncio.sleep(0.01)
+        assert accepted == ["peripheral-update(p1) event"]
+
+    async def test_other_events(self, peripheral, mock_num_port1):
+        """Should accept only events about the chosen peripheral."""
+
+        handler = self.make_dummy_handler({"peripheral": {"id": "p1"}})
+
+        async def accepts(event: core_events.Event, **attrs) -> bool:
+            return await handler.accepts(event, (None, None), {}, attrs, {}, {}, {})
+
+        assert await accepts(peripherals_events.PeripheralUpdate(peripheral), id="p1") is True
+        assert await accepts(peripherals_events.PeripheralUpdate(peripheral), id="p2") is False
+        assert await accepts(core_events.PortUpdate(mock_num_port1), id="p1") is False
+
+    async def test_hooks(self, mocker):
+        """Should call the hook of each event with the attributes of the peripheral, but without its params."""
+
+        p = make_mock_peripheral(name="p1", display_name="A")
+        handler = ConcreteFilterEventHandler()
+        for name in ("update", "add", "remove"):
+            mocker.patch.object(handler, f"on_peripheral_{name}")
+
+        async def handle(event: core_events.Event) -> None:
+            await event.init_params()
+            await handler.handle_event(event)
+
+        old_attrs = {n: v for n, v in p.to_json().items() if n != "params"}
+        new_attrs = old_attrs | {"display_name": "B"}
+        await handle(add := peripherals_events.PeripheralAdd(p))
+        p.set_display_name("B")
+        await handle(update := peripherals_events.PeripheralUpdate(p))
+        await handle(remove := peripherals_events.PeripheralRemove(p))
+
+        handler.on_peripheral_add.assert_called_once_with(add, p, old_attrs)
+        handler.on_peripheral_update.assert_called_once_with(
+            update, p, old_attrs, new_attrs, {"display_name": ("A", "B")}, {}, {}
+        )
+        handler.on_peripheral_remove.assert_called_once_with(remove, p, new_attrs)
+        assert handler._peripheral_attrs == {}

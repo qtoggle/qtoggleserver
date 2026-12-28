@@ -47,8 +47,8 @@ class PeripheralManager(DriverManager[Peripheral]):
 
     async def cleanup_instance(self, p: Peripheral) -> None:
         p.debug("cleaning up")
+        await p.stop_updates()
         await p.handle_cleanup()
-        await p.stop_ports_update()
 
     async def rebuild(self, p: Peripheral, args: dict[str, Any]) -> Peripheral:
         """Its ports go away and come back. If only they fail, the new peripheral stays, but disabled."""

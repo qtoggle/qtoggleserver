@@ -9,6 +9,7 @@ from qtoggleserver.core import events as core_events
 from qtoggleserver.core import main as core_main
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.typing import Attribute, Attributes, NullablePortValue
+from qtoggleserver.peripherals import Peripheral
 from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.utils import template as template_utils
 
@@ -62,6 +63,12 @@ class TemplateNotificationsHandler(FilterEventHandler, metaclass=abc.ABCMeta):
         },
         "slave-device-add": {"title": "{{slave.get_pretty_name()}} has been added", "body": None},
         "slave-device-remove": {"title": "{{slave.get_pretty_name()}} has been removed", "body": None},
+        "peripheral-update": {
+            "title": "{{peripheral.get_pretty_name()}} has been updated",
+            "body": "Peripheral {{peripheral.get_pretty_name()}} has been updated.",
+        },
+        "peripheral-add": {"title": "{{peripheral.get_pretty_name()}} has been added", "body": None},
+        "peripheral-remove": {"title": "{{peripheral.get_pretty_name()}} has been removed", "body": None},
     }
 
     PARAMS = {
@@ -105,7 +112,7 @@ class TemplateNotificationsHandler(FilterEventHandler, metaclass=abc.ABCMeta):
 
         # "template" has the highest precedence; then comes "templates" and then comes "DEFAULT_TEMPLATES"
         if template is not None:
-            templates = {k: template for k in self.DEFAULT_TEMPLATES}
+            templates = {c["value"]: template for c in EVENT_TYPE_CHOICES}
         templates = self.DEFAULT_TEMPLATES | (templates or {})
 
         # Convert template strings to templates
@@ -123,7 +130,7 @@ class TemplateNotificationsHandler(FilterEventHandler, metaclass=abc.ABCMeta):
         super().__init__(**kwargs)
 
     async def render(self, event_type: str, context: dict) -> str | dict[str, str] | None:
-        template = self._templates[event_type]
+        template = self._templates.get(event_type)  # drivers may have no default template for some types
 
         if isinstance(template, dict):
             return {k: await t.render_async(context) if t is not None else None for k, t in template.items()}
@@ -310,5 +317,41 @@ class TemplateNotificationsHandler(FilterEventHandler, metaclass=abc.ABCMeta):
     ) -> None:
         context = await self.get_common_context(event)
         context.update({"slave": slave, "attrs": attrs})
+
+        await self.push_template_message(event, context)
+
+    async def on_peripheral_update(
+        self,
+        event: core_events.Event,
+        peripheral: Peripheral,
+        old_attrs: Attributes,
+        new_attrs: Attributes,
+        changed_attrs: dict[str, tuple[Attribute, Attribute]],
+        added_attrs: Attributes,
+        removed_attrs: Attributes,
+    ) -> None:
+        context = await self.get_common_context(event)
+        context.update(
+            {
+                "peripheral": peripheral,
+                "old_attrs": old_attrs,
+                "new_attrs": new_attrs,
+                "changed_attrs": changed_attrs,
+                "added_attrs": added_attrs,
+                "removed_attrs": removed_attrs,
+            }
+        )
+
+        await self.push_template_message(event, context)
+
+    async def on_peripheral_add(self, event: core_events.Event, peripheral: Peripheral, attrs: Attributes) -> None:
+        context = await self.get_common_context(event)
+        context.update({"peripheral": peripheral, "attrs": attrs})
+
+        await self.push_template_message(event, context)
+
+    async def on_peripheral_remove(self, event: core_events.Event, peripheral: Peripheral, attrs: Attributes) -> None:
+        context = await self.get_common_context(event)
+        context.update({"peripheral": peripheral, "attrs": attrs})
 
         await self.push_template_message(event, context)

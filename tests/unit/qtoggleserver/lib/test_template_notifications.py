@@ -7,7 +7,9 @@ import pytest
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core.drivers import InvalidParamError
 from qtoggleserver.lib.template_notifications import TemplateNotificationsHandler
+from qtoggleserver.peripherals import events as peripherals_events
 from qtoggleserver.utils import expressions as expressions_utils
+from tests.unit.qtoggleserver.mock.peripherals import make_mock_peripheral
 
 
 class ConcreteTemplateNotificationsHandler(TemplateNotificationsHandler):
@@ -173,6 +175,35 @@ class TestTemplateNotificationsTemplates:
 
         assert {await handler.render(t, {}) for t in handler.DEFAULT_TEMPLATES} == {"text"}
 
+    async def test_driver_without_newer_event_types(self, mocker):
+        """Should have no message for the types a driver doesn't know, unless there is a template for all."""
+
+        mocker.patch.object(ConcreteTemplateNotificationsHandler, "DEFAULT_TEMPLATES", {"value-change": None})
+
+        assert await ConcreteTemplateNotificationsHandler().render("peripheral-update", {}) is None
+        assert await ConcreteTemplateNotificationsHandler(template="text").render("peripheral-update", {}) == "text"
+
+    async def test_peripheral(self, mocker):
+        """Should send the message of a peripheral that goes offline, with its display name or its id."""
+
+        handler = ConcreteTemplateNotificationsHandler(
+            template={"title": "Offline", "body": "{{peripheral.get_pretty_name()}} can't be reached."},
+            filter={"peripheral": {"attr_transitions": {"online": {"from": True, "to": False}}}},
+            skip_startup=False,
+        )
+        mocker.patch.object(handler, "push_message")
+        p = make_mock_peripheral(name="p1")
+        for display_name in ("", "Inverter"):
+            p.set_display_name(display_name)
+            for online in (True, False):
+                p._enabled, p._online = True, online
+                event = peripherals_events.PeripheralUpdate(p)
+                await event.init_params()
+                await handler.handle_event(event)
+
+        bodies = [c.kwargs["body"] for c in handler.push_message.call_args_list]
+        assert bodies == ["p1 can't be reached.", "Inverter can't be reached."]
+
 
 class TestTemplateNotificationsSkipStartup:
     @pytest.mark.parametrize(
@@ -316,6 +347,7 @@ class TestTemplateNotificationsTest:
             ({"type": "port-update"}, False),
             ({"device": {}}, False),
             ({"slave": {}}, False),
+            ({"peripheral": {}}, False),
         ],
     )
     async def test_testable(self, make_handler, filter_, testable):

@@ -113,10 +113,12 @@ function withChoices(choices: AttrChoice[]): (def: Attrdef) => Attrdef {
 }
 
 /**
- * The drivers, whose filters offer the known ports and devices. The server tells only that these are texts, so the UI
- * recognizes them by their place.
+ * The drivers, whose filters offer the known ports, devices and peripherals. The server tells only that these are
+ * texts, so the UI recognizes them by their place.
  */
-export function withFilterChoices(drivers: Driver[], ports: AttrChoice[], devices: AttrChoice[]): Driver[] {
+export function withFilterChoices(
+    drivers: Driver[], ports: AttrChoice[], devices: AttrChoice[], peripherals: AttrChoice[]
+): Driver[] {
     return drivers.map((driver) => {
         if (!driver.params) {
             return driver
@@ -124,6 +126,7 @@ export function withFilterChoices(drivers: Driver[], ports: AttrChoice[], device
         let {params} = driver
         params = changeAt(params, ['filter', 'port', 'id'], withChoices(ports))
         params = changeAt(params, ['filter', 'slave', 'name'], withChoices(devices))
+        params = changeAt(params, ['filter', 'peripheral', 'id'], withChoices(peripherals))
 
         return {...driver, params}
     })

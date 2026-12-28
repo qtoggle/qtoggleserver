@@ -4,6 +4,7 @@ from qtoggleserver.core import events as core_events
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.typing import Attribute, Attributes, NullablePortValue
 from qtoggleserver.lib import filter_event_handler
+from qtoggleserver.peripherals import Peripheral
 from qtoggleserver.slaves import devices as slaves_devices
 
 
@@ -82,3 +83,21 @@ class DummyEventHandler(filter_event_handler.FilterEventHandler):
         self, event: core_events.Event, slave: slaves_devices.Slave, attrs: Attributes
     ) -> None:
         logger.debug("handling slave-device-remove for %s", slave)
+
+    async def on_peripheral_update(
+        self,
+        event: core_events.Event,
+        peripheral: Peripheral,
+        old_attrs: Attributes,
+        new_attrs: Attributes,
+        changed_attrs: dict[str, tuple[Attribute, Attribute]],
+        added_attrs: Attributes,
+        removed_attrs: Attributes,
+    ) -> None:
+        logger.debug("handling peripheral-update for %s", peripheral)
+
+    async def on_peripheral_add(self, event: core_events.Event, peripheral: Peripheral, attrs: Attributes) -> None:
+        logger.debug("handling peripheral-add for %s", peripheral)
+
+    async def on_peripheral_remove(self, event: core_events.Event, peripheral: Peripheral, attrs: Attributes) -> None:
+        logger.debug("handling peripheral-remove for %s", peripheral)

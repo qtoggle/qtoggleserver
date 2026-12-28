@@ -102,17 +102,21 @@ describe('withFilterChoices', () => {
     const text: Attrdef = {type: 'union', variants: [{type: 'string'}, {type: 'list', items: {type: 'string'}}]}
     const ports = [{value: 'p1', display_name: 'One (p1)'}]
 
-    it('offers ports and devices in the filter, and lets the user type others', () => {
+    it('offers ports, devices and peripherals in the filter, and lets the user type others', () => {
         const filter: Attrdef = {type: 'object', properties: {
             type: text,
             port: {type: 'object', properties: {id: text}},
-            slave: {type: 'object', properties: {name: text}}
+            slave: {type: 'object', properties: {name: text}},
+            peripheral: {type: 'object', properties: {id: text}}
         }}
-        const [changed] = withFilterChoices([driver({filter, other: text})], ports, [{value: 's1'}])
+        const [changed] = withFilterChoices(
+            [driver({filter, other: text})], ports, [{value: 's1'}], [{value: 'inverter'}]
+        )
         const {filter: result, other} = changed!.params!.properties!
         const one = {type: 'string', choices: ports, allowCustom: true}
         expect(result!.properties!.port!.properties!.id!.variants).toEqual([one, {type: 'list', items: one}])
         expect(result!.properties!.slave!.properties!.name!.variants![0]!.choices).toEqual([{value: 's1'}])
+        expect(result!.properties!.peripheral!.properties!.id!.variants![0]!.choices).toEqual([{value: 'inverter'}])
         expect(result!.properties!.type).toEqual(text)
         expect(other).toEqual(text)
     })
@@ -120,6 +124,6 @@ describe('withFilterChoices', () => {
     it('leaves drivers without a filter as they are', () => {
         const broken = {...driver({}), params: null}
         const plain = driver({filter: {type: 'string'}})
-        expect(withFilterChoices([broken, plain], ports, [])).toEqual([broken, plain])
+        expect(withFilterChoices([broken, plain], ports, [], [])).toEqual([broken, plain])
     })
 })
