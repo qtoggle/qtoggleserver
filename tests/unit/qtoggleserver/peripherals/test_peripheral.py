@@ -652,7 +652,6 @@ class TestPortUpdate:
         fake_port1.is_enabled.return_value = True
         fake_port1.invalidate_attrs = mocker.MagicMock()
         fake_port1.trigger_update = mocker.AsyncMock()
-        fake_port1.save_asap = mocker.MagicMock()
 
         fake_port2 = mocker.MagicMock()
         fake_port2.is_enabled.return_value = False
@@ -661,7 +660,7 @@ class TestPortUpdate:
 
         p._ports_by_id = {"port1": fake_port1, "port2": fake_port2}
 
-        await p.trigger_port_update(save=False)
+        await p.trigger_port_update()
 
         # Both ports should have attrs invalidated
         fake_port1.invalidate_attrs.assert_called_once()
@@ -671,26 +670,6 @@ class TestPortUpdate:
         fake_port1.trigger_update.assert_called_once()
         fake_port2.trigger_update.assert_not_called()
 
-        # save_asap should not be called when save=False
-        fake_port1.save_asap.assert_not_called()
-
-    async def test_trigger_port_update_saves_when_requested(self, mocker):
-        """trigger_port_update with save=True should call save_asap on ports."""
-        p = MockPeripheral(name="test", dummy_param="v")
-        fake_port = mocker.MagicMock()
-        fake_port.is_enabled.return_value = True
-        fake_port.invalidate_attrs = mocker.MagicMock()
-        fake_port.trigger_update = mocker.AsyncMock()
-        fake_port.save_asap = mocker.MagicMock()
-
-        p._ports_by_id = {"port1": fake_port}
-
-        await p.trigger_port_update(save=True)
-
-        fake_port.invalidate_attrs.assert_called_once()
-        fake_port.trigger_update.assert_called_once()
-        fake_port.save_asap.assert_called_once()
-
     def test_trigger_port_update_fire_and_forget_schedules_task(self, mocker):
         """trigger_port_update_fire_and_forget should schedule async task."""
         p = MockPeripheral(name="test", dummy_param="v")
@@ -698,7 +677,7 @@ class TestPortUpdate:
         fake_task = mocker.MagicMock()
         spy_create_task.return_value = fake_task
 
-        p.trigger_port_update_fire_and_forget(save=True)
+        p.trigger_port_update_fire_and_forget()
 
         spy_create_task.assert_called_once()
         assert p._port_update_task is fake_task
@@ -710,7 +689,7 @@ class TestPortUpdate:
         fake_task = mocker.MagicMock()
         p._port_update_task = fake_task
 
-        p.trigger_port_update_fire_and_forget(save=False)
+        p.trigger_port_update_fire_and_forget()
 
         spy_create_task.assert_not_called()
         assert p._port_update_task is fake_task
@@ -722,7 +701,7 @@ class TestPortUpdate:
         p._port_update_task = fake_task
         p._ports_by_id = {}
 
-        await p.trigger_port_update(save=False)
+        await p.trigger_port_update()
 
         assert p._port_update_task is None
 

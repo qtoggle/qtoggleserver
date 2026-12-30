@@ -199,6 +199,7 @@ async def get_agent() -> Agent:
 
 
 class BLEPeripheral(polled.PolledPeripheral, metaclass=abc.ABCMeta):
+    DEFAULT_POLL_INTERVAL = 600  # each read uses the battery of the device
     DEFAULT_CMD_TIMEOUT = 30
     DEFAULT_RETRY_COUNT = 3
     DEFAULT_RETRY_DELAY = 5
@@ -387,9 +388,7 @@ class BLEPeripheral(polled.PolledPeripheral, metaclass=abc.ABCMeta):
 
 
 class BLEPort(polled.PolledPort, metaclass=abc.ABCMeta):
-    READ_INTERVAL_MAX = 1440
-    READ_INTERVAL_STEP = 1
-    READ_INTERVAL_MULTIPLIER = 60
+    pass
 
 
 def port_exceptions(func: Callable) -> Callable:
