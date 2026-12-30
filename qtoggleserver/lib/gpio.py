@@ -141,11 +141,11 @@ class GPIOPeripheral(Peripheral, metaclass=abc.ABCMeta):
             id_ = f"{cls.CONFIG_ID_PREFIX}{entry['no']}"
             value = entry.get("def_value")
 
-            # The direction and the pull were attributes, whose saved values came before those in the config file. But
-            # disabled ports saved the actual direction, instead of the one they would get when enabled.
+            # The direction and the pull were attributes, whose saved values came before those in the config file. The
+            # saved direction of a disabled port may not be the one it would get when enabled, so it doesn't count.
             attrs = await persist.get(core_ports.BasePort.PERSIST_COLLECTION, id_) or {}
             output = entry.get("def_output")
-            if output is None or attrs.get("enabled"):
+            if attrs.get("enabled"):
                 output = attrs.get("output", output)
 
             details = {

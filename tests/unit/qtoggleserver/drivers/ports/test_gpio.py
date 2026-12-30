@@ -137,8 +137,10 @@ class TestImport:
             (True, {"enabled": True, "output": False}, False),
             (False, {"enabled": True, "output": True}, True),
             (None, {"enabled": True, "output": True}, True),
-            # The driver told that disabled ports are inputs, whatever the config
+            # What disabled ports saved doesn't count
             (True, {"enabled": False, "output": False}, True),
+            (False, {"enabled": False, "output": True}, False),
+            (None, {"enabled": False, "output": True}, None),
         ],
     )
     async def test_direction(self, mock_persist_driver, def_output, attrs, output):
