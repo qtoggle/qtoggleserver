@@ -87,6 +87,39 @@ class TestPollTime:
         assert peripheral.get_last_poll_time() == int(time.time() * 1000)
 
 
+class TestPollInterval:
+    def test_default(self):
+        class Slow(MockPolledPeripheral):
+            DEFAULT_POLL_INTERVAL = 600
+
+        assert MockPolledPeripheral(name="test")._poll_interval == 60
+        assert Slow(name="test")._poll_interval == 600
+        assert Slow(name="test", poll_interval=5)._poll_interval == 5
+        assert Slow.get_params_attrdef()["properties"]["poll_interval"]["default"] == 600
+
+    async def test_polls_at_interval(self, mocker):
+        mocker.patch("qtoggleserver.core.main.loop", True)
+        mocker.patch("qtoggleserver.lib.polled.asyncio.sleep", side_effect=[None, None, asyncio.CancelledError])
+        peripheral = MockPolledPeripheral(name="test", poll_interval=5)
+        poll = mocker.patch.object(peripheral, "poll", new_callable=mocker.AsyncMock)
+        await peripheral.handle_enable()
+        await peripheral._poll_task
+
+        assert poll.call_count == 3
+        assert asyncio.sleep.call_args_list == [mocker.call(5)] * 3
+
+    async def test_zero_turns_polling_off(self):
+        peripheral = MockPolledPeripheral(name="test", poll_interval=0)
+        await peripheral.handle_enable()
+        assert peripheral._poll_task is None
+        await peripheral.handle_disable()
+        await peripheral.handle_cleanup()
+
+    async def test_port_has_no_read_interval(self):
+        port = MockPolledPort(MockPolledPeripheral(name="test"), "port1")
+        assert "read_interval" not in await port.get_attrdefs()
+
+
 class TestCleanup:
     async def test_during_poll(self, mocker):
         """Should stop polling before the thread, so that a poll that needs it again doesn't fail."""
@@ -343,12 +376,7 @@ class TestTriggerUpdateAfterPoll:
         await asyncio.sleep(0.05)
 
         # Stop polling
-        peripheral._polling = False
-        peripheral._poll_wakeup.set()
-        try:
-            await asyncio.wait_for(peripheral._poll_task, timeout=1.0)
-        except TimeoutError:
-            peripheral._poll_task.cancel()
+        await peripheral.handle_disable()
 
         # trigger_port_update_fire_and_forget should be called because TRIGGER_UPDATE_AFTER_POLL is True
         spy_trigger.assert_called()
@@ -368,12 +396,7 @@ class TestTriggerUpdateAfterPoll:
         await asyncio.sleep(0.05)
 
         # Stop polling
-        peripheral._polling = False
-        peripheral._poll_wakeup.set()
-        try:
-            await asyncio.wait_for(peripheral._poll_task, timeout=1.0)
-        except TimeoutError:
-            peripheral._poll_task.cancel()
+        await peripheral.handle_disable()
 
         # trigger_port_update_fire_and_forget should not be called because TRIGGER_UPDATE_AFTER_POLL is False
         spy_trigger.assert_not_called()
