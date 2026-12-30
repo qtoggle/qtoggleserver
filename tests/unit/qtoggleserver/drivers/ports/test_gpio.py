@@ -102,6 +102,15 @@ class TestReplacedPorts:
 
         assert direction(pins, 17) == "-"
 
+    async def test_removed_and_added_again_sets_up(self, pins, add):
+        p = await add(self.PORTS)
+        await p.cleanup_ports(persisted_data=True)
+        await peripherals.remove(p.get_id())
+        (pins / "gpio17" / "direction").write_text("out")
+        await add(self.PORTS)
+
+        assert direction(pins, 17) == "low"
+
     async def test_enabling_again_sets_up(self, pins, add):
         await add(self.PORTS)
         (pins / "gpio17" / "direction").write_text("out")

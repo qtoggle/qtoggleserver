@@ -78,6 +78,11 @@ class GPIOPort(PeripheralPort, metaclass=abc.ABCMeta):
         _applied_settings.pop(self._no, None)
         await super().handle_disable()
 
+    async def remove(self, persisted_data: bool = True, trigger_event: bool = True) -> None:
+        if persisted_data:  # gone for good, not just replaced
+            _applied_settings.pop(self._no, None)
+        await super().remove(persisted_data=persisted_data, trigger_event=trigger_event)
+
     async def attr_is_writable(self) -> bool:
         return self._output if self._output is not None else await self.is_output()
 
