@@ -69,7 +69,7 @@ class Agent(ServiceInterface):
         self.secrets_by_address[address.lower()] = secret
 
     def rem_device(self, address: str) -> None:
-        self.secrets_by_address.pop(address, None)
+        self.secrets_by_address.pop(address.lower(), None)
 
     @method()
     async def Release(self):
@@ -268,6 +268,8 @@ class BLEPeripheral(polled.PolledPeripheral, metaclass=abc.ABCMeta):
         agent.add_device(self._address, self._secret)
 
     async def handle_cleanup(self) -> None:
+        # Stop polling first, as it needs the secret that the agent holds
+        await super().handle_cleanup()
         agent = await get_agent()
         agent.rem_device(self._address)
 
