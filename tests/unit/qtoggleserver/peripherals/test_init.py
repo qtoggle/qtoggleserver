@@ -255,3 +255,56 @@ class TestConfigImport:
         ]
         assert [(p.get_id(), p.get_params()) for p in ps if not p.get_error()] == [("p2", {"dummy_param": "v"})]
         assert await persist.get("peripherals", "p1") is not None
+
+
+class TestConfigPortsImport:
+    GPIO = "qtoggleserver.drivers.ports.gpio.DummyGPIO"
+    NUMERIC = "qtoggleserver.drivers.ports.dummynumeric.DummyNumeric"
+
+    @pytest.fixture
+    async def start(self, mocker, mock_persist_driver):
+        """Start as if the server had just been restarted, with some ports in the config file."""
+
+        async def start(*config: dict) -> dict:
+            for p in list(peripherals.get_all()):
+                await peripherals.remove(p.get_id(), persisted_data=False)
+            mocker.patch.object(settings, "ports", list(config))
+            await peripherals.init()
+            return {p.get_driver(): p for p in peripherals.get_all()}
+
+        yield start
+
+        for p in list(peripherals.get_all()):
+            await peripherals.remove(p.get_id())
+
+    async def test_one_peripheral_for_each_driver(self, start):
+        ps = await start(
+            {"driver": self.GPIO, "no": 1, "def_output": True},
+            {"driver": self.NUMERIC, "no": 1},
+            {"driver": self.GPIO, "no": 2, "def_value": True},
+        )
+
+        assert ps[self.GPIO].get_params() == {"ports": {"gpio1": {"output": True}, "gpio2": {"initial_value": True}}}
+        assert ps[self.NUMERIC].get_params() == {"ports": {"numeric1": {}}}
+        assert ps[self.GPIO].get_name() is None
+
+    async def test_only_once(self, start):
+        config = {"driver": self.GPIO, "no": 1}
+        ps = await start(config)
+        await peripherals.remove(ps[self.GPIO].get_id())
+
+        assert not await start(config)
+
+    @pytest.mark.parametrize("driver", ["missing.Driver", "tests.unit.qtoggleserver.mock.ports.MockBooleanPort"])
+    async def test_failed_driver_is_tried_again(self, start, mocker, driver):
+        config = [{"driver": driver, "no": 1}, {"driver": self.GPIO, "no": 1}]
+        assert list(await start(*config)) == [self.GPIO]
+
+        # The add-on has been installed, or updated
+        load_driver = peripherals.manager.load_driver
+        mocker.patch.object(
+            peripherals.manager,
+            "load_driver",
+            side_effect=lambda d: load_driver(self.NUMERIC if d == driver else d),
+        )
+        assert set(await start(*config)) == {self.GPIO, driver}

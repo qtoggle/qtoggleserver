@@ -118,7 +118,38 @@ class PeripheralManager(DriverManager[Peripheral]):
 
     async def load(self) -> None:
         await self.import_config(Peripheral, settings.peripherals)
+        await self._import_config_ports(settings.ports)
         await super().load()
+
+    async def _import_config_ports(self, entries: list[dict[str, Any]]) -> None:
+        """Save the ports of the config file, where older versions had them, as one peripheral for each driver. What
+        fails, such as for a missing add-on, is tried again at the next start."""
+
+        entries_by_driver: dict[str | None, list[dict[str, Any]]] = {}
+        for entry in entries:
+            entries_by_driver.setdefault(entry.get("driver"), []).append(entry)
+
+        imported = await persist.get_value("ports_config_imported") or []
+        for driver, driver_entries in entries_by_driver.items():
+            if driver in imported:
+                logger.warning("ignoring the ports of %s in the config file, already imported", driver)
+                continue
+
+            try:
+                driver_class = self.load_driver(driver)
+                if not issubclass(driver_class, Peripheral):
+                    raise TypeError(f"{driver} is not a peripheral")
+                params = await driver_class.convert_config_ports(driver_entries)
+                driver_class.check_params(params)
+            except Exception:
+                logger.exception("failed to import the ports of %s from the config file", driver)
+                continue
+
+            id_ = self._make_config_id(Peripheral, driver, params)
+            await persist.replace(self._persist_collection, id_, {"driver": driver, "params": params})
+            imported = [*imported, driver]
+            await persist.set_value("ports_config_imported", imported)
+            logger.info("imported the ports of %s from the config file, which can be removed from there", driver)
 
     def convert_config_args(self, args: dict[str, Any]) -> dict[str, Any]:
         return args | {"id": args.get("name")}

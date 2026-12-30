@@ -779,7 +779,7 @@ class Slave(logging_utils.LoggableMixin):
             try:
                 await self._add_port(attrs)
             except Exception as e:
-                # A statically configured or peripheral port may hold the reserved id, as both load before slaves
+                # A peripheral port may hold the reserved id, as it loads before slaves
                 self.error("failed to add port %s: %s", port_id, e)
 
         # Removed ports

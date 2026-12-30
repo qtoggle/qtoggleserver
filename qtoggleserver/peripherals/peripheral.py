@@ -114,6 +114,13 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
 
         return transformed_port_args
 
+    @classmethod
+    async def convert_config_ports(cls, entries: list[dict[str, Any]]) -> dict[str, Any]:
+        """Return the params that replace the entries of the `ports` section of the config file that have this driver.
+        Only drivers that used to be there implement this."""
+
+        raise NotImplementedError()
+
     @abc.abstractmethod
     async def make_port_args(self) -> list[dict[str, Any] | type[PeripheralPort]]:
         raise NotImplementedError()

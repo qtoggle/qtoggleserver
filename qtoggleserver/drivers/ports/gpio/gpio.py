@@ -6,67 +6,47 @@ from collections.abc import Callable
 from functools import wraps
 from typing import TextIO
 
-from qtoggleserver.core import ports
 from qtoggleserver.core.typing import NullablePortValue, PortValue
+from qtoggleserver.lib import gpio
 from qtoggleserver.utils import json as json_utils
 
 
-def _retry_after_configure(func: Callable) -> Callable:
+def _retry_after_open(func: Callable) -> Callable:
     @wraps(func)
     async def wrapper(self, *args, **kwargs):  # noqa: ANN001, ANN202
         try:
             return await func(self, *args, **kwargs)
         except OSError as e:
             # If for some reason the GPIO controller has been disconnected and reconnected in the meantime,
-            # we get an `ENODEV` and we retry after attempting a reconfiguration.
+            # we get an `ENODEV` and we retry after opening it again.
             if e.errno == errno.ENODEV:
                 self.error("GPIO device missing (controller disconnected?), retrying")
                 await asyncio.sleep(1)
-                self._configure()
+                self._open()
                 return await func(self, *args, **kwargs)
             raise
 
     return wrapper
 
 
-class GPIO(ports.Port):
-    TYPE = ports.TYPE_BOOLEAN
-
-    ADDITIONAL_ATTRDEFS = {
-        "output": {
-            "display_name": "Is Output",
-            "description": "Controls the port direction.",
-            "type": "boolean",
-            "modifiable": True,
-            "group": "General",
-            "order": 280,
-        }
-    }
-
+class GPIOPort(gpio.GPIOPort):
     BASE_PATH = "/sys/class/gpio"
 
-    def __init__(self, no: int, def_value: bool | None = None, def_output: bool | None = None) -> None:
-        self._no: int = no
-        self._def_value: bool | None = def_value
-        self._def_output: bool | None = def_output
-
+    def __init__(self, **kwargs) -> None:
         self._val_file: TextIO | None = None
         self._dir_file: TextIO | None = None
 
-        super().__init__(port_id=f"gpio{no}")
+        super().__init__(**kwargs)
 
-    async def handle_enable(self) -> None:
-        self._configure()
+    async def open(self) -> None:
+        self._open()
 
-        if self._def_output is not None:
-            await self.attr_set_output(self._def_output)
-
-    @_retry_after_configure
+    @_retry_after_open
     async def read_value(self) -> NullablePortValue:
         self._val_file.seek(0)
         return self._val_file.read(1) == "1"
 
-    @_retry_after_configure
+    @_retry_after_open
     async def write_value(self, value: PortValue) -> None:
         self._val_file.seek(0)
         if value:
@@ -78,44 +58,33 @@ class GPIO(ports.Port):
         self._val_file.write(value)
         self._val_file.flush()
 
-    async def attr_is_writable(self) -> bool:
-        return await self._is_output()
-
-    async def attr_set_output(self, output: bool) -> None:
-        if not self._dir_file:
-            return
-
-        self._dir_file.seek(0)
-
-        if output:
-            text = "out"
+    async def configure(self, output: bool) -> None:
+        if output and self._initial_value is not None:
+            text = "high" if self._initial_value else "low"  # both also make it an output
+        elif output == await self.is_output():
+            return  # making it an output again would reset its value
         else:
-            text = "in"
+            text = "out" if output else "in"
 
         self.debug('writing "%s" to "%s"', text, self._dir_file.name)
+        self._dir_file.seek(0)
         self._dir_file.write(text)
         self._dir_file.flush()
 
-        if output and self._def_value is not None:
-            await self.write_value(self._def_value)
-
-    async def attr_is_output(self) -> bool:
-        return await self._is_output()
-
-    @_retry_after_configure
-    async def _is_output(self) -> bool:
+    @_retry_after_open
+    async def is_output(self) -> bool:
         if not self._dir_file:
             return False
 
         self._dir_file.seek(0)
         return self._dir_file.read(3) == "out"
 
-    def _configure(self) -> None:
-        self.debug("configuring GPIO")
+    def _open(self) -> None:
+        self.debug("opening GPIO")
         try:
             (self._val_file, self._dir_file) = self._open_files()
         except Exception as e:
-            self.error("configuration failed: %s", e)
+            self.error("opening GPIO failed: %s", e)
             raise
 
     def _open_files(self) -> tuple[TextIO, TextIO]:
@@ -127,3 +96,10 @@ class GPIO(ports.Port):
                 f.write(str(self._no))
 
         return open(os.path.join(path, "value"), "r+"), open(os.path.join(path, "direction"), "r+")
+
+
+class GPIO(gpio.GPIOPeripheral):
+    DISPLAY_NAME = "GPIO"
+    DESCRIPTION = "Uses the GPIOs of the system, through /sys/class/gpio."
+
+    PORT_CLASS = GPIOPort

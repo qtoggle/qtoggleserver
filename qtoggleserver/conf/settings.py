@@ -152,10 +152,9 @@ class reverse:
     retry_interval: int = 5
 
 
-# Event handlers and peripherals are saved, not configured; these are only imported once
+# Event handlers and peripherals are saved, not configured; these are only imported once. Ports become peripherals.
 event_handlers: list[dict[str, _Any]] = []
 peripherals: list[dict[str, _Any]] = []
-
 ports: list[dict[str, _Any]] = []
 
 metadata: list[dict[str, _Any]] = []
