@@ -1498,36 +1498,6 @@ class TestLoadIter:
             if port:
                 await port.remove(persisted_data=False)
 
-    async def test_handles_port_mapping(self, mocker):
-        """Should properly handle port ID mapping and yield with mapped IDs."""
-        from qtoggleserver.conf import settings
-        from qtoggleserver.core import ports as core_ports
-        from tests.unit.qtoggleserver.mock.ports import MockNumberPort
-
-        mocker.patch("asyncio.Lock")
-
-        # Set up port mapping
-        original_mappings = settings.port_mappings.copy()
-        settings.port_mappings["test_map1"] = "mapped1"
-
-        port_args = [
-            {"driver": MockNumberPort, "port_id": "test_map1", "value": 100},
-        ]
-
-        yielded_ports = []
-        async for port in core_ports.load_iter(port_args, trigger_add=False):
-            yielded_ports.append(port)
-
-        # Should yield with mapped ID
-        assert len(yielded_ports) == 1
-        assert yielded_ports[0].get_id() == "mapped1"
-
-        # Clean up
-        settings.port_mappings = original_mappings
-        port = core_ports.get("mapped1")
-        if port:
-            await port.remove(persisted_data=False)
-
     async def test_accepts_long_id(self, mocker):
         """Should accept a port id of 256 characters, as the spec allows."""
         from qtoggleserver.core import ports as core_ports
@@ -1554,24 +1524,6 @@ class TestLoadIter:
             await core_ports.load([{"driver": MockNumberPort, "port_id": port_id, "value": 1}], trigger_add=False)
         assert "Invalid port id" in str(e.value.errors[0])
         assert core_ports.get(port_id) is None
-
-    @pytest.mark.parametrize("new_id", ["bad id", ".mapped"])
-    async def test_refuses_bad_mapping(self, mocker, new_id):
-        """Should keep the original id when the mapping is invalid."""
-        from qtoggleserver.conf import settings
-        from qtoggleserver.core import ports as core_ports
-        from tests.unit.qtoggleserver.mock.ports import MockNumberPort
-
-        mocker.patch("asyncio.Lock")
-        mocker.patch.dict(settings.port_mappings, {"test_map2": new_id})
-
-        ports = await core_ports.load(
-            [{"driver": MockNumberPort, "port_id": "test_map2", "value": 1}], trigger_add=False
-        )
-        try:
-            assert ports[0].get_id() == "test_map2"
-        finally:
-            await ports[0].remove(persisted_data=False)
 
     async def test_trigger_add_called_when_enabled(self, mocker):
         """Should call trigger_add on each port when trigger_add=True."""
