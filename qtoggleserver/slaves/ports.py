@@ -195,9 +195,6 @@ class SlavePort(core_ports.BasePort):
 
         return attrdefs
 
-    def map_id(self, new_id: str) -> None:
-        raise core_ports.PortError("Slave ports cannot be mapped")
-
     def get_remote_id(self) -> str:
         return self._remote_id
 

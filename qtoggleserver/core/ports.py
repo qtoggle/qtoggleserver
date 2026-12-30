@@ -526,11 +526,6 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
     def get_id(self) -> str:
         return self._id
 
-    def map_id(self, new_id: str) -> None:
-        self._id = new_id
-        self.debug("mapped to %s", new_id)
-        self.set_logger_name(new_id)
-
     def get_type(self) -> str:
         # This shorthand method is not implemented as an attribute getter to avoid overhead of async calls
         return self._type
@@ -1463,34 +1458,6 @@ async def load_iter(
         for port in new_ports.values():
             _ports_by_id.pop(port.get_id())
         raise
-
-    # Map IDs
-    for port in new_ports.values():
-        # Don't map virtual port IDs
-        if await port.get_attr("virtual"):
-            continue
-
-        old_id = port.get_id()
-        new_id = settings.port_mappings.get(old_id)
-        if not new_id:
-            continue
-
-        if new_id in _ports_by_id:
-            logger.error("cannot map port %s to %s: new id already exists", old_id, new_id)
-            continue
-
-        if not re.match(ID_PATTERN, new_id):
-            logger.error("cannot map port %s to %s: invalid port id", old_id, new_id)
-            continue
-
-        try:
-            port.map_id(new_id)
-        except Exception as e:
-            logger.error("cannot map port %s to %s: %s", old_id, new_id, e)
-            continue
-
-        _ports_by_id.pop(old_id)
-        _ports_by_id[port.get_id()] = port
 
     # Load created ports and yield each one
     for i, port in new_ports.items():
