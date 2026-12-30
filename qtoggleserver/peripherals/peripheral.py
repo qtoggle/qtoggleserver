@@ -272,20 +272,18 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
     def handle_online(self) -> None:
         pass
 
-    async def trigger_port_update(self, save: bool = False) -> None:
+    async def trigger_port_update(self) -> None:
         self._port_update_task = None
         for port in self._ports_by_id.values():
             port.invalidate_attrs()
             if port.is_enabled():
                 await port.trigger_update()
-                if save:
-                    port.save_asap()
 
-    def trigger_port_update_fire_and_forget(self, save: bool = False) -> None:
+    def trigger_port_update_fire_and_forget(self) -> None:
         if self._port_update_task:
             return  # already scheduled
 
-        self._port_update_task = asyncio.create_task(self.trigger_port_update(save))
+        self._port_update_task = asyncio.create_task(self.trigger_port_update())
 
     def trigger_update_fire_and_forget(self) -> None:
         asyncio_utils.fire_and_forget(self.trigger_update())
