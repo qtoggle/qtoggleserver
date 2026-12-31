@@ -177,6 +177,20 @@ class BaseDriver(metaclass=abc.ABCMeta):
 
         return await self.remove(collection, filt)
 
+    async def rename_samples(self, collection: str, new_ids: dict[Id, Id]) -> int:
+        """Move the samples of each object id in `new_ids` to its new id, next to those that are already there.
+
+        Return the number of moved samples."""
+
+        count = 0
+        pending = dict(new_ids)
+        while pending:
+            # The new id of an object may be the old one of another, whose samples must move first
+            old_id = next(o for o, n in pending.items() if n not in pending)
+            count += await self.update(collection, {"oid": pending.pop(old_id)}, {"oid": old_id})
+
+        return count
+
     def is_samples_supported(self) -> bool:
         """Tell whether samples are supported by this driver or not."""
 
