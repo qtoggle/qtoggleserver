@@ -283,6 +283,12 @@ async def cleanup_ports() -> None:
     await ports.cleanup()
 
 
+async def load_slaves() -> None:
+    if settings.slaves.enabled:
+        logger.info("loading slaves")
+        await slaves.load()
+
+
 async def init_slaves() -> None:
     if settings.slaves.enabled:
         logger.info("initializing slaves")
@@ -339,6 +345,7 @@ async def init() -> None:
     await init_metadata()
     await init_system()
     await init_persist()
+    await load_slaves()  # before anything that may have local ports, since slaves have their prefixes for themselves
     await init_peripherals()
     await init_events()
     await init_sessions()

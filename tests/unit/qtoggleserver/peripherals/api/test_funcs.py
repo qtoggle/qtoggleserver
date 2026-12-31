@@ -6,6 +6,7 @@ import pytest
 from qtoggleserver import peripherals, persist
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import events as core_events
+from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.drivers import DriverLoadError
 from qtoggleserver.core.ports import BasePort
@@ -290,7 +291,8 @@ class TestDeletePeripheral:
 
 
 async def migrate(p: MockPeripheral, new_name: str | None) -> None:
-    await peripherals.prepare_migration(p, new_name)
+    async with peripherals.migrated_port_data(p, new_name):
+        pass
     await peripherals.cleanup_migration(p, new_name)
 
 
@@ -575,7 +577,7 @@ class TestPatchPeripheral:
         assert await persist.get(BasePort.PERSIST_COLLECTION, "id1") == {"id": "id1", "tag": "t1"}
 
     async def test_rename_not_called_when_name_unchanged(self, mock_api_request_maker, mock_peripheral1, mocker):
-        spy_prepare = mocker.patch("qtoggleserver.peripherals.prepare_migration")
+        spy_prepare = mocker.patch("qtoggleserver.peripherals.migrated_port_data")
         spy_cleanup = mocker.patch("qtoggleserver.peripherals.cleanup_migration")
         payload = MOCK_PERIPHERAL1_DATA.copy()
         request = mock_api_request_maker(
@@ -592,7 +594,7 @@ class TestPatchPeripheral:
         spy_cleanup.assert_not_called()
 
     async def test_rename_called_when_name_changes(self, mock_api_request_maker, mock_peripheral1, mocker):
-        spy_prepare = mocker.patch("qtoggleserver.peripherals.prepare_migration")
+        spy_prepare = mocker.patch("qtoggleserver.peripherals.migrated_port_data")
         spy_cleanup = mocker.patch("qtoggleserver.peripherals.cleanup_migration")
         mock_peripheral2 = make_mock_peripheral(
             name=MOCK_PERIPHERAL2_DATA["name"],
@@ -633,6 +635,72 @@ class TestRefusedChange:
 
         for name in ("p1", "p2"):
             assert (await persist.get("ports", f"{name}.id1"))["display_name"] == f"Port of {name}"
+
+    @pytest.mark.parametrize("error", [OSError, asyncio.CancelledError])
+    @pytest.mark.parametrize("step", ["copy", "cleanup", "replace"])
+    async def test_failed_rename_leaves_no_data(self, mocker, step, error):
+        """Should leave the saved data of all ports as it was, wherever the rename fails."""
+
+        old_data = {"display_name": "Data of an old port"}
+        await persist.replace("ports", "new.id2", old_data)
+        await persist.replace("ports", "p1.id2", {"display_name": "Port 2 of p1"})
+        before = sorted(await persist.query("ports"), key=lambda d: d["id"])
+        p = peripherals.get("p1")
+
+        if step == "copy":
+            replace = persist.replace
+
+            async def failing_replace(collection, id_, data):
+                if id_ == "new.id2" and data["display_name"] != old_data["display_name"]:
+                    await replace(collection, id_, data)
+                    raise error
+                return await replace(collection, id_, data)
+
+            mocker.patch("qtoggleserver.persist.replace", failing_replace)
+        elif step == "cleanup":
+            mocker.patch.object(p, "cleanup_ports", side_effect=error)
+        else:
+            mocker.patch.object(MockPeripheral, "handle_init", side_effect=[error, None])
+
+        with pytest.raises(error):
+            await peripherals.manager.rebuild(p, p.to_persisted() | {"name": "new"})
+        mocker.stopall()
+
+        after = sorted(await persist.query("ports"), key=lambda d: d["id"])
+        assert [(d["id"], d["display_name"]) for d in after] == [(d["id"], d["display_name"]) for d in before]
+
+    @pytest.mark.parametrize("fails", [False, True])
+    async def test_rename_with_overlapping_ids(self, mocker, fails):
+        """Should keep the data of each port, when the new id of one is the old id of another."""
+
+        make_port_args = MockPeripheral.make_port_args
+
+        async def make_dotted_port_args(p):
+            return [a | {"id": id_} for a, id_ in zip(await make_port_args(p), ("b.x", "x"), strict=True)]
+
+        mocker.patch.object(MockPeripheral, "make_port_args", make_dotted_port_args)
+        args = {"driver": self.DRIVER, "name": "a.b", "params": {"dummy_param": "v"}}
+        await peripherals_api_funcs.post_peripherals(self.request, args)
+        p = peripherals.get("a.b")
+        for port in p.get_ports():
+            await port.set_attr("display_name", f"Port {port.get_initial_id()}")
+            await port.save()
+
+        if fails:
+            mocker.patch.object(MockPeripheral, "handle_init", side_effect=[ValueError("refused"), None])
+            with pytest.raises(ValueError):
+                await peripherals.manager.rebuild(p, args | {"name": "a"})
+        else:
+            await peripherals.manager.rebuild(p, args | {"name": "a"})
+
+        name = "a.b" if fails else "a"
+        ports = peripherals.get(name).get_ports()
+        assert {port.get_id() for port in ports} == {f"{name}.b.x", f"{name}.x"}
+        for port in ports:
+            assert await port.get_attr("display_name") == f"Port {port.get_initial_id()}"
+            assert (await persist.get("ports", port.get_id()))["display_name"] == f"Port {port.get_initial_id()}"
+        saved_ids = {d["id"] for d in await persist.query("ports")}
+        assert saved_ids == {"p1.id1", "p2.id1", *(port.get_id() for port in ports)}
 
     async def test_display_name_stays(self, mocker):
         # It fails for the new peripheral, but not for the old one, which is put back
@@ -770,6 +838,7 @@ class TestPeripheralSlaveNameClash:
             admin_password="",
         )
         slaves_devices._slaves_by_name[slave.get_name()] = slave
+        port_prefixes.reserve(slave.get_name(), slave)
 
         return slave
 
@@ -777,7 +846,7 @@ class TestPeripheralSlaveNameClash:
         payload = MOCK_PERIPHERAL2_DATA.copy()
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
 
-        with pytest.raises(core_api.APIError, match="duplicate-peripheral") as e:
+        with pytest.raises(core_api.APIError, match="reserved-prefix") as e:
             await peripherals_api_funcs.post_peripherals(request, payload)
         assert e.value.status == 400
 
@@ -787,7 +856,7 @@ class TestPeripheralSlaveNameClash:
         payload["name"] = f"{MOCK_PERIPHERAL2_DATA['name']}.extra"
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
 
-        with pytest.raises(core_api.APIError, match="duplicate-peripheral"):
+        with pytest.raises(core_api.APIError, match="reserved-prefix"):
             await peripherals_api_funcs.post_peripherals(request, payload)
 
     async def test_rename_refused(self, slave_peripheral2, mock_api_request_maker, mock_peripheral1):
@@ -796,7 +865,7 @@ class TestPeripheralSlaveNameClash:
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
         )
 
-        with pytest.raises(core_api.APIError, match="duplicate-peripheral") as e:
+        with pytest.raises(core_api.APIError, match="reserved-prefix") as e:
             await peripherals_api_funcs.patch_peripheral(request, mock_peripheral1.get_id(), payload)
         assert e.value.status == 400
 
@@ -813,7 +882,7 @@ class TestPeripheralSlaveNameClash:
         assert result["name"] == MOCK_PERIPHERAL3_DATA["name"]
         await peripherals.remove(result["id"], persisted_data=True)
 
-    async def test_restore_skips_clashing_peripheral(self, slave_peripheral2, mock_api_request_maker, mocker):
+    async def test_restore_keeps_clashing_peripheral(self, slave_peripheral2, mock_api_request_maker, mocker):
         """Test that a backup written before the rule does not put a peripheral back into a slave's namespace."""
         payload2 = MOCK_PERIPHERAL2_DATA.copy()
         payload3 = MOCK_PERIPHERAL3_DATA.copy()
@@ -822,8 +891,10 @@ class TestPeripheralSlaveNameClash:
 
         await peripherals_api_funcs.put_peripherals(request, [payload2, payload3])
 
-        # The clashing one is skipped, the rest of the restore goes on
-        assert peripherals.get(MOCK_PERIPHERAL2_DATA["id"]) is None
+        # The clashing one can't run, but users see why; the rest of the restore goes on
+        assert "slave" in peripherals.get(MOCK_PERIPHERAL2_DATA["id"]).get_error()
+        await peripherals.remove(MOCK_PERIPHERAL2_DATA["id"], persisted_data=True)
+        assert port_prefixes.get_owner(f"{MOCK_PERIPHERAL2_DATA['id']}.x") is slave_peripheral2
         assert peripherals.get(MOCK_PERIPHERAL3_DATA["id"]) is not None
         await peripherals.remove(MOCK_PERIPHERAL3_DATA["id"], persisted_data=True)
 

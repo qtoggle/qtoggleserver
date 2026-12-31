@@ -60,6 +60,7 @@ class TestInit:
         "init_metadata",
         "init_system",
         "init_persist",
+        "load_slaves",
         "init_peripherals",
         "init_events",
         "init_sessions",
@@ -100,6 +101,17 @@ class TestInit:
 
         assert call_order.index("init_main") < call_order.index("init_ports")
         assert call_order.index("init_main") < call_order.index("init_slaves")
+
+    async def test_slaves_are_loaded_first(self, mocker):
+        """Slaves must reserve their names before peripherals and ports may use them."""
+
+        call_order = []
+        self._patch_steps(mocker, call_order)
+        mocker.patch("qtoggleserver.startup.main.set_ready")
+
+        await startup.init()
+
+        assert call_order.index("load_slaves") < call_order.index("init_peripherals")
 
     async def test_marks_main_ready_after_full_init(self, mocker):
         """init() should call main.set_ready() once initialization (including ports/slaves) has completed."""

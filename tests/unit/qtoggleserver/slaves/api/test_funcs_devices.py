@@ -5,6 +5,8 @@ from datetime import UTC, datetime
 import pytest
 
 from qtoggleserver.core import api as core_api
+from qtoggleserver.core import port_prefixes
+from qtoggleserver.core.device import attrs as core_device_attrs
 from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.slaves.api.funcs import devices as devices_api_funcs
 from qtoggleserver.slaves.devices import Slave
@@ -49,6 +51,49 @@ class TestForwardQuery:
         request = mock_api_request_maker("GET", "/", access_level=core_api.ACCESS_LEVEL_ADMIN, query=query)
         await devices_api_funcs.slave_device_forward(request, name="old", path="peripherals")
         assert slave.api_call.call_args.args[1] == path
+
+
+class TestForwardRename:
+    @pytest.fixture(autouse=True)
+    async def taken(self, slave, mocker):
+        other = Slave(name="other", scheme="http", host="h2", port=80, path="", admin_password="")
+        mocker.patch.dict(slaves_devices._slaves_by_name, {"other": other})
+        mocker.patch.object(core_device_attrs, "name", "master")
+        port_prefixes.reserve("inverter")
+
+    @pytest.mark.parametrize("online", [True, False])
+    @pytest.mark.parametrize("method", ["PATCH", "PUT"])
+    @pytest.mark.parametrize(
+        "name, error",
+        [
+            ("other", {"error": "duplicate-device"}),
+            ("master", {"error": "duplicate-device"}),
+            ("inverter", {"error": "reserved-prefix", "prefix": "inverter"}),
+        ],
+    )
+    async def test_refused(self, slave, mock_api_request_maker, name, error, method, online):
+        """Should refuse the name before the slave gets it, or before it is kept for an offline slave."""
+
+        slave._online = online
+        request = make_request(mock_api_request_maker, method)
+        with pytest.raises(core_api.APIError) as e:
+            await devices_api_funcs.slave_device_forward(request, name="old", path="device", params={"name": name})
+
+        assert e.value.status == 400
+        assert e.value.to_json() == error
+        slave.api_call.assert_not_called()
+        assert slave.get_cached_attrs()["name"] == "old"
+
+    @pytest.mark.parametrize("name", ["old", "new"])
+    async def test_allowed(self, slave, mock_api_request_maker, name):
+        request = make_request(mock_api_request_maker, "PATCH")
+        await devices_api_funcs.slave_device_forward(request, name="old", path="device", params={"name": name})
+        slave.api_call.assert_called_once()
+
+    async def test_name_of_a_port(self, slave, mock_api_request_maker):
+        request = make_request(mock_api_request_maker, "PATCH")
+        await devices_api_funcs.slave_device_forward(request, name="old", path="ports/x", params={"name": "other"})
+        slave.api_call.assert_called_once()
 
 
 class TestForwardSensitiveAttrs:

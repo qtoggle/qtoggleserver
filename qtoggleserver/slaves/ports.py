@@ -196,6 +196,9 @@ class SlavePort(core_ports.BasePort):
 
         return attrdefs
 
+    def get_prefix_owner(self) -> Slave:
+        return self._slave
+
     def get_remote_id(self) -> str:
         return self._remote_id
 

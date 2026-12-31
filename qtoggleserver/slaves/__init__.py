@@ -20,9 +20,14 @@ async def reset_slaves() -> None:
     await persist.remove("slaves")
 
 
-async def init() -> None:
+async def load() -> None:
     logger.debug("loading devices")
     await slaves_devices.load()
+
+
+async def init() -> None:
+    logger.debug("starting devices")
+    await slaves_devices.start()
 
     logger.debug("initializing discover mechanism")
     await discover.init()
