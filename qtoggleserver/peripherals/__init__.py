@@ -90,17 +90,19 @@ class PeripheralManager(DriverManager[Peripheral]):
             args = {k: v for k, v in args.items() if k != "id"}
 
         # Phase 1: Copy the port data to the new ids; the old data stays until the new peripheral is there
-        async with migrated_port_data(p, new_name):
-            # Consumers are told about the removed ports once we know whether they come back
-            await p.cleanup_ports(persisted_data=False, trigger_event=False)
-
-            try:
+        ports_removed = False
+        try:
+            async with migrated_port_data(p, new_name):
+                # Consumers are told about the removed ports once we know whether they come back
+                await p.cleanup_ports(persisted_data=False, trigger_event=False)
+                ports_removed = True
                 new_p = await self.replace(p.get_id(), args)
-            except Exception:
+        except Exception:
+            if ports_removed:
                 for port in p.get_ports():
                     await port.trigger_remove(permanent=False)
                 await self._init_restored_ports(p)
-                raise
+            raise
 
         new_p.take_over(p)
 
@@ -212,19 +214,20 @@ async def migrated_port_data(p: Peripheral, new_name: str | None) -> AsyncIterat
     """Copy the port data of a peripheral that is about to be renamed to the new port ids (phase 1). If the rename fails
     inside the context, put back what was there; the old data stays until `cleanup_migration()`."""
 
+    # Read everything first, since the new id of a port may be the old one of another
+    copies = {}
+    for port in p.get_ports():
+        old_port_id = port.get_id()
+        new_port_id = make_port_id(port, new_name)
+        if old_port_id != new_port_id and (data := await persist.get(BasePort.PERSIST_COLLECTION, old_port_id)):
+            logger.debug('copying port persisted data from "%s" to "%s"', old_port_id, new_port_id)
+            copies[new_port_id] = dict(data, id=new_port_id)
+
     replaced = {}
     try:
-        for port in p.get_ports():
-            old_port_id = port.get_id()
-            new_port_id = make_port_id(port, new_name)
-            if old_port_id == new_port_id:
-                continue
-
-            logger.debug('copying port persisted data from "%s" to "%s"', old_port_id, new_port_id)
-            data = await persist.get(BasePort.PERSIST_COLLECTION, old_port_id)
-            if data:
-                replaced[new_port_id] = await persist.get(BasePort.PERSIST_COLLECTION, new_port_id)
-                await persist.replace(BasePort.PERSIST_COLLECTION, new_port_id, dict(data, id=new_port_id))
+        for port_id, data in copies.items():
+            replaced[port_id] = await persist.get(BasePort.PERSIST_COLLECTION, port_id)
+            await persist.replace(BasePort.PERSIST_COLLECTION, port_id, data)
 
         yield
     except BaseException:  # also when cancelled
@@ -242,9 +245,10 @@ async def migrated_port_data(p: Peripheral, new_name: str | None) -> AsyncIterat
 async def cleanup_migration(p: Peripheral, new_name: str | None) -> None:
     """Delete the old port data, once the new peripheral has been added (phase 2)."""
 
+    new_port_ids = {make_port_id(port, new_name) for port in p.get_ports()}
     for port in p.get_ports():
         old_port_id = port.get_id()
-        if old_port_id == make_port_id(port, new_name):
+        if old_port_id in new_port_ids:
             continue
 
         logger.debug('removing old port persisted data "%s"', old_port_id)

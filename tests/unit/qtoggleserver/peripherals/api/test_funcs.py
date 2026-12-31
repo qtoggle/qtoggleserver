@@ -669,6 +669,39 @@ class TestRefusedChange:
         after = sorted(await persist.query("ports"), key=lambda d: d["id"])
         assert [(d["id"], d["display_name"]) for d in after] == [(d["id"], d["display_name"]) for d in before]
 
+    @pytest.mark.parametrize("fails", [False, True])
+    async def test_rename_with_overlapping_ids(self, mocker, fails):
+        """Should keep the data of each port, when the new id of one is the old id of another."""
+
+        make_port_args = MockPeripheral.make_port_args
+
+        async def make_dotted_port_args(p):
+            return [a | {"id": id_} for a, id_ in zip(await make_port_args(p), ("b.x", "x"), strict=True)]
+
+        mocker.patch.object(MockPeripheral, "make_port_args", make_dotted_port_args)
+        args = {"driver": self.DRIVER, "name": "a.b", "params": {"dummy_param": "v"}}
+        await peripherals_api_funcs.post_peripherals(self.request, args)
+        p = peripherals.get("a.b")
+        for port in p.get_ports():
+            await port.set_attr("display_name", f"Port {port.get_initial_id()}")
+            await port.save()
+
+        if fails:
+            mocker.patch.object(MockPeripheral, "handle_init", side_effect=[ValueError("refused"), None])
+            with pytest.raises(ValueError):
+                await peripherals.manager.rebuild(p, args | {"name": "a"})
+        else:
+            await peripherals.manager.rebuild(p, args | {"name": "a"})
+
+        name = "a.b" if fails else "a"
+        ports = peripherals.get(name).get_ports()
+        assert {port.get_id() for port in ports} == {f"{name}.b.x", f"{name}.x"}
+        for port in ports:
+            assert await port.get_attr("display_name") == f"Port {port.get_initial_id()}"
+            assert (await persist.get("ports", port.get_id()))["display_name"] == f"Port {port.get_initial_id()}"
+        saved_ids = {d["id"] for d in await persist.query("ports")}
+        assert saved_ids == {"p1.id1", "p2.id1", *(port.get_id() for port in ports)}
+
     async def test_display_name_stays(self, mocker):
         # It fails for the new peripheral, but not for the old one, which is put back
         mocker.patch.object(MockPeripheral, "handle_init", side_effect=[ValueError("refused"), None])
