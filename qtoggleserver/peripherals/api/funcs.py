@@ -24,10 +24,10 @@ def _without_output_fields(args: GenericJSONDict) -> GenericJSONDict:
 
 
 def _to_api_error(e: Exception) -> core_api.APIError:
+    if isinstance(e, core_ports.ReservedPort | port_prefixes.PrefixInUse):
+        return core_api.APIError(400, "reserved-prefix", prefix=e.prefix)
     if isinstance(e, core_ports.DuplicatePort):
         return core_api.APIError(400, "duplicate-port", id=e.port_id)
-    if isinstance(e, port_prefixes.PrefixInUse):
-        return core_api.APIError(400, "duplicate-peripheral")
 
     return core_api_drivers.to_api_error(e, duplicate_code="duplicate-peripheral")
 

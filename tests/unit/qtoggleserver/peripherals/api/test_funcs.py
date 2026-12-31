@@ -779,7 +779,7 @@ class TestPeripheralSlaveNameClash:
         payload = MOCK_PERIPHERAL2_DATA.copy()
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
 
-        with pytest.raises(core_api.APIError, match="duplicate-peripheral") as e:
+        with pytest.raises(core_api.APIError, match="reserved-prefix") as e:
             await peripherals_api_funcs.post_peripherals(request, payload)
         assert e.value.status == 400
 
@@ -789,7 +789,7 @@ class TestPeripheralSlaveNameClash:
         payload["name"] = f"{MOCK_PERIPHERAL2_DATA['name']}.extra"
         request = mock_api_request_maker("POST", "/api/peripherals", access_level=core_api.ACCESS_LEVEL_ADMIN)
 
-        with pytest.raises(core_api.APIError, match="duplicate-peripheral"):
+        with pytest.raises(core_api.APIError, match="reserved-prefix"):
             await peripherals_api_funcs.post_peripherals(request, payload)
 
     async def test_rename_refused(self, slave_peripheral2, mock_api_request_maker, mock_peripheral1):
@@ -798,7 +798,7 @@ class TestPeripheralSlaveNameClash:
             "PATCH", f"/api/peripherals/{mock_peripheral1.get_id()}", access_level=core_api.ACCESS_LEVEL_ADMIN
         )
 
-        with pytest.raises(core_api.APIError, match="duplicate-peripheral") as e:
+        with pytest.raises(core_api.APIError, match="reserved-prefix") as e:
             await peripherals_api_funcs.patch_peripheral(request, mock_peripheral1.get_id(), payload)
         assert e.value.status == 400
 

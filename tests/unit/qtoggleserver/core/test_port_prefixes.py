@@ -39,6 +39,14 @@ class TestReserve:
         with pytest.raises(port_prefixes.PrefixInUse):
             port_prefixes.reserve("hub", SLAVE)
 
+    @pytest.mark.parametrize("prefix, reserved", [("hub", "hub.extra"), ("hub.extra.more", "hub.extra")])
+    def test_error_tells_existing_reservation(self, prefix, reserved):
+        port_prefixes.reserve("hub.extra", "other")
+        with pytest.raises(port_prefixes.PrefixInUse) as e:
+            port_prefixes.reserve(prefix, SLAVE)
+
+        assert (e.value.prefix, e.value.owner) == (reserved, "other")
+
     def test_ownerless_ones_may_overlap(self):
         port_prefixes.reserve("hub")
         port_prefixes.reserve("hub.extra")
@@ -109,6 +117,7 @@ class TestLoadPort:
 
         assert isinstance(e.value.errors[0], core_ports.ReservedPort)
         assert str(e.value.errors[0]) == "Port id hub.x is reserved for slave hub"
+        assert e.value.errors[0].prefix == "hub"
         assert core_ports.get("hub.x") is None
 
     async def test_owner(self, load):

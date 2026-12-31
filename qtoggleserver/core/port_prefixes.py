@@ -13,8 +13,11 @@ _owners_by_prefix: dict[str, object | None] = {}
 
 
 class PrefixInUse(Exception):
+    """Tells about an existing reservation, whose `prefix` may be longer or shorter than the refused one."""
+
     def __init__(self, prefix: str, owner: object | None) -> None:
         self.prefix: str = prefix
+        self.owner: object | None = owner
 
         super().__init__(f"Port ids that start with {prefix}. are used by {owner or 'this device'}")
 
@@ -30,7 +33,7 @@ def check(prefix: str, owner: object | None = None) -> None:
 
     for other_prefix, other_owner in _owners_by_prefix.items():
         if other_owner is not owner and _overlap(prefix, other_prefix):
-            raise PrefixInUse(prefix, other_owner)
+            raise PrefixInUse(other_prefix, other_owner)
 
     if owner:
         for port in core_ports.get_all():
@@ -53,10 +56,23 @@ def release(prefix: str, owner: object | None = None) -> None:
         _owners_by_prefix.pop(prefix, None)
 
 
+def check_port_id(port_id: str, owner: object | None = None) -> None:
+    """Raise `PrefixInUse` if the port id has the exclusive prefix of anybody but `owner`."""
+
+    parts = port_id.split(".")
+    for i in range(1, len(parts)):
+        prefix = ".".join(parts[:i])
+        other_owner = _owners_by_prefix.get(prefix)
+        if other_owner is not None and other_owner is not owner:
+            raise PrefixInUse(prefix, other_owner)
+
+
 def get_owner(port_id: str) -> object | None:
     """Return the owner whose exclusive prefix the port id has, or `None` if it has no such prefix."""
 
-    parts = port_id.split(".")
-    prefixes = (".".join(parts[:i]) for i in range(1, len(parts)))
+    try:
+        check_port_id(port_id)
+    except PrefixInUse as e:
+        return e.owner
 
-    return next((owner for p in prefixes if (owner := _owners_by_prefix.get(p))), None)
+    return None

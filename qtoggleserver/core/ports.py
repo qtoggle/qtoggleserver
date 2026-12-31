@@ -172,9 +172,10 @@ class DuplicatePort(PortLoadError):
 
 
 class ReservedPort(DuplicatePort):
-    def __init__(self, port_id: str, owner: object) -> None:
+    def __init__(self, port_id: str, prefix: str, owner: object) -> None:
         super().__init__(port_id)
         self.args = (f"Port id {port_id} is reserved for {owner}",)
+        self.prefix: str = prefix
 
 
 class PortLoadErrors(Exception):
@@ -1456,9 +1457,10 @@ async def load_iter(
             errors[i] = DuplicatePort(port_id).with_traceback(stack_to_traceback())
             continue
 
-        owner = port_prefixes.get_owner(port_id)
-        if owner and owner is not port.get_prefix_owner():
-            errors[i] = ReservedPort(port_id, owner).with_traceback(stack_to_traceback())
+        try:
+            port_prefixes.check_port_id(port_id, port.get_prefix_owner())
+        except port_prefixes.PrefixInUse as e:
+            errors[i] = ReservedPort(port_id, e.prefix, e.owner).with_traceback(stack_to_traceback())
             continue
 
         _ports_by_id[port.get_id()] = port

@@ -46,8 +46,10 @@ async def add_virtual_port(attrs: GenericJSONDict) -> core_ports.BasePort:
     if core_ports.get(id_):
         raise core_api.APIError(400, "duplicate-port")
 
-    if port_prefixes.get_owner(id_):
-        raise core_api.APIError(400, "duplicate-port")
+    try:
+        port_prefixes.check_port_id(id_)
+    except port_prefixes.PrefixInUse as e:
+        raise core_api.APIError(400, "reserved-prefix", prefix=e.prefix) from e
 
     if len(core_vports.all_port_args()) >= settings.core.virtual_ports:
         raise core_api.APIError(400, "too-many-ports")

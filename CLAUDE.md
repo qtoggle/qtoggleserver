@@ -84,6 +84,7 @@ Port ids match `ID_PATTERN` in `core/ports.py`: up to 256 characters, dots allow
 - `core/port_prefixes.py` keeps track of who reserved a prefix. Whoever has names that become prefixes reserves them there, so that `core` never has to import `slaves`. Whoever reserves a prefix must release it, also when something fails or is cancelled. Drivers do so in `release_instance()`.
 - Slave ports are `<slave name>.<remote id>`. A slave has its prefix for itself: any other port with it is refused when it loads. `BasePort.get_prefix_owner()` tells whose prefix a port may use.
 - Named peripherals call their ports `<peripheral name>.<port id>`, and names may have dots. Their reservation is shared: it only keeps slaves away, and other local ports, such as virtual ones, may use the same prefix.
+- The API refuses what breaks a reservation with the `reserved-prefix` error and its `prefix`, as in the Master-Slave Operation 1.1 spec. Names of slaves are also checked before they are sent to the slave, with `Slave.check_name()`.
 - Slaves are loaded first at startup, before any peripheral or port, and are started last. So a slave wins when old data has a clash.
 - The peripheral API refuses a peripheral with a port id that is taken (`init_ports(refuse_duplicates=True)`). At startup, only such ports are skipped.
 

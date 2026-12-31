@@ -246,22 +246,29 @@ class Slave(logging_utils.LoggableMixin):
             # We have to trigger an update event here, to inform consumers about disabling
             await self.trigger_update()
 
-        # Check for duplicate name
-        if new_name in _slaves_by_name or core_device_attrs.name == new_name:
-            logger.error("a slave with name %s already exists", new_name)
-            raise exceptions.DeviceAlreadyExists(new_name)
-
         try:
-            port_prefixes.check(new_name, self)
-        except port_prefixes.PrefixInUse as e:
-            logger.error("name %s can't be used: %s", new_name, e)
-            raise exceptions.DeviceAlreadyExists(new_name) from e
+            self.check_name(new_name)
+        except exceptions.DeviceAlreadyExists as e:
+            self.error("can't be renamed: %s", e)
+            raise
 
         # Rename associated ports persisted data
         try:
             await self._rename_ports_persisted_data(new_name)
         except Exception:
             logger.exception("renaming ports persisted data failed")
+
+    def check_name(self, name: str) -> None:
+        """Raise `DeviceAlreadyExists` if this slave can't have the name, or its subclass `DeviceNameReserved` if only
+        the port id prefix is a problem."""
+
+        if name == core_device_attrs.name or _slaves_by_name.get(name, self) is not self:
+            raise exceptions.DeviceAlreadyExists(name)
+
+        try:
+            port_prefixes.check(name, self)
+        except port_prefixes.PrefixInUse as e:
+            raise exceptions.DeviceNameReserved(name, e.prefix) from e
 
     def get_name(self) -> str:
         return self._name
@@ -746,9 +753,8 @@ class Slave(logging_utils.LoggableMixin):
         self._keep_provisioning_attrs(attrs)
         await self.update_cached_attrs(attrs)
 
-        if just_added and (name in _slaves_by_name or core_device_attrs.name == name):
-            self.error("device already exists")
-            raise exceptions.DeviceAlreadyExists(name)
+        if just_added:
+            self.check_name(name)
 
     async def fetch_and_update_ports(self) -> None:
         self.debug("fetching ports")
@@ -1668,11 +1674,8 @@ async def add(
             slave.debug("listen support not detected, auto-enabling polling")
             poll_interval = _DEFAULT_POLL_INTERVAL
 
-    try:
-        port_prefixes.reserve(name, slave)
-    except port_prefixes.PrefixInUse as e:
-        slave.error("name can't be used: %s", e)
-        raise exceptions.DeviceAlreadyExists(name) from e
+    slave.check_name(name)
+    port_prefixes.reserve(name, slave)
     _slaves_by_name[name] = slave
 
     if enabled:
