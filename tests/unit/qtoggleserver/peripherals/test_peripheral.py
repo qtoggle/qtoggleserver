@@ -439,9 +439,11 @@ class TestPortManagement:
         fake_port1 = mocker.MagicMock()
         fake_port1.get_initial_id.return_value = "id1"
         fake_port1.remove = mocker.AsyncMock()
+        fake_port1.is_removed.return_value = False
         fake_port2 = mocker.MagicMock()
         fake_port2.get_initial_id.return_value = "id2"
         fake_port2.remove = mocker.AsyncMock()
+        fake_port2.is_removed.return_value = False
 
         p._ports_by_id = {"id1": fake_port1, "id2": fake_port2}
 

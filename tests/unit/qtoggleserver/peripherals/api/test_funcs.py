@@ -14,7 +14,7 @@ from qtoggleserver.peripherals.api import funcs as peripherals_api_funcs
 from qtoggleserver.peripherals.events import PeripheralUpdate
 from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.slaves.devices import Slave
-from tests.unit.qtoggleserver.mock.peripherals import MockPeripheral, make_mock_peripheral
+from tests.unit.qtoggleserver.mock.peripherals import MockPeripheral, MockPeripheralPort, make_mock_peripheral
 from tests.unit.qtoggleserver.mock.ports import MockNumberPort
 
 
@@ -678,6 +678,22 @@ class TestRename:
         await self.rename(p, "p2")
 
         assert "can't follow its new name" in caplog.text
+
+    async def test_port_added_meanwhile(self, mocker, mock_persist_driver):
+        """Should also remove a port that the driver adds while its peripheral is going away, and move its data."""
+
+        p = await self.add("p1")
+        await persist.replace("ports", "p1.new", {"display_name": "New"})
+
+        async def handle_cleanup():
+            await p.add_port({"driver": MockPeripheralPort, "id": "new"})
+
+        mocker.patch.object(p, "handle_cleanup", handle_cleanup)
+        new_p = await self.rename(p, "p2")
+
+        assert new_p.get_force_enabled() is None
+        assert core_ports.get("p1.new") is None
+        assert (await self.get_names()) == {"p2.new": "New"}
 
     async def test_storage_failure(self, mocker):
         """Should keep the old data, and the new peripheral disabled."""

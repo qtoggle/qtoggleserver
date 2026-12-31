@@ -67,6 +67,8 @@ class PeripheralManager(DriverManager[Peripheral]):
         p.debug("cleaning up")
         await p.stop_updates()
         await p.handle_cleanup()
+        # The driver may have added ports until now
+        await p.cleanup_ports(persisted_data=False)
 
     async def rebuild(self, p: Peripheral, args: dict[str, Any]) -> Peripheral:
         """Its ports go away and come back. If only they fail, the new peripheral stays, but disabled."""
@@ -83,12 +85,13 @@ class PeripheralManager(DriverManager[Peripheral]):
             args = {k: v for k, v in args.items() if k != "id"}
 
         # Consumers are told about the removed ports once we know whether they come back
+        ports = p.get_ports()
         await p.cleanup_ports(persisted_data=False, trigger_event=False)
 
         try:
             new_p = await self.replace(p.get_id(), args)
         except Exception:
-            for port in p.get_ports():
+            for port in ports:
                 await port.trigger_remove(permanent=False)
             await self._init_restored_ports(p)
             raise
@@ -96,7 +99,7 @@ class PeripheralManager(DriverManager[Peripheral]):
         new_p.take_over(p)
 
         # The old peripheral is gone for good, so ports whose id changes won't come back
-        for port in p.get_ports():
+        for port in ports:
             await port.trigger_remove(permanent=port.get_id() in new_port_ids)
 
         try:
