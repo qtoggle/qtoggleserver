@@ -4,6 +4,7 @@ import logging
 import time
 
 from collections import deque
+from typing import Any
 
 from qtoggleserver import system
 from qtoggleserver.core import api as core_api
@@ -105,6 +106,13 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
 
     def is_enabled(self) -> bool:
         return self._enabled
+
+    @classmethod
+    def rename_ports_in_params(cls, params: dict[str, Any], new_ids: dict[str, str]) -> dict[str, Any]:
+        """Return `params` with old port ids replaced with new ones. Drivers whose params have port ids extend it. The
+        params may also be those of a profile, so any of them may be missing."""
+
+        return params
 
     def supports_fake_events(self) -> bool:
         """Tell whether `handle_fake_event()` works, given the params."""

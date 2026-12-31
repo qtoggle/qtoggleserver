@@ -90,6 +90,11 @@ class Expression(metaclass=abc.ABCMeta):
     def _get_deps(self) -> set[str]:
         return set()
 
+    def rename_ports(self, new_ids: dict[str, str]) -> bool:
+        """Replace old port ids with new ones, without losing the state of functions. Tell if anything has changed."""
+
+        return False
+
     @staticmethod
     @abc.abstractmethod
     def parse(self_port_id: str | None, sexpression: str, role: Role, pos: int) -> Expression:

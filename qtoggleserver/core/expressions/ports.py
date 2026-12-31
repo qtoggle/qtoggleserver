@@ -40,6 +40,16 @@ class PortExpression(Expression, metaclass=abc.ABCMeta):
             self._cached_port = port
         return port
 
+    def rename_ports(self, new_ids: dict[str, str]) -> bool:
+        if self.port_id not in new_ids:
+            return False
+
+        self.port_id = new_ids[self.port_id]
+        self._cached_port = None
+        self._cached_deps = None
+
+        return True
+
     @staticmethod
     def parse(self_port_id: str | None, sexpression: str, role: Role, pos: int) -> Expression:
         stripped = sexpression.lstrip()

@@ -221,6 +221,27 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
         # Prepared here, so that a broken filter fails the handler once at load time, rather than every event
         self._prepare_filter()
 
+    @classmethod
+    def rename_ports_in_params(cls, params: dict[str, Any], new_ids: dict[str, str]) -> dict[str, Any]:
+        params = super().rename_ports_in_params(params, new_ids)
+        if not params.get("filter"):
+            return params
+
+        def rename(part: dict[str, Any], name: str) -> dict[str, Any]:
+            if not part.get(name):
+                return part
+            return part | {name: core_expressions.rename_ports(part[name], new_ids, core_expressions.Role.FILTER)}
+
+        filter_ = rename(params["filter"], "expression")
+        if port := filter_.get("port"):
+            port = rename(port, "value_expression")
+            if ids := port.get("id"):
+                ids = [new_ids.get(i, i) for i in ids] if isinstance(ids, list) else new_ids.get(ids, ids)
+                port = port | {"id": ids}
+            filter_ = filter_ | {"port": port}
+
+        return params | {"filter": filter_}
+
     def _prepare_filter(self) -> None:
         error = json_utils.find_schema_error(self._filter, _FILTER_SCHEMA)
         if error:

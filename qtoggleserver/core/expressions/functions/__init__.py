@@ -53,6 +53,16 @@ class Function(Expression, metaclass=abc.ABCMeta):
 
         return deps
 
+    def rename_ports(self, new_ids: dict[str, str]) -> bool:
+        changed = [arg.rename_ports(new_ids) for arg in self.args]  # `any()` alone would stop at the first one
+        if not any(changed):
+            return False
+
+        self._str = None
+        self._cached_deps = None
+
+        return True
+
     def is_asap_eval_paused(self, now_ms: int) -> bool:
         return now_ms < self._get_min_asap_eval_paused_until_ms()
 

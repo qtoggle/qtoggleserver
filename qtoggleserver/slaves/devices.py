@@ -1763,8 +1763,14 @@ def ready() -> bool:
     return all(s.is_ready() for s in slaves)
 
 
+async def _rename_in_saved_expressions(new_ids: dict[str, str]) -> None:
+    await core_ports.rename_in_saved_expressions(new_ids, SlavePort.PERSIST_COLLECTION)
+
+
 async def load() -> None:
     """Load the slaves, without starting them. This reserves their names before any local port may use them."""
+
+    core_ports.add_rename_handler(_rename_in_saved_expressions)
 
     for entry in await persist.query("slaves"):
         try:
