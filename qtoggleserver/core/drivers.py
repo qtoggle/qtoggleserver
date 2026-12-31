@@ -438,7 +438,11 @@ class DriverManager[T: DriverMixin]:
             logger.warning('driver "%s" got wrong params: %s', args["driver"], e)
 
         instance = self.create_instance(self.load_driver(args["driver"]), args)
-        await self.init_instance(instance)
+        try:
+            await self.init_instance(instance)
+        except BaseException:  # also when cancelled
+            self.release_instance(instance)
+            raise
         self._instances[instance.get_id()] = instance
 
         if persisted_data:
@@ -464,7 +468,11 @@ class DriverManager[T: DriverMixin]:
             driver_class = self._load_described_driver(args["driver"])
         except Exception:
             driver_class = None
-        instance.set_unavailable(driver_class, params, args.get("profile_id"), error)
+        try:
+            instance.set_unavailable(driver_class, params, args.get("profile_id"), error)
+        except BaseException:
+            self.release_instance(instance)
+            raise
         self._instances[instance.get_id()] = instance
 
         if persisted_data:
@@ -543,6 +551,7 @@ class DriverManager[T: DriverMixin]:
         if not isinstance(instance, UnavailableMixin):  # those were never initialized
             await self.cleanup_instance(instance)
         self._instances.pop(id_)
+        self.release_instance(instance)
         logger.debug("%s removed", instance)
 
         if persisted_data:
@@ -901,6 +910,9 @@ class DriverManager[T: DriverMixin]:
         fields, params = driver_class.split_args(args)
 
         return driver_class.create(args["driver"], fields, params, id_, self._get_profile_for(driver_class, args))
+
+    def release_instance(self, instance: T) -> None:
+        """Give up what `create_instance()` has reserved. Called when the instance is removed, or can't be added."""
 
     async def init_instance(self, instance: T) -> None:
         pass

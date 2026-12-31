@@ -81,9 +81,9 @@ Attributes from the `core.device_attrs` config have drivers, which subclass `Att
 
 ### Port ids and prefixes
 Port ids match `ID_PATTERN` in `core/ports.py`: up to 256 characters, dots allowed. A dot splits an id into a prefix and the rest:
-- `core/portprefixes.py` keeps track of who reserved a prefix. Whoever has names that become prefixes reserves them there, so that `core` never has to import `slaves`.
+- `core/port_prefixes.py` keeps track of who reserved a prefix. Whoever has names that become prefixes reserves them there, so that `core` never has to import `slaves`. Whoever reserves a prefix must release it, also when something fails or is cancelled. Drivers do so in `release_instance()`.
 - Slave ports are `<slave name>.<remote id>`. A slave has its prefix for itself: any other port with it is refused when it loads. `BasePort.get_prefix_owner()` tells whose prefix a port may use.
-- Named peripherals call their ports `<peripheral name>.<port id>`, and names may have dots. They reserve their name without an owner. That only keeps slaves away: other local ports, such as virtual ones, may use the same prefix.
+- Named peripherals call their ports `<peripheral name>.<port id>`, and names may have dots. Their reservation is shared: it only keeps slaves away, and other local ports, such as virtual ones, may use the same prefix.
 - Slaves are loaded first at startup, before any peripheral or port, and are started last. So a slave wins when old data has a clash.
 - The peripheral API refuses a peripheral with a port id that is taken (`init_ports(refuse_duplicates=True)`). At startup, only such ports are skipped.
 

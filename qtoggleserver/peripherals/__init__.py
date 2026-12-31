@@ -6,7 +6,7 @@ from typing import Any
 
 from qtoggleserver import persist
 from qtoggleserver.conf import settings
-from qtoggleserver.core import portprefixes
+from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.drivers import DriverManager, UnavailableMixin
 from qtoggleserver.core.ports import BasePort
@@ -47,26 +47,22 @@ class PeripheralManager(DriverManager[Peripheral]):
 
             # Its ports are called `<name>.<port id>`; one that can't run has none, but users must still see it
             if driver_class is not self.UNAVAILABLE_CLASS:
-                portprefixes.check(name)
+                port_prefixes.check(name)
 
         p = super().create_instance(driver_class, args)
         if name:
-            with contextlib.suppress(portprefixes.PrefixInUse):
-                portprefixes.reserve(name)
+            with contextlib.suppress(port_prefixes.PrefixInUse):
+                port_prefixes.reserve(name)
 
         return p
 
+    def release_instance(self, p: Peripheral) -> None:
+        if name := p.get_name():
+            port_prefixes.release(name)
+
     async def init_instance(self, p: Peripheral) -> None:
         p.debug("initializing")
-        try:
-            await p.handle_init()
-        except Exception:
-            portprefixes.release(p.get_name())
-            raise
-
-    async def remove(self, id_: str, persisted_data: bool = True) -> None:
-        await super().remove(id_, persisted_data)
-        portprefixes.release(id_)
+        await p.handle_init()
 
     async def cleanup_instance(self, p: Peripheral) -> None:
         p.debug("cleaning up")
@@ -81,7 +77,7 @@ class PeripheralManager(DriverManager[Peripheral]):
         renamed = (p.get_name() or None) != (new_name or None)
         if renamed:
             if new_name:
-                portprefixes.check(new_name)
+                port_prefixes.check(new_name)
 
             # The data of its ports would otherwise overwrite that of other ports
             for port in p.get_ports():

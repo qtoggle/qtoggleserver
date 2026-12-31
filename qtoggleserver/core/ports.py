@@ -16,7 +16,7 @@ from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import expressions as core_expressions
 from qtoggleserver.core import history as core_history
-from qtoggleserver.core import portprefixes
+from qtoggleserver.core import port_prefixes
 from qtoggleserver.core.expressions import EvalContext
 from qtoggleserver.core.expressions import exceptions as expressions_exceptions
 from qtoggleserver.core.typing import (
@@ -1456,7 +1456,7 @@ async def load_iter(
             errors[i] = DuplicatePort(port_id).with_traceback(stack_to_traceback())
             continue
 
-        owner = portprefixes.get_owner(port_id)
+        owner = port_prefixes.get_owner(port_id)
         if owner and owner is not port.get_prefix_owner():
             errors[i] = ReservedPort(port_id, owner).with_traceback(stack_to_traceback())
             continue

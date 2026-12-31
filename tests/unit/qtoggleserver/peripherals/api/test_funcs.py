@@ -6,7 +6,7 @@ import pytest
 from qtoggleserver import peripherals, persist
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import events as core_events
-from qtoggleserver.core import portprefixes
+from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.drivers import DriverLoadError
 from qtoggleserver.core.ports import BasePort
@@ -771,7 +771,7 @@ class TestPeripheralSlaveNameClash:
             admin_password="",
         )
         slaves_devices._slaves_by_name[slave.get_name()] = slave
-        portprefixes.reserve(slave.get_name(), slave)
+        port_prefixes.reserve(slave.get_name(), slave)
 
         return slave
 
@@ -827,7 +827,7 @@ class TestPeripheralSlaveNameClash:
         # The clashing one can't run, but users see why; the rest of the restore goes on
         assert "slave" in peripherals.get(MOCK_PERIPHERAL2_DATA["id"]).get_error()
         await peripherals.remove(MOCK_PERIPHERAL2_DATA["id"], persisted_data=True)
-        assert portprefixes.get_owner(f"{MOCK_PERIPHERAL2_DATA['id']}.x") is slave_peripheral2
+        assert port_prefixes.get_owner(f"{MOCK_PERIPHERAL2_DATA['id']}.x") is slave_peripheral2
         assert peripherals.get(MOCK_PERIPHERAL3_DATA["id"]) is not None
         await peripherals.remove(MOCK_PERIPHERAL3_DATA["id"], persisted_data=True)
 

@@ -1,5 +1,5 @@
 from qtoggleserver import persist
-from qtoggleserver.core import portprefixes
+from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core import vports as core_vports
 
@@ -77,7 +77,7 @@ class TestVirtualPortWriteRetries:
 
 
 async def test_init_goes_on_after_a_bad_one(mock_persist_driver, caplog):
-    portprefixes.reserve("hub", "slave hub")
+    port_prefixes.reserve("hub", "slave hub")
     for id_ in ("hub.x", "vport1"):
         await persist.replace("vports", id_, {"type": "boolean"})
     try:

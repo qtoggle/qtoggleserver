@@ -1,6 +1,6 @@
 import pytest
 
-from qtoggleserver.core import portprefixes
+from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
 from tests.unit.qtoggleserver.mock.ports import MockNumberPort
 
@@ -30,57 +30,57 @@ class TestReserve:
     @pytest.mark.parametrize("other", ["hub", "hub.extra", "hub.a.b"])
     @pytest.mark.parametrize("owners", [(SLAVE, "other"), (SLAVE, None), (None, SLAVE)])
     def test_overlap(self, other, owners):
-        portprefixes.reserve("hub", owners[0])
-        with pytest.raises(portprefixes.PrefixInUse):
-            portprefixes.reserve(other, owners[1])
+        port_prefixes.reserve("hub", owners[0])
+        with pytest.raises(port_prefixes.PrefixInUse):
+            port_prefixes.reserve(other, owners[1])
 
     def test_overlap_with_longer_one(self):
-        portprefixes.reserve("hub.extra")
-        with pytest.raises(portprefixes.PrefixInUse):
-            portprefixes.reserve("hub", SLAVE)
+        port_prefixes.reserve("hub.extra")
+        with pytest.raises(port_prefixes.PrefixInUse):
+            port_prefixes.reserve("hub", SLAVE)
 
     def test_ownerless_ones_may_overlap(self):
-        portprefixes.reserve("hub")
-        portprefixes.reserve("hub.extra")
+        port_prefixes.reserve("hub")
+        port_prefixes.reserve("hub.extra")
 
     def test_same_owner(self):
-        portprefixes.reserve("hub", SLAVE)
-        portprefixes.reserve("hub", SLAVE)
+        port_prefixes.reserve("hub", SLAVE)
+        port_prefixes.reserve("hub", SLAVE)
 
     @pytest.mark.parametrize("other", ["hubx", "hu", "x.hub"])
     def test_no_overlap(self, other):
-        portprefixes.reserve("hub", SLAVE)
-        portprefixes.reserve(other, "other")
+        port_prefixes.reserve("hub", SLAVE)
+        port_prefixes.reserve(other, "other")
 
     async def test_used_by_local_port(self, load):
         await load("hub.x")
-        portprefixes.reserve("hub")
-        portprefixes.release("hub")
-        with pytest.raises(portprefixes.PrefixInUse):
-            portprefixes.reserve("hub", SLAVE)
+        port_prefixes.reserve("hub")
+        port_prefixes.release("hub")
+        with pytest.raises(port_prefixes.PrefixInUse):
+            port_prefixes.reserve("hub", SLAVE)
 
     @pytest.mark.parametrize("id_, driver", [("hub", MockNumberPort), ("hubx.y", MockNumberPort), ("hub.x", OwnedPort)])
     async def test_not_used_by_local_port(self, load, id_, driver):
         await load(id_, driver)
-        portprefixes.reserve("hub", SLAVE)
+        port_prefixes.reserve("hub", SLAVE)
 
 
 class TestRelease:
     def test_release(self):
-        portprefixes.reserve("hub", SLAVE)
-        portprefixes.release("hub", SLAVE)
-        portprefixes.reserve("hub", "other")
+        port_prefixes.reserve("hub", SLAVE)
+        port_prefixes.release("hub", SLAVE)
+        port_prefixes.reserve("hub", "other")
 
     @pytest.mark.parametrize("owner", [None, "other"])
     def test_only_by_its_owner(self, owner):
-        portprefixes.reserve("hub", SLAVE)
-        portprefixes.release("hub", owner)
+        port_prefixes.reserve("hub", SLAVE)
+        port_prefixes.release("hub", owner)
 
-        assert portprefixes.get_owner("hub.x") == SLAVE
+        assert port_prefixes.get_owner("hub.x") == SLAVE
 
     def test_missing(self):
-        portprefixes.release("hub")
-        portprefixes.release("hub", SLAVE)
+        port_prefixes.release("hub")
+        port_prefixes.release("hub", SLAVE)
 
 
 class TestGetOwner:
@@ -89,21 +89,21 @@ class TestGetOwner:
         [("hub.x", SLAVE), ("hub.x.y", SLAVE), ("hub", None), ("hubx.y", None), ("other.x", None), ("free.x", None)],
     )
     def test_get_owner(self, id_, owner):
-        portprefixes.reserve("hub", SLAVE)
-        portprefixes.reserve("free")
+        port_prefixes.reserve("hub", SLAVE)
+        port_prefixes.reserve("free")
 
-        assert portprefixes.get_owner(id_) == owner
+        assert port_prefixes.get_owner(id_) == owner
 
     def test_dotted_prefix(self):
-        portprefixes.reserve("a.b", SLAVE)
+        port_prefixes.reserve("a.b", SLAVE)
 
-        assert portprefixes.get_owner("a.b.c") == SLAVE
-        assert portprefixes.get_owner("a.x") is None
+        assert port_prefixes.get_owner("a.b.c") == SLAVE
+        assert port_prefixes.get_owner("a.x") is None
 
 
 class TestLoadPort:
     async def test_reserved(self, load):
-        portprefixes.reserve("hub", SLAVE)
+        port_prefixes.reserve("hub", SLAVE)
         with pytest.raises(core_ports.PortLoadErrors) as e:
             await load("hub.x")
 
@@ -112,13 +112,13 @@ class TestLoadPort:
         assert core_ports.get("hub.x") is None
 
     async def test_owner(self, load):
-        portprefixes.reserve("hub", SLAVE)
+        port_prefixes.reserve("hub", SLAVE)
         await load("hub.x", OwnedPort)
 
         assert core_ports.get("hub.x")
 
     async def test_ownerless(self, load):
-        portprefixes.reserve("inverter")
+        port_prefixes.reserve("inverter")
         await load("inverter.battery_power")
 
         assert core_ports.get("inverter.battery_power")

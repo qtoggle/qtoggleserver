@@ -7,7 +7,7 @@ import pytest
 from qtoggleserver import peripherals, persist
 from qtoggleserver.conf import settings
 from qtoggleserver.core import main as core_main
-from qtoggleserver.core import portprefixes
+from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core import responses as core_responses
 from qtoggleserver.slaves import devices as slaves_devices
@@ -391,7 +391,7 @@ class TestLoadNameClash:
     async def test_slave_wins(self, persisted_slave1, local_port_maker) -> None:
         await slaves_devices.load()
 
-        assert portprefixes.get_owner("slave1.port2").get_name() == "slave1"
+        assert port_prefixes.get_owner("slave1.port2").get_name() == "slave1"
         with pytest.raises(core_ports.PortLoadErrors):
             await local_port_maker("slave1.port2")
 
@@ -448,43 +448,84 @@ class TestPeripheralNameClash:
     async def test_removed_peripheral_gives_name_back(self, mock_persist_driver) -> None:
         driver = "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral"
         p = await peripherals.add({"driver": driver, "name": "slave1.x", "params": {"dummy_param": "v"}})
-        with pytest.raises(portprefixes.PrefixInUse):
-            portprefixes.check("slave1", "slave")
+        with pytest.raises(port_prefixes.PrefixInUse):
+            port_prefixes.check("slave1", "slave")
 
         await peripherals.remove(p.get_id())
-        portprefixes.check("slave1", "slave")
+        port_prefixes.check("slave1", "slave")
 
-    async def test_failed_peripheral_gives_name_back(self, mock_persist_driver, mocker) -> None:
+    @pytest.mark.parametrize("error", [ValueError, asyncio.CancelledError])
+    async def test_failed_peripheral_gives_name_back(self, mock_persist_driver, mocker, error) -> None:
         driver = "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral"
-        mocker.patch(f"{driver}.handle_init", side_effect=ValueError("refused"))
-        with pytest.raises(ValueError):
+        mocker.patch(f"{driver}.handle_init", side_effect=error)
+        with pytest.raises(error):
             await peripherals.add({"driver": driver, "name": "slave1", "params": {"dummy_param": "v"}})
 
-        portprefixes.check("slave1", "slave")
+        port_prefixes.check("slave1", "slave")
 
-    async def test_nameless_slaves_reserve_nothing(self, mock_persist_driver) -> None:
-        args = {"scheme": "http", "host": "192.168.1.2", "path": "", "poll_interval": 10, "enabled": False}
-        for port in (80, 81):
-            await slaves_devices.add(**args, port=port, listen_enabled=False)
+    @pytest.mark.parametrize("error", [ValueError, asyncio.CancelledError])
+    @pytest.mark.parametrize("step", ["cleanup_instance", "persist.remove"])
+    async def test_failed_peripheral_removal(self, mock_persist_driver, mocker, step, error) -> None:
+        """Test that a peripheral keeps its name exactly as long as it is in the list, wherever its removal fails."""
+        driver = "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral"
+        p = await peripherals.add({"driver": driver, "name": "slave1", "params": {"dummy_param": "v"}})
+        target = "qtoggleserver.persist.remove" if step == "persist.remove" else f"{driver}.handle_cleanup"
+        patch = mocker.patch(target, side_effect=error)
+        with pytest.raises(error):
+            await peripherals.remove(p.get_id())
+        mocker.stop(patch)
 
-        assert portprefixes.get_owner("None.x") is None
+        assert ("slave1" in port_prefixes._owners_by_prefix) == (peripherals.get("slave1") is not None)
+        if peripherals.get("slave1"):
+            await peripherals.remove("slave1")
+        assert not port_prefixes._owners_by_prefix
 
-    async def test_failed_removal_gives_name_back(self, slave, mocker) -> None:
-        portprefixes.reserve("slave1", slave)
-        mocker.patch.object(slave, "remove", side_effect=ValueError("refused"))
+    async def test_failed_rename_keeps_only_old_name(self, mock_persist_driver, mocker) -> None:
+        driver = "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral"
+        args = {"driver": driver, "name": "old", "params": {"dummy_param": "v"}}
+        p = await peripherals.add(args)
+        mocker.patch(f"{driver}.handle_init", side_effect=[ValueError("refused"), None, None])
         with pytest.raises(ValueError):
+            await peripherals.manager.rebuild(p, args | {"name": "new"})
+        assert port_prefixes._owners_by_prefix == {"old": None}
+
+        await peripherals.manager.rebuild(peripherals.get("old"), args | {"name": None})
+        assert not port_prefixes._owners_by_prefix
+        for p in list(peripherals.get_all()):
+            await p.cleanup_ports(persisted_data=True)
+            await peripherals.remove(p.get_id())
+
+    async def test_unavailable_peripheral_gives_name_back(self, mock_persist_driver) -> None:
+        await peripherals.manager.add_or_keep({"driver": "missing.Driver", "name": "slave1", "params": {}})
+        assert port_prefixes._owners_by_prefix == {"slave1": None}
+
+        await peripherals.remove("slave1")
+        assert not port_prefixes._owners_by_prefix
+
+    async def test_nameless_slave_refused(self, mock_persist_driver) -> None:
+        args = {"scheme": "http", "host": "192.168.1.2", "port": 80, "path": "", "poll_interval": 10}
+        with pytest.raises(exceptions.InvalidDevice):
+            await slaves_devices.add(**args, listen_enabled=False, enabled=False)
+
+        assert not slaves_devices.get_all()
+
+    @pytest.mark.parametrize("error", [ValueError, asyncio.CancelledError])
+    async def test_failed_removal_gives_name_back(self, slave, mocker, error) -> None:
+        port_prefixes.reserve("slave1", slave)
+        mocker.patch.object(slave, "remove", side_effect=error)
+        with pytest.raises(error):
             await slaves_devices.remove(slave)
 
-        assert portprefixes.get_owner("slave1.x") is None
+        assert port_prefixes.get_owner("slave1.x") is None
 
     async def test_removed_slave_gives_name_back(self, mock_persist_driver) -> None:
         args = {"scheme": "http", "host": "192.168.1.2", "port": 80, "path": "", "poll_interval": 10}
         slave = await slaves_devices.add(**args, listen_enabled=False, name="slave1", enabled=False)
-        assert portprefixes.get_owner("slave1.x") is slave
+        assert port_prefixes.get_owner("slave1.x") is slave
 
         await asyncio.sleep(0)  # lets its tasks start
         await slaves_devices.remove(slave)
-        assert portprefixes.get_owner("slave1.x") is None
+        assert port_prefixes.get_owner("slave1.x") is None
 
 
 class TestValueTimes:

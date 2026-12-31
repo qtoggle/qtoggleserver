@@ -16,7 +16,7 @@ from qtoggleserver.conf import settings
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import events as core_events
-from qtoggleserver.core import portprefixes
+from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core import responses as core_responses
 from qtoggleserver.core.api import auth as core_api_auth
@@ -252,8 +252,8 @@ class Slave(logging_utils.LoggableMixin):
             raise exceptions.DeviceAlreadyExists(new_name)
 
         try:
-            portprefixes.check(new_name, self)
-        except portprefixes.PrefixInUse as e:
+            port_prefixes.check(new_name, self)
+        except port_prefixes.PrefixInUse as e:
             logger.error("name %s can't be used: %s", new_name, e)
             raise exceptions.DeviceAlreadyExists(new_name) from e
 
@@ -1650,6 +1650,8 @@ async def add(
         await slave.fetch_and_update_device()
 
     name = slave.get_name()
+    if not name:  # only a disabled one from a bad backup; without a name, nobody could use or remove it
+        raise exceptions.InvalidDevice()
 
     # Check that we have required listen support
     if (listen_enabled is True) and "listen" not in slave.get_cached_attr("flags"):
@@ -1667,9 +1669,8 @@ async def add(
             poll_interval = _DEFAULT_POLL_INTERVAL
 
     try:
-        if name:  # a slave added while disabled may have none yet
-            portprefixes.reserve(name, slave)
-    except portprefixes.PrefixInUse as e:
+        port_prefixes.reserve(name, slave)
+    except port_prefixes.PrefixInUse as e:
         slave.error("name can't be used: %s", e)
         raise exceptions.DeviceAlreadyExists(name) from e
     _slaves_by_name[name] = slave
@@ -1698,7 +1699,7 @@ async def remove(slave: Slave) -> None:
     try:
         await slave.remove()
     finally:
-        portprefixes.release(slave.get_name(), slave)
+        port_prefixes.release(slave.get_name(), slave)
 
 
 async def _handle_rename(slave: Slave, new_name: str) -> None:
@@ -1775,7 +1776,7 @@ async def load() -> None:
 
         try:
             slave = Slave(**entry)
-            portprefixes.reserve(slave.get_name(), slave)
+            port_prefixes.reserve(slave.get_name(), slave)
         except Exception:
             logger.exception("failed to load slave %s", entry["name"])
             continue

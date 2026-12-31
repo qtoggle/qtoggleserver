@@ -2,7 +2,7 @@ import logging
 
 from qtoggleserver import peripherals
 from qtoggleserver.core import api as core_api
-from qtoggleserver.core import portprefixes
+from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.api import drivers as core_api_drivers
 from qtoggleserver.core.api import schema as core_api_schema
@@ -26,7 +26,7 @@ def _without_output_fields(args: GenericJSONDict) -> GenericJSONDict:
 def _to_api_error(e: Exception) -> core_api.APIError:
     if isinstance(e, core_ports.DuplicatePort):
         return core_api.APIError(400, "duplicate-port", id=e.port_id)
-    if isinstance(e, portprefixes.PrefixInUse):
+    if isinstance(e, port_prefixes.PrefixInUse):
         return core_api.APIError(400, "duplicate-peripheral")
 
     return core_api_drivers.to_api_error(e, duplicate_code="duplicate-peripheral")
