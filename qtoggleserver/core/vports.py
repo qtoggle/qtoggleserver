@@ -108,7 +108,12 @@ async def init() -> None:
 
         logger.debug("loaded virtual port settings for %s", entry["id"])
 
-    await core_ports.load(all_port_args())
+    port_args = all_port_args()
+    try:
+        await core_ports.load(port_args)
+    except core_ports.PortLoadErrors as ple:
+        for i, error in ple.errors.items():
+            logger.error("failed to load virtual port %s", port_args[i]["id_"], exc_info=error)
 
 
 async def reset() -> None:

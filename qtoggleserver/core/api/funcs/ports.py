@@ -13,6 +13,7 @@ from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import history as core_history
 from qtoggleserver.core import main as core_main
+from qtoggleserver.core import portprefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core import vports as core_vports
 from qtoggleserver.core.api import schema as core_api_schema
@@ -24,7 +25,6 @@ from qtoggleserver.core.typing import (
     NullablePortValue,
     PortValue,
 )
-from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.slaves import ports as slaves_ports
 from qtoggleserver.utils import json as json_utils
 
@@ -46,8 +46,7 @@ async def add_virtual_port(attrs: GenericJSONDict) -> core_ports.BasePort:
     if core_ports.get(id_):
         raise core_api.APIError(400, "duplicate-port")
 
-    # The `<slave name>.` id prefix is reserved for that slave's ports
-    if slaves_devices.get_port_owner(id_):
+    if portprefixes.get_owner(id_):
         raise core_api.APIError(400, "duplicate-port")
 
     if len(core_vports.all_port_args()) >= settings.core.virtual_ports:
@@ -199,7 +198,7 @@ async def check_virtual_ports(params: GenericJSONList) -> set[str]:
             continue
 
         # Ports that belong to a slave can't be added here
-        if slaves_devices.get_port_owner(id_) or "provisioning" in attrs:
+        if portprefixes.get_owner(id_) or "provisioning" in attrs:
             continue
 
         port = core_ports.get(id_)

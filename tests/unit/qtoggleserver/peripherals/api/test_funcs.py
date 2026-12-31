@@ -6,6 +6,7 @@ import pytest
 from qtoggleserver import peripherals, persist
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import events as core_events
+from qtoggleserver.core import portprefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.drivers import DriverLoadError
 from qtoggleserver.core.ports import BasePort
@@ -770,6 +771,7 @@ class TestPeripheralSlaveNameClash:
             admin_password="",
         )
         slaves_devices._slaves_by_name[slave.get_name()] = slave
+        portprefixes.reserve(slave.get_name(), slave)
 
         return slave
 
@@ -813,7 +815,7 @@ class TestPeripheralSlaveNameClash:
         assert result["name"] == MOCK_PERIPHERAL3_DATA["name"]
         await peripherals.remove(result["id"], persisted_data=True)
 
-    async def test_restore_skips_clashing_peripheral(self, slave_peripheral2, mock_api_request_maker, mocker):
+    async def test_restore_keeps_clashing_peripheral(self, slave_peripheral2, mock_api_request_maker, mocker):
         """Test that a backup written before the rule does not put a peripheral back into a slave's namespace."""
         payload2 = MOCK_PERIPHERAL2_DATA.copy()
         payload3 = MOCK_PERIPHERAL3_DATA.copy()
@@ -822,8 +824,10 @@ class TestPeripheralSlaveNameClash:
 
         await peripherals_api_funcs.put_peripherals(request, [payload2, payload3])
 
-        # The clashing one is skipped, the rest of the restore goes on
-        assert peripherals.get(MOCK_PERIPHERAL2_DATA["id"]) is None
+        # The clashing one can't run, but users see why; the rest of the restore goes on
+        assert "slave" in peripherals.get(MOCK_PERIPHERAL2_DATA["id"]).get_error()
+        await peripherals.remove(MOCK_PERIPHERAL2_DATA["id"], persisted_data=True)
+        assert portprefixes.get_owner(f"{MOCK_PERIPHERAL2_DATA['id']}.x") is slave_peripheral2
         assert peripherals.get(MOCK_PERIPHERAL3_DATA["id"]) is not None
         await peripherals.remove(MOCK_PERIPHERAL3_DATA["id"], persisted_data=True)
 

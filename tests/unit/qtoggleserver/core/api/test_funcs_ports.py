@@ -5,6 +5,7 @@ import pytest
 
 from qtoggleserver.conf import settings
 from qtoggleserver.core import api as core_api
+from qtoggleserver.core import portprefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core import vports as core_vports
 from qtoggleserver.core.api import schema as core_api_schema
@@ -637,6 +638,7 @@ async def slave1(mocker):
     mocker.patch.dict("qtoggleserver.slaves.devices._slaves_by_name", {}, clear=True)
     slave = Slave(name="slave1", scheme="http", host="192.168.1.2", port=80, path="", admin_password="")
     slaves_devices._slaves_by_name["slave1"] = slave
+    portprefixes.reserve("slave1", slave)
 
     return slave
 

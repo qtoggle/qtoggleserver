@@ -11,11 +11,12 @@ from typing import Any
 
 from tornado.httpclient import AsyncHTTPClient, HTTPRequest
 
-from qtoggleserver import peripherals, persist
+from qtoggleserver import persist
 from qtoggleserver.conf import settings
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import events as core_events
+from qtoggleserver.core import portprefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core import responses as core_responses
 from qtoggleserver.core.api import auth as core_api_auth
@@ -56,6 +57,9 @@ _UNREACHED_ERRORS = (
 
 _slaves_by_name: dict[str, Slave] = {}
 _load_time: float = 0
+
+# Slaves that are loaded, but not started yet, and whether they are enabled. Nobody else sees them until they start.
+_loaded_slaves: list[tuple[Slave, bool]] = []
 
 logger = logging.getLogger(__name__)
 
@@ -247,10 +251,11 @@ class Slave(logging_utils.LoggableMixin):
             logger.error("a slave with name %s already exists", new_name)
             raise exceptions.DeviceAlreadyExists(new_name)
 
-        # The `<new_name>.` port id prefix is reserved for this slave's ports
-        if is_name_used_locally(new_name):
-            logger.error("name %s is already used locally", new_name)
-            raise exceptions.DeviceAlreadyExists(new_name)
+        try:
+            portprefixes.check(new_name, self)
+        except portprefixes.PrefixInUse as e:
+            logger.error("name %s can't be used: %s", new_name, e)
+            raise exceptions.DeviceAlreadyExists(new_name) from e
 
         # Rename associated ports persisted data
         try:
@@ -779,7 +784,6 @@ class Slave(logging_utils.LoggableMixin):
             try:
                 await self._add_port(attrs)
             except Exception as e:
-                # A peripheral port may hold the reserved id, as it loads before slaves
                 self.error("failed to add port %s: %s", port_id, e)
 
         # Removed ports
@@ -1610,29 +1614,6 @@ def get(name: str) -> Slave | None:
     return _slaves_by_name.get(name)
 
 
-def get_port_owner(port_id: str) -> Slave | None:
-    """Return the slave owning a port id, going by the reserved prefix. Slave names never contain a dot, so only the
-    part before the first one can match."""
-    name, dot, _ = port_id.partition(".")
-
-    return _slaves_by_name.get(name) if dot else None
-
-
-def is_name_used_locally(name: str) -> bool:
-    """Tell if the `<name>.` port id prefix, reserved for a slave's own ports, is already taken. A local port may hold
-    it, or a peripheral of that name, since a named peripheral calls its ports `<name>.<port id>`."""
-    if not name:
-        return False
-
-    prefix = f"{name}."
-
-    # Matched by name, not id: an unnamed peripheral gets a generated id but gives its ports no prefix
-    if any(p.get_name() == name or (p.get_name() or "").startswith(prefix) for p in peripherals.get_all()):
-        return True
-
-    return any(p.get_id().startswith(prefix) and not isinstance(p, SlavePort) for p in core_ports.get_all())
-
-
 async def add(
     scheme: str,
     host: str,
@@ -1670,11 +1651,6 @@ async def add(
 
     name = slave.get_name()
 
-    # The `<name>.` port id prefix is reserved for this slave's ports
-    if is_name_used_locally(name):
-        slave.error("name is already used locally")
-        raise exceptions.DeviceAlreadyExists(name)
-
     # Check that we have required listen support
     if (listen_enabled is True) and "listen" not in slave.get_cached_attr("flags"):
         slave.error("no listen support")
@@ -1690,6 +1666,12 @@ async def add(
             slave.debug("listen support not detected, auto-enabling polling")
             poll_interval = _DEFAULT_POLL_INTERVAL
 
+    try:
+        if name:  # a slave added while disabled may have none yet
+            portprefixes.reserve(name, slave)
+    except portprefixes.PrefixInUse as e:
+        slave.error("name can't be used: %s", e)
+        raise exceptions.DeviceAlreadyExists(name) from e
     _slaves_by_name[name] = slave
 
     if enabled:
@@ -1713,7 +1695,10 @@ async def add(
 
 async def remove(slave: Slave) -> None:
     _slaves_by_name.pop(slave.get_name(), None)
-    await slave.remove()
+    try:
+        await slave.remove()
+    finally:
+        portprefixes.release(slave.get_name(), slave)
 
 
 async def _handle_rename(slave: Slave, new_name: str) -> None:
@@ -1779,9 +1764,7 @@ def ready() -> bool:
 
 
 async def load() -> None:
-    global _load_time
-
-    _load_time = time.time()
+    """Load the slaves, without starting them. This reserves their names before any local port may use them."""
 
     for entry in await persist.query("slaves"):
         try:
@@ -1792,24 +1775,28 @@ async def load() -> None:
 
         try:
             slave = Slave(**entry)
+            portprefixes.reserve(slave.get_name(), slave)
         except Exception:
             logger.exception("failed to load slave %s", entry["name"])
             continue
 
+        _loaded_slaves.append((slave, entry["enabled"]))
+
+
+async def start() -> None:
+    global _load_time
+
+    _load_time = time.time()
+
+    while _loaded_slaves:
+        slave, enabled = _loaded_slaves.pop(0)
         _slaves_by_name[slave.get_name()] = slave
 
-        # Persisted data may predate the reserved prefix rule, so the clash can only be reported here
-        if is_name_used_locally(slave.get_name()):
-            logger.error(
-                "slave %s has a name that is already used locally; its own ports with that id will not be added",
-                slave.get_name(),
-            )
-
-        if entry["enabled"]:
-            logger.debug("loaded %s", slave)
+        if enabled:
+            logger.debug("starting %s", slave)
             await slave.enable()
         else:
-            logger.debug("loaded %s (disabled)", slave)
+            logger.debug("%s is disabled", slave)
 
         await slave.trigger_add()
 

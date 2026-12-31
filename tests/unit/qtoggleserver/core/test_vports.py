@@ -1,3 +1,9 @@
+from qtoggleserver import persist
+from qtoggleserver.core import portprefixes
+from qtoggleserver.core import ports as core_ports
+from qtoggleserver.core import vports as core_vports
+
+
 class TestVirtualPortPersistence:
     async def test_to_persisted_includes_virtual_value(self):
         """to_persisted should include virtual_value."""
@@ -68,3 +74,19 @@ class TestVirtualPortWriteRetries:
         vport = MockVirtualPort("vport1")
 
         assert "enforce_value" not in await vport.get_attrs()
+
+
+async def test_init_goes_on_after_a_bad_one(mock_persist_driver, caplog):
+    portprefixes.reserve("hub", "slave hub")
+    for id_ in ("hub.x", "vport1"):
+        await persist.replace("vports", id_, {"type": "boolean"})
+    try:
+        await core_vports.init()
+
+        assert core_ports.get("hub.x") is None
+        assert core_ports.get("vport1")
+        assert "failed to load virtual port hub.x" in caplog.text
+    finally:
+        core_vports._vport_args.clear()
+        for port in list(core_ports.get_all()):
+            await port.remove(persisted_data=False)

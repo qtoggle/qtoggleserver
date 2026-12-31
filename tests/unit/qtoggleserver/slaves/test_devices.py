@@ -7,6 +7,7 @@ import pytest
 from qtoggleserver import peripherals, persist
 from qtoggleserver.conf import settings
 from qtoggleserver.core import main as core_main
+from qtoggleserver.core import portprefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core import responses as core_responses
 from qtoggleserver.slaves import devices as slaves_devices
@@ -227,65 +228,6 @@ async def local_port_maker(mocker):
         await port.remove(persisted_data=False)
 
 
-@pytest.fixture
-def registered_slave(slave):
-    slaves_devices._slaves_by_name[slave.get_name()] = slave
-    yield slave
-    slaves_devices._slaves_by_name.pop(slave.get_name(), None)
-
-
-class TestGetPortOwner:
-    """Test that a port id is attributed to a slave only by its reserved `<name>.` prefix."""
-
-    async def test_slave_port_id(self, registered_slave) -> None:
-        assert slaves_devices.get_port_owner("slave1.port1") is registered_slave
-
-    async def test_id_with_further_dots(self, registered_slave) -> None:
-        assert slaves_devices.get_port_owner("slave1.a.b") is registered_slave
-
-    async def test_id_equal_to_slave_name(self, registered_slave) -> None:
-        """Test that an id with no dot is a local port id, even when it matches a slave name."""
-        assert slaves_devices.get_port_owner("slave1") is None
-
-    async def test_id_with_slave_name_but_no_dot_after(self, registered_slave) -> None:
-        assert slaves_devices.get_port_owner("slave12.port1") is None
-
-    async def test_unknown_prefix(self, registered_slave) -> None:
-        assert slaves_devices.get_port_owner("other.port1") is None
-
-    async def test_dotted_local_id(self, registered_slave) -> None:
-        assert slaves_devices.get_port_owner("a.b.c") is None
-
-
-class TestIsNameUsedLocally:
-    """Test the reverse check: whether a local port already holds the prefix a slave name would reserve."""
-
-    async def test_local_port_in_namespace(self, local_port_maker) -> None:
-        await local_port_maker("slave1.port2")
-        assert slaves_devices.is_name_used_locally("slave1") is True
-
-    async def test_local_port_equal_to_name(self, local_port_maker) -> None:
-        """Test that a local port named exactly like the slave is not a clash."""
-        await local_port_maker("slave1")
-        assert slaves_devices.is_name_used_locally("slave1") is False
-
-    async def test_unrelated_local_port(self, local_port_maker) -> None:
-        await local_port_maker("other.port2")
-        assert slaves_devices.is_name_used_locally("slave1") is False
-
-    async def test_no_local_ports(self) -> None:
-        assert slaves_devices.is_name_used_locally("slave1") is False
-
-    async def test_slave_ports_ignored(self, slave, mock_persist_driver, mocker) -> None:
-        """Test that the slave's own ports, which live in that namespace by design, don't count."""
-        mocker.patch("asyncio.Lock")
-        port = await core_ports.load_one(SlavePort, {"slave": slave, "attrs": {"id": "port1", "type": "number"}})
-        try:
-            assert slaves_devices.is_name_used_locally("slave1") is False
-        finally:
-            await port.remove(persisted_data=False)
-
-
 class TestAddNameClash:
     """Test that a slave is refused when its name would reserve a prefix a local port already holds."""
 
@@ -422,15 +364,15 @@ class TestAddPortFailureIsolation:
 
 
 class TestLoadNameClash:
-    """Test that a clash which only persisted data can produce is reported at load time. Such data predates the
-    reserved prefix rule, so loading must not fail over it."""
+    """Test that slaves win the clashes that only old persisted data can have, since they reserve their names first."""
 
     @pytest.fixture(autouse=True)
     def isolate_slaves(self, mocker) -> None:
         mocker.patch.dict("qtoggleserver.slaves.devices._slaves_by_name", {}, clear=True)
+        mocker.patch("qtoggleserver.slaves.devices._loaded_slaves", [])
 
     @pytest.fixture
-    def persisted_slave1(self, mocker):
+    def persisted_slave1(self, mocker, request):
         mocker.patch(
             "qtoggleserver.persist.query",
             new_callable=mocker.AsyncMock,
@@ -441,34 +383,41 @@ class TestLoadNameClash:
                     "host": "192.168.1.2",
                     "port": 80,
                     "path": "",
-                    "enabled": False,
+                    "enabled": getattr(request, "param", False),
                 }
             ],
         )
 
-    async def test_slave_still_loaded(self, persisted_slave1, local_port_maker, mocker) -> None:
-        await local_port_maker("slave1.port2")
-        mocker.patch.object(Slave, "trigger_add")
-
+    async def test_slave_wins(self, persisted_slave1, local_port_maker) -> None:
         await slaves_devices.load()
 
-        assert slaves_devices.get("slave1") is not None
+        assert portprefixes.get_owner("slave1.port2").get_name() == "slave1"
+        with pytest.raises(core_ports.PortLoadErrors):
+            await local_port_maker("slave1.port2")
 
-    async def test_clash_logged(self, persisted_slave1, local_port_maker, mocker, caplog) -> None:
-        await local_port_maker("slave1.port2")
-        mocker.patch.object(Slave, "trigger_add")
+    async def test_peripheral_becomes_unavailable(self, persisted_slave1, mock_persist_driver) -> None:
+        await slaves_devices.load()
+        driver = "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral"
+        p = await peripherals.manager.add_or_keep({"driver": driver, "name": "slave1", "params": {"dummy_param": "v"}})
+        try:
+            assert "slave1" in p.get_error()
+        finally:
+            await peripherals.remove(p.get_id())
+
+    @pytest.mark.parametrize("persisted_slave1", [True, False], indirect=True)
+    async def test_starts_only_enabled_ones(self, persisted_slave1, mocker, request) -> None:
+        enable = mocker.patch.object(Slave, "enable")
+        trigger_add = mocker.patch.object(Slave, "trigger_add")
 
         await slaves_devices.load()
+        enable.assert_not_called()
+        trigger_add.assert_not_called()
+        assert not slaves_devices.get_all()  # event handlers would take it for a disabled one
 
-        assert "already used locally" in caplog.text
-
-    async def test_no_clash_not_logged(self, persisted_slave1, local_port_maker, mocker, caplog) -> None:
-        await local_port_maker("slave1")
-        mocker.patch.object(Slave, "trigger_add")
-
-        await slaves_devices.load()
-
-        assert "already used locally" not in caplog.text
+        await slaves_devices.start()
+        assert slaves_devices.get("slave1")
+        assert enable.call_count == request.node.callspec.params["persisted_slave1"]
+        trigger_add.assert_called_once_with()
 
 
 class TestPeripheralNameClash:
@@ -478,28 +427,6 @@ class TestPeripheralNameClash:
     @pytest.fixture(autouse=True)
     def isolate_slaves(self, mocker) -> None:
         mocker.patch.dict("qtoggleserver.slaves.devices._slaves_by_name", {}, clear=True)
-
-    async def test_peripheral_name_counts_without_ports(self, mock_peripheral1) -> None:
-        """Test that the name is taken even before the peripheral has loaded any port."""
-        assert slaves_devices.is_name_used_locally("peripheral1") is True
-
-    async def test_dotted_peripheral_name_counts(self, mock_persist_driver) -> None:
-        """Test that a peripheral named `<slave name>.<more>` takes the prefix too, even without ports."""
-        p = await peripherals.add(
-            {
-                "driver": "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral",
-                "dummy_param": "v",
-                "name": "slave1.x",
-            }
-        )
-        try:
-            assert slaves_devices.is_name_used_locally("slave1") is True
-            assert slaves_devices.is_name_used_locally("slave") is False
-        finally:
-            await peripherals.remove(p.get_id(), persisted_data=True)
-
-    async def test_unrelated_peripheral_name(self, mock_peripheral1) -> None:
-        assert slaves_devices.is_name_used_locally("slave1") is False
 
     async def test_slave_refused(self, mock_peripheral1, mock_persist_driver) -> None:
         with pytest.raises(exceptions.DeviceAlreadyExists):
@@ -518,24 +445,46 @@ class TestPeripheralNameClash:
         with pytest.raises(exceptions.DeviceAlreadyExists):
             await slave._handle_rename("peripheral1")
 
-    async def test_unnamed_peripheral_id_ignored(self, mocker) -> None:
-        """Test that an unnamed peripheral's generated id is not treated as a name: it gives its ports no prefix."""
-        unnamed = mocker.MagicMock()
-        unnamed.get_name.return_value = None
-        unnamed.get_id.return_value = "peripheral_abc12345"
-        mocker.patch("qtoggleserver.peripherals.get_all", return_value=[unnamed])
+    async def test_removed_peripheral_gives_name_back(self, mock_persist_driver) -> None:
+        driver = "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral"
+        p = await peripherals.add({"driver": driver, "name": "slave1.x", "params": {"dummy_param": "v"}})
+        with pytest.raises(portprefixes.PrefixInUse):
+            portprefixes.check("slave1", "slave")
 
-        assert slaves_devices.is_name_used_locally("peripheral_abc12345") is False
+        await peripherals.remove(p.get_id())
+        portprefixes.check("slave1", "slave")
 
-    async def test_nameless_slave_matches_nothing(self, mocker) -> None:
-        """Test that an empty name matches no unnamed peripheral. A slave added while disabled may have no name yet,
-        and `get_name() == None` would otherwise match every unnamed peripheral."""
-        unnamed = mocker.MagicMock()
-        unnamed.get_name.return_value = None
-        mocker.patch("qtoggleserver.peripherals.get_all", return_value=[unnamed])
+    async def test_failed_peripheral_gives_name_back(self, mock_persist_driver, mocker) -> None:
+        driver = "tests.unit.qtoggleserver.mock.peripherals.MockPeripheral"
+        mocker.patch(f"{driver}.handle_init", side_effect=ValueError("refused"))
+        with pytest.raises(ValueError):
+            await peripherals.add({"driver": driver, "name": "slave1", "params": {"dummy_param": "v"}})
 
-        assert slaves_devices.is_name_used_locally(None) is False
-        assert slaves_devices.is_name_used_locally("") is False
+        portprefixes.check("slave1", "slave")
+
+    async def test_nameless_slaves_reserve_nothing(self, mock_persist_driver) -> None:
+        args = {"scheme": "http", "host": "192.168.1.2", "path": "", "poll_interval": 10, "enabled": False}
+        for port in (80, 81):
+            await slaves_devices.add(**args, port=port, listen_enabled=False)
+
+        assert portprefixes.get_owner("None.x") is None
+
+    async def test_failed_removal_gives_name_back(self, slave, mocker) -> None:
+        portprefixes.reserve("slave1", slave)
+        mocker.patch.object(slave, "remove", side_effect=ValueError("refused"))
+        with pytest.raises(ValueError):
+            await slaves_devices.remove(slave)
+
+        assert portprefixes.get_owner("slave1.x") is None
+
+    async def test_removed_slave_gives_name_back(self, mock_persist_driver) -> None:
+        args = {"scheme": "http", "host": "192.168.1.2", "port": 80, "path": "", "poll_interval": 10}
+        slave = await slaves_devices.add(**args, listen_enabled=False, name="slave1", enabled=False)
+        assert portprefixes.get_owner("slave1.x") is slave
+
+        await asyncio.sleep(0)  # lets its tasks start
+        await slaves_devices.remove(slave)
+        assert portprefixes.get_owner("slave1.x") is None
 
 
 class TestValueTimes:

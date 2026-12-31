@@ -81,10 +81,11 @@ Attributes from the `core.device_attrs` config have drivers, which subclass `Att
 
 ### Port ids and prefixes
 Port ids match `ID_PATTERN` in `core/ports.py`: up to 256 characters, dots allowed. A dot splits an id into a prefix and the rest:
-- Slave ports are `<slave name>.<remote id>`. The part before the first dot names the slave (`slaves.devices.get_port_owner()`), so no local port may use a slave's name as its prefix.
-- Named peripherals call their ports `<peripheral name>.<port id>`. Peripheral names may have dots, but their first part must not be a slave's name.
+- `core/portprefixes.py` keeps track of who reserved a prefix. Whoever has names that become prefixes reserves them there, so that `core` never has to import `slaves`.
+- Slave ports are `<slave name>.<remote id>`. A slave has its prefix for itself: any other port with it is refused when it loads. `BasePort.get_prefix_owner()` tells whose prefix a port may use.
+- Named peripherals call their ports `<peripheral name>.<port id>`, and names may have dots. They reserve their name without an owner. That only keeps slaves away: other local ports, such as virtual ones, may use the same prefix.
+- Slaves are loaded first at startup, before any peripheral or port, and are started last. So a slave wins when old data has a clash.
 - The peripheral API refuses a peripheral with a port id that is taken (`init_ports(refuse_duplicates=True)`). At startup, only such ports are skipped.
-- `slaves.devices.is_name_used_locally()` and the peripheral API keep slave names and local prefixes apart. Keep `core` free of imports from `slaves`.
 
 ### `core_ports.get_all()` returns a `ValuesView`
 Always wrap it with `list()` before iterating across `await` points or during mutations:

@@ -16,6 +16,7 @@ from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import expressions as core_expressions
 from qtoggleserver.core import history as core_history
+from qtoggleserver.core import portprefixes
 from qtoggleserver.core.expressions import EvalContext
 from qtoggleserver.core.expressions import exceptions as expressions_exceptions
 from qtoggleserver.core.typing import (
@@ -168,6 +169,12 @@ class DuplicatePort(PortLoadError):
         self.port_id: str = port_id
 
         super().__init__(f"A port with id {port_id} already exists")
+
+
+class ReservedPort(DuplicatePort):
+    def __init__(self, port_id: str, owner: object) -> None:
+        super().__init__(port_id)
+        self.args = (f"Port id {port_id} is reserved for {owner}",)
 
 
 class PortLoadErrors(Exception):
@@ -525,6 +532,11 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
 
     def get_id(self) -> str:
         return self._id
+
+    def get_prefix_owner(self) -> object | None:
+        """Return who reserved the prefix of the id for its own ports, such as a slave; local ports have none."""
+
+        return None
 
     def get_type(self) -> str:
         # This shorthand method is not implemented as an attribute getter to avoid overhead of async calls
@@ -1442,6 +1454,11 @@ async def load_iter(
 
         if port_id in _ports_by_id:
             errors[i] = DuplicatePort(port_id).with_traceback(stack_to_traceback())
+            continue
+
+        owner = portprefixes.get_owner(port_id)
+        if owner and owner is not port.get_prefix_owner():
+            errors[i] = ReservedPort(port_id, owner).with_traceback(stack_to_traceback())
             continue
 
         _ports_by_id[port.get_id()] = port
