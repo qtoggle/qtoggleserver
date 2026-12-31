@@ -1,4 +1,6 @@
-from .gpio import GPIO
+"""The server's own peripheral drivers. Importing this package registers them."""
+
+from . import gpio
 
 
-__all__ = ["GPIO"]
+__all__ = ["gpio"]

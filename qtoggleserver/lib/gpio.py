@@ -64,16 +64,15 @@ class GPIOPort(PeripheralPort, metaclass=abc.ABCMeta):
         await self.open()
 
         # Changing one port of a peripheral replaces them all, but the other GPIOs must keep their values
-        applied_settings = self.get_peripheral().applied_settings
         settings = (self._output, self._initial_value, self._pull)
-        if applied_settings.get(self._no) != settings:
+        if not self.get_peripheral().is_set_up_with(self._no, settings):
             await self.configure(self._output if self._output is not None else await self.is_output())
-            applied_settings[self._no] = settings
+            self.get_peripheral().remember_setup(self._no, settings)
 
         await super().handle_enable()
 
     async def handle_disable(self) -> None:
-        self.get_peripheral().applied_settings.pop(self._no, None)
+        self.get_peripheral().forget_setup(self._no)
         await super().handle_disable()
 
     async def attr_is_writable(self) -> bool:
@@ -118,12 +117,21 @@ class GPIOPeripheral(Peripheral, metaclass=abc.ABCMeta):
         self._port_details: dict[str, dict[str, Any]] = ports
 
         # What each GPIO was last set up with, by number
-        self.applied_settings: dict[int, tuple] = {}
+        self._applied_settings: dict[int, tuple] = {}
 
     def take_over(self, old: Peripheral) -> None:
         if type(old) is type(self):
             numbers = {details["no"] for details in self._port_details.values()}
-            self.applied_settings = {no: s for no, s in old.applied_settings.items() if no in numbers}
+            self._applied_settings = {no: s for no, s in old._applied_settings.items() if no in numbers}
+
+    def is_set_up_with(self, no: int, settings: tuple) -> bool:
+        return self._applied_settings.get(no) == settings
+
+    def remember_setup(self, no: int, settings: tuple) -> None:
+        self._applied_settings[no] = settings
+
+    def forget_setup(self, no: int) -> None:
+        self._applied_settings.pop(no, None)
 
     async def make_port_args(self) -> list[dict[str, Any]]:
         return [{"driver": self.PORT_CLASS, "id": id_, **details} for id_, details in self._port_details.items()]

@@ -6,6 +6,7 @@ from collections.abc import Callable
 from functools import wraps
 from typing import TextIO
 
+from qtoggleserver import peripherals
 from qtoggleserver.core.typing import NullablePortValue, PortValue
 from qtoggleserver.lib import gpio
 from qtoggleserver.utils import json as json_utils
@@ -98,6 +99,7 @@ class GPIOPort(gpio.GPIOPort):
         return open(os.path.join(path, "value"), "r+"), open(os.path.join(path, "direction"), "r+")
 
 
+@peripherals.register_driver
 class GPIO(gpio.GPIOPeripheral):
     DISPLAY_NAME = "GPIO"
     DESCRIPTION = "Uses the GPIOs of the system, through /sys/class/gpio."

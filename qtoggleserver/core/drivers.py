@@ -400,13 +400,13 @@ class DriverManager[T: DriverMixin]:
     # Stands for what can't be created; it also derives from `UnavailableMixin`
     UNAVAILABLE_CLASS: type[T]
 
-    def __init__(self, kind: str, entry_point_group: str | None = None, builtin_drivers: tuple[str, ...] = ()) -> None:
+    def __init__(self, kind: str, entry_point_group: str | None = None) -> None:
         self._kind: str = kind
         prefix = kind.replace("-", "_")
         self._persist_collection: str = f"{prefix}s"
         self._profiles_collection: str = f"{prefix}_profiles"
         self._entry_point_group: str | None = entry_point_group
-        self._builtin_drivers: tuple[str, ...] = builtin_drivers  # paths of the server's own ones, always listed
+        self._registered_drivers: set[str] = set()
         self._instances: dict[str, T] = {}
         self._profiles: dict[str, DriverProfile] = {}
 
@@ -497,9 +497,16 @@ class DriverManager[T: DriverMixin]:
         # Loading all addons may take seconds
         return await asyncio.to_thread(self._describe_drivers, used)
 
+    def register_driver[C: type[DriverMixin]](self, driver_class: C) -> C:
+        """Add a driver to the available ones, without an entry point. May be used as a class decorator."""
+
+        self._registered_drivers.add(f"{driver_class.__module__}.{driver_class.__qualname__}")
+
+        return driver_class
+
     def _describe_drivers(self, used: set[str]) -> list[dict[str, Any]]:
         entry_points = metadata.entry_points(group=self._entry_point_group) if self._entry_point_group else ()
-        listed = {*self._builtin_drivers, *(ep.value.replace(":", ".") for ep in entry_points)}
+        listed = self._registered_drivers | {ep.value.replace(":", ".") for ep in entry_points}
 
         drivers = []
         for driver in sorted(listed | used):

@@ -10,6 +10,8 @@ from typing import Any
 
 from tornado import httpclient, netutil
 
+import qtoggleserver.drivers.peripherals  # noqa: F401 - registers the drivers
+
 from qtoggleserver import peripherals, persist, slaves, system, version, web
 from qtoggleserver.conf import metadata, settings
 from qtoggleserver.core import device, events, history, main, ports, reverse, sessions, vports, webhooks

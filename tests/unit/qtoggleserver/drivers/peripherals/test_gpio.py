@@ -7,7 +7,7 @@ from qtoggleserver.drivers.peripherals.gpio import GPIOPort
 from qtoggleserver.lib import gpio
 
 
-DRIVER = "qtoggleserver.drivers.peripherals.GPIO"
+DRIVER = "qtoggleserver.drivers.peripherals.gpio.GPIO"
 
 
 @pytest.fixture

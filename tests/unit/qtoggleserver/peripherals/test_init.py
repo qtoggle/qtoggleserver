@@ -3,7 +3,7 @@ import pytest
 from qtoggleserver import peripherals, persist
 from qtoggleserver.conf import settings
 from qtoggleserver.core.drivers import DriverLoadError, DuplicateDriverID
-from qtoggleserver.drivers.peripherals import GPIO
+from qtoggleserver.drivers.peripherals.gpio import GPIO
 
 
 class TestAdd:
@@ -264,7 +264,7 @@ class AddonGPIO(GPIO):
 
 class TestConfigPortsImport:
     OLD_GPIO = "qtoggleserver.drivers.ports.gpio.GPIO"
-    GPIO = "qtoggleserver.drivers.peripherals.GPIO"
+    GPIO = "qtoggleserver.drivers.peripherals.gpio.GPIO"
     ADDON = f"{__name__}.AddonGPIO"
 
     @pytest.fixture
@@ -318,7 +318,7 @@ class TestConfigPortsImport:
         assert set(await start(*config)) == {self.GPIO, driver}
 
 
-async def test_builtin_drivers_are_listed(mock_persist_driver):
+async def test_own_drivers_are_listed(mock_persist_driver):
     drivers = {d["driver"]: d for d in await peripherals.get_drivers()}
 
-    assert drivers["qtoggleserver.drivers.peripherals.GPIO"]["display_name"] == "GPIO"
+    assert drivers["qtoggleserver.drivers.peripherals.gpio.GPIO"]["display_name"] == "GPIO"

@@ -29,10 +29,7 @@ class UnavailablePeripheral(UnavailableMixin, Peripheral):
 
 
 # COMPAT: new paths of port drivers from config files of servers < 0.44
-_OLD_PORT_DRIVERS = {"qtoggleserver.drivers.ports.gpio.GPIO": "qtoggleserver.drivers.peripherals.GPIO"}
-
-# Paths instead of classes, since the drivers import this package
-_BUILTIN_DRIVERS = ("qtoggleserver.drivers.peripherals.GPIO",)
+_OLD_PORT_DRIVERS = {"qtoggleserver.drivers.ports.gpio.GPIO": "qtoggleserver.drivers.peripherals.gpio.GPIO"}
 
 
 class PeripheralManager(DriverManager[Peripheral]):
@@ -168,13 +165,12 @@ class PeripheralManager(DriverManager[Peripheral]):
         return args | {"id": args.get("name")}
 
 
-manager = PeripheralManager(
-    "peripheral", entry_point_group="qtoggleserver.peripherals", builtin_drivers=_BUILTIN_DRIVERS
-)
+manager = PeripheralManager("peripheral", entry_point_group="qtoggleserver.peripherals")
 
 get_all = manager.get_all
 get = manager.get
 get_drivers = manager.get_drivers
+register_driver = manager.register_driver
 add = manager.add
 restore = manager.restore
 check_params = manager.check_params
