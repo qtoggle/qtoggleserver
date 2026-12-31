@@ -483,3 +483,35 @@ async def test_remove_samples_obj_id_separation(driver: BaseDriver) -> None:
     )
     results = list(results)
     assert results == [data.SAMPLE3, data.SAMPLE4]
+
+
+async def _get_all_samples(driver: BaseDriver, obj_id: str) -> list:
+    return list(await driver.get_samples_slice(data.COLL1, obj_id, None, None, None, False))
+
+
+async def test_rename_samples(driver: BaseDriver) -> None:
+    """Should join the moved samples with those already there, and leave other objects alone."""
+
+    await driver.save_sample(data.COLL1, data.SAMPLE_OBJ_ID1, *data.SAMPLE1)
+    await driver.save_sample(data.COLL1, data.SAMPLE_OBJ_ID2, *data.SAMPLE2)
+    await driver.save_sample(data.COLL1, data.SAMPLE_OBJ_ID1, *data.SAMPLE3)
+    await driver.save_sample(data.COLL1, "other", *data.SAMPLE4)
+
+    assert await driver.rename_samples(data.COLL1, {data.SAMPLE_OBJ_ID1: data.SAMPLE_OBJ_ID2, "missing": "new"}) == 2
+
+    assert await _get_all_samples(driver, data.SAMPLE_OBJ_ID1) == []
+    assert await _get_all_samples(driver, data.SAMPLE_OBJ_ID2) == [data.SAMPLE1, data.SAMPLE2, data.SAMPLE3]
+    assert await _get_all_samples(driver, "other") == [data.SAMPLE4]
+
+
+async def test_rename_samples_overlapping(driver: BaseDriver) -> None:
+    """Should keep the samples of each object apart, when the new id of one is the old id of another."""
+
+    await driver.save_sample(data.COLL1, "a", *data.SAMPLE1)
+    await driver.save_sample(data.COLL1, "b", *data.SAMPLE2)
+
+    assert await driver.rename_samples(data.COLL1, {"a": "b", "b": "c"}) == 2
+
+    assert await _get_all_samples(driver, "a") == []
+    assert await _get_all_samples(driver, "b") == [data.SAMPLE1]
+    assert await _get_all_samples(driver, "c") == [data.SAMPLE2]

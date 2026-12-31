@@ -27,6 +27,9 @@ _samples_cache: dict[str, dict[int, PortValue]] = {}
 # Used to schedule sample removal with remove_samples(..., background=True)
 _pending_remove_samples: list[tuple[core_ports.BasePort, int | None, int | None]] = []
 
+# Held while scheduled removals run and while samples are renamed, so that moved samples aren't removed by mistake
+_pending_remove_samples_lock = asyncio.Lock()
+
 
 class HistoryEventHandler(core_events.Handler):
     _id = "history"
@@ -84,8 +87,6 @@ async def sampling_task() -> None:
 
 
 async def janitor_task() -> None:
-    global _pending_remove_samples
-
     while True:
         try:
             await asyncio.sleep(settings.core.history_janitor_interval)
@@ -103,27 +104,8 @@ async def janitor_task() -> None:
                 logger.debug("removing old samples of %s from history", port)
                 await remove_samples([port], from_timestamp=0, to_timestamp=to_timestamp)
 
-            # Remove samples that were background-scheduled for removal
-            # Group together requests w/o timestamp bounds
-
-            ports = []
-            rem_pending_remove_samples = []
-            for port, from_timestamp, to_timestamp in _pending_remove_samples:
-                if from_timestamp is to_timestamp is None:
-                    ports.append(port)
-                else:
-                    rem_pending_remove_samples.append((port, from_timestamp, to_timestamp))
-
-            if ports:
-                port_ids = [p.get_id() for p in ports]
-                logger.debug("removing samples of %s from history (background)", ", ".join(port_ids))
-                await remove_samples(ports)
-
-            _pending_remove_samples = rem_pending_remove_samples
-            while _pending_remove_samples:
-                port, from_timestamp, to_timestamp = _pending_remove_samples.pop(0)
-                logger.debug("removing samples of %s from history (background)", port)
-                await remove_samples([port], from_timestamp=from_timestamp, to_timestamp=to_timestamp)
+            async with _pending_remove_samples_lock:
+                await _remove_pending_samples()
         except asyncio.CancelledError:
             logger.debug("janitor task cancelled")
             break
@@ -218,6 +200,36 @@ async def remove_samples(
     else:
         port_ids = [p.get_id() for p in ports]
         return await persist.remove_samples(_PERSIST_COLLECTION, port_ids, from_timestamp, to_timestamp)
+
+
+async def _remove_pending_samples(port_ids: Iterable[str] | None = None) -> None:
+    """Run the scheduled removals, by default those of all ports. The caller must hold the lock."""
+
+    # Group together requests with the same timestamp bounds
+    groups = {}
+    for port, from_timestamp, to_timestamp in _pending_remove_samples:
+        if port_ids is None or port.get_id() in port_ids:
+            groups.setdefault((from_timestamp, to_timestamp), []).append(port)
+
+    for (from_timestamp, to_timestamp), ports in groups.items():
+        logger.debug("removing samples of %s from history (background)", ", ".join(p.get_id() for p in ports))
+        await remove_samples(ports, from_timestamp, to_timestamp)
+
+        # Others may have been scheduled in the meantime, so only take out what is done
+        for port in ports:
+            _pending_remove_samples.remove((port, from_timestamp, to_timestamp))
+
+
+async def rename_samples(new_ids: dict[str, str]) -> None:
+    """Move the samples of ports to their new ids, next to those that are already there."""
+
+    async with _pending_remove_samples_lock:
+        # Samples waiting to be removed from the new ids must go first, or else the moved ones would go with them
+        await _remove_pending_samples(new_ids.values())
+        await persist.rename_samples(_PERSIST_COLLECTION, new_ids)
+
+    for port_id in (*new_ids, *new_ids.values()):
+        _samples_cache.pop(port_id, None)
 
 
 async def reset() -> None:

@@ -1527,6 +1527,49 @@ def get_all() -> ValuesView[BasePort]:
     return _ports_by_id.values()
 
 
+async def get_unloaded_ids(prefix: str, collection: str = BasePort.PERSIST_COLLECTION) -> list[str]:
+    """Return the ids with a given prefix that have saved data but no loaded port, such as those of a disabled
+    peripheral. Ids with a longer reserved prefix, such as `a.b.` for `a.`, belong to others and are left out."""
+
+    ids = [d["id"] for d in await persist.query(collection, fields=["id"])]
+    ids = [i for i in ids if i.startswith(f"{prefix}.") and i not in _ports_by_id]
+
+    return [i for i in ids if len(port_prefixes.get_prefix(i) or "") <= len(prefix)]
+
+
+async def rename_ports(new_ids: dict[str, str], collection: str = BasePort.PERSIST_COLLECTION) -> None:
+    """Move the saved settings and history of ports to their new ids. The ports must not be loaded, nor swap their ids.
+    Settings already saved under a new id are replaced, while histories are joined."""
+
+    new_ids = {o: n for o, n in new_ids.items() if o != n}
+    if not new_ids:
+        return
+
+    for old_id, new_id in new_ids.items():
+        if new_id in _ports_by_id:
+            raise DuplicatePort(new_id)
+        if old_id in _ports_by_id:
+            raise PortError(f"Port {old_id} is still loaded")
+    if len(set(new_ids.values())) < len(new_ids):
+        raise PortError("Several ports would get the same id")
+
+    logger.debug("renaming ports: %s", ", ".join(f"{o} to {n}" for o, n in new_ids.items()))
+
+    # Read everything first, since the new id of a port may be the old one of another
+    records = {n: await persist.get(collection, o) for o, n in new_ids.items()}
+    for new_id, record in records.items():
+        if record:
+            await persist.replace(collection, new_id, record)
+
+    if core_history.is_enabled():
+        await core_history.rename_samples(new_ids)
+
+    # The old data goes last, so that nothing is lost if something above fails
+    for old_id in new_ids:
+        if not records.get(old_id):
+            await persist.remove(collection, filt={"id": old_id})
+
+
 async def save_loop() -> None:
     while True:
         try:

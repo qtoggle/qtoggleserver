@@ -327,6 +327,14 @@ async def test_remove_samples_obj_id_separation(driver: BaseDriver) -> None:
     await samples.test_remove_samples_obj_id_separation(driver)
 
 
+async def test_rename_samples(driver: BaseDriver) -> None:
+    await samples.test_rename_samples(driver)
+
+
+async def test_rename_samples_overlapping(driver: BaseDriver) -> None:
+    await samples.test_rename_samples_overlapping(driver)
+
+
 async def test_collection_separation(driver: BaseDriver) -> None:
     await misc.test_collection_separation(driver)
 

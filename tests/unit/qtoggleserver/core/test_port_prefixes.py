@@ -131,3 +131,13 @@ class TestLoadPort:
         await load("inverter.battery_power")
 
         assert core_ports.get("inverter.battery_power")
+
+
+class TestGetPrefix:
+    def test_longest(self):
+        port_prefixes.reserve("a")
+        port_prefixes.reserve("a.b")
+
+        assert port_prefixes.get_prefix("a.b.x") == "a.b"
+        assert port_prefixes.get_prefix("a.bc.x") == "a"
+        assert port_prefixes.get_prefix("a") is None

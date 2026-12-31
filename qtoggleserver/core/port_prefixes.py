@@ -67,6 +67,12 @@ def check_port_id(port_id: str, owner: object | None = None) -> None:
             raise PrefixInUse(prefix, other_owner)
 
 
+def get_prefix(port_id: str) -> str | None:
+    """Return the longest reserved prefix that the port id has."""
+
+    return max((p for p in _owners_by_prefix if port_id.startswith(f"{p}.")), key=len, default=None)
+
+
 def get_owner(port_id: str) -> object | None:
     """Return the owner whose exclusive prefix the port id has, or `None` if it has no such prefix."""
 
