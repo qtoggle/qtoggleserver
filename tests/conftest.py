@@ -79,7 +79,7 @@ def freezer(dummy_local_datetime):
     freezer.stop()
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def mock_persist_driver():
     persist._thread_local.driver = MockPersistDriver()
     return persist._thread_local.driver

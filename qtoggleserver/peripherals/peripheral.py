@@ -173,6 +173,7 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
         tasks = [
             asyncio.create_task(port.remove(persisted_data=persisted_data, trigger_event=trigger_event))
             for port in self._ports_by_id.values()
+            if not port.is_removed()
         ]
         if tasks:
             await asyncio.wait(tasks)

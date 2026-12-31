@@ -86,6 +86,7 @@ Port ids match `ID_PATTERN` in `core/ports.py`: up to 256 characters, dots allow
 - Named peripherals call their ports `<peripheral name>.<port id>`, and names may have dots. Their reservation is shared: it only keeps slaves away, and other local ports, such as virtual ones, may use the same prefix.
 - The API refuses what breaks a reservation with the `reserved-prefix` error and its `prefix`, as in the Master-Slave Operation 1.1 spec. Names of slaves are also checked before they are sent to the slave, with `Slave.check_name()`.
 - Slaves are loaded first at startup, before any peripheral or port, and are started last. So a slave wins when old data has a clash.
+- When ids change, `core_ports.rename_ports()` moves the saved settings and history of the ports. Call it after the old ports are gone and before the new ones load. `core_ports.get_unloaded_ids()` finds the saved ports that aren't loaded, such as those of a disabled peripheral.
 - The peripheral API refuses a peripheral with a port id that is taken (`init_ports(refuse_duplicates=True)`). At startup, only such ports are skipped.
 
 ### `core_ports.get_all()` returns a `ValuesView`
