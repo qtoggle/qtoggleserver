@@ -98,6 +98,7 @@ class SlavePort(core_ports.BasePort):
 
     _PROVISIONING_ATTRDEF = {"type": "list", "items": {"type": "string"}, "unique": True, "modifiable": False}
 
+    # COMPAT: for slaves on qToggle API < 1.3
     _PERSISTED_ATTRDEF = {
         "display_name": "Persist Value",
         "description": "Controls whether the port value is preserved when the device restarts.",
@@ -177,7 +178,7 @@ class SlavePort(core_ports.BasePort):
     async def get_additional_attrdefs(self) -> AttributeDefinitions:
         attrdefs = copy.copy(self._cached_attrs.get("definitions", {}))
 
-        # Slaves on qToggle API < 1.3 report `persisted` as a standard attribute, so they send no definition for it
+        # COMPAT: slaves on qToggle API < 1.3 have `persisted` as a standard attribute and send no definition for it
         if "persisted" in self._cached_attrs and "persisted" not in attrdefs:
             attrdefs["persisted"] = self._PERSISTED_ATTRDEF.copy()
 
@@ -415,8 +416,7 @@ class SlavePort(core_ports.BasePort):
                     "PATCH", f"/ports/{self._remote_id}/value", value, timeout=self.get_write_timeout()
                 )
             except core_responses.HTTPError as e:
-                # Slaves may still be running an older qToggle API version that used distinct 502/504 status codes
-                # instead of 500 for these errors, so both are accepted here
+                # COMPAT: older implementations use 502 and 504 for these errors, instead of 500
                 if e.code == "port-error" and e.status in (500, 502):
                     message = e.params.get("message")
                     if message:
