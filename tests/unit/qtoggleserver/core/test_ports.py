@@ -6,9 +6,11 @@ from unittest.mock import call
 
 import pytest
 
+from qtoggleserver import persist
 from qtoggleserver.conf import settings
 from qtoggleserver.core import api as core_api
 from qtoggleserver.core import expressions, main
+from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.api.funcs import ports as core_api_ports
 from qtoggleserver.core.expressions import EvalContext
 from qtoggleserver.core.expressions.exceptions import ValueUnavailable
@@ -2513,3 +2515,24 @@ class TestSensitiveAttrNotLogged:
         assert "the-secret" not in caplog.text
         if not fails:
             assert await mock_num_port1.get_attr("token") == "the-secret"
+
+
+class TestRemoveSaves:
+    @pytest.mark.parametrize("persisted_data, tag", [(False, "new"), (True, None)])
+    async def test_pending_save(self, mock_num_port1, mock_persist_driver, persisted_data, tag):
+        """Should save what isn't saved yet, but only if the saved data stays."""
+
+        await mock_num_port1.set_attr("tag", "new")
+        mock_num_port1.save_asap()
+        await mock_num_port1.remove(persisted_data=persisted_data)
+
+        assert (await persist.get("ports", "nid1") or {}).get("tag") == tag
+
+    async def test_failed_save(self, mock_num_port1, mock_persist_driver, mocker):
+        """Should still remove the port."""
+
+        mocker.patch.object(mock_num_port1, "save", side_effect=OSError)
+        mock_num_port1.save_asap()
+        await mock_num_port1.remove(persisted_data=False)
+
+        assert core_ports.get("nid1") is None

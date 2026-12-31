@@ -1342,6 +1342,12 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
 
         await self.cleanup()
 
+        if self.is_pending_save() and not persisted_data:
+            try:
+                await self.save()
+            except Exception as e:
+                self.error("save failed: %s", e, exc_info=True)
+
         self.debug("removing port")
         self._removed = True
         _ports_by_id.pop(self._id, None)

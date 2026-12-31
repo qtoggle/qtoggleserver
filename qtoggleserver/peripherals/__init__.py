@@ -82,10 +82,6 @@ class PeripheralManager(DriverManager[Peripheral]):
             logger.info('renaming peripheral "%s" to "%s"', p.get_name(), new_name)
             args = {k: v for k, v in args.items() if k != "id"}
 
-        for port in p.get_ports():
-            if port.is_pending_save():
-                await port.save()
-
         # Consumers are told about the removed ports once we know whether they come back
         await p.cleanup_ports(persisted_data=False, trigger_event=False)
 
