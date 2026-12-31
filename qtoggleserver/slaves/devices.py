@@ -252,9 +252,11 @@ class Slave(logging_utils.LoggableMixin):
             self.error("can't be renamed: %s", e)
             raise
 
-        # Rename associated ports persisted data
+        # None of the ports is loaded by now, since the slave is disabled
         try:
-            await self._rename_ports_persisted_data(new_name)
+            port_ids = await core_ports.get_unloaded_ids(self._name, SlavePort.PERSIST_COLLECTION)
+            new_port_ids = {i: f"{new_name}{i[len(self._name) :]}" for i in port_ids}
+            await core_ports.rename_ports(new_port_ids, SlavePort.PERSIST_COLLECTION)
         except Exception:
             logger.exception("renaming ports persisted data failed")
 
@@ -533,20 +535,6 @@ class Slave(logging_utils.LoggableMixin):
         ports = self._get_local_ports()
         for port in ports:
             await port.save()
-
-    async def _rename_ports_persisted_data(self, new_name: str) -> None:
-        # Load whole records: they are inserted again under the new ids
-        port_data_list = await persist.query(SlavePort.PERSIST_COLLECTION)
-        my_port_data_list = [d for d in port_data_list if d["id"].startswith(f"{self._name}.")]
-
-        # Remove old records
-        for d in my_port_data_list:
-            await persist.remove(SlavePort.PERSIST_COLLECTION, {"id": d["id"]})
-
-        # Add new records
-        for d in my_port_data_list:
-            d["id"] = new_name + d["id"][len(self._name) :]
-            await persist.insert(SlavePort.PERSIST_COLLECTION, d)
 
     async def remove(self) -> None:
         self._enabled = False

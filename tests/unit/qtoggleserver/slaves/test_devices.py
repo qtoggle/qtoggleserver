@@ -308,19 +308,39 @@ class TestRenameNameClash:
         await slave._handle_rename("slave2")
 
 
-class TestRenamePortsPersistedData:
+class TestRenamePorts:
     async def test_keeps_whole_records(self, slave, mock_persist_driver) -> None:
         """Test that renaming keeps the saved settings of the slave's ports, not just their ids."""
+
+        mock_persist_driver.enable_samples_support()
         record = {"id": "slave1.port1", "expression": "ADD($a, 1)", "tag": "t", "attrs": {"type": "number"}}
         await persist.insert("slave_ports", dict(record))
         await persist.insert("slave_ports", {"id": "other.port1", "expression": "1"})
 
-        await slave._rename_ports_persisted_data("slave2")
+        for id_ in ("slave1.port1", "other.port1"):
+            await persist.save_sample("value_history", id_, 1000, 1.0)
+
+        await slave._handle_rename("slave2")
 
         records = {r["id"]: r for r in await persist.query("slave_ports")}
         assert set(records) == {"slave2.port1", "other.port1"}
         assert records["slave2.port1"] == dict(record, id="slave2.port1")
         assert records["other.port1"]["expression"] == "1"
+        assert {r["oid"] for r in await persist.query("value_history")} == {"slave2.port1", "other.port1"}
+
+    async def test_enabled_slave(self, slave, mock_persist_driver, mocker) -> None:
+        """Test that the ports of an enabled slave go away first, after saving what isn't saved yet."""
+
+        mocker.patch.object(slave, "is_enabled", return_value=True)
+        mocker.patch.object(slave, "_enabled", True)
+        port = await core_ports.load_one(SlavePort, {"slave": slave, "attrs": {"id": "port1", "type": "number"}})
+        await port.set_attr("tag", "new")
+        port.save_asap()
+
+        await slave._handle_rename("slave2")
+
+        assert core_ports.get("slave1.port1") is None
+        assert [(r["id"], r["tag"]) for r in await persist.query("slave_ports")] == [("slave2.port1", "new")]
 
 
 class TestAddPortFailureIsolation:
