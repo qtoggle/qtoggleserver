@@ -10,12 +10,13 @@ from typing import Any
 
 from tornado import httpclient, netutil
 
+import qtoggleserver.drivers.peripherals  # noqa: F401 - registers the drivers
+
 from qtoggleserver import peripherals, persist, slaves, system, version, web
 from qtoggleserver.conf import metadata, settings
 from qtoggleserver.core import device, events, history, main, ports, reverse, sessions, vports, webhooks
 from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.utils import conf as conf_utils
-from qtoggleserver.utils import json as json_utils
 from qtoggleserver.utils import logging as logging_utils
 
 
@@ -263,18 +264,6 @@ async def init_ports() -> None:
     logger.info("initializing ports")
 
     await ports.init()
-
-    # Load ports statically configured in settings
-    try:
-        await ports.load(settings.ports)
-    except ports.PortLoadErrors as ple:
-        for i, error in ple.errors.items():
-            args = settings.ports[i]
-            logger.error(
-                "failed to load port from arguments: %s",
-                json_utils.dumps(args, extra_types=json_utils.ExtraTypes.STR),
-                exc_info=error,
-            )
 
     # Peripheral ports
     for peripheral in list(peripherals.get_all()):

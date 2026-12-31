@@ -28,6 +28,10 @@ class UnavailablePeripheral(UnavailableMixin, Peripheral):
         pass
 
 
+# COMPAT: new paths of port drivers from config files of servers < 0.44
+_OLD_PORT_DRIVERS = {"qtoggleserver.drivers.ports.gpio.GPIO": "qtoggleserver.drivers.peripherals.gpio.GPIO"}
+
+
 class PeripheralManager(DriverManager[Peripheral]):
     UNAVAILABLE_CLASS = UnavailablePeripheral
 
@@ -77,8 +81,10 @@ class PeripheralManager(DriverManager[Peripheral]):
         except Exception:
             for port in p.get_ports():
                 await port.trigger_remove(permanent=False)
-            await self._init_restored_ports(p.get_id())
+            await self._init_restored_ports(p)
             raise
+
+        new_p.take_over(p)
 
         # The old peripheral is gone for good, so ports whose id changes won't come back
         for port in p.get_ports():
@@ -104,21 +110,56 @@ class PeripheralManager(DriverManager[Peripheral]):
     async def trigger_update(self, p: Peripheral) -> None:
         await p.trigger_update()
 
-    async def _init_restored_ports(self, id_: str) -> None:
-        """Bring back the ports of a peripheral that was put back after a failed change."""
+    async def _init_restored_ports(self, p: Peripheral) -> None:
+        """Bring back the ports of a peripheral that was put back, as a new instance, after a failed change."""
 
+        id_ = p.get_id()
         old_p = self.get(id_)
         if not old_p:  # it couldn't be put back
             return
 
+        old_p.take_over(p)
         try:
             await old_p.init_ports()
         except Exception:
             logger.critical('failed to restore ports of peripheral "%s"', id_, exc_info=True)
 
     async def load(self) -> None:
+        # COMPAT: for config files of servers < 0.41 (peripherals, with `convert_config_args()`) and < 0.44 (ports)
         await self.import_config(Peripheral, settings.peripherals)
+        await self._import_config_ports(settings.ports)
         await super().load()
+
+    async def _import_config_ports(self, entries: list[dict[str, Any]]) -> None:
+        """Save the ports of the config file, where older versions had them, as one peripheral for each driver. What
+        fails, such as for a missing add-on, is tried again at the next start."""
+
+        entries_by_driver: dict[str | None, list[dict[str, Any]]] = {}
+        for entry in entries:
+            driver = entry.get("driver")
+            entries_by_driver.setdefault(_OLD_PORT_DRIVERS.get(driver, driver), []).append(entry)
+
+        imported = await persist.get_value("ports_config_imported") or []
+        for driver, driver_entries in entries_by_driver.items():
+            if driver in imported:
+                logger.warning("ignoring the ports of %s in the config file, already imported", driver)
+                continue
+
+            try:
+                driver_class = self.load_driver(driver)
+                if not issubclass(driver_class, Peripheral):
+                    raise TypeError(f"{driver} is not a peripheral")
+                params = await driver_class.convert_config_ports(driver_entries)
+                driver_class.check_params(params)
+            except Exception:
+                logger.exception("failed to import the ports of %s from the config file", driver)
+                continue
+
+            id_ = self._make_config_id(Peripheral, driver, params)
+            await persist.replace(self._persist_collection, id_, {"driver": driver, "params": params})
+            imported = [*imported, driver]
+            await persist.set_value("ports_config_imported", imported)
+            logger.info("imported the ports of %s from the config file, which can be removed from there", driver)
 
     def convert_config_args(self, args: dict[str, Any]) -> dict[str, Any]:
         return args | {"id": args.get("name")}
@@ -129,6 +170,7 @@ manager = PeripheralManager("peripheral", entry_point_group="qtoggleserver.perip
 get_all = manager.get_all
 get = manager.get
 get_drivers = manager.get_drivers
+register_driver = manager.register_driver
 add = manager.add
 restore = manager.restore
 check_params = manager.check_params

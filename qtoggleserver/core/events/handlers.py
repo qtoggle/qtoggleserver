@@ -82,6 +82,7 @@ class HandlerManager(DriverManager[Handler]):
         await trigger(HandlerUpdate(handler))
 
     async def load(self) -> None:
+        # COMPAT: for config files of servers < 0.42, along with `convert_config_args()`
         await self.import_config(Handler, settings.event_handlers)
         await super().load()
 

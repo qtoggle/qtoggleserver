@@ -19,7 +19,8 @@ def _is_slave_prefix(name: str | None) -> bool:
 
 
 # Fields of `Peripheral.to_json()` that a client may send back, as a restored backup does. They must not reach the
-# driver, whose own params may use the same names (e.g. `ports`). Backups made by older versions have `static`.
+# driver, whose own params may use the same names (e.g. `ports`).
+# COMPAT: `static` is only in backups made by servers < 0.41
 _OUTPUT_ONLY_FIELDS = ("id", "driver_display_name", "static", "enabled", "online", "error", "ports")
 
 

@@ -138,6 +138,7 @@ class DriverMixin:
     def split_args(cls, args: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
         """Split `args` into base fields and params. Params may be in `params`, next to the fields, or both."""
 
+        # COMPAT: params next to the fields come from config files and backups of older versions
         fields = {k: v for k, v in args.items() if k in cls.BASE_FIELDS}
         params = {k: v for k, v in args.items() if k not in (*cls.BASE_FIELDS, "id", "driver", "profile_id", "params")}
 
@@ -405,6 +406,7 @@ class DriverManager[T: DriverMixin]:
         self._persist_collection: str = f"{prefix}s"
         self._profiles_collection: str = f"{prefix}_profiles"
         self._entry_point_group: str | None = entry_point_group
+        self._registered_drivers: set[str] = set()
         self._instances: dict[str, T] = {}
         self._profiles: dict[str, DriverProfile] = {}
 
@@ -495,9 +497,16 @@ class DriverManager[T: DriverMixin]:
         # Loading all addons may take seconds
         return await asyncio.to_thread(self._describe_drivers, used)
 
+    def register_driver[C: type[DriverMixin]](self, driver_class: C) -> C:
+        """Add a driver to the available ones, without an entry point. May be used as a class decorator."""
+
+        self._registered_drivers.add(f"{driver_class.__module__}.{driver_class.__qualname__}")
+
+        return driver_class
+
     def _describe_drivers(self, used: set[str]) -> list[dict[str, Any]]:
         entry_points = metadata.entry_points(group=self._entry_point_group) if self._entry_point_group else ()
-        listed = {ep.value.replace(":", ".") for ep in entry_points}
+        listed = self._registered_drivers | {ep.value.replace(":", ".") for ep in entry_points}
 
         drivers = []
         for driver in sorted(listed | used):
@@ -576,6 +585,7 @@ class DriverManager[T: DriverMixin]:
     async def trigger_update(self, instance: T) -> None:
         """Tell consumers that an instance has changed."""
 
+    # COMPAT: for config files of servers < 0.42, along with `convert_config_args()` and `_make_config_id()`
     async def import_config(self, base_class: type[T], entries: list[dict[str, Any]]) -> None:
         """Save the instances of the config file, where older versions had them. This happens only once, so that those
         removed later don't come back."""

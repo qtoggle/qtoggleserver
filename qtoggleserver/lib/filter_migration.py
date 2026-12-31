@@ -1,5 +1,7 @@
 """Converts the event filters that older versions had in the config file."""
 
+# COMPAT: this whole module is for config files of servers < 0.42
+
 import logging
 
 from typing import Any

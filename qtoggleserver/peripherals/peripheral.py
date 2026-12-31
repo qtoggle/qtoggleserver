@@ -5,7 +5,7 @@ import logging
 
 from collections.abc import Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, cast
+from typing import Any, Self, cast
 
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import ports as core_ports
@@ -113,6 +113,17 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
             pa.setdefault("peripheral", self)
 
         return transformed_port_args
+
+    def take_over(self, old: Self) -> None:
+        """Take what must outlive a change of params from the peripheral that this one replaces, before having ports."""
+
+    # COMPAT: for config files of servers < 0.44
+    @classmethod
+    async def convert_config_ports(cls, entries: list[dict[str, Any]]) -> dict[str, Any]:
+        """Return the params that replace the entries of the `ports` section of the config file that have this driver.
+        Only drivers that used to be there implement this."""
+
+        raise NotImplementedError()
 
     @abc.abstractmethod
     async def make_port_args(self) -> list[dict[str, Any] | type[PeripheralPort]]:

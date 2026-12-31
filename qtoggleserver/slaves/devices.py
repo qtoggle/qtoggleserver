@@ -653,7 +653,7 @@ class Slave(logging_utils.LoggableMixin):
         h = hashlib.sha1(str(int(time.time() * 1000) + random.randint(0, 10000)).encode()).hexdigest()[:8]
         # Session ids may only have letters, digits and dashes, but device names may also have underscores
         self._listen_session_id = f"{core_device_attrs.name.lower().replace('_', '-')}-{h}"
-        # Older implementations refuse session ids longer than 32 characters
+        # COMPAT: older implementations refuse session ids longer than 32 characters
         self._listen_session_id = self._listen_session_id[:32]
 
         self.debug("starting listening mechanism (%s)", self._listen_session_id)
@@ -779,7 +779,7 @@ class Slave(logging_utils.LoggableMixin):
             try:
                 await self._add_port(attrs)
             except Exception as e:
-                # A statically configured or peripheral port may hold the reserved id, as both load before slaves
+                # A peripheral port may hold the reserved id, as it loads before slaves
                 self.error("failed to add port %s: %s", port_id, e)
 
         # Removed ports

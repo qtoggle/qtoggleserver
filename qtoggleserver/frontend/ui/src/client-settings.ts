@@ -17,7 +17,7 @@ export const mobileScreenMode: Ref<MobileScreenMode> = useLocalStorage<MobileScr
 )
 
 export const scalingFactor: Ref<number> = useLocalStorage<number>('client-settings.scaling-factor', 1, {
-    // The old UI may have stored it as a string.
+    // COMPAT: the old UI may have stored it as a string.
     serializer: {read: raw => Number(JSON.parse(raw)) || 1, write: json.write}
 })
 

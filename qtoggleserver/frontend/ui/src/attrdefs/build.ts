@@ -251,7 +251,7 @@ export interface ChoiceItem extends ChoiceDetails {
 
 export function choiceItems(def: Attrdef): ChoiceItem[] {
     return (def.choices ?? []).map((choice) => {
-        // Older servers send plain values.
+        // COMPAT: older implementations send plain values.
         if (typeof choice !== 'object' || choice === null) {
             return {label: String(choice), value: choice as number | string}
         }
