@@ -28,9 +28,6 @@ dependencies = [
 qtoggleserver = "qtoggleserver.commands.server:execute"
 qtoggleshell = "qtoggleserver.commands.shell:execute"
 
-[project.entry-points."qtoggleserver.peripherals"]
-gpio = "qtoggleserver.drivers.ports.gpio:GPIO"
-
 [project.optional-dependencies]
 opt = [
     "asyncpg",

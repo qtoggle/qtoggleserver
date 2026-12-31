@@ -39,9 +39,6 @@ INITIAL_VALUE_ATTRDEF = {
     "nullable": True,
 }
 
-# The settings that GPIOs were last set up with, by number. They outlive the ports, which are replaced at any change.
-_applied_settings: dict[int, tuple] = {}
-
 
 class GPIOPort(PeripheralPort, metaclass=abc.ABCMeta):
     TYPE = core_ports.TYPE_BOOLEAN
@@ -67,21 +64,17 @@ class GPIOPort(PeripheralPort, metaclass=abc.ABCMeta):
         await self.open()
 
         # Changing one port of a peripheral replaces them all, but the other GPIOs must keep their values
-        settings = (type(self), self._output, self._initial_value, self._pull)
-        if _applied_settings.get(self._no) != settings:
+        applied_settings = self.get_peripheral().applied_settings
+        settings = (self._output, self._initial_value, self._pull)
+        if applied_settings.get(self._no) != settings:
             await self.configure(self._output if self._output is not None else await self.is_output())
-            _applied_settings[self._no] = settings
+            applied_settings[self._no] = settings
 
         await super().handle_enable()
 
     async def handle_disable(self) -> None:
-        _applied_settings.pop(self._no, None)
+        self.get_peripheral().applied_settings.pop(self._no, None)
         await super().handle_disable()
-
-    async def remove(self, persisted_data: bool = True, trigger_event: bool = True) -> None:
-        if persisted_data:  # gone for good, not just replaced
-            _applied_settings.pop(self._no, None)
-        await super().remove(persisted_data=persisted_data, trigger_event=trigger_event)
 
     async def attr_is_writable(self) -> bool:
         return self._output if self._output is not None else await self.is_output()
@@ -99,13 +92,10 @@ class GPIOPort(PeripheralPort, metaclass=abc.ABCMeta):
 
 
 class GPIOPeripheral(Peripheral, metaclass=abc.ABCMeta):
-    PORT_CLASS: type[PeripheralPort]
+    PORT_CLASS: type[GPIOPort]
 
     # What users may set for each port
     PORT_PROPERTIES = {"no": NO_ATTRDEF, "output": OUTPUT_ATTRDEF, "initial_value": INITIAL_VALUE_ATTRDEF}
-
-    # The ports of older versions were named after their GPIO number
-    CONFIG_ID_PREFIX = "gpio"
 
     PARAMS = {
         "ports": {
@@ -121,11 +111,19 @@ class GPIOPeripheral(Peripheral, metaclass=abc.ABCMeta):
     def __init__(self, *, ports: dict[str, dict[str, Any]], **kwargs) -> None:
         super().__init__(**kwargs)
 
-        numbers = [details["no"] for details in ports.values() if "no" in details]
+        numbers = [details["no"] for details in ports.values()]
         if len(numbers) != len(set(numbers)):
             raise InvalidParamError("invalid", "ports")
 
         self._port_details: dict[str, dict[str, Any]] = ports
+
+        # What each GPIO was last set up with, by number
+        self.applied_settings: dict[int, tuple] = {}
+
+    def take_over(self, old: Peripheral) -> None:
+        if type(old) is type(self):
+            numbers = {details["no"] for details in self._port_details.values()}
+            self.applied_settings = {no: s for no, s in old.applied_settings.items() if no in numbers}
 
     async def make_port_args(self) -> list[dict[str, Any]]:
         return [{"driver": self.PORT_CLASS, "id": id_, **details} for id_, details in self._port_details.items()]
@@ -134,11 +132,12 @@ class GPIOPeripheral(Peripheral, metaclass=abc.ABCMeta):
         await super().handle_enable()
         self.set_online(True)
 
+    # COMPAT: for config files of servers < 0.44
     @classmethod
     async def convert_config_ports(cls, entries: list[dict[str, Any]]) -> dict[str, Any]:
         ports = {}
         for entry in entries:
-            id_ = f"{cls.CONFIG_ID_PREFIX}{entry['no']}"
+            id_ = f"gpio{entry['no']}"
             value = entry.get("def_value")
 
             # The direction and the pull were attributes, whose saved values came before those in the config file. The

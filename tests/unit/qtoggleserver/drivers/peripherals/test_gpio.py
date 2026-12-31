@@ -3,11 +3,11 @@ import pytest
 from qtoggleserver import peripherals
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.drivers import InvalidParamError
-from qtoggleserver.drivers.ports.gpio.gpio import GPIOPort
+from qtoggleserver.drivers.peripherals.gpio import GPIOPort
 from qtoggleserver.lib import gpio
 
 
-DRIVER = "qtoggleserver.drivers.ports.gpio.GPIO"
+DRIVER = "qtoggleserver.drivers.peripherals.GPIO"
 
 
 @pytest.fixture
@@ -15,7 +15,6 @@ def pins(tmp_path, mocker):
     """Stands for `/sys/class/gpio`, with GPIOs that are inputs."""
 
     mocker.patch.object(GPIOPort, "BASE_PATH", str(tmp_path))
-    mocker.patch.dict(gpio._applied_settings, clear=True)
     for no in (17, 22):
         (tmp_path / f"gpio{no}").mkdir()
         (tmp_path / f"gpio{no}" / "direction").write_text("in")
@@ -102,6 +101,43 @@ class TestReplacedPorts:
 
         assert direction(pins, 17) == "-"
 
+    async def test_rename_is_not_a_change(self, pins, add):
+        p = await add(self.PORTS)
+        (pins / "gpio17" / "direction").write_text("-")
+        new_p = await peripherals.rebuild(p, p.to_persisted() | {"name": "relays"})
+        await core_ports.get("relays.pump").enable()
+
+        assert new_p.get_id() == "relays"
+        assert direction(pins, 17) == "-"
+
+    async def test_failed_change_is_not_a_change(self, pins, add):
+        p = await add(self.PORTS)
+        (pins / "gpio17" / "direction").write_text("-")
+        ports = {"pump": {"no": 17}, "lamp": {"no": 17}}
+        with pytest.raises(InvalidParamError):
+            await peripherals.rebuild(p, p.to_persisted() | {"id": p.get_id(), "params": {"ports": ports}})
+        await core_ports.get("pump").enable()
+
+        assert direction(pins, 17) == "-"
+
+    async def test_left_out_and_added_back_sets_up(self, pins, add):
+        p = await add(self.PORTS)
+        for ports in ({"lamp": self.PORTS["lamp"]}, self.PORTS):
+            (pins / "gpio17" / "direction").write_text("out")
+            p = await peripherals.rebuild(p, p.to_persisted() | {"id": p.get_id(), "params": {"ports": ports}})
+        await core_ports.get("pump").enable()
+
+        assert direction(pins, 17) == "low"
+
+    async def test_same_number_of_another_peripheral(self, pins, add):
+        """Numbers may mean other GPIOs in another peripheral, such as one for another chip."""
+
+        await add({"pump": self.PORTS["pump"]})
+        (pins / "gpio17" / "direction").write_text("in")
+        await add({"other": self.PORTS["pump"]})
+
+        assert direction(pins, 17) == "low"
+
     async def test_removed_and_added_again_sets_up(self, pins, add):
         p = await add(self.PORTS)
         await p.cleanup_ports(persisted_data=True)
@@ -165,32 +201,3 @@ class TestImport:
         mocker.patch.object(driver_class, "PORT_PROPERTIES", driver_class.PORT_PROPERTIES | {"pull": gpio.PULL_ATTRDEF})
 
         assert (await self.convert({"no": 17, "def_value": def_value}, attrs))["pull"] == pull
-
-    async def test_dummies_have_no_number(self, mock_persist_driver):
-        driver_class = peripherals.manager.load_driver("qtoggleserver.drivers.ports.dummynumeric.DummyNumeric")
-        params = await driver_class.convert_config_ports([{"no": 3, "def_value": 2.5, "def_output": True}])
-
-        assert params == {"ports": {"numeric3": {"output": True, "initial_value": 2.5}}}
-        driver_class.check_params(params)
-
-
-@pytest.mark.parametrize(
-    "driver, value, new_value",
-    [
-        ("qtoggleserver.drivers.ports.gpio.DummyGPIO", True, False),
-        ("qtoggleserver.drivers.ports.dummynumeric.DummyNumeric", 2.5, 4),
-    ],
-)
-async def test_dummies(mock_persist_driver, driver, value, new_value):
-    ports = {"out": {"output": True, "initial_value": value}, "in": {}}
-    p = await peripherals.add({"driver": driver, "params": {"ports": ports}})
-    await p.init_ports()
-    try:
-        port = core_ports.get("out")
-        assert await port.is_writable() and not await core_ports.get("in").is_writable()
-        assert await port.read_value() == value
-        await port.write_value(new_value)
-        assert await port.read_value() == new_value
-    finally:
-        await p.cleanup_ports(persisted_data=False)
-        await peripherals.remove(p.get_id())

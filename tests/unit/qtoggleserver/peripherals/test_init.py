@@ -3,6 +3,7 @@ import pytest
 from qtoggleserver import peripherals, persist
 from qtoggleserver.conf import settings
 from qtoggleserver.core.drivers import DriverLoadError, DuplicateDriverID
+from qtoggleserver.drivers.peripherals import GPIO
 
 
 class TestAdd:
@@ -257,9 +258,14 @@ class TestConfigImport:
         assert await persist.get("peripherals", "p1") is not None
 
 
+class AddonGPIO(GPIO):
+    """Stands for the driver of an add-on."""
+
+
 class TestConfigPortsImport:
-    GPIO = "qtoggleserver.drivers.ports.gpio.DummyGPIO"
-    NUMERIC = "qtoggleserver.drivers.ports.dummynumeric.DummyNumeric"
+    OLD_GPIO = "qtoggleserver.drivers.ports.gpio.GPIO"
+    GPIO = "qtoggleserver.drivers.peripherals.GPIO"
+    ADDON = f"{__name__}.AddonGPIO"
 
     @pytest.fixture
     async def start(self, mocker, mock_persist_driver):
@@ -279,17 +285,19 @@ class TestConfigPortsImport:
 
     async def test_one_peripheral_for_each_driver(self, start):
         ps = await start(
-            {"driver": self.GPIO, "no": 1, "def_output": True},
-            {"driver": self.NUMERIC, "no": 1},
-            {"driver": self.GPIO, "no": 2, "def_value": True},
+            {"driver": self.OLD_GPIO, "no": 1, "def_output": True},
+            {"driver": self.ADDON, "no": 1},
+            {"driver": self.OLD_GPIO, "no": 2, "def_value": True},
         )
 
-        assert ps[self.GPIO].get_params() == {"ports": {"gpio1": {"output": True}, "gpio2": {"initial_value": True}}}
-        assert ps[self.NUMERIC].get_params() == {"ports": {"numeric1": {}}}
+        assert ps[self.GPIO].get_params() == {
+            "ports": {"gpio1": {"no": 1, "output": True}, "gpio2": {"no": 2, "initial_value": True}}
+        }
+        assert ps[self.ADDON].get_params() == {"ports": {"gpio1": {"no": 1}}}
         assert ps[self.GPIO].get_name() is None
 
     async def test_only_once(self, start):
-        config = {"driver": self.GPIO, "no": 1}
+        config = {"driver": self.OLD_GPIO, "no": 1}
         ps = await start(config)
         await peripherals.remove(ps[self.GPIO].get_id())
 
@@ -297,7 +305,7 @@ class TestConfigPortsImport:
 
     @pytest.mark.parametrize("driver", ["missing.Driver", "tests.unit.qtoggleserver.mock.ports.MockBooleanPort"])
     async def test_failed_driver_is_tried_again(self, start, mocker, driver):
-        config = [{"driver": driver, "no": 1}, {"driver": self.GPIO, "no": 1}]
+        config = [{"driver": driver, "no": 1}, {"driver": self.OLD_GPIO, "no": 1}]
         assert list(await start(*config)) == [self.GPIO]
 
         # The add-on has been installed, or updated
@@ -305,6 +313,12 @@ class TestConfigPortsImport:
         mocker.patch.object(
             peripherals.manager,
             "load_driver",
-            side_effect=lambda d: load_driver(self.NUMERIC if d == driver else d),
+            side_effect=lambda d: load_driver(self.ADDON if d == driver else d),
         )
         assert set(await start(*config)) == {self.GPIO, driver}
+
+
+async def test_builtin_drivers_are_listed(mock_persist_driver):
+    drivers = {d["driver"]: d for d in await peripherals.get_drivers()}
+
+    assert drivers["qtoggleserver.drivers.peripherals.GPIO"]["display_name"] == "GPIO"
