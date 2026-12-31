@@ -2536,3 +2536,95 @@ class TestRemoveSaves:
         await mock_num_port1.remove(persisted_data=False)
 
         assert core_ports.get("nid1") is None
+
+    @pytest.fixture
+    def slow_replace(self, mocker):
+        """Make saving wait for `resume`, after it sets `started`."""
+
+        replace = persist.replace
+        control = mocker.Mock(started=asyncio.Event(), resume=asyncio.Event())
+
+        async def slow(*args):
+            control.started.set()
+            await control.resume.wait()
+            return await replace(*args)
+
+        mocker.patch("qtoggleserver.persist.replace", slow)
+        return control
+
+    @pytest.mark.parametrize("persisted_data", [False, True])
+    async def test_running_save(self, mock_num_port1, slow_replace, persisted_data):
+        """Should wait for a running save, so that it can't bring back data that was removed or has moved."""
+
+        mock_num_port1._save_lock = asyncio.locks.Lock()  # `asyncio.Lock` is mocked
+        save = asyncio.create_task(mock_num_port1.save())
+        await slow_replace.started.wait()
+        remove = asyncio.create_task(mock_num_port1.remove(persisted_data=persisted_data))
+        await asyncio.sleep(0.01)
+        assert not remove.done()
+        slow_replace.resume.set()
+        await asyncio.gather(save, remove)
+
+        assert (await persist.get("ports", "nid1") is None) == persisted_data
+
+    async def test_save_after_remove(self, mock_num_port1):
+        """Should save nothing, as when the save loop gets to a port that is already gone."""
+
+        mock_num_port1.save_asap()
+        await mock_num_port1.remove()
+        await mock_num_port1.save()
+
+        assert await persist.get("ports", "nid1") is None
+
+    async def test_change_while_saving(self, mock_num_port1, slow_replace):
+        await mock_num_port1.set_attr("tag", "old")
+        save = asyncio.create_task(mock_num_port1.save())
+        await slow_replace.started.wait()
+        await mock_num_port1.set_attr("tag", "new")
+        mock_num_port1.save_asap()
+        slow_replace.resume.set()
+        await save
+
+        assert mock_num_port1.is_pending_save()
+        await mock_num_port1.remove(persisted_data=False)
+        assert (await persist.get("ports", "nid1"))["tag"] == "new"
+
+    async def test_failed_save_stays_pending(self, mock_num_port1, mocker):
+        mocker.patch("qtoggleserver.persist.replace", side_effect=OSError)
+        with pytest.raises(OSError):
+            await mock_num_port1.save()
+
+        assert mock_num_port1.is_pending_save()
+
+    async def test_read_after_remove(self, mock_num_port1):
+        """Should not wait for the value to expire, when a read ends after the port is removed."""
+
+        await mock_num_port1.enable()
+        mock_num_port1._expires = 100
+        await mock_num_port1.remove(persisted_data=False)
+        mock_num_port1.set_last_read_value(1, int(time.time() * 1000))
+
+        assert mock_num_port1._expire_timer is None
+
+
+class TestCancelledLoad:
+    async def test_ports_unregistered(self, mocker):
+        """Should forget the ports that weren't given to the caller, and keep the others."""
+
+        loading = asyncio.Event()
+
+        async def load(port):
+            if port.get_id() == "b":
+                loading.set()
+                await asyncio.Event().wait()
+
+        mocker.patch.object(MockNumberPort, "load", autospec=True, side_effect=load)
+        args = [{"driver": MockNumberPort, "port_id": i, "value": None} for i in ("a", "b", "c")]
+        task = asyncio.create_task(core_ports.load(args, trigger_add=False))
+        await loading.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        assert [i for i in ("a", "b", "c") if core_ports.get(i)] == ["a"]
+        await core_ports.get("a").remove()

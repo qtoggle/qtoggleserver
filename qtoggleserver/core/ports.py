@@ -788,6 +788,9 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
             self._expire_timer.cancel()
             self._expire_timer = None
 
+        if self._removed:  # a read may end after the port is removed
+            return
+
         expired = self._enabled and self._compute_expired()
         if expired != self._expired:
             self._expired = expired
@@ -1279,13 +1282,20 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
         if not self.is_loaded():
             return
 
+        async with self._save_lock:
+            if not self._removed:  # by now, the data may be gone or have moved to another id
+                await self._save()
+
+    async def _save(self) -> None:
         self.debug("persisting data")
 
-        async with self._save_lock:
-            d = await self.to_persisted()
-            await persist.replace(self.PERSIST_COLLECTION, self._id, d)
-
+        # Reset it first, so that changes made while saving are saved next time
         self._pending_save = False
+        try:
+            await persist.replace(self.PERSIST_COLLECTION, self._id, await self.to_persisted())
+        except BaseException:
+            self._pending_save = True
+            raise
 
     async def to_persisted(self) -> GenericJSONDict:
         d: GenericJSONDict = {
@@ -1342,22 +1352,23 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
 
         await self.cleanup()
 
-        if self.is_pending_save() and not persisted_data:
-            try:
-                await self.save()
-            except Exception as e:
-                self.error("save failed: %s", e, exc_info=True)
-
         self.debug("removing port")
         self._removed = True
         _ports_by_id.pop(self._id, None)
         expressions_utils.invalidate_deps_map()
 
-        if persisted_data:
-            self.debug("removing persisted data")
-            await persist.remove(self.PERSIST_COLLECTION, filt={"id": self._id})
-            if core_history.is_enabled():
-                await core_history.remove_samples([self], background=True)
+        async with self._save_lock:  # a running save must end first
+            if persisted_data:
+                self.debug("removing persisted data")
+                await persist.remove(self.PERSIST_COLLECTION, filt={"id": self._id})
+            elif self._loaded and self._pending_save:
+                try:
+                    await self._save()
+                except Exception as e:
+                    self.error("save failed: %s", e, exc_info=True)
+
+        if persisted_data and core_history.is_enabled():
+            await core_history.remove_samples([self], background=True)
 
         if trigger_event:
             await self.trigger_remove(permanent=persisted_data)
@@ -1485,22 +1496,31 @@ async def load_iter(
         raise
 
     # Load created ports and yield each one
-    for i, port in new_ports.items():
-        try:
-            await port.load()
-        except Exception as e:
-            port._removed = True
-            _ports_by_id.pop(port.get_id())
-            errors[i] = e
-            continue
-
-        if trigger_add:
+    yielded = set()
+    try:
+        for i, port in new_ports.items():
             try:
-                await port.trigger_add()
+                await port.load()
             except Exception as e:
+                port._removed = True
+                _ports_by_id.pop(port.get_id())
                 errors[i] = e
+                continue
 
-        yield port
+            if trigger_add:
+                try:
+                    await port.trigger_add()
+                except Exception as e:
+                    errors[i] = e
+
+            yielded.add(port)
+            yield port
+    finally:
+        # When cancelled, the caller never learns about the remaining ports, so nobody else would remove them
+        for port in new_ports.values():
+            if port not in yielded and _ports_by_id.get(port.get_id()) is port:
+                port._removed = True
+                _ports_by_id.pop(port.get_id())
 
     if errors:
         raise PortLoadErrors(errors)
