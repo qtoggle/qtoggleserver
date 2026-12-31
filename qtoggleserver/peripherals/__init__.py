@@ -2,6 +2,7 @@ import contextlib
 import logging
 import re
 
+from collections.abc import AsyncIterator
 from typing import Any
 
 from qtoggleserver import persist
@@ -88,19 +89,18 @@ class PeripheralManager(DriverManager[Peripheral]):
             logger.info('renaming peripheral "%s" to "%s"', p.get_name(), new_name)
             args = {k: v for k, v in args.items() if k != "id"}
 
-            # Phase 1: Prepare migration by copying persisted data (keeps old data intact for rollback)
-            await prepare_migration(p, new_name)
+        # Phase 1: Copy the port data to the new ids; the old data stays until the new peripheral is there
+        async with migrated_port_data(p, new_name):
+            # Consumers are told about the removed ports once we know whether they come back
+            await p.cleanup_ports(persisted_data=False, trigger_event=False)
 
-        # Consumers are told about the removed ports once we know whether they come back
-        await p.cleanup_ports(persisted_data=False, trigger_event=False)
-
-        try:
-            new_p = await self.replace(p.get_id(), args)
-        except Exception:
-            for port in p.get_ports():
-                await port.trigger_remove(permanent=False)
-            await self._init_restored_ports(p)
-            raise
+            try:
+                new_p = await self.replace(p.get_id(), args)
+            except Exception:
+                for port in p.get_ports():
+                    await port.trigger_remove(permanent=False)
+                await self._init_restored_ports(p)
+                raise
 
         new_p.take_over(p)
 
@@ -207,21 +207,36 @@ def make_port_id(port: PeripheralPort, name: str | None) -> str:
     return f"{name}.{port.get_initial_id()}" if name else port.get_initial_id()
 
 
-async def prepare_migration(p: Peripheral, new_name: str | None) -> None:
-    """Copy the port data of a peripheral that is about to be renamed to the new port ids (phase 1).
+@contextlib.asynccontextmanager
+async def migrated_port_data(p: Peripheral, new_name: str | None) -> AsyncIterator[None]:
+    """Copy the port data of a peripheral that is about to be renamed to the new port ids (phase 1). If the rename fails
+    inside the context, put back what was there; the old data stays until `cleanup_migration()`."""
 
-    The old data stays until `cleanup_migration()`, so that a failed rename loses nothing."""
+    replaced = {}
+    try:
+        for port in p.get_ports():
+            old_port_id = port.get_id()
+            new_port_id = make_port_id(port, new_name)
+            if old_port_id == new_port_id:
+                continue
 
-    for port in p.get_ports():
-        old_port_id = port.get_id()
-        new_port_id = make_port_id(port, new_name)
-        if old_port_id == new_port_id:
-            continue
+            logger.debug('copying port persisted data from "%s" to "%s"', old_port_id, new_port_id)
+            data = await persist.get(BasePort.PERSIST_COLLECTION, old_port_id)
+            if data:
+                replaced[new_port_id] = await persist.get(BasePort.PERSIST_COLLECTION, new_port_id)
+                await persist.replace(BasePort.PERSIST_COLLECTION, new_port_id, dict(data, id=new_port_id))
 
-        logger.debug('copying port persisted data from "%s" to "%s"', old_port_id, new_port_id)
-        data = await persist.get(BasePort.PERSIST_COLLECTION, old_port_id)
-        if data:
-            await persist.replace(BasePort.PERSIST_COLLECTION, new_port_id, dict(data, id=new_port_id))
+        yield
+    except BaseException:  # also when cancelled
+        for port_id, data in replaced.items():
+            try:
+                if data:
+                    await persist.replace(BasePort.PERSIST_COLLECTION, port_id, data)
+                else:
+                    await persist.remove(BasePort.PERSIST_COLLECTION, filt={"id": port_id})
+            except Exception:
+                logger.exception('failed to put back the persisted data of port "%s"', port_id)
+        raise
 
 
 async def cleanup_migration(p: Peripheral, new_name: str | None) -> None:

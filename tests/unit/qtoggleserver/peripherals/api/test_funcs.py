@@ -291,7 +291,8 @@ class TestDeletePeripheral:
 
 
 async def migrate(p: MockPeripheral, new_name: str | None) -> None:
-    await peripherals.prepare_migration(p, new_name)
+    async with peripherals.migrated_port_data(p, new_name):
+        pass
     await peripherals.cleanup_migration(p, new_name)
 
 
@@ -576,7 +577,7 @@ class TestPatchPeripheral:
         assert await persist.get(BasePort.PERSIST_COLLECTION, "id1") == {"id": "id1", "tag": "t1"}
 
     async def test_rename_not_called_when_name_unchanged(self, mock_api_request_maker, mock_peripheral1, mocker):
-        spy_prepare = mocker.patch("qtoggleserver.peripherals.prepare_migration")
+        spy_prepare = mocker.patch("qtoggleserver.peripherals.migrated_port_data")
         spy_cleanup = mocker.patch("qtoggleserver.peripherals.cleanup_migration")
         payload = MOCK_PERIPHERAL1_DATA.copy()
         request = mock_api_request_maker(
@@ -593,7 +594,7 @@ class TestPatchPeripheral:
         spy_cleanup.assert_not_called()
 
     async def test_rename_called_when_name_changes(self, mock_api_request_maker, mock_peripheral1, mocker):
-        spy_prepare = mocker.patch("qtoggleserver.peripherals.prepare_migration")
+        spy_prepare = mocker.patch("qtoggleserver.peripherals.migrated_port_data")
         spy_cleanup = mocker.patch("qtoggleserver.peripherals.cleanup_migration")
         mock_peripheral2 = make_mock_peripheral(
             name=MOCK_PERIPHERAL2_DATA["name"],
@@ -634,6 +635,39 @@ class TestRefusedChange:
 
         for name in ("p1", "p2"):
             assert (await persist.get("ports", f"{name}.id1"))["display_name"] == f"Port of {name}"
+
+    @pytest.mark.parametrize("error", [OSError, asyncio.CancelledError])
+    @pytest.mark.parametrize("step", ["copy", "cleanup", "replace"])
+    async def test_failed_rename_leaves_no_data(self, mocker, step, error):
+        """Should leave the saved data of all ports as it was, wherever the rename fails."""
+
+        old_data = {"display_name": "Data of an old port"}
+        await persist.replace("ports", "new.id2", old_data)
+        await persist.replace("ports", "p1.id2", {"display_name": "Port 2 of p1"})
+        before = sorted(await persist.query("ports"), key=lambda d: d["id"])
+        p = peripherals.get("p1")
+
+        if step == "copy":
+            replace = persist.replace
+
+            async def failing_replace(collection, id_, data):
+                if id_ == "new.id2" and data["display_name"] != old_data["display_name"]:
+                    await replace(collection, id_, data)
+                    raise error
+                return await replace(collection, id_, data)
+
+            mocker.patch("qtoggleserver.persist.replace", failing_replace)
+        elif step == "cleanup":
+            mocker.patch.object(p, "cleanup_ports", side_effect=error)
+        else:
+            mocker.patch.object(MockPeripheral, "handle_init", side_effect=[error, None])
+
+        with pytest.raises(error):
+            await peripherals.manager.rebuild(p, p.to_persisted() | {"name": "new"})
+        mocker.stopall()
+
+        after = sorted(await persist.query("ports"), key=lambda d: d["id"])
+        assert [(d["id"], d["display_name"]) for d in after] == [(d["id"], d["display_name"]) for d in before]
 
     async def test_display_name_stays(self, mocker):
         # It fails for the new peripheral, but not for the old one, which is put back
