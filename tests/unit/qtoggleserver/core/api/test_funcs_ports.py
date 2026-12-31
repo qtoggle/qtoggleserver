@@ -5,6 +5,7 @@ import pytest
 
 from qtoggleserver.conf import settings
 from qtoggleserver.core import api as core_api
+from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core import vports as core_vports
 from qtoggleserver.core.api import schema as core_api_schema
@@ -637,6 +638,7 @@ async def slave1(mocker):
     mocker.patch.dict("qtoggleserver.slaves.devices._slaves_by_name", {}, clear=True)
     slave = Slave(name="slave1", scheme="http", host="192.168.1.2", port=80, path="", admin_password="")
     slaves_devices._slaves_by_name["slave1"] = slave
+    port_prefixes.reserve("slave1", slave)
 
     return slave
 
@@ -665,13 +667,14 @@ class TestAddVirtualPort:
     """Test that a virtual port cannot take an id inside the namespace reserved for a slave's ports."""
 
     async def test_refuses_id_in_slave_namespace(self, slave1, vport_maker) -> None:
-        with pytest.raises(core_api.APIError, match="duplicate-port") as exc_info:
+        with pytest.raises(core_api.APIError, match="reserved-prefix") as exc_info:
             await vport_maker("slave1.port2")
         assert exc_info.value.status == 400
+        assert exc_info.value.params == {"prefix": "slave1"}
         assert core_ports.get("slave1.port2") is None
 
     async def test_refuses_id_with_further_dots(self, slave1, vport_maker) -> None:
-        with pytest.raises(core_api.APIError, match="duplicate-port"):
+        with pytest.raises(core_api.APIError, match="reserved-prefix"):
             await vport_maker("slave1.a.b")
 
     async def test_allows_id_equal_to_slave_name(self, slave1, vport_maker) -> None:

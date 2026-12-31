@@ -99,7 +99,7 @@ async def add_slave_device(properties: GenericJSONDict) -> slaves_devices.Slave:
     except slaves_exceptions.NoListenSupport as e:
         raise core_api.APIError(400, "no-listen-support") from e
     except slaves_exceptions.DeviceAlreadyExists as e:
-        raise core_api.APIError(400, "duplicate-device") from e
+        raise slaves_exceptions.adapt_api_error(e) from e
     except core_api.APIError:
         raise
 
@@ -273,6 +273,14 @@ async def slave_device_forward(
     is_device_path = path.removesuffix("/") == "/device"
     if is_device_path and request.method == "PATCH" and isinstance(params, dict):
         params = slave.drop_hidden_by_master(params)
+
+    # Once the slave has a new name that the master can't use, it's too late to refuse it
+    new_name = params.get("name") if is_device_path and isinstance(params, dict) else None
+    if new_name and isinstance(new_name, str) and new_name != name:
+        try:
+            slave.check_name(new_name)
+        except slaves_exceptions.DeviceAlreadyExists as e:
+            raise slaves_exceptions.adapt_api_error(e) from e
 
     intercepted, response = await slave.intercept_request(request.method, path, params, request)
     if intercepted:

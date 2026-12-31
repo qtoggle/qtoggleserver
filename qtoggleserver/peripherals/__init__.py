@@ -1,10 +1,13 @@
+import contextlib
 import logging
 import re
 
+from collections.abc import AsyncIterator
 from typing import Any
 
 from qtoggleserver import persist
 from qtoggleserver.conf import settings
+from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.drivers import DriverManager, UnavailableMixin
 from qtoggleserver.core.ports import BasePort
@@ -43,7 +46,20 @@ class PeripheralManager(DriverManager[Peripheral]):
                 raise InvalidPeripheralName(f"Invalid peripheral name {name}")
             args = args | {"id": name}  # a peripheral goes by its name, if it has one
 
-        return super().create_instance(driver_class, args)
+            # Its ports are called `<name>.<port id>`; one that can't run has none, but users must still see it
+            if driver_class is not self.UNAVAILABLE_CLASS:
+                port_prefixes.check(name)
+
+        p = super().create_instance(driver_class, args)
+        if name:
+            with contextlib.suppress(port_prefixes.PrefixInUse):
+                port_prefixes.reserve(name)
+
+        return p
+
+    def release_instance(self, p: Peripheral) -> None:
+        if name := p.get_name():
+            port_prefixes.release(name)
 
     async def init_instance(self, p: Peripheral) -> None:
         p.debug("initializing")
@@ -61,6 +77,9 @@ class PeripheralManager(DriverManager[Peripheral]):
         new_name = args.get("name")
         renamed = (p.get_name() or None) != (new_name or None)
         if renamed:
+            if new_name:
+                port_prefixes.check(new_name)
+
             # The data of its ports would otherwise overwrite that of other ports
             for port in p.get_ports():
                 new_port_id = make_port_id(port, new_name)
@@ -70,18 +89,19 @@ class PeripheralManager(DriverManager[Peripheral]):
             logger.info('renaming peripheral "%s" to "%s"', p.get_name(), new_name)
             args = {k: v for k, v in args.items() if k != "id"}
 
-            # Phase 1: Prepare migration by copying persisted data (keeps old data intact for rollback)
-            await prepare_migration(p, new_name)
-
-        # Consumers are told about the removed ports once we know whether they come back
-        await p.cleanup_ports(persisted_data=False, trigger_event=False)
-
+        # Phase 1: Copy the port data to the new ids; the old data stays until the new peripheral is there
+        ports_removed = False
         try:
-            new_p = await self.replace(p.get_id(), args)
+            async with migrated_port_data(p, new_name):
+                # Consumers are told about the removed ports once we know whether they come back
+                await p.cleanup_ports(persisted_data=False, trigger_event=False)
+                ports_removed = True
+                new_p = await self.replace(p.get_id(), args)
         except Exception:
-            for port in p.get_ports():
-                await port.trigger_remove(permanent=False)
-            await self._init_restored_ports(p)
+            if ports_removed:
+                for port in p.get_ports():
+                    await port.trigger_remove(permanent=False)
+                await self._init_restored_ports(p)
             raise
 
         new_p.take_over(p)
@@ -189,29 +209,46 @@ def make_port_id(port: PeripheralPort, name: str | None) -> str:
     return f"{name}.{port.get_initial_id()}" if name else port.get_initial_id()
 
 
-async def prepare_migration(p: Peripheral, new_name: str | None) -> None:
-    """Copy the port data of a peripheral that is about to be renamed to the new port ids (phase 1).
+@contextlib.asynccontextmanager
+async def migrated_port_data(p: Peripheral, new_name: str | None) -> AsyncIterator[None]:
+    """Copy the port data of a peripheral that is about to be renamed to the new port ids (phase 1). If the rename fails
+    inside the context, put back what was there; the old data stays until `cleanup_migration()`."""
 
-    The old data stays until `cleanup_migration()`, so that a failed rename loses nothing."""
-
+    # Read everything first, since the new id of a port may be the old one of another
+    copies = {}
     for port in p.get_ports():
         old_port_id = port.get_id()
         new_port_id = make_port_id(port, new_name)
-        if old_port_id == new_port_id:
-            continue
+        if old_port_id != new_port_id and (data := await persist.get(BasePort.PERSIST_COLLECTION, old_port_id)):
+            logger.debug('copying port persisted data from "%s" to "%s"', old_port_id, new_port_id)
+            copies[new_port_id] = dict(data, id=new_port_id)
 
-        logger.debug('copying port persisted data from "%s" to "%s"', old_port_id, new_port_id)
-        data = await persist.get(BasePort.PERSIST_COLLECTION, old_port_id)
-        if data:
-            await persist.replace(BasePort.PERSIST_COLLECTION, new_port_id, dict(data, id=new_port_id))
+    replaced = {}
+    try:
+        for port_id, data in copies.items():
+            replaced[port_id] = await persist.get(BasePort.PERSIST_COLLECTION, port_id)
+            await persist.replace(BasePort.PERSIST_COLLECTION, port_id, data)
+
+        yield
+    except BaseException:  # also when cancelled
+        for port_id, data in replaced.items():
+            try:
+                if data:
+                    await persist.replace(BasePort.PERSIST_COLLECTION, port_id, data)
+                else:
+                    await persist.remove(BasePort.PERSIST_COLLECTION, filt={"id": port_id})
+            except Exception:
+                logger.exception('failed to put back the persisted data of port "%s"', port_id)
+        raise
 
 
 async def cleanup_migration(p: Peripheral, new_name: str | None) -> None:
     """Delete the old port data, once the new peripheral has been added (phase 2)."""
 
+    new_port_ids = {make_port_id(port, new_name) for port in p.get_ports()}
     for port in p.get_ports():
         old_port_id = port.get_id()
-        if old_port_id == make_port_id(port, new_name):
+        if old_port_id in new_port_ids:
             continue
 
         logger.debug('removing old port persisted data "%s"', old_port_id)

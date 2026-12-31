@@ -30,6 +30,15 @@ class DeviceAlreadyExists(SlaveError):
         super().__init__(f"Device {name} already exists")
 
 
+class DeviceNameReserved(DeviceAlreadyExists):
+    """The name can't be a port id prefix, since `prefix` is already reserved."""
+
+    def __init__(self, name: str, prefix: str) -> None:
+        super().__init__(name)
+        self.args = (f"Device name {name} can't be used: port ids that start with {prefix}. are reserved",)
+        self.prefix: str = prefix
+
+
 class DeviceRenamed(SlaveError):
     def __init__(self, slave: Slave) -> None:
         self.slave: Slave = slave
@@ -71,6 +80,10 @@ def adapt_api_error(error: Exception) -> Exception:
         return core_api.APIError(500, "invalid-device")
     elif isinstance(error, core_responses.AuthError):
         return core_api.APIError(400, "forbidden")  # yes, 400, since it's a slave authorization issue
+    elif isinstance(error, DeviceNameReserved):
+        return core_api.APIError(400, "reserved-prefix", prefix=error.prefix)
+    elif isinstance(error, DeviceAlreadyExists):
+        return core_api.APIError(400, "duplicate-device")
     elif isinstance(error, core_api.APIError):
         return error
     else:  # leave error unchanged since it's probably an internal exception

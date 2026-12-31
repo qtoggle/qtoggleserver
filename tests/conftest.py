@@ -12,6 +12,7 @@ from freezegun import freeze_time
 from qtoggleserver import peripherals, persist
 from qtoggleserver.conf import settings
 from qtoggleserver.core import main as core_main
+from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core import vports as core_vports
 from qtoggleserver.core.api.funcs import ports as ports_api_funcs
@@ -22,6 +23,11 @@ from tests.unit.qtoggleserver.mock.ports import MockBooleanPort, MockNumberPort
 
 
 tz_info = pytz.timezone("Europe/Bucharest")
+
+
+@pytest.fixture(autouse=True)
+def isolate_port_prefixes(monkeypatch):
+    monkeypatch.setattr(port_prefixes, "_owners_by_prefix", {})
 
 
 @pytest.fixture(scope="session", autouse=True)
