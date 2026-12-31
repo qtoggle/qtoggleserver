@@ -79,10 +79,3 @@ slaves = {
     retry_interval = 5      # how often to retry a failed API request, in seconds
     retry_count = 3         # max number of retries upon failed API requests
 }
-
-ports = [
-#    {
-#        driver = "qtoggleserver.my.port.Driver"
-#        no = 10
-#    }
-]

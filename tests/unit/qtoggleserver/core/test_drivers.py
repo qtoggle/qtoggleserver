@@ -992,6 +992,11 @@ class TestManagerGetDrivers:
 
         return list_
 
+    async def test_registered(self, manager, list_entry_points):
+        list_entry_points()
+        assert manager.register_driver(ManagedDriver) is ManagedDriver
+        assert await manager.get_drivers() == [self.DRIVER_INFO]
+
     async def test_listed(self, manager, list_entry_points):
         list_entry_points(managed=f"{__name__}:ManagedDriver")
         assert await manager.get_drivers() == [self.DRIVER_INFO]

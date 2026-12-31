@@ -152,10 +152,10 @@ class reverse:
     retry_interval: int = 5
 
 
-# Event handlers and peripherals are saved, not configured; these are only imported once
+# COMPAT: these are saved, not configured, and are only imported once, from config files of servers < 0.42 for event
+# handlers, < 0.41 for peripherals and < 0.44 for ports, which become peripherals
 event_handlers: list[dict[str, _Any]] = []
 peripherals: list[dict[str, _Any]] = []
-
 ports: list[dict[str, _Any]] = []
 
 metadata: list[dict[str, _Any]] = []

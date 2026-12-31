@@ -17,6 +17,9 @@ def hide_sensitive(attrs: Attributes) -> Attributes:
     """Return a copy of a slave's device attributes with the sensitive ones hidden, since older slaves show their Wi-Fi
     key."""
 
+    # COMPAT: slaves on qToggle API 1.4 hide these themselves; so this, along with `drop_hidden_by_master()`, is only
+    # for older implementations
+
     # A definition that overrides a standard one keeps the standard values of the fields that it leaves out
     std_attrdefs = core_device_attrs.ATTRDEFS
     own_attrdefs = {n: std_attrdefs.get(n, {}) | attrdef for n, attrdef in attrs.get("definitions", {}).items()}

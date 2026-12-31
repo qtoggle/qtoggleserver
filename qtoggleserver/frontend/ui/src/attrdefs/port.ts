@@ -173,7 +173,7 @@ const STD_DEFS: Attrdefs = {
         standard: true,
         order: 210
     },
-    // Legacy attribute from API versions before 1.3.
+    // COMPAT: only ports of slaves on qToggle API < 1.3 have it.
     persisted: {
         group: 'General',
         display_name: p.persisted.name,
