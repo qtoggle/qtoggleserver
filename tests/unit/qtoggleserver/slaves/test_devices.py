@@ -342,6 +342,48 @@ class TestRenamePorts:
         assert core_ports.get("slave1.port1") is None
         assert [(r["id"], r["tag"]) for r in await persist.query("slave_ports")] == [("slave2.port1", "new")]
 
+    @pytest.mark.parametrize("fails", [False, True])
+    async def test_failed_move(self, slave, mock_persist_driver, mocker, fails) -> None:
+        """Test that the settings stay saved under the old ids if they can't be moved."""
+
+        mocker.patch.object(slaves_devices, "add", side_effect=OSError)  # the slave isn't there to be added back
+        await persist.insert("slave_ports", {"id": "slave1.port1", "tag": "t"})
+        if fails:
+            mocker.patch("qtoggleserver.core.ports.rename_ports", side_effect=OSError)
+
+        await slave._handle_rename("slave2")
+        with pytest.raises(OSError):
+            await slaves_devices._handle_rename(slave, "slave2")
+
+        assert [r["id"] for r in await persist.query("slave_ports")] == ["slave1.port1" if fails else "slave2.port1"]
+
+    @pytest.mark.parametrize("kind", ["poll", "listen"])
+    async def test_noticed_by_own_task(self, slave, mocker, kind) -> None:
+        """Test that a rename isn't cancelled by the task that notices it, which it stops. The slave has no ports, whose
+        removal could hide this."""
+
+        async def slow_query(*args, **kwargs) -> list:
+            await asyncio.sleep(0)
+            return []
+
+        mocker.patch("qtoggleserver.persist.query", slow_query)
+        rename = mocker.patch("qtoggleserver.slaves.devices._handle_rename")
+
+        async def loop() -> None:
+            with pytest.raises(exceptions.DeviceRenamed):
+                await slave.update_cached_attrs({"name": "slave2"})
+
+        mocker.patch.object(slave, f"_{kind}_loop", loop)
+        slave._enabled = True
+        if kind == "poll":
+            slave._start_polling()
+            await slave._poll_task
+        else:
+            slave._start_listening()
+            await slave._listen_task
+
+        rename.assert_called_once_with(slave, "slave2")
+
 
 class TestAddPortFailureIsolation:
     """Test that a port which cannot be added does not stop the remaining ones. A statically configured or
@@ -860,6 +902,19 @@ class TestDeviceOnline:
 
 
 class TestHandleEvent:
+    async def test_disabled_by_event(self, slave, mock_http_client, mocker) -> None:
+        """Should leave out the events that follow one which disables the slave, such as a rename to a taken name."""
+
+        async def handle_event(event, timestamp_ms) -> None:
+            slave._listen_session_id = None
+            raise exceptions.DeviceAlreadyExists("slave2")
+
+        handle_event = mocker.patch.object(slave, "handle_event", side_effect=handle_event)
+        events = [{"type": "device-update", "params": {}}] * 2
+        await run_listen_loop(slave, mock_http_client, mocker, [events])
+
+        handle_event.assert_called_once()
+
     async def test_unhandled_type(self, slave, mocker) -> None:
         """Should ignore events that the master has no use for, without filling the log."""
 

@@ -536,7 +536,9 @@ class Slave(logging_utils.LoggableMixin):
         for port in ports:
             await port.save()
 
-    async def remove(self) -> None:
+    async def remove(self, ports_data: bool = True) -> None:
+        """Remove the slave, along with the saved data of its ports, unless told otherwise."""
+
         self._enabled = False
         self._ready = False
 
@@ -544,13 +546,14 @@ class Slave(logging_utils.LoggableMixin):
 
         self.debug("removing ports")
         for port in self._get_local_ports():
-            await port.remove()
+            await port.remove(persisted_data=ports_data)
 
         # Also remove persisted port data belonging to this device for ports that are no longer present on this slave
-        port_data_list = await persist.query(SlavePort.PERSIST_COLLECTION, fields=["id"])
-        for d in port_data_list:
-            if d["id"].startswith(f"{self._name}."):
-                await persist.remove(SlavePort.PERSIST_COLLECTION, {"id": d["id"]})
+        if ports_data:
+            port_data_list = await persist.query(SlavePort.PERSIST_COLLECTION, fields=["id"])
+            for d in port_data_list:
+                if d["id"].startswith(f"{self._name}."):
+                    await persist.remove(SlavePort.PERSIST_COLLECTION, {"id": d["id"]})
 
         self.debug("removing device")
         await persist.remove("slaves", filt={"id": self._name})
@@ -669,7 +672,8 @@ class Slave(logging_utils.LoggableMixin):
         self.debug("stopping listening mechanism (%s)", self._listen_session_id)
 
         self._listen_session_id = None
-        self._listen_task.cancel()
+        if self._listen_task is not asyncio.current_task():  # it ends by itself after handling a rename
+            self._listen_task.cancel()
 
     def _start_polling(self) -> None:
         if self._poll_started:
@@ -692,7 +696,8 @@ class Slave(logging_utils.LoggableMixin):
         self.debug("stopping polling mechanism")
 
         self._poll_started = False
-        self._poll_task.cancel()
+        if self._poll_task is not asyncio.current_task():  # it ends by itself after handling a rename
+            self._poll_task.cancel()
 
     def _start_fwupdate_polling(self) -> None:
         if self._fwupdate_poll_task:
@@ -888,6 +893,9 @@ class Slave(logging_utils.LoggableMixin):
                     needs_save_ports = False
 
                     for event in received_events:
+                        if not self._listen_session_id:  # a previous event has disabled the slave
+                            break
+
                         # The ports may not be added yet. Going online fetches them all anyway, so these are stale.
                         if not self._online and event["type"] in _PORT_EVENT_TYPES:
                             self.debug("ignoring event of type %s while offline", event["type"])
@@ -1685,17 +1693,17 @@ async def add(
     return slave
 
 
-async def remove(slave: Slave) -> None:
+async def remove(slave: Slave, ports_data: bool = True) -> None:
     _slaves_by_name.pop(slave.get_name(), None)
     try:
-        await slave.remove()
+        await slave.remove(ports_data)
     finally:
         port_prefixes.release(slave.get_name(), slave)
 
 
 async def _handle_rename(slave: Slave, new_name: str) -> None:
-    # Remove the slave
-    await remove(slave)
+    # Remove the slave. The data of its ports has already moved; if that failed, it must not be lost.
+    await remove(slave, ports_data=False)
 
     # Add the slave back; if its name was used as hostname, update it accordingly
 
