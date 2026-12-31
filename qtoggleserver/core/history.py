@@ -220,6 +220,21 @@ async def remove_samples(
         return await persist.remove_samples(_PERSIST_COLLECTION, port_ids, from_timestamp, to_timestamp)
 
 
+async def rename_samples(new_ids: dict[str, str]) -> None:
+    """Move the samples of ports to their new ids, next to those that are already there."""
+
+    # Samples waiting to be removed from the new ids must go first, or else the moved ones would go with them
+    for pending in [p for p in _pending_remove_samples if p[0].get_id() in new_ids.values()]:
+        _pending_remove_samples.remove(pending)
+        port, from_timestamp, to_timestamp = pending
+        await remove_samples([port], from_timestamp, to_timestamp)
+
+    await persist.rename_samples(_PERSIST_COLLECTION, new_ids)
+
+    for port_id in (*new_ids, *new_ids.values()):
+        _samples_cache.pop(port_id, None)
+
+
 async def reset() -> None:
     logger.debug("clearing persisted data")
     await persist.remove_samples(_PERSIST_COLLECTION)

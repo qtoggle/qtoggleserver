@@ -268,6 +268,18 @@ class PostgresDriver(BaseDriver):
 
         return count
 
+    async def rename_samples(self, collection: str, new_ids: dict[Id, Id]) -> int:
+        await self._ensure_table_exists(collection, for_samples=True)
+
+        # There is no index on `oid`, so go through the table only once
+        statement = (
+            f"UPDATE {collection} SET oid = renamed.new_id "
+            "FROM UNNEST($1::TEXT[], $2::TEXT[]) AS renamed(old_id, new_id) WHERE oid = renamed.old_id"
+        )
+        status_msg, _ = await self._execute_statement(statement, [list(new_ids), list(new_ids.values())])
+
+        return int(status_msg.split()[1])  # assuming status_msg has format "UPDATE ${count}"
+
     async def ensure_index(self, collection: str, index: list[tuple[str, bool]] | None) -> None:
         # A missing `index` specification indicates an index on samples.
         for_samples = False

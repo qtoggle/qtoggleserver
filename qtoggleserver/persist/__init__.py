@@ -319,6 +319,20 @@ async def remove_samples(
     return count
 
 
+async def rename_samples(collection: str, new_ids: dict[Id, Id]) -> int:
+    """Move the samples of each object id in `new_ids` to its new id, next to those that are already there.
+
+    Return the number of moved samples."""
+
+    logger.debug("renaming samples of %d objects in %s", len(new_ids), collection)
+
+    driver = await _get_driver()
+    count = await driver.rename_samples(collection, new_ids)
+    logger.debug("renamed %s samples in %s", count, collection)
+
+    return count
+
+
 def is_samples_supported() -> bool:
     """Tell whether samples are supported by the current persistence driver or not."""
 

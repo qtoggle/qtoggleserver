@@ -2,6 +2,7 @@ from unittest import mock
 
 import pytest
 
+from qtoggleserver import persist
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import history as core_history
 
@@ -95,3 +96,33 @@ class TestValueChangeSample:
         await core_history.HistoryEventHandler().process_event(core_events.ValueChange(4, 5, mock_num_port1))
 
         mock_save_sample.assert_not_called()
+
+
+class TestRenameSamples:
+    @pytest.fixture(autouse=True)
+    def clean_module(self, mocker, mock_persist_driver) -> None:
+        mocker.patch.object(core_history, "_samples_cache", {})
+        mocker.patch.object(core_history, "_pending_remove_samples", [])
+
+    async def test_pending_removal(self, mock_num_port1, mock_num_port2) -> None:
+        """Should first remove what waits to be removed from the new id, but keep the moved samples."""
+
+        await persist.save_sample("value_history", "old", 1000, 1.0)
+        await persist.save_sample("value_history", "nid1", 2000, 2.0)
+        await core_history.remove_samples([mock_num_port1, mock_num_port2], background=True)
+
+        await core_history.rename_samples({"old": "nid1"})
+
+        assert list(await core_history.get_samples_slice(mock_num_port1)) == [(1000, 1)]
+        assert core_history._pending_remove_samples == [(mock_num_port2, None, None)]
+
+    async def test_cache(self, mock_num_port1) -> None:
+        """Should forget the samples cached for the new id."""
+
+        assert list(await core_history.get_samples_by_timestamp(mock_num_port1, [1500])) == [None]
+        await persist.save_sample("value_history", "old", 1000, 1.0)
+
+        await core_history.rename_samples({"old": "nid1"})
+
+        samples = await core_history.get_samples_by_timestamp(mock_num_port1, [1500])
+        assert list(samples) == [{"value": 1, "timestamp": 1500}]
