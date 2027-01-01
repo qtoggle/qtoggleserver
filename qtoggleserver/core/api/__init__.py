@@ -2,11 +2,14 @@ import functools
 import logging
 
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from qtoggleserver.core import responses as core_responses
 from qtoggleserver.core.typing import GenericJSONDict
-from qtoggleserver.web import APIHandler
+
+
+if TYPE_CHECKING:
+    from qtoggleserver.web import APIHandler
 
 
 API_VERSION = "1.4"
