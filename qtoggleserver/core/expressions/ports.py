@@ -47,7 +47,7 @@ class PortExpression(Expression, metaclass=abc.ABCMeta):
             return False
 
         self.port_id = new_id
-        self._cached_deps = None
+        self.invalidate_deps()
 
         return True
 

@@ -63,7 +63,7 @@ class DeviceAttr(DeviceExpression):
             return False
 
         self.device_name = new_name
-        self._cached_deps = None
+        self.invalidate_deps()
 
         return True
 
