@@ -3,6 +3,8 @@ import re
 
 from collections.abc import Callable
 
+from qtoggleserver.core.references import Renames
+
 from .. import DEP_ASAP, exceptions, parse
 from ..base import EvalContext, EvalResult, Expression, Role
 from ..devices import DeviceAttr
@@ -53,8 +55,8 @@ class Function(Expression, metaclass=abc.ABCMeta):
 
         return deps
 
-    def rename_ports(self, new_ids: dict[str, str]) -> bool:
-        changed = [arg.rename_ports(new_ids) for arg in self.args]  # `any()` alone would stop at the first one
+    def replace_references(self, renames: Renames) -> bool:
+        changed = [arg.replace_references(renames) for arg in self.args]  # `any()` alone would stop at the first one
         if not any(changed):
             return False
 

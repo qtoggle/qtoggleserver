@@ -2,6 +2,7 @@ import pytest
 
 from qtoggleserver import persist
 from qtoggleserver.core import ports as core_ports
+from qtoggleserver.core import references as core_references
 from qtoggleserver.core.events import handlers as event_handlers
 from qtoggleserver.driver_profiles import references
 from qtoggleserver.lib.filter_event_handler import FilterEventHandler
@@ -25,7 +26,7 @@ class FilterHandler(FilterEventHandler):
 
 @pytest.fixture(autouse=True)
 async def loaded_manager(mocker):
-    mocker.patch.object(core_ports, "_rename_handlers", [])
+    mocker.patch.object(core_references, "_handlers", [])
     await event_handlers.init()
     references.init()
     yield
@@ -101,7 +102,7 @@ async def test_others_go_on(caplog):
     await core_ports.rename_ports(NEW_IDS)
 
     assert event_handlers.get("h").get_params() == {"filter": {"port": {"id": "b.x"}}}
-    assert "failed to look for renamed ports" in caplog.text
+    assert "failed to replace references" in caplog.text
 
 
 async def test_handler_that_cannot_run(mocker):
@@ -138,5 +139,5 @@ async def test_failing_profile(mocker, caplog):
 
     await core_ports.rename_ports(NEW_IDS)
 
-    assert "failed to replace the ids of renamed ports in" in caplog.text
+    assert "failed to replace references in" in caplog.text
     assert event_handlers.get("h").get_params() == {"filter": {"port": {"id": "b.x"}}}

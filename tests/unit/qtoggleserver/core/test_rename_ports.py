@@ -4,6 +4,7 @@ from qtoggleserver import persist
 from qtoggleserver.core import history as core_history
 from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
+from qtoggleserver.core import references as core_references
 from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.utils import expressions as expressions_utils
 
@@ -157,11 +158,11 @@ class TestRenameHandlers:
             raise OSError
 
         async def handler(new_ids):
-            seen.append((new_ids, await get_names()))
+            seen.append((new_ids.port_ids, await get_names()))
 
-        mocker.patch.object(core_ports, "_rename_handlers", [])
+        mocker.patch.object(core_references, "_handlers", [])
         for h in (failing, handler, handler):
-            core_ports.add_rename_handler(h)
+            core_references.add_handler(h)
         await save("a.x")
         await core_ports.rename_ports({"a.x": "b.x", "same": "same"})
 
@@ -215,7 +216,7 @@ class TestRenameInExpressions:
         assert (await persist.get("ports", "nid1"))["expression"] == "$b.x"
 
     async def test_saved_by_slaves(self, mocker):
-        mocker.patch.object(core_ports, "_rename_handlers", [])
+        mocker.patch.object(core_references, "_handlers", [])
         await slaves_devices.load()
         await persist.replace("slave_ports", "hub.x", {"expression": "$a.x"})
 

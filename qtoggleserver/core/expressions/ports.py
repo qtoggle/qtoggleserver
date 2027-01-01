@@ -3,6 +3,7 @@ import enum
 import re
 
 from qtoggleserver.core import ports as core_ports
+from qtoggleserver.core.references import Renames
 from qtoggleserver.core.typing import NullablePortValue
 
 from .base import EvalContext, EvalResult, Expression, Role
@@ -40,11 +41,12 @@ class PortExpression(Expression, metaclass=abc.ABCMeta):
             self._cached_port = port
         return port
 
-    def rename_ports(self, new_ids: dict[str, str]) -> bool:
-        if self.port_id not in new_ids:
+    def replace_references(self, renames: Renames) -> bool:
+        new_id = renames.port_ids.get(self.port_id)
+        if not new_id:
             return False
 
-        self.port_id = new_ids[self.port_id]
+        self.port_id = new_id
         self._cached_port = None
         self._cached_deps = None
 

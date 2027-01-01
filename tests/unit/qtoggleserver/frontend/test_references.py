@@ -4,13 +4,14 @@ import pytest
 
 from qtoggleserver import persist
 from qtoggleserver.core import ports as core_ports
+from qtoggleserver.core import references as core_references
 from qtoggleserver.frontend import references
 from qtoggleserver.frontend.events import DashboardUpdateEvent, FrontendSettingsUpdateEvent
 
 
 @pytest.fixture(autouse=True)
 def trigger(mocker):
-    mocker.patch.object(core_ports, "_rename_handlers", [])
+    mocker.patch.object(core_references, "_handlers", [])
     references.init()
 
     return mocker.patch("qtoggleserver.core.events.trigger")
@@ -90,7 +91,6 @@ class TestGroups:
 
         await persist.set_value("frontend_settings", {"port_groups": {"a": {"display_name": "A"}}})
         mocker.patch.dict(core_ports._ports_by_id, {"a.virtual": mocker.Mock(get_id=lambda: "a.virtual")})
-        mocker.patch.object(core_ports, "_rename_in_expressions")
         await core_ports.rename_ports({"a.x": "b.x"})
 
         groups = (await persist.get_value("frontend_settings"))["port_groups"]

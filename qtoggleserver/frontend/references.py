@@ -7,6 +7,8 @@ from typing import Any
 from qtoggleserver import persist
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import ports as core_ports
+from qtoggleserver.core import references as core_references
+from qtoggleserver.core.references import Renames
 
 from .events import DashboardUpdateEvent, FrontendSettingsUpdateEvent
 
@@ -17,15 +19,15 @@ _PORT_PREFS_KEY = "history_chart"
 logger = logging.getLogger(__name__)
 
 
-def _rename_in_panels(node: Any, new_ids: dict[str, str]) -> Any:
+def _replace_in_panels(node: Any, new_ids: dict[str, str]) -> Any:
     """Return a copy of the panels, with the port ids of their widgets replaced."""
 
     if isinstance(node, list):
-        return [_rename_in_panels(n, new_ids) for n in node]
+        return [_replace_in_panels(n, new_ids) for n in node]
     if not isinstance(node, dict):
         return node
 
-    node = {k: _rename_in_panels(v, new_ids) for k, v in node.items()}
+    node = {k: _replace_in_panels(v, new_ids) for k, v in node.items()}
     if isinstance(port_id := node.get("portId"), str):
         node["portId"] = new_ids.get(port_id, port_id)
     if isinstance(port_ids := node.get("portIds"), list):
@@ -34,9 +36,9 @@ def _rename_in_panels(node: Any, new_ids: dict[str, str]) -> Any:
     return node
 
 
-async def _rename_in_dashboard(new_ids: dict[str, str]) -> None:
+async def _replace_in_dashboard(renames: Renames) -> None:
     panels = await persist.get_value("dashboard_panels", default=[])
-    new_panels = _rename_in_panels(panels, new_ids)
+    new_panels = _replace_in_panels(panels, renames.port_ids)
     if new_panels == panels:
         return
 
@@ -57,10 +59,10 @@ def _get_new_prefixes(new_ids: dict[str, str]) -> dict[str, str]:
     return {o: n for o, n in prefixes.items() if o != n}
 
 
-async def _rename_in_groups(new_ids: dict[str, str]) -> None:
+async def _replace_in_groups(renames: Renames) -> None:
     settings = await persist.get_value("frontend_settings", default={})
     groups = settings.get("port_groups") or {}
-    moved = {o: n for o, n in _get_new_prefixes(new_ids).items() if o in groups}
+    moved = {o: n for o, n in _get_new_prefixes(renames.port_ids).items() if o in groups}
     if not moved:
         return
 
@@ -93,13 +95,13 @@ def _pop_port_prefs(node: dict[str, Any], path: list[str]) -> Any:
     return value
 
 
-async def _rename_in_prefs(new_ids: dict[str, str]) -> None:
+async def _replace_in_prefs(renames: Renames) -> None:
     for prefs in await persist.query("frontend_prefs"):
         if not isinstance(ports := prefs.get("ports"), dict):
             continue
 
         # Take out all of them first, since the new id of a port may be the old one of another
-        options = {n: _pop_port_prefs(ports, [*o.split("."), _PORT_PREFS_KEY]) for o, n in new_ids.items()}
+        options = {n: _pop_port_prefs(ports, [*o.split("."), _PORT_PREFS_KEY]) for o, n in renames.port_ids.items()}
         options = {i: v for i, v in options.items() if v is not None}
         if not options:
             continue
@@ -115,5 +117,5 @@ async def _rename_in_prefs(new_ids: dict[str, str]) -> None:
 
 
 def init() -> None:
-    for handler in (_rename_in_dashboard, _rename_in_groups, _rename_in_prefs):
-        core_ports.add_rename_handler(handler)
+    for handler in (_replace_in_dashboard, _replace_in_groups, _replace_in_prefs):
+        core_references.add_handler(handler)

@@ -17,8 +17,10 @@ from qtoggleserver.core import events as core_events
 from qtoggleserver.core import expressions as core_expressions
 from qtoggleserver.core import history as core_history
 from qtoggleserver.core import port_prefixes
+from qtoggleserver.core import references as core_references
 from qtoggleserver.core.expressions import EvalContext
 from qtoggleserver.core.expressions import exceptions as expressions_exceptions
+from qtoggleserver.core.references import Renames
 from qtoggleserver.core.typing import (
     Attribute,
     AttributeDefinitions,
@@ -44,10 +46,7 @@ ID_PATTERN = r"^[a-zA-Z_][a-zA-Z0-9_.-]{0,255}$"
 
 logger = logging.getLogger(__name__)
 
-type RenameHandler = Callable[[dict[str, str]], Awaitable[None]]
-
 _ports_by_id: dict[str, BasePort] = {}
-_rename_handlers: list[RenameHandler] = []
 _save_loop_task: asyncio.Task | None = None
 
 
@@ -1566,14 +1565,6 @@ async def get_unloaded_ids(prefix: str, collection: str = BasePort.PERSIST_COLLE
     return [i for i in ids if len(port_prefixes.get_prefix(i) or "") <= len(prefix)]
 
 
-def add_rename_handler(handler: RenameHandler) -> None:
-    """Add a function that `rename_ports()` calls with the new ids, by old ones. Whoever keeps port ids uses it to
-    replace them. The ports have moved by then, but aren't loaded yet."""
-
-    if handler not in _rename_handlers:
-        _rename_handlers.append(handler)
-
-
 async def rename_ports(new_ids: dict[str, str], collection: str = BasePort.PERSIST_COLLECTION) -> None:
     """Move the saved settings and history of ports to their new ids, then replace the ids wherever they are used.
     The ports must not be loaded, nor swap their ids. Settings already saved under a new id are replaced, while
@@ -1607,16 +1598,11 @@ async def rename_ports(new_ids: dict[str, str], collection: str = BasePort.PERSI
         if not records.get(old_id):
             await persist.remove(collection, filt={"id": old_id})
 
-    # The ports have their new ids by now, even if some reference to them can't be replaced
-    for handler in _rename_handlers:
-        try:
-            await handler(new_ids)
-        except Exception:
-            logger.exception("failed to replace the ids of renamed ports")
+    await core_references.replace(Renames(port_ids=new_ids))
 
 
-async def rename_in_saved_expressions(new_ids: dict[str, str], collection: str = BasePort.PERSIST_COLLECTION) -> None:
-    """Replace the ids of renamed ports in the saved expressions of ports that aren't loaded."""
+async def replace_in_saved_expressions(renames: Renames, collection: str = BasePort.PERSIST_COLLECTION) -> None:
+    """Replace old names in the saved expressions of ports that aren't loaded."""
 
     for record in await persist.query(collection, fields=["id", "expression"]):
         id_, sexpression = record["id"], record.get("expression")
@@ -1625,19 +1611,19 @@ async def rename_in_saved_expressions(new_ids: dict[str, str], collection: str =
             continue
 
         try:
-            new_sexpression = core_expressions.rename_ports(sexpression, new_ids, core_expressions.Role.VALUE)
+            new_sexpression = core_expressions.replace_references(sexpression, renames, core_expressions.Role.VALUE)
         except expressions_exceptions.ExpressionParseError as e:
-            logger.warning('failed to replace port ids in the expression of %s, "%s": %s', id_, sexpression, e)
+            logger.warning('failed to replace references in the expression of %s, "%s": %s', id_, sexpression, e)
             continue
 
         if new_sexpression != sexpression:
             await persist.update(collection, {"expression": new_sexpression}, {"id": id_})
 
 
-async def _rename_in_expressions(new_ids: dict[str, str]) -> None:
+async def _replace_in_expressions(renames: Renames) -> None:
     for port in list(_ports_by_id.values()):
         expression = port.get_expression()
-        if not expression or not expression.rename_ports(new_ids):
+        if not expression or not expression.replace_references(renames):
             continue
 
         port.debug('expression is now "%s"', expression)
@@ -1647,10 +1633,10 @@ async def _rename_in_expressions(new_ids: dict[str, str]) -> None:
             port.save_asap()
             await port.trigger_update()
 
-    await rename_in_saved_expressions(new_ids)
+    await replace_in_saved_expressions(renames)
 
 
-_rename_handlers.append(_rename_in_expressions)
+core_references.add_handler(_replace_in_expressions)
 
 
 async def save_loop() -> None:

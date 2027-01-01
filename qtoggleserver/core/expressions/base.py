@@ -3,6 +3,7 @@ import math
 
 from enum import IntEnum
 
+from qtoggleserver.core.references import Renames
 from qtoggleserver.core.typing import Attributes, NullablePortValue
 
 from .exceptions import ExpressionEvalException, NonFiniteValue
@@ -90,8 +91,8 @@ class Expression(metaclass=abc.ABCMeta):
     def _get_deps(self) -> set[str]:
         return set()
 
-    def rename_ports(self, new_ids: dict[str, str]) -> bool:
-        """Replace old port ids with new ones, without losing the state of functions. Tell if anything has changed."""
+    def replace_references(self, renames: Renames) -> bool:
+        """Replace old names, without losing the state of functions. Tell if anything has changed."""
 
         return False
 

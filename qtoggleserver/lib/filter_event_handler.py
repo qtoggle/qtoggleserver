@@ -14,6 +14,7 @@ from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.expressions import EvalContext
 from qtoggleserver.core.expressions import exceptions as expression_exceptions
 from qtoggleserver.core.expressions.exceptions import ExpressionEvalException
+from qtoggleserver.core.references import Renames
 from qtoggleserver.core.typing import Attribute, Attributes, GenericJSONDict, NullablePortValue
 from qtoggleserver.peripherals import Peripheral
 from qtoggleserver.peripherals import events as peripherals_events
@@ -222,20 +223,21 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
         self._prepare_filter()
 
     @classmethod
-    def rename_ports_in_params(cls, params: dict[str, Any], new_ids: dict[str, str]) -> dict[str, Any]:
-        params = super().rename_ports_in_params(params, new_ids)
+    def replace_references(cls, params: dict[str, Any], renames: Renames) -> dict[str, Any]:
+        params = super().replace_references(params, renames)
         if not params.get("filter"):
             return params
 
-        def rename(part: dict[str, Any], name: str) -> dict[str, Any]:
+        def replace(part: dict[str, Any], name: str) -> dict[str, Any]:
             if not part.get(name):
                 return part
-            return part | {name: core_expressions.rename_ports(part[name], new_ids, core_expressions.Role.FILTER)}
+            return part | {name: core_expressions.replace_references(part[name], renames, core_expressions.Role.FILTER)}
 
-        filter_ = rename(params["filter"], "expression")
+        filter_ = replace(params["filter"], "expression")
         if port := filter_.get("port"):
-            port = rename(port, "value_expression")
+            port = replace(port, "value_expression")
             if ids := port.get("id"):
+                new_ids = renames.port_ids
                 ids = [new_ids.get(i, i) for i in ids] if isinstance(ids, list) else new_ids.get(ids, ids)
                 port = port | {"id": ids}
             filter_ = filter_ | {"port": port}

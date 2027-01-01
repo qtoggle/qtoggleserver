@@ -3,6 +3,7 @@ import pytest
 from qtoggleserver.core import expressions
 from qtoggleserver.core.expressions import EvalContext, Role
 from qtoggleserver.core.expressions.exceptions import ExpressionParseError
+from qtoggleserver.core.references import Renames
 
 
 NEW_IDS = {"a.x": "b.x", "a.b.x": "a.x"}
@@ -26,16 +27,16 @@ NEW_IDS = {"a.x": "b.x", "a.b.x": "a.x"}
 def test_rename(old, new):
     if new is ExpressionParseError:
         with pytest.raises(new):
-            expressions.rename_ports(old, NEW_IDS, Role.VALUE)
+            expressions.replace_references(old, Renames(NEW_IDS), Role.VALUE)
     else:
-        assert expressions.rename_ports(old, NEW_IDS, Role.VALUE) == (new or old)
+        assert expressions.replace_references(old, Renames(NEW_IDS), Role.VALUE) == (new or old)
 
 
 def test_port_reference(mocker):
     mocker.patch("qtoggleserver.core.history.is_enabled", return_value=True)
     mocker.patch.object(expressions.various.HistoryFunction, "ENABLED", True)
 
-    assert expressions.rename_ports("HISTORY(@a.x, 0, 1)", NEW_IDS, Role.VALUE) == "HISTORY(@b.x, 0, 1)"
+    assert expressions.replace_references("HISTORY(@a.x, 0, 1)", Renames(NEW_IDS), Role.VALUE) == "HISTORY(@b.x, 0, 1)"
 
 
 async def test_deps_and_state(mock_num_port1, mock_num_port2):
@@ -45,7 +46,7 @@ async def test_deps_and_state(mock_num_port1, mock_num_port2):
     assert expression.get_deps() == {"$old"}
     str(expression)
 
-    assert expression.rename_ports({"old": "nid1"})
+    assert expression.replace_references(Renames({"old": "nid1"}))
 
     assert expression.get_deps() == {"$nid1"}
     assert str(expression) == "ACC($nid1, 0)"
@@ -56,7 +57,7 @@ async def test_running_function(mock_num_port1, mocker):
     expression = expressions.parse("nid2", "HELD($nid1, 1, 1000)", Role.VALUE)
     assert not await expression.eval(EvalContext(port_values={"nid1": 1}, now_ms=1000))
 
-    expression.rename_ports({"nid1": "new"})
+    expression.replace_references(Renames({"nid1": "new"}))
     mocker.patch("qtoggleserver.core.ports.get", return_value=mock_num_port1)
 
     assert await expression.eval(EvalContext(port_values={"new": 1}, now_ms=2500))
