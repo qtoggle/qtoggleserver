@@ -1,6 +1,7 @@
 import pytest
 
 from qtoggleserver import persist
+from qtoggleserver.conf import settings
 from qtoggleserver.core import history as core_history
 from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
@@ -25,7 +26,11 @@ async def save(*port_ids, collection="ports"):
 
 
 async def get_names(collection="ports"):
-    return {d["id"]: d["display_name"] for d in await persist.query(collection)}
+    return {d["id"]: d["display_name"] for d in await persist.query(collection) if "display_name" in d}
+
+
+async def get_old_ids(collection="ports"):
+    return {d["id"]: [id_ for id_, _ in d["old_ids"]] for d in await persist.query(collection)}
 
 
 async def get_sample_counts():
@@ -76,6 +81,24 @@ class TestRenamePorts:
         await core_ports.rename_ports({"a.b.b.x": "a.b.x", "a.b.x": "a.x"})
 
         assert await get_names() == {"a.x": "was a.b.x"}
+        assert await get_old_ids() == {"a.x": ["a.b.x"], "a.b.x": ["a.b.b.x"]}
+
+    async def test_old_ids(self, mocker):
+        """Should add each old id to the list, and leave out those that are too old or too many."""
+
+        now = mocker.patch("qtoggleserver.core.ports.time.time", return_value=1000000)
+        await save("p0")
+        for i in range(25):
+            await core_ports.rename_ports({f"p{i}": f"p{i + 1}"})
+        assert await get_old_ids() == {"p25": [f"p{i}" for i in range(5, 25)]}
+
+        now.return_value += 7 * 86400
+        await core_ports.rename_ports({"p25": "x"})
+        assert await get_old_ids() == {"x": ["p25"]}
+
+        mocker.patch.object(settings.core, "old_port_ids_retention", 0)
+        await core_ports.rename_ports({"x": "y"})
+        assert await get_old_ids() == {"y": []}
 
     async def test_unchanged_id(self, mock_num_port1):
         await save("nid1")

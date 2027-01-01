@@ -47,6 +47,7 @@ class core:
     sequences_support: bool = True
     tls_support: bool = True
     virtual_ports: int = 1024
+    old_port_ids_retention: int = 604800
 
     device_attrs: list[dict[str, _Any]] = []
 

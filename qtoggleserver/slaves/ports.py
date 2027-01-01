@@ -31,6 +31,7 @@ _DEVICE_HISTORY_RE = re.compile(r"^(device_)+history_[a-z0-9_]+$")
 
 MASTER_ATTRS = {
     "id",  # always use the special slave.id notation
+    "old_ids",  # in the slave.id notation, also with the previous names of the slave
     "tag",  # always kept on master, ignored on slave
     "expression",  # kept and managed on master, separate attribute for slave
     "history_interval",  # kept and managed on master, separate attribute for slave
@@ -473,11 +474,12 @@ class SlavePort(core_ports.BasePort):
                 self._last_read_value = data["value"], value_timestamp
 
         # Attributes that are kept on master
-        for attr in MASTER_ATTRS:
+        for attr in MASTER_ATTRS - {"id", "old_ids"}:
             if attr in data:
                 await self.set_attr(attr, data[attr])
 
         self._history_last_timestamp = data.get("history_last_timestamp", 0)
+        self.load_old_ids(data)
         self._provisioning = set(data.get("provisioning", []))
 
         # The master's own write retry and enforce settings, for slaves that don't apply them
@@ -493,6 +495,7 @@ class SlavePort(core_ports.BasePort):
     async def to_persisted(self) -> GenericJSONDict:
         return {
             "id": self.get_id(),
+            "old_ids": self._old_ids_times,
             "tag": self._tag,
             "expression": str(self._expression or ""),
             "history_interval": self._history_interval,
