@@ -246,6 +246,8 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
             filter_ = filter_ | {"port": replace_names(port, "id", renames.port_ids)}
         if slave := filter_.get("slave"):
             filter_ = filter_ | {"slave": replace_names(slave, "name", renames.slave_names)}
+        if peripheral := filter_.get("peripheral"):
+            filter_ = filter_ | {"peripheral": replace_names(peripheral, "id", renames.peripheral_ids)}
 
         return params | {"filter": filter_}
 

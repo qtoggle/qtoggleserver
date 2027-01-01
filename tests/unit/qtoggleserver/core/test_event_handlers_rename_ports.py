@@ -85,6 +85,30 @@ async def test_slave_name(old, new):
     assert event_handlers.manager.get_profile("p").get_params() == {"filter": new or old}
 
 
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ({"peripheral": {"id": "a"}}, {"peripheral": {"id": "b"}}),
+        (
+            {"peripheral": {"id": ["a", "c"], "attrs": {"name": "a"}}},
+            {"peripheral": {"id": ["b", "c"], "attrs": {"name": "a"}}},
+        ),
+        ({"peripheral": {"id": "a"}, "expression": "$a.x"}, {"peripheral": {"id": "b"}, "expression": "$b.x"}),
+        ({"port": {"id": "a"}}, None),
+        ({"slave": {"name": "a"}}, None),
+    ],
+)
+async def test_peripheral_id(old, new):
+    await event_handlers.manager.add_profile({"id": "p", "driver": DRIVER, "params": {"filter": old}})
+    handler = await add("h", old)
+
+    await core_references.replace(core_references.Renames(port_ids=NEW_IDS, peripheral_ids={"a": "b"}))
+
+    assert (event_handlers.get("h") is handler) == (new is None)
+    assert event_handlers.get("h").get_params() == {"filter": new or old}
+    assert event_handlers.manager.get_profile("p").get_params() == {"filter": new or old}
+
+
 @pytest.mark.parametrize("filter_", [None, {"type": "port-add"}, {"port": {"id": "a"}}, {"expression": "$a.xy"}])
 async def test_unrelated(filter_):
     """Should leave a handler running if nothing changes for it."""
