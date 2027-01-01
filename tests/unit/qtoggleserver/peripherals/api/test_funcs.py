@@ -1071,7 +1071,8 @@ class TestPatchPeripheralInitPortsFailure:
         persisted = await persist.query("peripherals")
         assert [(d["id"], d["force_enabled"]) for d in persisted] == [("p2", False)]
         assert await persist.get(BasePort.PERSIST_COLLECTION, "p1.id1") is None
-        assert await persist.get(BasePort.PERSIST_COLLECTION, "p2.id1") == {"id": "p2.id1", "tag": "t1"}
+        record = await persist.get(BasePort.PERSIST_COLLECTION, "p2.id1")
+        assert (record["tag"], [id_ for id_, _ in record["old_ids"]]) == ("t1", ["p1.id1"])
 
     async def test_unnamed_params_change(self, mock_api_request_maker, mocker):
         p = await peripherals.add({"driver": MOCK_PERIPHERAL1_DATA["driver"], "dummy_param": "v1"})

@@ -326,6 +326,8 @@ class TestRenamePorts:
 
         records = {r["id"]: r for r in await persist.query("slave_ports")}
         assert set(records) == {"slave2.port1", "other.port1"}
+        old_ids = records["slave2.port1"].pop("old_ids")
+        assert [id_ for id_, _ in old_ids] == ["slave1.port1"]
         assert records["slave2.port1"] == dict(record, id="slave2.port1")
         assert records["other.port1"]["expression"] == "1"
         assert {r["oid"] for r in await persist.query("value_history")} == {"slave2.port1", "other.port1"}
@@ -601,6 +603,129 @@ class TestPortRenameEvent:
         assert (save_ports.await_count, handle_online.await_count) == ((1, 0) if online else (0, 1))
 
 
+class TestMissedPortRenames:
+    """Test that renamed ports are found by their old ids, each time the ports are fetched."""
+
+    @pytest.fixture(autouse=True)
+    async def set_up(self, mocker, slave) -> None:
+        mocker.patch.dict("qtoggleserver.slaves.devices._slaves_by_name", {"slave1": slave}, clear=True)
+        yield
+        await remove_slave_ports()
+
+    @pytest.fixture(params=["fetch", "poll"])
+    def sync(self, request, slave, mocker):
+        """A function that makes the master fetch the given ports: their ids, each with its old ids."""
+
+        async def sync(ports: dict[str, list[str]]) -> None:
+            attrs = [
+                {"id": id_, "type": "number", "enabled": False, "writable": True} | ({"old_ids": old} if old else {})
+                for id_, old in ports.items()
+            ]
+
+            async def api_call(method, path, *args, **kwargs):
+                return [dict(a) for a in attrs] if path == "/ports" else {"name": "slave1"}
+
+            mocker.patch.object(slave, "api_call", api_call)
+            if request.param == "fetch":
+                await slave.fetch_and_update_ports()
+            else:
+                slave._cached_attrs = {"name": "slave1"}
+                slave._online = slave._ready = slave._poll_started = True
+                slave._poll_interval = 5
+                assert await slave._poll_once() == 5
+
+        return sync
+
+    async def add_ports(self, sync, *ids: str) -> None:
+        """Add ports whose tags are their first ids."""
+
+        await sync({id_: [] for id_ in ids})
+        for id_ in ids:
+            port = core_ports.get(f"slave1.{id_}")
+            await port.set_attr("tag", id_)
+            port.save_asap()
+
+    async def get_tags(self) -> dict[str, str]:
+        ports = [p for p in core_ports.get_all() if isinstance(p, SlavePort)]
+        return {p.get_remote_id(): await p.get_attr("tag") for p in ports}
+
+    @pytest.mark.parametrize(
+        "ids, ports, tags",
+        [
+            ("a", {"b": ["a"]}, {"b": "a"}),
+            ("a", {"c": ["a", "b"]}, {"c": "a"}),
+            ("ab", {"c": ["a", "b"]}, {"c": "b"}),  # the most recent one that is known
+            ("ab", {"c": ["a"], "a": ["b"]}, {"c": "a", "a": "b"}),
+            ("ab", {"a": ["b"], "c": ["a"]}, {"c": "a", "a": "b"}),
+            ("a", {"c": ["a"], "a": []}, {"c": "a", "a": None}),  # a new port has the old id
+            ("ab", {"a": ["b"], "b": ["a"]}, {"a": "a", "b": "b"}),  # swapped ids aren't noticed
+            ("a", {"a": ["x", "b"], "b": ["a"]}, {"a": None, "b": "a"}),
+            ("a", {"a": [], "b": ["x"]}, {"a": "a", "b": None}),
+            ("a", {"b": ["a"], "c": ["a"]}, {"b": "a", "c": None}),
+            ("a", {"c": ["a"], "a": ["a", "x"]}, {"c": "a", "a": None}),  # a port that got back its first id
+        ],
+    )
+    async def test_found(self, sync, ids, ports, tags) -> None:
+        await self.add_ports(sync, *ids)
+        await sync(ports)
+
+        assert await self.get_tags() == {id_: tag or "" for id_, tag in tags.items()}
+        await sync(ports)
+        assert await self.get_tags() == {id_: tag or "" for id_, tag in tags.items()}
+
+    async def test_events(self, sync, port_events) -> None:
+        """Test that consumers are told about the rename, with the slave's name, and that the list has it, too."""
+
+        await self.add_ports(sync, "a")
+        port_events.clear()
+        await sync({"b": ["a"]})
+
+        assert [e for e in port_events if e[0] != "port-update"] == [
+            ("port-rename", "slave1.a", "slave1.b", True),
+        ]
+        assert await core_ports.get("slave1.b").get_attr("old_ids") == ["slave1.a"]
+        assert (await core_ports.get("slave1.b").get_attrs())["old_ids"] == ["slave1.a"]
+
+        await core_ports.get("slave1.b").save()
+        assert [id_ for id_, _ in (await persist.get("slave_ports", "slave1.b"))["old_ids"]] == ["slave1.a"]
+
+    async def test_saved_port(self, sync) -> None:
+        """Test that ports with only saved data are known, too."""
+
+        await persist.insert("slave_ports", {"id": "slave1.a", "tag": "t"})
+        await sync({"b": ["a"]})
+
+        assert await self.get_tags() == {"b": "t"}
+
+    async def test_event_after_fetch(self, sync, slave, port_events) -> None:
+        """Test that events about renames that were already found don't rename the ports that have the old ids now."""
+
+        await self.add_ports(sync, "a", "b")
+        await sync({"c": ["a"], "a": ["b"]})
+        port_events.clear()
+        for id_, new_id in (("a", "c"), ("b", "a")):
+            await slave.handle_event({"type": "port-rename", "params": {"id": id_, "new_id": new_id}}, 1000)
+
+        assert port_events == []
+        assert await self.get_tags() == {"c": "a", "a": "b"}
+
+    async def test_failure(self, sync, mocker) -> None:
+        """Test that the other ports are still updated."""
+
+        await self.add_ports(sync, "a", "b")
+        handle = Slave._handle_port_rename
+
+        async def fail(slave, id: str, new_id: str) -> None:
+            if id == "a":
+                raise OSError()
+            await handle(slave, id, new_id)
+
+        mocker.patch.object(Slave, "_handle_port_rename", fail)
+        await sync({"c": ["a"], "d": ["b"]})
+
+        assert await self.get_tags() == {"c": "", "d": "b"}
+
+
 class TestSlaveRenameEvents:
     """Test the events about the ports of a slave that is renamed."""
 
@@ -636,8 +761,9 @@ class TestSlaveRenameEvents:
             ("port-rename", "slave1.port2", "slave2.port2", True),
         ]
 
-    async def test_port_gone(self, slave, port_events) -> None:
+    async def test_port_gone(self, slave, port_events, mocker) -> None:
         self.ports.pop()
+        mocker.patch.object(Slave, "_load_ports")  # would bring the port back from its saved data
         await self.rename(slave)
 
         events = [e for e in port_events if e[0] != "port-update"]
