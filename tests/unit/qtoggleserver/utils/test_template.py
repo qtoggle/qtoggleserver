@@ -1,3 +1,5 @@
+import pytest
+
 from qtoggleserver.utils import template
 from qtoggleserver.utils.template import (
     get_env,
@@ -11,12 +13,18 @@ from qtoggleserver.utils.template import (
 )
 
 
+@pytest.fixture(autouse=True)
+def no_envs(monkeypatch):
+    """Start each test without environments, and put back the previous ones, so that no mock stays behind."""
+
+    for name in ("_env", "_env_sync", "_native_env", "_native_env_sync"):
+        monkeypatch.setattr(template, name, None)
+
+
 class TestGetEnv:
     def test_create(self, mocker):
         """Should call Environment to create an async environment by default and return it."""
 
-        template._env = None
-        template._env_sync = None
         mock_env = mocker.Mock()
         spy_env = mocker.patch("qtoggleserver.utils.template.Environment", return_value=mock_env)
 
@@ -28,8 +36,6 @@ class TestGetEnv:
     def test_create_sync_false(self, mocker):
         """Should call Environment to create an async environment and return it."""
 
-        template._env = None
-        template._env_sync = None
         mock_env = mocker.Mock()
         spy_env = mocker.patch("qtoggleserver.utils.template.Environment", return_value=mock_env)
 
@@ -41,8 +47,6 @@ class TestGetEnv:
     def test_create_sync_true(self, mocker):
         """Should call Environment to create a sync environment and return it."""
 
-        template._env = None
-        template._env_sync = None
         mock_env = mocker.Mock()
         spy_env = mocker.patch("qtoggleserver.utils.template.Environment", return_value=mock_env)
 
@@ -54,8 +58,6 @@ class TestGetEnv:
     def test_singleton(self, mocker):
         """Should not attempt to re-create the environment for subsequent calls."""
 
-        template._env = None
-        template._env_sync = None
         mock_env = mocker.Mock()
         spy_env = mocker.patch("qtoggleserver.utils.template.Environment", return_value=mock_env)
         get_env()
@@ -69,8 +71,6 @@ class TestGetEnv:
     def test_singleton_sync(self, mocker):
         """Should not attempt to re-create the environment for subsequent calls."""
 
-        template._env = None
-        template._env_sync = None
         mock_env = mocker.Mock()
         spy_env = mocker.patch("qtoggleserver.utils.template.Environment", return_value=mock_env)
         get_env(sync=True)
@@ -84,8 +84,6 @@ class TestGetEnv:
     def test_singleton_sync_async(self, mocker):
         """Should create separate environments for subsequent sync and async calls."""
 
-        template._env = None
-        template._env_sync = None
         mock_env = mocker.Mock()
         spy_env = mocker.patch("qtoggleserver.utils.template.Environment", return_value=mock_env)
         get_env(sync=True)
@@ -101,8 +99,6 @@ class TestGetNativeEnv:
     def test_create(self, mocker):
         """Should call NativeEnvironment to create an async environment by default and return it."""
 
-        template._native_env = None
-        template._native_env_sync = None
         mock_env = mocker.Mock()
         spy_env = mocker.patch("qtoggleserver.utils.template.NativeEnvironment", return_value=mock_env)
 
@@ -114,8 +110,6 @@ class TestGetNativeEnv:
     def test_create_sync_false(self, mocker):
         """Should call NativeEnvironment to create an async environment and return it."""
 
-        template._native_env = None
-        template._native_env_sync = None
         mock_env = mocker.Mock()
         spy_env = mocker.patch("qtoggleserver.utils.template.NativeEnvironment", return_value=mock_env)
 
@@ -127,8 +121,6 @@ class TestGetNativeEnv:
     def test_create_sync_true(self, mocker):
         """Should call NativeEnvironment to create a sync environment and return it."""
 
-        template._native_env = None
-        template._native_env_sync = None
         mock_env = mocker.Mock()
         spy_env = mocker.patch("qtoggleserver.utils.template.NativeEnvironment", return_value=mock_env)
 
@@ -140,8 +132,6 @@ class TestGetNativeEnv:
     def test_singleton(self, mocker):
         """Should not attempt to re-create the environment for subsequent calls."""
 
-        template._native_env = None
-        template._native_env_sync = None
         mock_env = mocker.Mock()
         spy_env = mocker.patch("qtoggleserver.utils.template.NativeEnvironment", return_value=mock_env)
         get_native_env()
@@ -155,8 +145,6 @@ class TestGetNativeEnv:
     def test_singleton_sync(self, mocker):
         """Should not attempt to re-create the environment for subsequent calls."""
 
-        template._native_env = None
-        template._native_env_sync = None
         mock_env = mocker.Mock()
         spy_env = mocker.patch("qtoggleserver.utils.template.NativeEnvironment", return_value=mock_env)
         get_native_env(sync=True)
@@ -170,8 +158,6 @@ class TestGetNativeEnv:
     def test_singleton_sync_async(self, mocker):
         """Should create separate environments for subsequent sync and async calls."""
 
-        template._native_env = None
-        template._native_env_sync = None
         mock_env = mocker.Mock()
         spy_env = mocker.patch("qtoggleserver.utils.template.NativeEnvironment", return_value=mock_env)
         get_native_env(sync=True)
