@@ -671,19 +671,56 @@ class TestFilterEventHandlerUpdateFromEvent(FilterEventHandlerTestBase):
         await event.init_params()
         assert (await handler._update_from_event(event))[3] == {"display_name": ("A", "B")}
 
-    async def test_port_rename_of_unknown_port(self):
+    async def test_port_rename_after_restart(self, mock_num_port1, mocker):
+        """Should learn the attrs of a port it knows nothing about, so that its next update isn't taken for a change."""
+
+        attrs = {"id": "nid1", "online": False}
+        mocker.patch.object(mock_num_port1, "get_attrs", new=mocker.AsyncMock(return_value=attrs))
+        handler = ConcreteFilterEventHandler(filter={"port": {"attr_transitions": {"online": {"to": False}}}})
+        handler.on_port_update = mocker.AsyncMock()
+        await handler.process_event(core_events.PortRename("old", "nid1"))
+        event = core_events.PortUpdate(mock_num_port1)
+        await event.init_params()
+        await handler.process_event(event)
+        handler.on_port_update.assert_not_awaited()
+
+    async def test_port_rename_of_unloaded_port(self, mocker):
         handler = ConcreteFilterEventHandler()
-        await handler._update_from_event(core_events.PortRename("old", "new"))
+        handler.on_port_rename = mocker.AsyncMock()
+        event = core_events.PortRename("old", "new")
+        await handler.process_event(event)
         assert handler._port_attrs == {}
+        handler.on_port_rename.assert_awaited_once_with(event, None, "old", "new", {"id": "new"})
 
-    async def test_port_rename_filtered(self, mocker):
-        """Should only give renames to handlers whose filter isn't about something else."""
-
-        for filter_, calls in ((None, 1), ({"port": {"id": "new"}}, 0), ({"type": "port-update"}, 0)):
-            handler = ConcreteFilterEventHandler(filter=filter_)
-            handler.on_event = mocker.AsyncMock()
-            await handler.process_event(core_events.PortRename("old", "new"))
-            assert handler.on_event.await_count == calls
+    @pytest.mark.parametrize(
+        "filter_, accepted",
+        [
+            (None, True),
+            ({"type": "port-rename"}, True),
+            ({"type": "port-update"}, False),
+            ({"port": {"id": "nid1"}}, True),
+            ({"port": {"id": "other"}}, False),
+            ({"port": {"attrs": {"tag": "t"}, "value": 5}}, True),
+            ({"port": {"attrs": {"tag": "x"}}}, False),
+            ({"port": {"value": 6}}, False),
+            ({"port": {"value_transition": {"to": 5}}}, False),
+            ({"slave": {"name": "hub"}}, False),
+            ({"expression": "EQ($nid1?, 5)"}, True),
+        ],
+    )
+    async def test_port_rename_filtered(self, mock_num_port1, mocker, filter_, accepted):
+        mock_num_port1.set_read_value(5)
+        mock_num_port1.set_last_read_value(5, 1000)
+        handler = ConcreteFilterEventHandler(filter=filter_)
+        handler._port_attrs = {"old": {"id": "old", "tag": "t"}}
+        handler.on_port_rename = mocker.AsyncMock()
+        event = core_events.PortRename("old", "nid1")
+        await handler.process_event(event)
+        if accepted:
+            attrs = {"id": "nid1", "tag": "t"}
+            handler.on_port_rename.assert_awaited_once_with(event, mock_num_port1, "old", "nid1", attrs)
+        else:
+            handler.on_port_rename.assert_not_awaited()
 
     async def test_port_update(self, mock_num_port1, mocker):
         """Should compare a port update's attrs with the tracked ones and track the new ones."""

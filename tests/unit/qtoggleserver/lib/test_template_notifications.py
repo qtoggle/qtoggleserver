@@ -116,6 +116,23 @@ class TestTemplateNotificationsCommonContext:
         assert context["port_read_values"] == {"nid1": 5}
         assert context["port_values"] == {"nid1": 5}
 
+    @pytest.mark.parametrize("fake", [False, True])
+    async def test_port_rename(self, mock_num_port1, mocker, fake):
+        mocker.patch("qtoggleserver.lib.template_notifications.core_main.is_ready", return_value=True)
+        handler = ConcreteTemplateNotificationsHandler(skip_startup=False)
+        mocker.patch.object(handler, "push_message", new=mocker.AsyncMock())
+        if fake:
+            event = fake_events.make("port-rename", {"id": "nid1", "new_id": "new"})
+            await handler.process_fake_event(event)
+            title = "[Test] nid1 has been renamed to new"
+        else:
+            event = core_events.PortRename("old", "nid1")
+            await handler.process_event(event)
+            title = "old has been renamed to nid1"
+
+        handler.push_message.assert_awaited_once_with(event, title=title, body=None)
+        assert ("new" in handler._port_attrs) is False
+
     async def test_default_value_change_title_uses_event_value(self, mock_num_port1, mocker):
         """Should show the event's new value in the default value change title, even if the port has changed again
         by the time the event is handled."""

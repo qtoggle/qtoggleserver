@@ -68,6 +68,16 @@ def _make_port_remove_args(params: GenericJSONDict) -> dict[str, Any]:
     return _make_port_args(params) | {"permanent": bool(params.get("permanent"))}
 
 
+def _make_port_rename_args(params: GenericJSONDict) -> dict[str, Any]:
+    id_, new_id = params.get("id"), params.get("new_id")
+    if core_ports.get(id_) is None:
+        raise FakeEventError("params.id")
+    if not isinstance(new_id, str) or not new_id:
+        raise FakeEventError("params.new_id")
+
+    return {"id_": id_, "new_id": new_id}
+
+
 def _make_value_change_args(params: GenericJSONDict) -> dict[str, Any]:
     args = _make_port_args(params)
 
@@ -125,6 +135,7 @@ _EVENTS: dict[str, tuple[type[core_events.Event], Callable[[GenericJSONDict], di
         (core_events.PortUpdate, _make_port_args),
         (core_events.PortAdd, _make_port_args),
         (core_events.PortRemove, _make_port_remove_args),
+        (core_events.PortRename, _make_port_rename_args),
         (core_events.DeviceUpdate, _make_device_args),
         (core_events.FullUpdate, _make_device_args),
         (slaves_events.SlaveDeviceUpdate, _make_slave_args),
