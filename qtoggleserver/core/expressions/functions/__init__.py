@@ -61,7 +61,7 @@ class Function(Expression, metaclass=abc.ABCMeta):
             return False
 
         self._str = None
-        self._cached_deps = None
+        self.invalidate_deps()
 
         return True
 

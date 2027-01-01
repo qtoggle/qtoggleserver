@@ -228,19 +228,23 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
         if not params.get("filter"):
             return params
 
-        def replace(part: dict[str, Any], name: str) -> dict[str, Any]:
+        def replace_in_expression(part: dict[str, Any], name: str) -> dict[str, Any]:
             if not part.get(name):
                 return part
             return part | {name: core_expressions.replace_references(part[name], renames, core_expressions.Role.FILTER)}
 
-        filter_ = replace(params["filter"], "expression")
+        def replace_names(part: dict[str, Any], name: str, new_names: dict[str, str]) -> dict[str, Any]:
+            if not (names := part.get(name)):
+                return part
+            several = isinstance(names, list)
+            return part | {name: [new_names.get(n, n) for n in names] if several else new_names.get(names, names)}
+
+        filter_ = replace_in_expression(params["filter"], "expression")
         if port := filter_.get("port"):
-            port = replace(port, "value_expression")
-            if ids := port.get("id"):
-                new_ids = renames.port_ids
-                ids = [new_ids.get(i, i) for i in ids] if isinstance(ids, list) else new_ids.get(ids, ids)
-                port = port | {"id": ids}
-            filter_ = filter_ | {"port": port}
+            port = replace_in_expression(port, "value_expression")
+            filter_ = filter_ | {"port": replace_names(port, "id", renames.port_ids)}
+        if slave := filter_.get("slave"):
+            filter_ = filter_ | {"slave": replace_names(slave, "name", renames.slave_names)}
 
         return params | {"filter": filter_}
 

@@ -1566,11 +1566,20 @@ async def get_unloaded_ids(prefix: str, collection: str = BasePort.PERSIST_COLLE
 
 
 async def rename_ports(new_ids: dict[str, str], collection: str = BasePort.PERSIST_COLLECTION) -> None:
-    """Move the saved settings and history of ports to their new ids, then replace the ids wherever they are used.
-    The ports must not be loaded, nor swap their ids. Settings already saved under a new id are replaced, while
-    histories are joined."""
+    """Move the saved settings and history of ports to their new ids, then replace the ids wherever they are used."""
 
     new_ids = {o: n for o, n in new_ids.items() if o != n}
+    if not new_ids:
+        return
+
+    await move_port_data(new_ids, collection)
+    await core_references.replace(Renames(port_ids=new_ids))
+
+
+async def move_port_data(new_ids: dict[str, str], collection: str = BasePort.PERSIST_COLLECTION) -> None:
+    """Move the saved settings and history of ports to their new ids. The ports must not be loaded, nor swap their ids.
+    Settings already saved under a new id are replaced, while histories are joined."""
+
     if not new_ids:
         return
 
@@ -1597,8 +1606,6 @@ async def rename_ports(new_ids: dict[str, str], collection: str = BasePort.PERSI
     for old_id in new_ids:
         if not records.get(old_id):
             await persist.remove(collection, filt={"id": old_id})
-
-    await core_references.replace(Renames(port_ids=new_ids))
 
 
 async def replace_in_expressions(renames: Renames, collection: str = BasePort.PERSIST_COLLECTION) -> None:
