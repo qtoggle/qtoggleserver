@@ -82,6 +82,9 @@ describe('describeEvents', () => {
         expect(texts([{type: 'slave-device-add', params: slave('new')}, {type: 'slave-device-remove',
             params: {name: 'hub'}}], {}, slaves)).toEqual(['info: Device new has been added.',
             'info: Device hub has been removed.'])
+        expect(texts([{type: 'slave-device-add', params: {...slave('new'), old_name: 'hub'}},
+            {type: 'slave-device-remove', params: {name: 'hub'}}], {}, slaves))
+            .toEqual(['info: Device new has been renamed.'])
     })
 
     it('leaves out changes this session expected', () => {

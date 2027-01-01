@@ -6,6 +6,7 @@ import type {SlaveDevice} from '@/api/types'
 import DeviceForm from '@/components/devices/DeviceForm.vue'
 import PageContainer from '@/components/PageContainer.vue'
 import {slaveStatus} from '@/ports/devices'
+import {useFollowSlaveRename} from '@/ports/follow-rename'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {usePageCrumbs} from '@/utils/page-crumbs'
@@ -46,9 +47,11 @@ usePageCrumbs(() => [
     ...(slave.value ? [{label: title.value, status: slaveStatus(slave.value), testid: 'device-title'}] : [])
 ])
 
+const followRename = useFollowSlaveRename()
+
 // A snapshot may predate a newer slave, so wait for the server.
 watch(() => data.fromServer && !slave.value, (missing) => {
-    if (!missing) {
+    if (!missing || followRename()) {
         return
     }
     if (!leaving.value) {

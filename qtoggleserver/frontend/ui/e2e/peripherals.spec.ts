@@ -566,6 +566,21 @@ test('follows changes made elsewhere while open', async ({page, request}) => {
     await expect(toast(page, 'Peripheral Lamp 2 has been removed.')).toBeVisible()
 })
 
+for (const [subpage, newSubpage] of [['', ''], ['/ports?group=e2e_multi.a', '/ports?group=e2e_multi2.a']]) {
+    test(`follows a peripheral that is renamed elsewhere${subpage}`, async ({page, request}) => {
+        const params = {port_ids: ['a.x', 'a.y', 'b.x', 'b.y']}
+        await addPeripheral(request, 'e2e_multi', {params})
+        await page.goto(`/ui/peripherals/e2e_multi${subpage}`)
+        await expect(page.getByTestId('peripheral-title')).toHaveText('e2e_multi')
+
+        const data = {driver: DRIVER, name: 'e2e_multi2', params}
+        expect((await request.patch('/api/peripherals/e2e_multi', {data})).ok()).toBe(true)
+        await expect(page.getByTestId('peripheral-title')).toHaveText('e2e_multi2')
+        await expect(page).toHaveURL(url => url.href.endsWith(`/ui/peripherals/e2e_multi2${newSubpage}`))
+        await expect(page.getByText('Page not found.')).toBeHidden()
+    })
+}
+
 test('lists the ports of a peripheral, following its changes, and links them', async ({page, request}) => {
     await addPeripheral(request, 'e2e_multi', {display_name: 'Multi', params: {port_ids: ['a', 'b', 'c']}})
     await page.goto('/ui/peripherals/e2e_multi')

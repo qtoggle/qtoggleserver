@@ -26,8 +26,17 @@ class SlaveDeviceAdd(SlaveDeviceEvent):
     REQUIRED_ACCESS = core_api.ACCESS_LEVEL_ADMIN
     TYPE = "slave-device-add"
 
+    def __init__(self, slave: Slave, timestamp: float | None = None, old_name: str | None = None) -> None:
+        self._old_name: str | None = old_name
+
+        super().__init__(slave, timestamp)
+
     async def make_params(self) -> GenericJSONDict:
-        return self.get_slave().to_json()
+        params = self.get_slave().to_json()
+        if self._old_name:
+            params["old_name"] = self._old_name
+
+        return params
 
 
 class SlaveDeviceRemove(SlaveDeviceEvent):

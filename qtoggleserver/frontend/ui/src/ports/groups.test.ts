@@ -5,7 +5,7 @@ import type {Port} from '@/api/types'
 import type {PortGroup, PortTree} from './groups'
 import {
     buildPortTree, countShown, findGroup, groupDefaultName, groupName, groupNameChange, groupPath, groupSettingPath,
-    groupsBelow, portGroupSettings
+    groupsBelow, portGroupSettings, renamedGroup
 } from './groups'
 
 function port(id: string): Port {
@@ -214,5 +214,16 @@ describe('groupsBelow', () => {
         const t = tree(['a.x.p', 'a.x.y.q', 'a.x.y.r', 'a.z', 'b'])
         const found = groupsBelow(t.byKey.get('a')!).map(e => [e.group.key, e.trail.map(g => g.key)])
         expect(found).toEqual([['a', []], ['a.x', []], ['a.x.y', ['a.x']]])
+    })
+})
+
+describe('renamedGroup', () => {
+    it('finds the new key through the ports of the group', () => {
+        expect(renamedGroup('a.b', {'a.bc.x': 'z.x', 'a.b.c.x': 'd.c.x'})).toBe('d')
+        expect(renamedGroup('a', {'a.x': 'x'})).toBe('')
+    })
+
+    it('finds nothing for a group whose ports were not renamed with it', () => {
+        expect(renamedGroup('a', {'b.x': 'c.x', 'a.x': 'a2.y'})).toBeUndefined()
     })
 })

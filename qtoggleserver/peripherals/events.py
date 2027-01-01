@@ -38,8 +38,23 @@ class PeripheralUpdate(PeripheralEvent):
     REQUIRED_ACCESS = core_api.ACCESS_LEVEL_ADMIN
     TYPE = "peripheral-update"
 
+    def __init__(self, peripheral: Peripheral, timestamp: float | None = None, old_id: str | None = None) -> None:
+        self._old_id: str | None = old_id
+
+        super().__init__(peripheral, timestamp)
+
     async def make_params(self) -> GenericJSONDict:
-        return self.get_peripheral().to_json()
+        params = self.get_peripheral().to_json()
+        if self._old_id:
+            params["old_id"] = self._old_id
+
+        return params
+
+    def get_old_id(self) -> str | None:
+        return self._old_id
 
     def is_duplicate(self, event: core_events.Event) -> bool:
-        return isinstance(event, self.__class__) and event.get_peripheral() == self.get_peripheral()
+        if not isinstance(event, self.__class__) or event.get_peripheral() != self.get_peripheral():
+            return False
+
+        return event.get_old_id() in (None, self._old_id)  # otherwise consumers would miss the rename

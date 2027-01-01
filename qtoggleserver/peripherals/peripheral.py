@@ -52,6 +52,7 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
         self._enabled: bool = False
         self._online: bool = False
         self._stopped: bool = False
+        self._old_id: str | None = None
         # The thread itself only starts with the first call
         self._executor: ThreadPoolExecutor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=self.get_id())
         self._port_update_task: asyncio.Task | None = None
@@ -325,13 +326,18 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
 
         await core_events.trigger(PeripheralRemove(self))
 
+    def set_old_id(self, old_id: str | None) -> None:
+        """Set the id to tell in update events while this peripheral takes the place of one with another id."""
+
+        self._old_id = old_id
+
     async def trigger_update(self) -> None:
         if self._stopped:
             return
 
         from .events import PeripheralUpdate
 
-        await core_events.trigger(PeripheralUpdate(self))
+        await core_events.trigger(PeripheralUpdate(self, old_id=self._old_id))
 
     async def _trigger_ports_update(self, *_) -> None:
         await self.trigger_update()

@@ -13,6 +13,7 @@ from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core import responses as core_responses
 from qtoggleserver.core.references import Renames
 from qtoggleserver.slaves import devices as slaves_devices
+from qtoggleserver.slaves import events as slaves_events
 from qtoggleserver.slaves import exceptions
 from qtoggleserver.slaves.devices import Slave
 from qtoggleserver.slaves.ports import SlavePort
@@ -773,6 +774,17 @@ class TestSlaveRenameEvents:
             ("port-rename", "slave1.port1", "slave2.port1", True),
             ("port-rename", "slave1.port2", "slave2.port2", True),
         ]
+
+    async def test_slave_events(self, slave, mocker) -> None:
+        """Test that consumers learn the new name before the slave with the old one goes away."""
+
+        trigger = mocker.patch.object(core_events, "trigger", wraps=core_events.trigger)
+        await self.rename(slave)
+
+        events = [c.args[0] for c in trigger.call_args_list]
+        events = [e for e in events if isinstance(e, slaves_events.SlaveDeviceAdd | slaves_events.SlaveDeviceRemove)]
+        params = [(e.get_type(), e.get_params()["name"], e.get_params().get("old_name")) for e in events]
+        assert params == [("slave-device-add", "slave2", "slave1"), ("slave-device-remove", "slave1", None)]
 
     @pytest.mark.parametrize("host, new_host", [("slave1", "slave2"), ("192.168.1.2", "192.168.1.2")])
     async def test_host(self, slave, mocker, host, new_host) -> None:

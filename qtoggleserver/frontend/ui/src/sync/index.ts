@@ -197,26 +197,7 @@ function applyEvent(event: ServerEvent): void {
         }
     }
     else {
-        const data = useDataStore()
-        // A renamed peripheral comes as an update under its new name, with nothing to say the old one is gone.
-        const renamed = event.type === 'peripheral-update' && !data.peripherals[event.params.id]
-        data.applyEvent(event)
-        if (renamed) {
-            void refreshPeripherals()
-        }
-    }
-}
-
-async function refreshPeripherals(): Promise<void> {
-    const startGeneration = generation
-    try {
-        const peripherals = await inBackground(getPeripherals)
-        if (startGeneration === generation) {
-            useDataStore().setPeripherals(peripherals)
-        }
-    }
-    catch (e) {
-        console.error('loading peripherals failed', e)
+        useDataStore().applyEvent(event)
     }
 }
 

@@ -123,6 +123,27 @@ test('goes up when the open group goes away, and opens a group from its link', a
     await expect.poll(() => rows(page)).toEqual(['grp', 'grp.zone1', 'grp.zone2'])
 })
 
+test('follows the open group when its ports are renamed', async ({page, request}) => {
+    const peripheral = (name: string) => ({data: {
+        driver: 'e2e_peripherals.E2EPeripheral', name, params: {port_ids: ['relay', 'led']}
+    }})
+    expect((await request.post('/api/peripherals', peripheral('e2e.pump'))).ok()).toBe(true)
+    try {
+        await openMainPorts(page)
+        await page.goto(`${page.url()}?group=e2e.pump`)
+        await expect.poll(() => rows(page)).toEqual(['e2e.pump.led', 'e2e.pump.relay'])
+
+        expect((await request.patch('/api/peripherals/e2e.pump', peripheral('garden.pump'))).ok()).toBe(true)
+        await expect(page).toHaveURL(/\?group=garden\.pump$/)
+        await expect.poll(() => rows(page)).toEqual(['garden.pump.led', 'garden.pump.relay'])
+    }
+    finally {
+        for (const name of ['e2e.pump', 'garden.pump']) {
+            await request.delete(`/api/peripherals/${name}`)
+        }
+    }
+})
+
 test('searches the rows shown, and hides groups the filters leave empty', async ({page, request}) => {
     await addPorts(request, IDS)
     await api(request, 'PATCH', '/ports/grp.zone1', {enabled: false})

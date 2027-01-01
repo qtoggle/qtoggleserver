@@ -1145,6 +1145,7 @@ export const strings = {
         deviceOnline: 'Device %(device)s is now online.',
         deviceOffline: 'Device %(device)s is offline.',
         deviceAdded: 'Device %(device)s has been added.',
+        deviceRenamed: 'Device %(device)s has been renamed.',
         deviceRemoved: 'Device %(device)s has been removed.',
         portEnabled: 'Port %(port)s has been enabled.',
         portDisabled: 'Port %(port)s has been disabled.',

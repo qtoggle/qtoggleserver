@@ -46,3 +46,15 @@ class TestPeripheralUpdate:
         event2 = peripherals_events.PeripheralUpdate(peripheral2)
 
         assert event1.is_duplicate(event2) is False
+
+    async def test_old_id(self):
+        """Should tell the old id after a rename, also when a later update comes before the client gets this one."""
+
+        peripheral = MockPeripheral(name="new", dummy_param="v")
+        renamed = peripherals_events.PeripheralUpdate(peripheral, old_id="old")
+        later = peripherals_events.PeripheralUpdate(peripheral)
+
+        assert await renamed.make_params() == peripheral.to_json() | {"old_id": "old"}
+        assert await later.make_params() == peripheral.to_json()
+        assert later.is_duplicate(renamed) is False
+        assert renamed.is_duplicate(later) is True

@@ -11,7 +11,9 @@ import {usePageCrumbs} from '@/utils/page-crumbs'
 
 const data = useDataStore()
 const {drivers} = useInstanceDrivers('peripheral')
-const {id, item: original} = useDriverItem('peripheral', () => data.peripherals, '/peripherals')
+const {id, item: original} = useDriverItem(
+    'peripheral', () => data.peripherals, '/peripherals', () => data.renamedPeripherals
+)
 
 usePageCrumbs(() => [
     {label: strings.sections.peripherals, icon: 'i-bi-cpu', to: '/peripherals'},

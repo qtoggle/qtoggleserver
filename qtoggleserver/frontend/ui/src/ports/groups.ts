@@ -138,6 +138,18 @@ export function findGroup(tree: PortTree, key: string | null | undefined): PortG
     }
 }
 
+/** The new key of a group whose ports were renamed, given the new ids of ports by old id; empty for no group at all. */
+export function renamedGroup(key: string, renamedPorts: Record<string, string>): string | undefined {
+    for (const [oldId, newId] of Object.entries(renamedPorts)) {
+        const rest = oldId.slice(key.length)
+        if (oldId.startsWith(`${key}.`) && `.${newId}`.endsWith(rest)) {
+            return newId.slice(0, -rest.length)
+        }
+    }
+
+    return undefined
+}
+
 /** `start` and every group below it, each with the groups between them, for a search through all of them. */
 export function groupsBelow(start: PortGroup): {group: PortGroup, trail: PortGroup[]}[] {
     const result: {group: PortGroup, trail: PortGroup[]}[] = []

@@ -115,7 +115,7 @@ describe('sync', () => {
         })
     })
 
-    it('loads peripherals, and reloads them after an update under an unknown id', async () => {
+    it('loads peripherals, and replaces one that is renamed', async () => {
         const peripheral = (id: string): Peripheral => ({
             id, name: id, display_name: '', driver: 'a.B', error: null, driver_display_name: 'B', profile_id: null,
             params: {}, force_enabled: null, enabled: true, online: true, ports: []
@@ -126,12 +126,9 @@ describe('sync', () => {
         const data = useDataStore()
         expect(Object.keys(data.peripherals)).toEqual(['old'])
 
-        vi.mocked(getPeripherals).mockResolvedValueOnce([peripheral('new')])
-        await answerListen([{type: 'peripheral-update', params: peripheral('new')}])
-        expect(Object.keys(data.peripherals)).toEqual(['new'])
-
-        await answerListen([{type: 'peripheral-update', params: peripheral('new')}])
-        expect(getPeripherals).toHaveBeenCalledTimes(2)
+        await answerListen([{type: 'peripheral-update', params: {...peripheral('new'), old_id: 'old'}}])
+        expect(data.peripherals).toEqual({new: peripheral('new')})
+        expect(getPeripherals).toHaveBeenCalledOnce()
     })
 
     it('does not load admin data for lower levels', async () => {

@@ -559,7 +559,7 @@ class Slave(logging_utils.LoggableMixin):
         for port in ports:
             await port.save()
 
-    async def remove(self, ports_data: bool = True) -> None:
+    async def remove(self, ports_data: bool = True, trigger_event: bool = True) -> None:
         """Remove the slave, along with the saved data of its ports, unless told otherwise."""
 
         self._enabled = False
@@ -581,10 +581,11 @@ class Slave(logging_utils.LoggableMixin):
         self.debug("removing device")
         await persist.remove("slaves", filt={"id": self._name})
 
-        await self.trigger_remove()
+        if trigger_event:
+            await self.trigger_remove()
 
-    async def trigger_add(self) -> None:
-        await core_events.trigger(events.SlaveDeviceAdd(self))
+    async def trigger_add(self, old_name: str | None = None) -> None:
+        await core_events.trigger(events.SlaveDeviceAdd(self, old_name=old_name))
 
     async def trigger_remove(self) -> None:
         await core_events.trigger(events.SlaveDeviceRemove(self))
@@ -1744,6 +1745,7 @@ async def add(
     provisioning: list[str] | None = None,
     attrs: Attributes | None = None,
     replace_events: PortReplaceEvents | None = None,
+    old_name: str | None = None,
     **kwargs,
 ) -> Slave:
     slave = Slave(
@@ -1798,7 +1800,7 @@ async def add(
 
         await slave.enable()
 
-    await slave.trigger_add()
+    await slave.trigger_add(old_name)
     await slave.save()
 
     if enabled and not listen_enabled and not poll_interval:
@@ -1809,18 +1811,19 @@ async def add(
     return slave
 
 
-async def remove(slave: Slave, ports_data: bool = True) -> None:
+async def remove(slave: Slave, ports_data: bool = True, trigger_event: bool = True) -> None:
     _slaves_by_name.pop(slave.get_name(), None)
     try:
-        await slave.remove(ports_data)
+        await slave.remove(ports_data, trigger_event)
     finally:
         port_prefixes.release(slave.get_name(), slave)
 
 
 async def _handle_rename(slave: Slave, new_name: str, replace_events: PortReplaceEvents) -> None:
+    old_slave = slave
     try:
         # Remove the slave. The data of its ports has already moved; if that failed, it must not be lost.
-        await remove(slave, ports_data=False)
+        await remove(slave, ports_data=False, trigger_event=False)
 
         # Add the slave back; if its name was used as hostname, update it accordingly
 
@@ -1852,8 +1855,11 @@ async def _handle_rename(slave: Slave, new_name: str, replace_events: PortReplac
             listen_enabled=False,
             admin_password_hash=admin_password_hash,
             replace_events=replace_events,
+            old_name=slave.get_name(),
         )
     finally:
+        # Consumers first learn about the new name, so they don't take the slave for a removed one
+        await old_slave.trigger_remove()
         await replace_events.trigger_not_loaded()
 
     # Enabling polling/listening will be done after the reset
