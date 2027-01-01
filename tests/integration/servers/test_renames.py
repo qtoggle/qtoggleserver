@@ -196,6 +196,19 @@ def test_slave(servers, through_master):
     assert get_tags(master) == {"house.pump.x": "a", "house.b.x": "b"}
 
 
+def test_slave_while_master_is_off(servers):
+    master, slave = servers
+    master.stop()
+    slave.change("PATCH", "/device", {"name": "house"})
+    master.start()
+    master.wait_started()
+
+    wait_for(lambda: get_tags(master), {"house.a.x": "a", "house.b.x": "b"})
+    wait_for(lambda: get_watcher(master), ("AVAILABLE($house.a.x)", True))
+    assert master.get_ports()["house.a.x"]["old_ids"] == ["hub.a.x"]
+    assert [d["name"] for d in master.call("GET", "/devices")] == ["house"]
+
+
 @pytest.mark.parametrize("servers", [LISTEN], ids=["listen"], indirect=True)
 def test_taken_prefixes(servers):
     """Should refuse names that would mix up the ports of a slave with those of others."""
