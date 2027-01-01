@@ -57,7 +57,8 @@ function withValueAt(root: Tree, path: string[], value: unknown): Tree {
         delete node[path.at(-1)!]
     }
     else {
-        node[path.at(-1)!] = value
+        // What was read from a store is reactive, and a later copy of `root` would fail on it
+        node[path.at(-1)!] = toRaw(value)
     }
 
     return copy
