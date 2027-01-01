@@ -1765,14 +1765,14 @@ def ready() -> bool:
     return all(s.is_ready() for s in slaves)
 
 
-async def _replace_in_saved_expressions(renames: Renames) -> None:
-    await core_ports.replace_in_saved_expressions(renames, SlavePort.PERSIST_COLLECTION)
+async def _replace_in_expressions(renames: Renames) -> None:
+    await core_ports.replace_in_expressions(renames, SlavePort.PERSIST_COLLECTION)
 
 
 async def load() -> None:
     """Load the slaves, without starting them. This reserves their names before any local port may use them."""
 
-    core_references.add_handler(_replace_in_saved_expressions)
+    core_references.add_handler(_replace_in_expressions)
 
     for entry in await persist.query("slaves"):
         try:

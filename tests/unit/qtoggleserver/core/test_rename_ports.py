@@ -176,9 +176,12 @@ class TestRenameInExpressions:
         assert await mock_num_port1.get_attr("expression") == "ADD($a.x, 1)"
         expression = mock_num_port1.get_expression()
         trigger_update = mocker.patch.object(mock_num_port1, "trigger_update")
+        assert expressions_utils.get_deps_map()["$a.x"] == [mock_num_port1]
+        await persist.replace("ports", "nid1", {"expression": "$a.x"})
 
         await core_ports.rename_ports({"a.x": "b.x"})
 
+        assert (await persist.get("ports", "nid1"))["expression"] == "$a.x"  # saved along with the rest, later
         assert mock_num_port1.get_expression() is expression
         assert await mock_num_port1.get_attr("expression") == "ADD($b.x, 1)"
         assert expressions_utils.get_deps_map()["$b.x"] == [mock_num_port1]
@@ -214,6 +217,40 @@ class TestRenameInExpressions:
         await core_ports.rename_ports({"a.x": "b.x"})
 
         assert (await persist.get("ports", "nid1"))["expression"] == "$b.x"
+
+    async def test_port_loads_meanwhile(self, mock_num_port1, mocker):
+        """Should not miss a port that has read its old expression before it was replaced."""
+
+        mock_num_port1.set_writable(True)
+        mocker.patch.object(mock_num_port1, "_loaded", False)
+        trigger_update = mocker.patch.object(mock_num_port1, "trigger_update")
+        await persist.replace("ports", "nid1", {"expression": "$a.x"})
+        query = persist.query
+
+        async def slow_query(*args, **kwargs):
+            records = list(await query(*args, **kwargs))
+            await mock_num_port1.load()
+            return records
+
+        mocker.patch("qtoggleserver.persist.query", slow_query)
+        await core_references.replace(core_references.Renames({"a.x": "b.x"}))
+
+        assert await mock_num_port1.get_attr("expression") == "$b.x"
+        assert mock_num_port1.is_pending_save()
+        trigger_update.assert_called_once()
+
+    async def test_no_update_before_add(self, mock_num_port1, mocker):
+        """Should not tell consumers about a port that they don't know yet."""
+
+        mock_num_port1.set_writable(True)
+        await mock_num_port1.set_attr("expression", "$a.x")
+        mocker.patch.object(mock_num_port1, "_loaded", False)
+        trigger_update = mocker.patch.object(mock_num_port1, "trigger_update")
+
+        await core_ports.rename_ports({"a.x": "b.x"})
+
+        assert await mock_num_port1.get_attr("expression") == "$b.x"
+        trigger_update.assert_not_called()
 
     async def test_saved_by_slaves(self, mocker):
         mocker.patch.object(core_references, "_handlers", [])
