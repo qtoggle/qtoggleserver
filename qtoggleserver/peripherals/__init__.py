@@ -100,7 +100,8 @@ class PeripheralManager(DriverManager[Peripheral]):
 
         try:
             await core_ports.rename_ports(new_port_ids)
-            await replace_events.trigger_removed(new_port_ids)
+            replace_events.set_new_ids(new_port_ids)
+            await replace_events.trigger_removed()
             await new_p.init_ports(refuse_duplicates=True, replace_events=replace_events)
         except Exception:
             logger.exception("failed to initialize ports for %s", new_p)

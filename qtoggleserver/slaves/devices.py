@@ -272,10 +272,11 @@ class Slave(logging_utils.LoggableMixin):
             port_ids |= set(await core_ports.get_unloaded_ids(self._name, SlavePort.PERSIST_COLLECTION))
             new_port_ids = {i: f"{new_name}{i[len(self._name) :]}" for i in sorted(port_ids)}
             await core_ports.move_port_data(new_port_ids, SlavePort.PERSIST_COLLECTION)
+            replace_events.set_new_ids(new_port_ids)
         except Exception:
             logger.exception("renaming ports persisted data failed")
             new_port_ids = {}
-        await replace_events.trigger_removed(new_port_ids)
+        await replace_events.trigger_removed()
 
         # All at once, so that whatever refers to both the slave and its ports only changes once
         await core_references.replace(Renames(port_ids=new_port_ids, slave_names={self._name: new_name}))
@@ -1312,10 +1313,10 @@ class Slave(logging_utils.LoggableMixin):
             new_port_ids = {local_id: new_local_id}
             try:
                 await core_ports.rename_ports(new_port_ids, SlavePort.PERSIST_COLLECTION)
+                replace_events.set_new_ids(new_port_ids)
             except Exception:
                 self.error("failed to rename port %s, adding it as a new one", local_id, exc_info=True)
-                new_port_ids = {}
-            await replace_events.trigger_removed(new_port_ids)
+            await replace_events.trigger_removed()
 
             if replaced_port:
                 attrs = replaced_port.get_cached_attrs() | {"id": new_id}

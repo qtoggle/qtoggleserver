@@ -16,7 +16,8 @@ class TestPortReplaceEvents:
         mocker.patch.object(mock_num_port1, "to_json", side_effect=[{"id": "nid1", "last_read": n} for n in (1, 2)])
         replace_events = await PortReplaceEvents.remember([mock_num_port1])
         mocker.patch.object(mock_num_port1, "get_id", return_value="new")
-        await replace_events.trigger_removed({"nid1": "new"})
+        replace_events.set_new_ids({"nid1": "new"})
+        await replace_events.trigger_removed()
         await replace_events.trigger_loaded(mock_num_port1)
 
         assert [type(c.args[0]) for c in trigger.await_args_list] == [core_events.PortRename]
@@ -25,7 +26,8 @@ class TestPortReplaceEvents:
         """Should leave a port that is still loading to its own `trigger_loaded()`."""
 
         replace_events = await PortReplaceEvents.remember([])
-        await replace_events.trigger_removed({"old": "nid1"})
+        replace_events.set_new_ids({"old": "nid1"})
+        await replace_events.trigger_removed()
         await replace_events.trigger_not_loaded()
         trigger.assert_not_awaited()
 
@@ -37,7 +39,8 @@ class TestPortReplaceEvents:
 
         await mock_num_port1.get_attrs()
         replace_events = await PortReplaceEvents.remember([mock_num_port1])
-        await replace_events.trigger_removed({"nid1": "new"})
+        replace_events.set_new_ids({"nid1": "new"})
+        await replace_events.trigger_removed()
         trigger.assert_not_awaited()
         await replace_events.trigger_not_loaded()
 
