@@ -1580,6 +1580,9 @@ async def move_port_data(new_ids: dict[str, str], collection: str = BasePort.PER
     """Move the saved settings and history of ports to their new ids. The ports must not be loaded, nor swap their ids.
     Settings already saved under a new id are replaced, while histories are joined."""
 
+    if not new_ids:
+        return
+
     for old_id, new_id in new_ids.items():
         if new_id in _ports_by_id:
             raise DuplicatePort(new_id)

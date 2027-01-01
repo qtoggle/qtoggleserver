@@ -379,13 +379,16 @@ class TestRenamePorts:
         assert "#slave1:" not in mock_num_port1.get_expression().get_deps()
         trigger_update.assert_called_once()
 
-    async def test_references_without_ports(self, slave, mock_num_port1) -> None:
+    async def test_references_without_ports(self, slave, mock_num_port1, mock_persist_driver, mocker) -> None:
+        mock_persist_driver.enable_samples_support()
+        rename_samples = mocker.patch("qtoggleserver.core.history.rename_samples")
         mock_num_port1.set_writable(True)
         await mock_num_port1.set_attr("expression", "#slave1:uptime")
 
         await slave._handle_rename("slave2")
 
         assert await mock_num_port1.get_attr("expression") == "#slave2:uptime"
+        rename_samples.assert_not_called()
 
     async def test_references_when_refused(self, slave, mock_num_port1, local_port_maker) -> None:
         """Test that nothing changes if the slave can't have its new name."""
