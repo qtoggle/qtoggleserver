@@ -33,6 +33,12 @@ class TestDumps:
         assert json_utils.dumps(3.14) == "3.14"
         assert json_utils.dumps(None) == "null"
 
+    @pytest.mark.parametrize("value", ['say "hi"', "back\\slash", "two\nlines", "caf\u00e9"])
+    def test_special_characters(self, value: str) -> None:
+        """Strings on their own are escaped, too, so that they can be read back."""
+        for extra_types in json_utils.ExtraTypes:
+            assert json_utils.loads(json_utils.dumps(value, extra_types=extra_types)) == value
+
     def test_nan_inf_primitives_none_mode(self) -> None:
         """Test that NaN and Infinity primitives are converted to null in NONE mode."""
         assert json_utils.dumps(math.nan) == "null"

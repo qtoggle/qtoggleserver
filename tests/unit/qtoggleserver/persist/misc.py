@@ -54,6 +54,14 @@ async def test_data_type_datetime(driver: BaseDriver) -> None:
     assert results[0] == dict(record, id=id_)
 
 
+async def test_data_type_string(driver: BaseDriver) -> None:
+    """Should give back strings with special characters."""
+
+    for value in ('say "hi"', "back\\slash", "two\nlines", "caf\u00e9"):
+        id_ = await driver.insert("collection1", {"value": value})
+        assert list(await driver.query("collection1", None, {"id": id_}, [], None)) == [{"id": id_, "value": value}]
+
+
 async def test_data_type_list(driver: BaseDriver) -> None:
     record = {"value": ["string", 10, 3.14, True, None]}
     id_ = await driver.insert(data.COLL1, record)
