@@ -100,6 +100,9 @@ export const useDataStore = defineStore('data', () => {
     const ports = ref<Record<string, Port>>({})
     /** The new ids of ports renamed since the app was opened, by old id, so that their open pages can follow them. */
     const renamedPorts = ref<Record<string, string>>({})
+    /** The same for slaves, by old name, and for peripherals, by old id. */
+    const renamedSlaves = ref<Record<string, string>>({})
+    const renamedPeripherals = ref<Record<string, string>>({})
     /** Only loaded for admins, when slaves are enabled. */
     const slaves = ref<Record<string, SlaveDevice>>({})
     /** Only loaded for admins. */
@@ -201,6 +204,8 @@ export const useDataStore = defineStore('data', () => {
         mainDevice.value = null
         ports.value = {}
         renamedPorts.value = {}
+        renamedSlaves.value = {}
+        renamedPeripherals.value = {}
         slaves.value = {}
         peripherals.value = {}
         eventHandlers.value = {}
@@ -208,6 +213,36 @@ export const useDataStore = defineStore('data', () => {
         prefs.value = {}
         panels.value = []
         settings.value = {}
+    }
+
+    function setRenamed(renamed: Record<string, string>, oldId: string, newId: string): void {
+        renamed[oldId] = newId
+        delete renamed[newId]
+    }
+
+    function renamePort(id: string, newId: string): void {
+        const port = ports.value[id]
+        if (port) {
+            delete ports.value[id]
+            ports.value[newId] ??= {...port, id: newId}
+        }
+        setRenamed(renamedPorts.value, id, newId)
+
+        // The server has moved these, too. Prefs are saved as a whole, so old ones would undo that.
+        const options = getPref(optionsPath(id))
+        if (options !== undefined) {
+            const others = withoutValueAt(prefs.value, optionsPath(id))
+            prefs.value = withValueAt(others, optionsPath(newId), options)
+        }
+    }
+
+    /** Also renames its ports, so that none of them is without its slave until their own events come. */
+    function renameSlave(name: string, newName: string): void {
+        delete slaves.value[name]
+        setRenamed(renamedSlaves.value, name, newName)
+        for (const id of Object.keys(ports.value).filter(id => id.startsWith(`${name}.`))) {
+            renamePort(id, `${newName}${id.slice(name.length)}`)
+        }
     }
 
     function applyEvent(event: ServerEvent): void {
@@ -227,28 +262,21 @@ export const useDataStore = defineStore('data', () => {
             case 'port-remove':
                 delete ports.value[event.params.id]
                 break
-            case 'port-rename': {
-                const {id, new_id: newId} = event.params
-                const port = ports.value[id]
-                if (port) {
-                    delete ports.value[id]
-                    ports.value[newId] ??= {...port, id: newId}
-                }
-                renamedPorts.value[id] = newId
-                delete renamedPorts.value[newId]
-
-                // The server has moved these, too. Prefs are saved as a whole, so old ones would undo that.
-                const options = getPref(optionsPath(id))
-                if (options !== undefined) {
-                    const others = withoutValueAt(prefs.value, optionsPath(id))
-                    prefs.value = withValueAt(others, optionsPath(newId), options)
-                }
+            case 'port-rename':
+                renamePort(event.params.id, event.params.new_id)
                 break
-            }
             case 'device-update':
                 mainDevice.value = event.params
                 break
-            case 'slave-device-add':
+            case 'slave-device-add': {
+                const {old_name: oldName, ...slave} = event.params
+                slaves.value[slave.name] = slave as SlaveDevice
+                delete renamedSlaves.value[slave.name]
+                if (oldName) {
+                    renameSlave(oldName, slave.name)
+                }
+                break
+            }
             case 'slave-device-update':
                 slaves.value[event.params.name] = event.params
                 break
@@ -256,9 +284,13 @@ export const useDataStore = defineStore('data', () => {
                 delete slaves.value[event.params.name]
                 break
             case 'peripheral-add':
-            case 'peripheral-update':
-                peripherals.value[event.params.id] = event.params
+                setPeripheral(event.params)
                 break
+            case 'peripheral-update': {
+                const {old_id: oldId, ...peripheral} = event.params
+                setPeripheral(peripheral, oldId)
+                break
+            }
             case 'peripheral-remove':
                 delete peripherals.value[event.params.id]
                 break
@@ -297,10 +329,12 @@ export const useDataStore = defineStore('data', () => {
 
     /** Put in what the server answered to a change, ahead of its event; `replacedId` is the id it had before. */
     function setPeripheral(peripheral: Peripheral, replacedId?: string): void {
+        peripherals.value[peripheral.id] = peripheral
+        delete renamedPeripherals.value[peripheral.id]
         if (replacedId && replacedId !== peripheral.id) {
             delete peripherals.value[replacedId]
+            setRenamed(renamedPeripherals.value, replacedId, peripheral.id)
         }
-        peripherals.value[peripheral.id] = peripheral
     }
 
     /** Replace all peripherals with a fresh list. */
@@ -397,8 +431,9 @@ export const useDataStore = defineStore('data', () => {
     }
 
     return {
-        loaded, fromServer, loadCount, externalDashboardChanges, savePanels, mainDevice, ports, renamedPorts, slaves,
-        peripherals, portPeripherals, eventHandlers, driverProfiles, prefs, panels, settings,
+        loaded, fromServer, loadCount, externalDashboardChanges, savePanels, mainDevice, ports, renamedPorts,
+        renamedSlaves, renamedPeripherals, slaves, peripherals, portPeripherals, eventHandlers, driverProfiles,
+        prefs, panels, settings,
         setPeripheral, setPeripherals, setEventHandler, setEventHandlers, setDriverProfile, setDriverProfiles,
         setLoaded, toLoadedData, clear, applyEvent,
         getPref, setPref, removePref, getSetting, saveSetting, onFlush, flushSaves

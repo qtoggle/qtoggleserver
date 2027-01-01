@@ -408,7 +408,7 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
 
             old_attrs = self._slave_attrs.get(slave.get_name(), {})
             if isinstance(event, (slaves_events.SlaveDeviceAdd, slaves_events.SlaveDeviceUpdate)):
-                slave_json = dict(event.get_params())
+                slave_json = {n: v for n, v in event.get_params().items() if n != "old_name"}
             else:
                 slave_json = slave.to_json()
 
@@ -448,8 +448,8 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
 
     @staticmethod
     def _get_peripheral_attrs(peripheral_json: GenericJSONDict) -> Attributes:
-        # The params may hold secrets that their driver doesn't mark as such
-        return {n: v for n, v in peripheral_json.items() if n != "params"}
+        # The params may hold secrets that their driver doesn't mark as such, and `old_id` is only about the event
+        return {n: v for n, v in peripheral_json.items() if n not in ("params", "old_id")}
 
     @staticmethod
     async def _build_eval_context(event: core_events.Event, attrs: Attributes | None = None) -> EvalContext:

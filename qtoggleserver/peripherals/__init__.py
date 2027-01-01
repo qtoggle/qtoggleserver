@@ -99,6 +99,8 @@ class PeripheralManager(DriverManager[Peripheral]):
             raise
 
         new_p.take_over(p)
+        if new_p.get_id() != p.get_id():
+            new_p.set_old_id(p.get_id())
 
         try:
             await self._move_data_and_references(p.get_id(), new_p.get_id(), new_port_ids)
@@ -113,8 +115,8 @@ class PeripheralManager(DriverManager[Peripheral]):
             raise
         finally:
             await replace_events.trigger_not_loaded()
-
-        await self.trigger_update(new_p)
+            await self.trigger_update(new_p)
+            new_p.set_old_id(None)
 
         return new_p
 

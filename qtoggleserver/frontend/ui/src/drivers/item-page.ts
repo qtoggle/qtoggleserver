@@ -4,18 +4,21 @@ import {useRoute, useRouter} from 'vue-router'
 
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
+import {useReplaceParam} from '@/utils/replace-param'
 
 /**
  * What the page of one item needs, such as of a peripheral: the item that the route parameter `param` names. When there
- * is none, or no longer, it goes to the list. The form sets `leaving` while it changes or removes the item itself.
+ * is none, or no longer, it goes to the list, or to the new id that `renamed` gives by the old one. The form sets
+ * `leaving` while it changes or removes the item itself.
  */
 export function useDriverItem<I>(
-    param: string, items: () => Record<string, I>, listPath: string
+    param: string, items: () => Record<string, I>, listPath: string, renamed?: () => Record<string, string>
 ): {id: ComputedRef<string | null>, item: ComputedRef<I | null>, leaving: Ref<boolean>} {
     const data = useDataStore()
     const route = useRoute()
     const router = useRouter()
     const toast = useToast()
+    const replaceParam = useReplaceParam()
 
     const id = computed(() => {
         const value = route.params[param]
@@ -43,6 +46,11 @@ export function useDriverItem<I>(
     // A snapshot may predate a newer item, so wait for the server.
     watch(() => data.fromServer && !item.value, (missing) => {
         if (!missing) {
+            return
+        }
+        const newId = renamed?.()[id.value ?? '']
+        if (newId && items()[newId]) {
+            replaceParam(param, newId)
             return
         }
         if (!leaving.value) {

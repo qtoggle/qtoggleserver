@@ -169,9 +169,13 @@ export type ServerEvent =
     | {type: 'port-rename', params: {id: string, new_id: string}}
     | {type: 'device-update', params: DeviceAttrs}
     | {type: 'full-update', params: Record<string, never>}
-    | {type: 'slave-device-add' | 'slave-device-update', params: SlaveDevice}
+    /** A renamed device is added with its new name, then removed with the old one. */
+    | {type: 'slave-device-add', params: SlaveDevice & {old_name?: string}}
+    | {type: 'slave-device-update', params: SlaveDevice}
     | {type: 'slave-device-remove', params: {name: string}}
-    | {type: 'peripheral-add' | 'peripheral-update', params: Peripheral}
+    | {type: 'peripheral-add', params: Peripheral}
+    /** A renamed peripheral has its previous id in `old_id`. */
+    | {type: 'peripheral-update', params: Peripheral & {old_id?: string}}
     | {type: 'peripheral-remove', params: {id: string}}
     | {type: 'event-handler-add' | 'event-handler-update', params: EventHandler}
     | {type: 'event-handler-remove', params: {id: string}}

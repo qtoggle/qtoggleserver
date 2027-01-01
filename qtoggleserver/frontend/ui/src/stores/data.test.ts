@@ -90,6 +90,37 @@ describe('data store', () => {
         expect(store.slaves).toEqual({})
     })
 
+    it('remembers renamed slaves and peripherals, and renames the ports of slaves', () => {
+        const store = useDataStore()
+        const attrs = {name: 's', display_name: '', version: '1', api_version: '1.4', flags: []}
+        const slave = {
+            name: 's', enabled: true, online: true, scheme: 'http', host: 'h', port: 80, path: '/', poll_interval: 0,
+            listen_enabled: true, attrs
+        }
+        store.applyEvent({type: 'slave-device-add', params: slave})
+        store.applyEvent({type: 'port-add', params: makePort('s.a')})
+        store.applyEvent({type: 'port-add', params: makePort('s2.a')})
+        store.applyEvent({type: 'slave-device-add', params: {...slave, name: 't', old_name: 's'}})
+        expect(store.slaves).toEqual({t: {...slave, name: 't'}})
+        expect(Object.keys(store.ports).sort()).toEqual(['s2.a', 't.a'])
+        expect(store.renamedSlaves).toEqual({s: 't'})
+        expect(store.renamedPorts).toEqual({'s.a': 't.a'})
+        store.applyEvent({type: 'slave-device-remove', params: {name: 's'}})
+        store.applyEvent({type: 'slave-device-add', params: slave})
+        expect(Object.keys(store.slaves).sort()).toEqual(['s', 't'])
+        expect(store.renamedSlaves).toEqual({})
+
+        const peripheral = {
+            id: 'p', name: 'p', display_name: '', driver: 'a.B', driver_display_name: 'B', profile_id: null, params: {},
+            force_enabled: null, enabled: true, online: true, ports: [], error: null
+        }
+        store.applyEvent({type: 'peripheral-add', params: peripheral})
+        store.applyEvent({type: 'peripheral-update', params: {...peripheral, id: 'q', old_id: 'p'}})
+        store.applyEvent({type: 'peripheral-update', params: {...peripheral, id: 'q', online: false}})
+        expect(store.peripherals).toEqual({q: {...peripheral, id: 'q', online: false}})
+        expect(store.renamedPeripherals).toEqual({p: 'q'})
+    })
+
     it('applies event handler events and answers', () => {
         const store = useDataStore()
         const handler = {

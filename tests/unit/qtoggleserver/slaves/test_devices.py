@@ -796,6 +796,17 @@ class TestSlaveRenameEvents:
             ("port-rename", "slave1.port2", "slave2.port2", True),
         ]
 
+    async def test_slave_events(self, slave, mocker) -> None:
+        """Test that consumers learn the new name before the slave with the old one goes away."""
+
+        trigger = mocker.patch.object(core_events, "trigger", wraps=core_events.trigger)
+        await self.rename(slave)
+
+        events = [c.args[0] for c in trigger.call_args_list]
+        events = [e for e in events if isinstance(e, slaves_events.SlaveDeviceAdd | slaves_events.SlaveDeviceRemove)]
+        params = [(e.get_type(), e.get_params()["name"], e.get_params().get("old_name")) for e in events]
+        assert params == [("slave-device-add", "slave2", "slave1"), ("slave-device-remove", "slave1", None)]
+
     @pytest.mark.parametrize("host, new_host", [("slave1", "slave2"), ("192.168.1.2", "192.168.1.2")])
     async def test_host(self, slave, mocker, host, new_host) -> None:
         """Test that a host name which is the name of the slave follows it, at once rather than when DNS does."""

@@ -5,6 +5,7 @@ import {useRoute, useRouter} from 'vue-router'
 import DeviceList from '@/components/ports/DeviceList.vue'
 import PortList from '@/components/ports/PortList.vue'
 import {config} from '@/config'
+import {useFollowSlaveRename} from '@/ports/follow-rename'
 import {useDataStore} from '@/stores/data'
 import {strings} from '@/strings'
 import {usePageCrumbs} from '@/utils/page-crumbs'
@@ -44,9 +45,11 @@ watch(() => [data.loaded, route.name, data.mainDevice?.name] as const, ([loaded,
     }
 }, {immediate: true})
 
+const followRename = useFollowSlaveRename()
+
 // A snapshot may predate a newer slave, so wait for the server.
 watch(() => data.fromServer && !!deviceName.value && !known.value, (missing) => {
-    if (missing) {
+    if (missing && !followRename()) {
         toast.add({title: strings.pageNotFound, color: 'error'})
         void router.replace('/ports')
     }

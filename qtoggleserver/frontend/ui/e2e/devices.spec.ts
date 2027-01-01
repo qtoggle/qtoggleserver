@@ -221,6 +221,32 @@ for (const subpage of ['', '/history']) {
     })
 }
 
+for (const path of ['/devices/NAME', '/ports/NAME?group=NAME.grp', `/ports/NAME/${SLAVE_PORT}`,
+    `/ports/NAME/${SLAVE_PORT}/history`]) {
+    test(`follows a device that is renamed elsewhere: ${path}`, async ({page, request, slave}) => {
+        for (const id of ['grp.a', 'grp.b']) {
+            await request.post(`${slave.api}/ports`, {data: {id, type: 'boolean'}})
+        }
+        try {
+            await addSlave(request, slave)
+            await page.goto(`/ui${path.replaceAll('NAME', SLAVE_NAME)}`)
+            await expect(page.getByText('E2E Slave').first()).toBeVisible()
+
+            await request.patch(`${slave.api}/device`, {data: {name: 'e2e_renamed'}})
+            await expect(page).toHaveURL(url => url.href.endsWith(`/ui${path.replaceAll('NAME', 'e2e_renamed')}`))
+            await expect.poll(async () => (await slaveDevices(request)).map(d => [d.name, d.online]))
+                .toEqual([['e2e_renamed', true]])
+            await expect(page).toHaveURL(url => url.href.endsWith(`/ui${path.replaceAll('NAME', 'e2e_renamed')}`))
+            await expect(page.getByText('Page not found.')).toBeHidden()
+        }
+        finally {
+            for (const id of ['grp.a', 'grp.b']) {
+                await request.delete(`${slave.api}/ports/${id}`)
+            }
+        }
+    })
+}
+
 test('tells why a device with a name in use is disabled, and stops waiting for it', async ({page, request, slave}) => {
     await addSlave(request, slave)
     await request.post('/api/ports', {data: {id: 'e2e_taken.x', type: 'boolean'}})

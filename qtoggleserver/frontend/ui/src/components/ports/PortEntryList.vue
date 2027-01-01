@@ -12,7 +12,7 @@ import TipButton from '@/components/TipButton.vue'
 import {collator} from '@/ports/devices'
 import {
     buildPortTree, countShown, findGroup, groupCrumbs, groupDefaultName, groupName, groupNameChange, groupsBelow,
-    portGroupSettings
+    portGroupSettings, renamedGroup
 } from '@/ports/groups'
 import type {PortEntry, PortSortKey} from '@/ports/ports'
 import {localId, portCountText, portEntry, sortEntries} from '@/ports/ports'
@@ -90,10 +90,20 @@ function groupLink(key: string): RouteLocationRaw {
     return {query: {...route.query, group: key === tree.value.root.key ? undefined : key}}
 }
 
-// When the group goes away, the URL follows to the closest one left; a snapshot may lack groups that still exist.
+// When the group goes away, the URL follows to its new name, or to the closest one left. A snapshot may lack groups
+// that still exist.
 watch(() => data.fromServer && groupParam.value !== null && group.value.key !== groupParam.value, (moved) => {
-    if (moved) {
+    if (!moved) {
+        return
+    }
+    const newKey = renamedGroup(groupParam.value!, data.renamedPorts)
+    const rootKey = tree.value.root.key
+    if (newKey === undefined) {
         void router.replace(groupLink(group.value.key))
+    }
+    // Otherwise the whole list was renamed, and shows the group once the page has followed it, with the same query
+    else if (!rootKey || `${newKey}.`.startsWith(`${rootKey}.`)) {
+        void router.replace(groupLink(findGroup(tree.value, newKey).key))
     }
 }, {immediate: true})
 

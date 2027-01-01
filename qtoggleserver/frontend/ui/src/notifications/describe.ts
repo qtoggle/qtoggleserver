@@ -152,12 +152,17 @@ export function describeEvents(
                 }
                 break
             }
-            case 'slave-device-add':
-                add(E.deviceAdded, 'info', {device: event.params.attrs.display_name || event.params.name})
+            case 'slave-device-add': {
+                const device = event.params.attrs.display_name || event.params.name
+                add(event.params.old_name ? E.deviceRenamed : E.deviceAdded, 'info', {device})
                 break
+            }
             case 'slave-device-remove': {
                 const device = slaves[event.params.name]
-                if (device) {
+                const renamed = relevant.some(e => (
+                    e.type === 'slave-device-add' && e.params.old_name === event.params.name
+                ))
+                if (device && !renamed) {
                     add(E.deviceRemoved, 'info', {device: device.attrs.display_name || device.name})
                 }
                 break
