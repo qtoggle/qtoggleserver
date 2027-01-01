@@ -48,6 +48,11 @@ class DummyEventHandler(filter_event_handler.FilterEventHandler):
     ) -> None:
         logger.debug("handling port-remove for %s", port)
 
+    async def on_port_rename(
+        self, event: core_events.Event, port: core_ports.BasePort | None, old_id: str, new_id: str, attrs: Attributes
+    ) -> None:
+        logger.debug("handling port-rename for %s", new_id)
+
     async def on_device_update(
         self,
         event: core_events.Event,

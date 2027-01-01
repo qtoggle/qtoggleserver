@@ -87,6 +87,8 @@ export const useDataStore = defineStore('data', () => {
     /** Only loaded for admins. */
     const mainDevice = ref<DeviceAttrs | null>(null)
     const ports = ref<Record<string, Port>>({})
+    /** The new ids of ports renamed since the app was opened, by old id, so that their open pages can follow them. */
+    const renamedPorts = ref<Record<string, string>>({})
     /** Only loaded for admins, when slaves are enabled. */
     const slaves = ref<Record<string, SlaveDevice>>({})
     /** Only loaded for admins. */
@@ -187,6 +189,7 @@ export const useDataStore = defineStore('data', () => {
         fromServer.value = false
         mainDevice.value = null
         ports.value = {}
+        renamedPorts.value = {}
         slaves.value = {}
         peripherals.value = {}
         eventHandlers.value = {}
@@ -208,10 +211,22 @@ export const useDataStore = defineStore('data', () => {
             case 'port-add':
             case 'port-update':
                 ports.value[event.params.id] = event.params
+                delete renamedPorts.value[event.params.id]
                 break
             case 'port-remove':
                 delete ports.value[event.params.id]
                 break
+            case 'port-rename': {
+                const {id, new_id: newId} = event.params
+                const port = ports.value[id]
+                if (port) {
+                    delete ports.value[id]
+                    ports.value[newId] ??= {...port, id: newId}
+                }
+                renamedPorts.value[id] = newId
+                delete renamedPorts.value[newId]
+                break
+            }
             case 'device-update':
                 mainDevice.value = event.params
                 break
@@ -364,8 +379,8 @@ export const useDataStore = defineStore('data', () => {
     }
 
     return {
-        loaded, fromServer, loadCount, externalDashboardChanges, savePanels, mainDevice, ports, slaves, peripherals,
-        portPeripherals, eventHandlers, driverProfiles, prefs, panels, settings,
+        loaded, fromServer, loadCount, externalDashboardChanges, savePanels, mainDevice, ports, renamedPorts, slaves,
+        peripherals, portPeripherals, eventHandlers, driverProfiles, prefs, panels, settings,
         setPeripheral, setPeripherals, setEventHandler, setEventHandlers, setDriverProfile, setDriverProfiles,
         setLoaded, toLoadedData, clear, applyEvent,
         getPref, setPref, removePref, getSetting, saveSetting, onFlush, flushSaves

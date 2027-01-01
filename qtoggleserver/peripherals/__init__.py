@@ -9,6 +9,7 @@ from qtoggleserver.conf import settings
 from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.drivers import DriverManager, UnavailableMixin
+from qtoggleserver.utils.ports import PortReplaceEvents
 
 from .exceptions import InvalidPeripheralName
 from .peripheral import NAME_PATTERN, Peripheral
@@ -84,33 +85,32 @@ class PeripheralManager(DriverManager[Peripheral]):
             logger.info('renaming peripheral "%s" to "%s"', p.get_name(), new_name)
             args = {k: v for k, v in args.items() if k != "id"}
 
-        # Consumers are told about the removed ports once we know whether they come back
-        ports = p.get_ports()
+        # Consumers are told about the ports once we know whether they come back
+        replace_events = await PortReplaceEvents.remember(p.get_ports())
         await p.cleanup_ports(persisted_data=False, trigger_event=False)
 
         try:
             new_p = await self.replace(p.get_id(), args)
         except Exception:
-            for port in ports:
-                await port.trigger_remove(permanent=False)
+            await replace_events.trigger_not_loaded()
             await self._init_restored_ports(p)
             raise
 
         new_p.take_over(p)
 
-        # The old peripheral is gone for good, so ports whose id changes won't come back
-        for port in ports:
-            await port.trigger_remove(permanent=port.get_id() in new_port_ids)
-
         try:
             await core_ports.rename_ports(new_port_ids)
-            await new_p.init_ports(refuse_duplicates=True)
+            replace_events.set_new_ids(new_port_ids)
+            await replace_events.trigger_removed()
+            await new_p.init_ports(refuse_duplicates=True, replace_events=replace_events)
         except Exception:
             logger.exception("failed to initialize ports for %s", new_p)
             new_p.set_force_enabled(False)
             await new_p.disable()
             await self.update(new_p)
             raise
+        finally:
+            await replace_events.trigger_not_loaded()
 
         await self.trigger_update(new_p)
 

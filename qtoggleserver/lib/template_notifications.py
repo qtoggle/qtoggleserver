@@ -49,6 +49,7 @@ class TemplateNotificationsHandler(FilterEventHandler, metaclass=abc.ABCMeta):
         },
         "port-add": {"title": "{{port.get_pretty_name()}} has been added", "body": None},
         "port-remove": {"title": "{{port.get_pretty_name()}} has been removed", "body": None},
+        "port-rename": {"title": "{{old_id}} has been renamed to {{new_id}}", "body": None},
         "device-update": {
             "title": "{{device.get_pretty_name()}} has been updated",
             "body": "Device {{device.get_pretty_name()}} attributes have been updated.",
@@ -245,6 +246,14 @@ class TemplateNotificationsHandler(FilterEventHandler, metaclass=abc.ABCMeta):
     ) -> None:
         context = await self.get_common_context(event)
         context.update({"port": port, "attrs": attrs, "value": value})
+
+        await self.push_template_message(event, context)
+
+    async def on_port_rename(
+        self, event: core_events.Event, port: core_ports.BasePort | None, old_id: str, new_id: str, attrs: Attributes
+    ) -> None:
+        context = await self.get_common_context(event)
+        context.update({"port": port, "old_id": old_id, "new_id": new_id, "attrs": attrs})
 
         await self.push_template_message(event, context)
 

@@ -14,6 +14,7 @@ class AttrChangeHandler(core_events.ImmediateHandler):
     - ``$port_id``, ``$port_id?``, ``$port_id!`` — additionally, for "port-add"/"port-remove"/"port-update", whenever a
       port's availability (`enabled`/`online`) transitions, in either direction, relative to its last known state — so
       that value expressions and functions like `AVAILABLE()`/`DEFAULT()` pick up the new state
+    - all those of the new id — for "port-rename", since nothing else tells that the port is back
     - ``#:``        — for "device-update"
     - ``#name:``    — for "slave-device-add", "slave-device-remove", "slave-device-update"
     """
@@ -48,6 +49,13 @@ class AttrChangeHandler(core_events.ImmediateHandler):
                     if available != self._last_availability.get((port_id, attr_name), False):
                         core_main.add_value_dep_changes(port_id)
                     self._last_availability[(port_id, attr_name)] = available
+        elif isinstance(event, core_events.PortRename):
+            new_id = event.get_new_id()
+            core_main.add_dep_change(f"${new_id}:")
+            core_main.add_value_dep_changes(new_id)
+            for attr_name in VALUE_AVAILABILITY_ATTRS:
+                available = self._last_availability.pop((event.get_id(), attr_name), False)
+                self._last_availability.setdefault((new_id, attr_name), available)
         elif isinstance(event, core_events.DeviceUpdate):
             core_main.add_dep_change("#:")
         elif isinstance(

@@ -13,6 +13,7 @@ import {config} from '@/config'
 import {chartAxis, cssColor, cssColorAlpha} from '@/dashboard/chart-colors'
 import {fetchHistory, TooMuchHistoryError} from '@/dashboard/history'
 import {acceptLiveSample} from '@/dashboard/widgets/line-chart'
+import {useFollowRename} from '@/ports/follow-rename'
 import type {OptionName, TimeRange} from '@/ports/history'
 import {
     INITIAL_WINDOW, historyPoints, nextRange, optionPath, optionsPath, panRange, previousRange, readOptions,
@@ -66,8 +67,10 @@ usePageCrumbs(() => [
     {label: t.title, title: title.value ? formatText(t.pageTitle, {port: title.value}) : undefined}
 ])
 
+const followRename = useFollowRename(fullId, slave)
+
 watch(() => data.fromServer && !port.value, (missing) => {
-    if (missing) {
+    if (missing && !followRename()) {
         toast.add({title: strings.pageNotFound, color: 'error'})
         void router.replace(isMain.value || slave.value ? listPath.value : '/ports')
     }

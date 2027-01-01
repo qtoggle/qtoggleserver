@@ -4,7 +4,7 @@ from .handler import HandlerAdd, HandlerRemove, HandlerUpdate
 from .handlers import cleanup as cleanup_handlers
 from .handlers import init as init_handlers
 from .handlers import pause, register_handler, resume, trigger
-from .port import PortAdd, PortEvent, PortRemove, PortUpdate, ValueChange
+from .port import PortAdd, PortEvent, PortRemove, PortRename, PortUpdate, ValueChange
 
 
 __all__ = [
@@ -20,6 +20,7 @@ __all__ = [
     "PortAdd",
     "PortEvent",
     "PortRemove",
+    "PortRename",
     "PortUpdate",
     "ValueChange",
     "pause",

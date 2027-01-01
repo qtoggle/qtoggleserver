@@ -1068,6 +1068,7 @@ export const strings = {
             'port-update': 'Port update',
             'port-add': 'Port add',
             'port-remove': 'Port remove',
+            'port-rename': 'Port rename',
             'device-update': 'Device update',
             'full-update': 'Full update',
             'slave-device-update': 'Slave device update',

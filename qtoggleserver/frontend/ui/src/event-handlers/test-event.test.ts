@@ -98,6 +98,10 @@ describe('testParams', () => {
         }}))).toEqual({name: 'hub', online: false, attrs: {display_name: 'Other', battery: 5}})
     })
 
+    it('makes up a new id for a renamed port', () => {
+        expect(testParams('port-rename', bool(true), handler())).toEqual({id: 'b', new_id: 'b_new'})
+    })
+
     it('gives only what tells about something removed', () => {
         expect(testParams('port-remove', bool(true), handler())).toEqual({id: 'b', permanent: true})
         expect(testParams('slave-device-remove', {name: 'hub'} as SlaveDevice, handler())).toEqual({name: 'hub'})

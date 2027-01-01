@@ -5,6 +5,7 @@ import {useRoute, useRouter} from 'vue-router'
 import PortForm from '@/components/ports/PortForm.vue'
 import PageContainer from '@/components/PageContainer.vue'
 import {config} from '@/config'
+import {useFollowRename} from '@/ports/follow-rename'
 import {buildPortTree, findGroup, groupCrumbs, portGroupSettings} from '@/ports/groups'
 import {devicePorts, localId, portStatus} from '@/ports/ports'
 import {useDataStore} from '@/stores/data'
@@ -60,9 +61,11 @@ usePageCrumbs(() => [
 // A removal that this page asked for is not an error.
 const removing = ref(false)
 
+const followRename = useFollowRename(fullId, slave)
+
 // A snapshot may predate a newer port or slave, so wait for the server.
 watch(() => data.fromServer && !port.value, (missing) => {
-    if (!missing) {
+    if (!missing || followRename()) {
         return
     }
     if (!removing.value) {
