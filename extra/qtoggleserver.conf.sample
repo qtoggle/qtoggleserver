@@ -22,6 +22,7 @@ core = {
     sequences_support = true
     tls_support = true
     virtual_ports = 1024
+    old_port_ids_retention = 604800  # for how long ports tell their previous ids, in seconds
 }
 
 server = {

@@ -2628,3 +2628,35 @@ class TestCancelledLoad:
 
         assert [i for i in ("a", "b", "c") if core_ports.get(i)] == ["a"]
         await core_ports.get("a").remove()
+
+
+class TestOldIds:
+    async def test_not_exposed_when_empty(self, mock_num_port1):
+        assert "old_ids" not in await mock_num_port1.get_attrs()
+
+    async def test_persisted(self, mock_num_port1, mocker):
+        mocker.patch("qtoggleserver.core.ports.time.time", return_value=1000)
+        await mock_num_port1.from_persisted({"old_ids": [["a", 900], ["b", 950]]})
+        assert (await mock_num_port1.get_attrs())["old_ids"] == ["a", "b"]
+        assert (await mock_num_port1.to_persisted())["old_ids"] == [("a", 900), ("b", 950)]
+
+        await mock_num_port1.reset()
+        assert "old_ids" not in await mock_num_port1.get_attrs()
+
+    async def test_expire(self, mock_num_port1, mocker):
+        """Should drop each id after its time, although attributes are cached."""
+
+        now = mocker.patch("qtoggleserver.core.ports.time.time", return_value=1000)
+        await mock_num_port1.from_persisted({"old_ids": [["a", 900], ["b", 950]]})
+        assert (await mock_num_port1.get_attrs())["old_ids"] == ["a", "b"]
+        now.return_value = 900 + 7 * 86400
+        assert (await mock_num_port1.get_attrs())["old_ids"] == ["b"]
+        now.return_value = 950 + 7 * 86400
+        assert "old_ids" not in await mock_num_port1.get_attrs()
+
+    async def test_read_only(self, mock_num_port1):
+        with pytest.raises(core_api.APIError, match="attribute-not-modifiable"):
+            await core_api_ports.set_port_attrs(mock_num_port1, {"old_ids": ["a"]}, ignore_extra_attrs=False)
+
+        await core_api_ports.set_port_attrs(mock_num_port1, {"old_ids": ["a"]}, ignore_extra_attrs=True)
+        assert "old_ids" not in await mock_num_port1.get_attrs()

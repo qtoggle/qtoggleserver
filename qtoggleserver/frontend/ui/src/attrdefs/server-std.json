@@ -251,6 +251,12 @@
         "min": {
             "type": "number"
         },
+        "old_ids": {
+            "items": {
+                "type": "string"
+            },
+            "type": "list"
+        },
         "online": {
             "type": "boolean"
         },

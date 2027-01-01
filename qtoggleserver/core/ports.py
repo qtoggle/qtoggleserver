@@ -70,6 +70,19 @@ def _attrdef_read_expire_enabled(port: BasePort) -> bool:
     return port.READ_EXPIRE
 
 
+# How many previous ids a port keeps at most
+_MAX_OLD_IDS = 20
+
+
+def _filter_old_ids(old_ids: list[tuple[str, int]]) -> list[tuple[str, int]]:
+    """Leave out the previous ids that are too old or too many. Each one comes with the time of its rename, in
+    seconds."""
+
+    min_time = time.time() - settings.core.old_port_ids_retention
+
+    return [(id_, time_) for id_, time_ in old_ids if time_ > min_time][-_MAX_OLD_IDS:]
+
+
 # Longest wait between two expiry checks, so that a jump of the system clock delays a check by this much at most
 _EXPIRE_CHECK_MAX_DELAY = 600
 # Shortest wait, so that a check that runs right on the deadline doesn't keep re-arming without a delay
@@ -108,6 +121,7 @@ STANDARD_ATTRDEFS = {
     "transform_read": {"type": "string", "modifiable": True},
     "transform_write": {"type": "string", "modifiable": True},
     "internal": {"type": "boolean", "modifiable": True},
+    "old_ids": {"type": "list", "items": {"type": "string"}},
     "virtual": {"type": "boolean"},
     "online": {"type": "boolean"},
     "last_read": {"type": "number", "integer": True, "_enabled": _attrdef_read_expire_enabled},
@@ -316,6 +330,9 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
         # Set while waiting to retry a write, so that disabling the port can stop the wait
         self._write_retry_wakeup: asyncio.Event | None = None
 
+        # Previous ids, oldest first, along with the times of the renames
+        self._old_ids_times: list[tuple[str, int]] = []
+
         # Attributes cache is used to prevent computing an attribute value more than once per core iteration
         self._attrs_cache: Attributes = {}
         # `_get_attrs_cache` simply caches the `get_attrs()` result
@@ -394,6 +411,9 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
 
     async def get_attrs(self) -> Attributes:
         """Return the attributes of the port, with the sensitive ones hidden; `get_attr()` gives the actual values."""
+
+        if len(_filter_old_ids(self._old_ids_times)) < len(self._old_ids_times):
+            self.invalidate_attr("old_ids")
 
         if self._get_attrs_cache is not None:
             return self._get_attrs_cache.copy()
@@ -536,6 +556,11 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
 
     def get_id(self) -> str:
         return self._id
+
+    def attr_get_old_ids(self) -> list[str] | None:
+        self._old_ids_times = _filter_old_ids(self._old_ids_times)
+
+        return [id_ for id_, _ in self._old_ids_times] or None
 
     def copy_with_id(self, id_: str) -> Self:
         """Return a copy with another id, for events about a port that was renamed but isn't loaded anymore."""
@@ -1255,6 +1280,7 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
         for name, value in attr_items:
             if name in (
                 "id",
+                "old_ids",
                 "last_read_value",
                 "last_read_timestamp",
                 "last_written_value",
@@ -1289,6 +1315,11 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
 
         # various
         self._history_last_timestamp = data.get("history_last_timestamp", 0)
+        self.load_old_ids(data)
+
+    def load_old_ids(self, data: GenericJSONDict) -> None:
+        self._old_ids_times = [(id_, time_) for id_, time_ in data.get("old_ids") or []]
+        self.invalidate_attr("old_ids")
 
     async def save(self) -> None:
         if not self.is_loaded():
@@ -1313,6 +1344,7 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
         d: GenericJSONDict = {
             "id": self.get_id(),
             "history_last_timestamp": self._history_last_timestamp,
+            "old_ids": self._old_ids_times,
         }
 
         d["last_read_value"] = self._last_read_value[0] if self._last_read_value else None
@@ -1587,8 +1619,9 @@ async def rename_ports(new_ids: dict[str, str], collection: str = BasePort.PERSI
 
 
 async def move_port_data(new_ids: dict[str, str], collection: str = BasePort.PERSIST_COLLECTION) -> None:
-    """Move the saved settings and history of ports to their new ids. The ports must not be loaded, nor swap their ids.
-    Settings already saved under a new id are replaced, while histories are joined."""
+    """Move the saved settings and history of ports to their new ids, and add the old ones to their `old_ids`. The ports
+    must not be loaded, nor swap their ids. Settings already saved under a new id are replaced, while histories are
+    joined."""
 
     if not new_ids:
         return
@@ -1604,17 +1637,19 @@ async def move_port_data(new_ids: dict[str, str], collection: str = BasePort.PER
     logger.debug("renaming ports: %s", ", ".join(f"{o} to {n}" for o, n in new_ids.items()))
 
     # Read everything first, since the new id of a port may be the old one of another
-    records = {n: await persist.get(collection, o) for o, n in new_ids.items()}
-    for new_id, record in records.items():
-        if record:
-            await persist.replace(collection, new_id, record)
+    records = {n: await persist.get(collection, o) or {} for o, n in new_ids.items()}
+    now = int(time.time())
+    for old_id, new_id in new_ids.items():
+        # Ports that aren't saved yet have old ids, too
+        old_ids = _filter_old_ids([*(records[new_id].get("old_ids") or []), (old_id, now)])
+        await persist.replace(collection, new_id, records[new_id] | {"old_ids": old_ids})
 
     if core_history.is_enabled():
         await core_history.rename_samples(new_ids)
 
     # The old data goes last, so that nothing is lost if something above fails
     for old_id in new_ids:
-        if not records.get(old_id):
+        if old_id not in records:
             await persist.remove(collection, filt={"id": old_id})
 
 

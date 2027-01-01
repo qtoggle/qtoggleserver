@@ -36,8 +36,8 @@ class PortReplaceEvents:
 
     @staticmethod
     async def _get_known(port: core_ports.BasePort) -> GenericJSONDict:
-        # Consumers aren't told about each read, and the id is what the rename is about
-        return {n: v for n, v in (await port.to_json()).items() if n not in ("id", "last_read")}
+        # Consumers aren't told about each read, and the ids are what the rename is about
+        return {n: v for n, v in (await port.to_json()).items() if n not in ("id", "old_ids", "last_read")}
 
     def set_new_ids(self, new_ids: dict[str, str]) -> None:
         """Call it once the data of the ports has moved. `new_ids` may include ports that weren't loaded, and those

@@ -787,6 +787,8 @@ class Slave(logging_utils.LoggableMixin):
 
         # At this point we have all remote information we need about ports
 
+        await self._handle_missed_port_renames(port_attrs)
+
         local_ports = self._get_local_ports()
         local_ports_by_id = {p.get_remote_id(): p for p in local_ports}
 
@@ -963,6 +965,14 @@ class Slave(logging_utils.LoggableMixin):
                     else:  # still online
                         if needs_save_ports:
                             await self._save_ports()
+
+                        if offline_counter:
+                            # The slave may have restarted, or its answer may have got lost, along with some events
+                            try:
+                                await self.handle_event({"type": "full-update"}, started_ms)
+                                offline_counter = 0
+                            except Exception:
+                                self.debug("fetching everything again after the next listen request")
             except asyncio.CancelledError:
                 self.debug("listen task cancelled")
                 break
@@ -1083,6 +1093,8 @@ class Slave(logging_utils.LoggableMixin):
             return settings.slaves.retry_interval
 
         needs_save_ports = False
+
+        await self._handle_missed_port_renames(ports)
 
         local_ports = self._get_local_ports()
         local_ports_by_id = {p.get_remote_id(): p for p in local_ports}
@@ -1299,10 +1311,15 @@ class Slave(logging_utils.LoggableMixin):
             self.debug("ignoring rename of unknown port %s", local_id)
             return
 
+        new_port = core_ports.get(new_local_id)
+        if new_port and local_id in (await new_port.get_attr("old_ids") or []):
+            # By now, another port may have the old id
+            self.debug("ignoring rename of port %s, already found when fetching ports", local_id)
+            return
+
         self.debug("port %s renamed remotely to %s", local_id, new_local_id)
 
         # The port may have been fetched under its new id already, as a new one without the data of the old one
-        new_port = core_ports.get(new_local_id)
         replaced_port = new_port or port
         replace_events = await PortReplaceEvents.remember([port] if port else [])
         for p in (port, new_port):
@@ -1326,6 +1343,35 @@ class Slave(logging_utils.LoggableMixin):
                 await replace_events.trigger_loaded(loaded_port)
         finally:
             await replace_events.trigger_not_loaded()
+
+    async def _handle_missed_port_renames(self, ports: list[Attributes]) -> None:
+        """Look for renamed ports among those fetched from the slave. The ports whose ids aren't known may have a known
+        one among their old ids."""
+
+        old_ids = {attrs["id"]: attrs.get("old_ids") or [] for attrs in ports}
+        known_ids = {port.get_remote_id() for port in self._get_local_ports()}
+        if not any(old_ids[id_] for id_ in old_ids.keys() - known_ids):
+            return
+
+        saved_ids = await core_ports.get_unloaded_ids(self._name, SlavePort.PERSIST_COLLECTION)
+        known_ids |= {id_[len(self._name) + 1 :] for id_ in saved_ids}
+
+        # New ids don't become known, so that each port is renamed once at most
+        unknown_ids = [id_ for id_ in old_ids if id_ not in known_ids]
+        while unknown_ids:
+            new_id = unknown_ids.pop(0)
+            old_id = next((id_ for id_ in reversed(old_ids[new_id]) if id_ in known_ids), None)
+            if old_id is None:
+                continue
+
+            try:
+                await self._handle_port_rename(old_id, new_id)
+            except Exception as e:
+                self.error("failed to rename port %s to %s: %s", old_id, new_id, e, exc_info=True)
+
+            known_ids.remove(old_id)
+            if old_id in old_ids:  # another port has it now
+                unknown_ids.append(old_id)
 
     async def _handle_device_update(self, **attrs: Attribute) -> None:
         self._keep_provisioning_attrs(attrs)
