@@ -43,6 +43,8 @@ export interface SlaveDevice {
     path: string
     poll_interval: number
     listen_enabled: boolean
+    /** Why the server has disabled it, if the user hasn't done so. */
+    error?: string | null
     /** Names of attributes (and `webhooks`, `reverse`) that wait for the device to come back online. */
     provisioning?: string[]
     attrs: DeviceAttrs

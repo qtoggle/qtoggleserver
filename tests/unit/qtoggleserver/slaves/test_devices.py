@@ -305,6 +305,27 @@ class TestRenameNameClash:
 
         assert slave.get_name() == "slave1"
 
+    async def test_error(self, slave, local_port_maker, mocker, mock_persist_driver) -> None:
+        """Test that the slave tells why it is disabled, also after a restart, until it is enabled again."""
+
+        await local_port_maker("slave2.port2")
+        update = mocker.patch.object(core_events, "trigger")
+        slave._enabled = True
+        with pytest.raises(exceptions.DeviceAlreadyExists):
+            await slave._handle_rename("slave2")
+
+        assert not slave.is_enabled()
+        assert '"slave2"' in slave.to_json()["error"]
+        event = update.call_args.args[0]
+        assert isinstance(event, slaves_events.SlaveDeviceUpdate)
+        assert (await event.make_params())["error"] == slave.to_json()["error"]
+
+        loaded = Slave(**slave.prepare_for_save())
+        assert loaded.to_json()["error"] == slave.to_json()["error"]
+        await loaded.enable()
+        assert loaded.to_json()["error"] is None
+        await loaded.disable()
+
     async def test_allows_new_name_equal_to_local_port_id(self, slave, local_port_maker, mock_persist_driver) -> None:
         await local_port_maker("slave2")
 
@@ -807,6 +828,27 @@ class TestSlaveRenameEvents:
         assert events.count(("port-rename", "slave1.port1", "slave2.port1", True)) == 1
         assert sum(e[:3] == ("port-rename", "slave1.port2", "slave2.port2") for e in events) == 1
         assert not any(e[0] == "port-add" for e in events)
+
+    async def test_saved_ports(self, slave, port_events) -> None:
+        """Test that ports that were only saved move, but don't come back, unless the slave still has them."""
+
+        for id_ in ("gone", "disabled"):
+            await persist.insert(SlavePort.PERSIST_COLLECTION, {"id": f"slave1.{id_}", "tag": id_})
+        self.ports.append({"id": "disabled", "type": "number", "enabled": False, "writable": True})
+        await self.rename(slave)
+
+        assert core_ports.get("slave2.gone") is None
+        assert (await persist.get(SlavePort.PERSIST_COLLECTION, "slave2.gone"))["tag"] == "gone"
+        assert [e for e in port_events if "gone" in e[1]] == [("port-rename", "slave1.gone", "slave2.gone", False)]
+        assert await core_ports.get("slave2.disabled").get_attr("tag") == "disabled"
+        assert ("port-add", "slave2.disabled") in port_events
+
+        # It only matters for the rename
+        new_slave = slaves_devices.get("slave2")
+        await new_slave.disable()
+        await new_slave.enable()
+        await asyncio.sleep(0.01)
+        assert core_ports.get("slave2.gone") is not None
 
     @pytest.mark.parametrize("method", ["remove", "fetch_and_update_device"])
     async def test_slave_gone(self, slave, port_events, mocker, method) -> None:

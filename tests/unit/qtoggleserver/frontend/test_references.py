@@ -96,6 +96,15 @@ class TestGroups:
         groups = (await persist.get_value("frontend_settings"))["port_groups"]
         assert groups == {"a": {"display_name": "A"}, "b": {"display_name": "A"}}
 
+    async def test_joined_group(self, mocker):
+        """Should not give the name to a group that has other ports already."""
+
+        await persist.set_value("frontend_settings", {"port_groups": {"a": {"display_name": "A"}}})
+        mocker.patch.dict(core_ports._ports_by_id, {"b.virtual": mocker.Mock(get_id=lambda: "b.virtual")})
+        await core_ports.rename_ports({"a.x": "b.x"})
+
+        assert await persist.get_value("frontend_settings") == {"port_groups": {}}
+
 
 class TestPrefs:
     async def test_chart_options(self):

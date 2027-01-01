@@ -357,3 +357,18 @@ async def test_data_type_complex(driver: BaseDriver) -> None:
 
 async def test_filter_sort_datetime(driver: BaseDriver) -> None:
     await misc.test_filter_sort_datetime(driver)
+
+
+async def test_rename_samples_batches(driver: BaseDriver, monkeypatch, mocker) -> None:
+    """Should read each sample only once, no matter how many objects are renamed."""
+
+    monkeypatch.setattr(redis, "_RENAME_SAMPLES_BATCH_SIZE", 3)
+    for i in range(10):
+        await driver.save_sample("samples", f"old{i % 5}", i, i)
+    execute = mocker.spy(python_redis.client.Pipeline, "execute")
+
+    assert await driver.rename_samples("samples", {f"old{i}": f"new{i}" for i in range(5)}) == 10
+    assert execute.call_count == 8  # a read and a write for each of the 4 batches
+    for i in range(5):
+        found = await driver.get_samples_slice("samples", f"new{i}", None, None, None, False)
+        assert list(found) == [(i, i), (i + 5, i + 5)]

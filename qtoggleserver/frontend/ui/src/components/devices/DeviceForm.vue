@@ -93,20 +93,34 @@ async function followRename(newName: string): Promise<void> {
     }
 }
 
-async function applyMaster(master: Record<string, unknown>, changed: string[]): Promise<void> {
+/** Returns false when the server disabled the device again, which shows why. */
+async function applyMaster(master: Record<string, unknown>, changed: string[]): Promise<boolean> {
     const justEnabled = isJustEnabled(master, props.slave)
+    // The error that the device had before is still there until an update comes
+    const before = data.slaves[name.value]
+    const refused = trackOccurrence(() => {
+        const current = data.slaves[name.value]
+        return current !== before && !!current?.error
+    })
     const expected = expectEvent('slave-device-update', {name: name.value})
     try {
         await patchSlaveDevice(name.value, master)
     }
     catch (e) {
         expected.cancel()
+        refused.stop()
         throw e
     }
     form.value?.markApplied(changed)
-    if (justEnabled && await waitFor(f.waitingOnline, () => isOnline(name.value), DEFAULT_TIMEOUT) === 'timeout') {
-        errorMessage.value = f.offlineTimeout
+    if (justEnabled) {
+        const done = (): boolean => refused.seen.value || isOnline(name.value)
+        if (await waitFor(f.waitingOnline, done, DEFAULT_TIMEOUT) === 'timeout') {
+            errorMessage.value = f.offlineTimeout
+        }
     }
+    refused.stop()
+
+    return !(justEnabled && refused.seen.value)
 }
 
 /** Returns false when a field was refused and shows why in the field. */
@@ -164,8 +178,9 @@ async function apply(): Promise<void> {
     busy.value = true
     errorMessage.value = null
     try {
-        if (master) {
-            await applyMaster(master, Object.keys(changes).filter(field => PATCHABLE_MASTER_FIELDS.includes(field)))
+        const masterFields = Object.keys(changes).filter(field => PATCHABLE_MASTER_FIELDS.includes(field))
+        if (master && !await applyMaster(master, masterFields)) {
+            return
         }
         if (Object.keys(newAttrs).length && !await applyAttrs(newAttrs)) {
             return
@@ -224,6 +239,24 @@ const leaveGuard = useLeaveGuard(() => !!form.value?.dirty && !leaving.value)
             @reset="router.replace('/devices')"
             @renamed="followRename"
         />
+        <UAlert
+            v-if="slave.error && !progress"
+            :title="f.disabledTitle"
+            color="error"
+            variant="subtle"
+            icon="i-bi-exclamation-triangle"
+            class="mb-6"
+            data-testid="device-disabled"
+        >
+            <template #description>
+                <p class="wrap-break-word">
+                    {{ slave.error }}
+                </p>
+                <p class="mt-2">
+                    {{ f.disabledFix }}
+                </p>
+            </template>
+        </UAlert>
         <DeviceProgress
             v-if="progress"
             :text="progress"

@@ -581,6 +581,34 @@ for (const [subpage, newSubpage] of [['', ''], ['/ports?group=e2e_multi.a', '/po
     })
 }
 
+test('brings changes made elsewhere into a form that is being edited', async ({page, request}) => {
+    const change = (data: object) => request.patch('/api/peripherals/e2e_lamp', {data: {driver: DRIVER, ...data}})
+    await addPeripheral(request, 'e2e_lamp', {display_name: 'Lamp', params: {dummy: 'x'}})
+    await page.goto('/ui/peripherals/e2e_lamp')
+    await field(page, 'display-name').fill('My lamp')
+
+    await change({params: {dummy: 'y'}})
+    const dummy = page.getByTestId('attr-dummy').locator('input')
+    await expect(dummy).toHaveValue('y')
+    await expect(field(page, 'display-name')).toHaveValue('My lamp')
+    await expect(field(page, 'conflict')).toHaveCount(0)
+
+    // The JSON view gets them, too
+    await field(page, 'view').getByRole('tab', {name: 'JSON'}).click()
+    await change({params: {dummy: 'z'}})
+    await expect(field(page, 'json')).toHaveValue(/"display_name": "My lamp"[^]*"dummy": "z"/)
+    await field(page, 'view').getByRole('tab', {name: 'Form'}).click()
+
+    await change({display_name: 'Their lamp'})
+    await expect(field(page, 'conflict')).toBeVisible()
+    await expect(field(page, 'display-name')).toHaveValue('My lamp')
+    await field(page, 'apply').click()
+    await expect(field(page, 'apply')).toBeHidden()
+    await expect(field(page, 'conflict')).toHaveCount(0)
+    const changed = (await peripherals(request)).find(p => p.id === 'e2e_lamp')
+    expect(changed).toMatchObject({display_name: 'My lamp', params: {dummy: 'z'}})
+})
+
 test('lists the ports of a peripheral, following its changes, and links them', async ({page, request}) => {
     await addPeripheral(request, 'e2e_multi', {display_name: 'Multi', params: {port_ids: ['a', 'b', 'c']}})
     await page.goto('/ui/peripherals/e2e_multi')

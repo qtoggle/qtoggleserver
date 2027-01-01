@@ -224,6 +224,30 @@ test('shows what the server refused, and keeps the event handler', async ({page,
     expect(await handlers(request)).toMatchObject([{id: 'h', enabled: true, params: {api_key: 'k'}}])
 })
 
+test('does not undo a rename when it is applied after one', async ({page, request}) => {
+    const peripheral = (name: string) => ({data: {
+        driver: 'e2e_peripherals.E2EPeripheral', name, params: {port_ids: ['relay']}
+    }})
+    expect((await request.post('/api/peripherals', peripheral('e2e_lamp'))).ok()).toBe(true)
+    try {
+        await addHandler(request, 'lamp', {params: {api_key: 'k', filter: {port: {id: 'e2e_lamp.relay'}}}})
+        await page.goto('/ui/event-handlers/lamp')
+        await page.getByTestId('handler-display-name').fill('Lamp')
+
+        expect((await request.patch('/api/peripherals/e2e_lamp', peripheral('e2e_lamp2'))).ok()).toBe(true)
+        await expect(page.getByTestId('handler-form')).toContainText('e2e_lamp2.relay')
+        await page.getByTestId('handler-apply').click()
+        await expect.poll(async () => (await handlers(request))[0]).toMatchObject({
+            display_name: 'Lamp', params: {api_key: 'k', filter: {port: {id: 'e2e_lamp2.relay'}}}
+        })
+    }
+    finally {
+        for (const name of ['e2e_lamp', 'e2e_lamp2']) {
+            await request.delete(`/api/peripherals/${name}`)
+        }
+    }
+})
+
 test('duplicates an event handler, with its secrets', async ({page, request}) => {
     const filter = {port: {id: 'e2e_smoke'}}
     await addHandler(request, 'h', {display_name: 'Alarm', enabled: false, params: {api_key: 'secret', filter}})

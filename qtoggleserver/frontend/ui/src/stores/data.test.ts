@@ -214,8 +214,7 @@ describe('data store', () => {
 
             store.applyEvent({type: 'port-rename', params: {id: 'a.x', new_id: 'b.x'}})
             store.applyEvent({type: 'port-rename', params: {id: 'a.z', new_id: 'b.z'}})
-            expect(store.getPref(['ports', 'a', 'x', 'history_chart'])).toBeUndefined()
-            expect(store.getPref(['ports', 'a', 'y'])).toBe(1)
+            expect(store.getPref(['ports', 'a'])).toEqual({y: 1})
             expect(store.getPref(['ports', 'b'])).toEqual({x: {history_chart}})
             vi.advanceTimersByTime(1000)
             expect(putPrefs).not.toHaveBeenCalled()
@@ -230,9 +229,9 @@ describe('data store', () => {
             store.applyEvent({type: 'port-rename', params: {id: 'a.x', new_id: 'b.x'}})
             store.applyEvent({type: 'port-rename', params: {id: 'a.y', new_id: 'b.y'}})
             store.setPref(['ports', 'filter_type'], 'all')
-            expect(store.getPref(['ports', 'b'])).toEqual(
-                {x: {history_chart: {smooth: true}}, y: {history_chart: {smooth: false}}})
-            expect(store.getPref(['ports', 'filter_type'])).toBe('all')
+            expect(store.prefs).toEqual({ports: {
+                b: {x: {history_chart: {smooth: true}}, y: {history_chart: {smooth: false}}}, filter_type: 'all'
+            }})
         })
 
         it('removes a pref, keeping the others, and does nothing for a missing one', () => {
