@@ -311,7 +311,7 @@ class TestPatchPeripheral:
 
         spy_cleanup_ports.assert_called_once_with(persisted_data=False, trigger_event=False)
         spy_replace.assert_called_once_with("peripheral1", _driver_args(payload))
-        spy_init_ports.assert_called_once_with(refuse_duplicates=True, port_renames=mocker.ANY)
+        spy_init_ports.assert_called_once_with(refuse_duplicates=True, replace_events=mocker.ANY)
         spy_trigger_update.assert_called_once_with()
         assert result == MOCK_PERIPHERAL2_DATA
 
@@ -1034,10 +1034,10 @@ class TestPatchPeripheralPortEvents:
             await self.patch(mock_api_request_maker, {"name": "p2"})
 
         assert port_events == [
-            ("remove", "p1.id1", False),
             ("rename", "p1.id1", "p2.id1"),
-            ("remove", "p1.id2", False),
+            ("remove", "p2.id1", False),
             ("rename", "p1.id2", "p2.id2"),
+            ("remove", "p2.id2", False),
         ]
         assert peripherals.get("p2")
 

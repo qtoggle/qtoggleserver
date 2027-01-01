@@ -355,11 +355,11 @@ class TestRenamePorts:
 
         replace = mocker.patch("qtoggleserver.core.references.replace")
 
-        port_renames = await slave._handle_rename("slave2")
+        replace_events = await slave._handle_rename("slave2")
         port_ids = {} if fails else {"slave1.port1": "slave2.port1"}
         replace.assert_awaited_once_with(Renames(port_ids=port_ids, slave_names={"slave1": "slave2"}))
         with pytest.raises(OSError):
-            await slaves_devices._handle_rename(slave, "slave2", port_renames)
+            await slaves_devices._handle_rename(slave, "slave2", replace_events)
 
         assert [r["id"] for r in await persist.query("slave_ports")] == ["slave1.port1" if fails else "slave2.port1"]
 
@@ -624,8 +624,8 @@ class TestSlaveRenameEvents:
         await remove_slave_ports()
 
     async def rename(self, slave) -> None:
-        port_renames = await slave._handle_rename("slave2")
-        await slaves_devices._handle_rename(slave, "slave2", port_renames)
+        replace_events = await slave._handle_rename("slave2")
+        await slaves_devices._handle_rename(slave, "slave2", replace_events)
         await asyncio.sleep(0.01)  # the new slave also loads its saved ports in the background
 
     async def test_ports_come_back(self, slave, port_events) -> None:
@@ -647,17 +647,17 @@ class TestSlaveRenameEvents:
 
     @pytest.mark.parametrize("method", ["remove", "fetch_and_update_device"])
     async def test_slave_gone(self, slave, port_events, mocker, method) -> None:
-        port_renames = await slave._handle_rename("slave2")
+        replace_events = await slave._handle_rename("slave2")
         assert port_events == []
         patched = mocker.patch.object(Slave, method, side_effect=OSError)
         with pytest.raises(OSError):
-            await slaves_devices._handle_rename(slave, "slave2", port_renames)
+            await slaves_devices._handle_rename(slave, "slave2", replace_events)
 
         assert port_events == [
-            ("port-remove", "slave1.port1"),
             ("port-rename", "slave1.port1", "slave2.port1", False),
-            ("port-remove", "slave1.port2"),
+            ("port-remove", "slave2.port1"),
             ("port-rename", "slave1.port2", "slave2.port2", False),
+            ("port-remove", "slave2.port2"),
         ]
         mocker.stop(patched)
 
