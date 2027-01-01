@@ -175,6 +175,21 @@ describe('data store', () => {
             expect(putPrefs).toHaveBeenCalledWith(store.prefs)
         })
 
+        it('moves the chart options of a renamed port, as the server does, without saving them', () => {
+            const store = useDataStore()
+            const history_chart = {smooth: true}
+            store.setLoaded({mainDevice: null, ports: [makePort('a.x')], slaves: [], peripherals: [],
+                prefs: {ports: {a: {x: {history_chart}, y: 1}}}, panels: [], settings: {}})
+
+            store.applyEvent({type: 'port-rename', params: {id: 'a.x', new_id: 'b.x'}})
+            store.applyEvent({type: 'port-rename', params: {id: 'a.z', new_id: 'b.z'}})
+            expect(store.getPref(['ports', 'a', 'x', 'history_chart'])).toBeUndefined()
+            expect(store.getPref(['ports', 'a', 'y'])).toBe(1)
+            expect(store.getPref(['ports', 'b'])).toEqual({x: {history_chart}})
+            vi.advanceTimersByTime(1000)
+            expect(putPrefs).not.toHaveBeenCalled()
+        })
+
         it('removes a pref, keeping the others, and does nothing for a missing one', () => {
             const store = useDataStore()
             store.setLoaded({mainDevice: null, ports: [], slaves: [], peripherals: [],
