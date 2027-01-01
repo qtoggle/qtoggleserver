@@ -6,7 +6,7 @@ import {overriddenValue} from '@/attrdefs/nested'
 import {withProfiles} from '@/driver-profiles/driver-profiles'
 import {copyOfPeripheral, emptyFormValues, formValuesFrom, peripheralForm} from '@/peripherals/peripherals'
 
-import {paramsDef, withDriver, withProfile} from './form'
+import {paramsDef, withDriver, withProfile, withServerChanges} from './form'
 
 const DRIVER: Driver = {
     driver: 'a.Tcp', display_name: 'Tcp', description: null, params: {type: 'object', properties: {
@@ -162,5 +162,34 @@ describe('a form with a profile', () => {
     it('loses the profile along with the driver', () => {
         const values = withDriver(saved({host: 'x'}, 'home'), 'a.Other', false, drivers)
         expect(values).toMatchObject({profileId: null, params: {host: 'x', retry: false}})
+    })
+})
+
+describe('withServerChanges', () => {
+    const base = saved({host: 'h', retry: true})
+    const next = {...saved({host: 'h2', retry: true}), displayName: 'New', name: 'p2'}
+
+    it('brings in what the user has not edited, which is then not sent back', () => {
+        const values = {...base, params: {...base.params as object, retry: false}}
+        const merged = withServerChanges(values, base, next)
+        expect(merged).toMatchObject({conflict: false, values: {name: 'p2', displayName: 'New', json: null}})
+        expect(peripheralForm.patchBody(merged.values, next, drivers))
+            .toMatchObject({name: 'p2', params: {host: 'h2', retry: false}})
+    })
+
+    it('keeps what the user has edited, and tells when the server has changed it, too', () => {
+        const values = {...base, displayName: 'Mine', params: {host: 'mine', retry: true}}
+        const merged = withServerChanges(values, base, next)
+        expect(merged).toMatchObject({
+            conflict: true, values: {name: 'p2', displayName: 'Mine', params: {host: 'mine', retry: true}}
+        })
+    })
+
+    it('does not mix the params of two drivers', () => {
+        const values = withDriver(base, 'a.Other', false, drivers)
+        const merged = withServerChanges(values, base, next)
+        expect(merged).toMatchObject({conflict: true, values: {name: 'p2', driver: 'a.Other', params: values.params}})
+        expect(withServerChanges({...base, forceEnabled: 'enabled'}, base, withDriver(next, 'a.Other', false, drivers)))
+            .toMatchObject({conflict: false, values: {forceEnabled: 'enabled', driver: 'a.Other', params: next.params}})
     })
 })

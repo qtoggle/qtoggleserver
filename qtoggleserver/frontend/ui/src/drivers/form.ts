@@ -10,6 +10,7 @@ import type {Attrdef, FieldErrors} from '@/attrdefs/types'
 import {strings} from '@/strings'
 import {deepEqual} from '@/utils/deep-equal'
 import {formatText} from '@/utils/format'
+import {mergeChanges} from '@/utils/merge'
 
 const F = strings.drivers
 
@@ -302,6 +303,25 @@ export function withProfile<V extends DriverFormValues>(values: V, profileId: st
     }
 
     return {...values, profileId, params, kept}
+}
+
+/** Bring what changed on the server, from `base` to `next`, into the values that the user is editing. */
+export function withServerChanges<V extends DriverFormValues>(
+    values: V, base: V, next: V
+): {values: V, conflict: boolean} {
+    // The user edits none of these
+    const {kept, saved, json, isNew, copyOf} = values
+    const state = {kept, saved, json, isNew, copyOf}
+    const split = ({driver, custom, profileId, params, ...own}: V) => (
+        {own: {...own, ...state}, setup: {driver, custom, profileId, params}}
+    )
+    const sameDriver = [values, next].every(v => v.driver === base.driver && v.custom === base.custom)
+    const {value, conflict} = mergeChanges(split(base), split(values), split(next), part => (
+        // The params of two drivers don't mix, nor do the variants of a union
+        'variant' in part || (!sameDriver && 'params' in part)
+    ))
+
+    return {values: {...values, ...value.own, ...value.setup, saved: next.saved}, conflict}
 }
 
 function sameParams(a: DriverFormValues, b: DriverFormValues, drivers: Driver[]): boolean {
