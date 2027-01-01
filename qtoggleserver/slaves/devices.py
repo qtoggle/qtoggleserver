@@ -965,6 +965,14 @@ class Slave(logging_utils.LoggableMixin):
                     else:  # still online
                         if needs_save_ports:
                             await self._save_ports()
+
+                        if offline_counter:
+                            # The slave may have restarted, or its answer may have got lost, along with some events
+                            try:
+                                await self.handle_event({"type": "full-update"}, started_ms)
+                                offline_counter = 0
+                            except Exception:
+                                self.debug("fetching everything again after the next listen request")
             except asyncio.CancelledError:
                 self.debug("listen task cancelled")
                 break

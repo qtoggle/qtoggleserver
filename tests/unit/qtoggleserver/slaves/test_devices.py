@@ -1087,7 +1087,12 @@ class TestValueTimes:
 
         await slave._listen_loop()
 
-        assert handled == [("e1", starts_ms[0]), ("e2", starts_ms[0]), ("e3", starts_ms[2])]
+        assert handled == [
+            ("e1", starts_ms[0]),
+            ("e2", starts_ms[0]),
+            ("full-update", starts_ms[2]),
+            ("e3", starts_ms[2]),
+        ]
 
     async def test_handle_event_passes_time_to_value_events(self, slave, mocker) -> None:
         handle_value_change = mocker.patch.object(slave, "_handle_value_change")
@@ -1295,6 +1300,36 @@ class TestDeviceOnline:
 
         assert slave.is_online() is not offline
         assert handle_offline.called is offline
+
+    async def test_listen_failures_not_in_a_row(self, slave, mock_http_client, mocker) -> None:
+        mocker.patch.object(settings.slaves, "retry_count", 1)
+        mocker.patch.object(slave, "handle_event")
+        handle_offline = mocker.patch.object(slave, "_handle_offline")
+        slave._online = True
+
+        await run_listen_loop(slave, mock_http_client, mocker, [core_responses.Timeout(), []] * 3)
+
+        handle_offline.assert_not_called()
+
+    async def test_listen_fetches_after_failure(self, slave, mock_http_client, mocker) -> None:
+        """A failed listen request may lose events, so everything is fetched once after it, or until that works."""
+
+        event = {"type": "value-change", "params": {"id": "port1", "value": 2}}
+        fails = [True, False]
+        handled = []
+
+        async def handle_event(event, timestamp_ms) -> None:
+            handled.append(event["type"])
+            if event["type"] == "full-update" and fails.pop(0):
+                raise OSError()
+
+        mocker.patch.object(slave, "handle_event", side_effect=handle_event)
+        slave._online = True
+
+        results = [[event], core_responses.Timeout(), [event], [], [event], [], []]
+        await run_listen_loop(slave, mock_http_client, mocker, results)
+
+        assert handled == ["value-change", "value-change", "full-update", "full-update", "value-change"]
 
     async def test_listen_ignores_port_events_while_offline(self, slave, mock_http_client, mocker) -> None:
         # Ports may not be added yet when the first listen response arrives
