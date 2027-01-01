@@ -17,8 +17,10 @@ from qtoggleserver.core import events as core_events
 from qtoggleserver.core import expressions as core_expressions
 from qtoggleserver.core import history as core_history
 from qtoggleserver.core import port_prefixes
+from qtoggleserver.core import references as core_references
 from qtoggleserver.core.expressions import EvalContext
 from qtoggleserver.core.expressions import exceptions as expressions_exceptions
+from qtoggleserver.core.references import Renames
 from qtoggleserver.core.typing import (
     Attribute,
     AttributeDefinitions,
@@ -1564,8 +1566,9 @@ async def get_unloaded_ids(prefix: str, collection: str = BasePort.PERSIST_COLLE
 
 
 async def rename_ports(new_ids: dict[str, str], collection: str = BasePort.PERSIST_COLLECTION) -> None:
-    """Move the saved settings and history of ports to their new ids. The ports must not be loaded, nor swap their ids.
-    Settings already saved under a new id are replaced, while histories are joined."""
+    """Move the saved settings and history of ports to their new ids, then replace the ids wherever they are used.
+    The ports must not be loaded, nor swap their ids. Settings already saved under a new id are replaced, while
+    histories are joined."""
 
     new_ids = {o: n for o, n in new_ids.items() if o != n}
     if not new_ids:
@@ -1594,6 +1597,55 @@ async def rename_ports(new_ids: dict[str, str], collection: str = BasePort.PERSI
     for old_id in new_ids:
         if not records.get(old_id):
             await persist.remove(collection, filt={"id": old_id})
+
+    await core_references.replace(Renames(port_ids=new_ids))
+
+
+async def replace_in_expressions(renames: Renames, collection: str = BasePort.PERSIST_COLLECTION) -> None:
+    """Replace old names in the expressions of the ports that are saved in `collection`, loaded or not."""
+
+    done = await _replace_in_loaded_expressions(renames, collection, skip=set())
+
+    for record in await persist.query(collection, fields=["id", "expression"]):
+        id_, sexpression = record["id"], record.get("expression")
+        port = _ports_by_id.get(id_)
+        if not sexpression or (port and port.is_loaded()):
+            continue
+
+        try:
+            new_sexpression = core_expressions.replace_references(sexpression, renames, core_expressions.Role.VALUE)
+        except expressions_exceptions.ExpressionParseError as e:
+            logger.warning('failed to replace references in the expression of %s, "%s": %s', id_, sexpression, e)
+            continue
+
+        if new_sexpression != sexpression:
+            await persist.update(collection, {"expression": new_sexpression}, {"id": id_})
+
+    # Ports that were loading meanwhile may have read their old expressions
+    await _replace_in_loaded_expressions(renames, collection, skip=done)
+
+
+async def _replace_in_loaded_expressions(renames: Renames, collection: str, skip: set[BasePort]) -> set[BasePort]:
+    """Return the ports whose expressions were looked at."""
+
+    ports = [
+        p for p in _ports_by_id.values() if p.PERSIST_COLLECTION == collection and p.get_expression() and p not in skip
+    ]
+    changed = [p for p in ports if p.get_expression().replace_references(renames)]
+    if changed:
+        expressions_utils.invalidate_deps_map()
+
+    for port in changed:
+        port.debug('expression is now "%s"', port.get_expression())
+        port.invalidate_attr("expression")
+        port.save_asap()
+        if port.is_loaded():
+            await port.trigger_update()
+
+    return set(ports)
+
+
+core_references.add_handler(replace_in_expressions)
 
 
 async def save_loop() -> None:

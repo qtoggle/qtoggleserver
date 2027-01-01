@@ -1,3 +1,5 @@
+from qtoggleserver.core.references import Renames
+
 from .base import (
     DEP_ASAP,
     DEP_DAY,
@@ -36,6 +38,7 @@ __all__ = [
     "date",
     "logic",
     "parse",
+    "replace_references",
     "rounding",
     "sign",
     "time",
@@ -64,6 +67,17 @@ def parse(self_port_id: str | None, sexpression: str, role: Role, pos: int = 1) 
         return Function.parse(self_port_id, sexpression, role, pos)
     else:
         return LiteralValue.parse(self_port_id, sexpression, role, pos)
+
+
+def replace_references(sexpression: str, renames: Renames, role: Role) -> str:
+    """Return the text of an expression with old names replaced."""
+
+    if not any(old_id in sexpression for old_id in renames.port_ids):  # it may be a broken one, which isn't our concern
+        return sexpression
+
+    expression = parse(None, sexpression, role)
+
+    return str(expression) if expression.replace_references(renames) else sexpression
 
 
 from .devices import DeviceExpression

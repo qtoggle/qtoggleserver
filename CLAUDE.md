@@ -87,6 +87,7 @@ Port ids match `ID_PATTERN` in `core/ports.py`: up to 256 characters, dots allow
 - The API refuses what breaks a reservation with the `reserved-prefix` error and its `prefix`, as in the Master-Slave Operation 1.1 spec. Names of slaves are also checked before they are sent to the slave, with `Slave.check_name()`.
 - Slaves are loaded first at startup, before any peripheral or port, and are started last. So a slave wins when old data has a clash.
 - When ids change, `core_ports.rename_ports()` moves the saved settings and history of the ports. Call it after the old ports are gone and before the new ones load. `core_ports.get_unloaded_ids()` finds the saved ports that aren't loaded, such as those of a disabled peripheral.
+- What belongs to a port, its settings and history, moves inside `rename_ports()`. Whatever else keeps port ids, such as expressions and dashboard widgets, replaces them in a function that it registers with `add_handler()` of `core/references.py`. So `core` doesn't have to know about it. Event handlers whose params have port ids extend `replace_references()`.
 - The peripheral API refuses a peripheral with a port id that is taken (`init_ports(refuse_duplicates=True)`). At startup, only such ports are skipped.
 
 ### `core_ports.get_all()` returns a `ValuesView`
@@ -283,6 +284,7 @@ The UI lives in `qtoggleserver/frontend/ui/`. It is a Vue 3 + TypeScript single-
 - `web.py` — serves `ui/dist/`, injects the server config and `<base href>` into `index.html`, and honors `X-Forwarded-Path`.
 - `api/funcs.py` — frontend API calls, used by both UIs: dashboard panels, prefs and settings. Prefs are per user. Settings are shared: anyone who can view reads them, only admins write them. Use settings for what every user should see, such as port group names.
 - `events.py` — frontend events (`DashboardUpdateEvent`, `FrontendSettingsUpdateEvent`).
+- `references.py` — replaces the ids of renamed ports in the dashboard, the port group names and the prefs. Whatever new data keeps port ids belongs there, too.
 
 **Layout (`ui/src/`):**
 - `api/` — HTTP client, request signing, endpoints and types.
