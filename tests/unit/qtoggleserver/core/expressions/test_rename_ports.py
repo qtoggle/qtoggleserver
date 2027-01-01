@@ -61,3 +61,17 @@ async def test_running_function(mock_num_port1, mocker):
     mocker.patch("qtoggleserver.core.ports.get", return_value=mock_num_port1)
 
     assert await expression.eval(EvalContext(port_values={"new": 1}, now_ms=2500))
+
+
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ("#a:uptime", "#b:uptime"),
+        ("ADD(#a:uptime, $a.x, #ab:uptime, #:a)", "ADD(#b:uptime, $b.x, #ab:uptime, #:a)"),
+        ("ADD($a, $c.a:tag)", None),  # ports, one of which has the name of the slave
+        ("#:a", None),
+    ],
+)
+def test_slave_names(old, new):
+    renames = Renames(port_ids={"a.x": "b.x"}, slave_names={"a": "b"})
+    assert expressions.replace_references(old, renames, Role.VALUE) == (new or old)

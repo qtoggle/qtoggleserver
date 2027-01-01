@@ -258,9 +258,13 @@ class Slave(logging_utils.LoggableMixin):
         try:
             port_ids = await core_ports.get_unloaded_ids(self._name, SlavePort.PERSIST_COLLECTION)
             new_port_ids = {i: f"{new_name}{i[len(self._name) :]}" for i in port_ids}
-            await core_ports.rename_ports(new_port_ids, SlavePort.PERSIST_COLLECTION)
+            await core_ports.move_port_data(new_port_ids, SlavePort.PERSIST_COLLECTION)
         except Exception:
             logger.exception("renaming ports persisted data failed")
+            new_port_ids = {}
+
+        # All at once, so that whatever refers to both the slave and its ports only changes once
+        await core_references.replace(Renames(port_ids=new_port_ids, slave_names={self._name: new_name}))
 
     def check_name(self, name: str) -> None:
         """Raise `DeviceAlreadyExists` if this slave can't have the name, or its subclass `DeviceNameReserved` if only

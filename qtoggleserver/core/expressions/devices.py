@@ -3,6 +3,8 @@ from __future__ import annotations
 import abc
 import re
 
+from qtoggleserver.core.references import Renames
+
 from .base import EvalContext, EvalResult, Expression, Role
 from .exceptions import DeviceAttrUnavailable, MissingAttrPrefix, TransformNotSupported, UnexpectedCharacter
 
@@ -54,6 +56,16 @@ class DeviceAttr(DeviceExpression):
 
     def _get_deps(self) -> set[str]:
         return {f"#{self.device_name or ''}:"}
+
+    def replace_references(self, renames: Renames) -> bool:
+        new_name = renames.slave_names.get(self.device_name)
+        if not new_name:
+            return False
+
+        self.device_name = new_name
+        self._cached_deps = None
+
+        return True
 
     async def _eval(self, context: EvalContext) -> EvalResult:
         key = f"{self.device_name}:{self.attr_name or ''}" if self.device_name else self.attr_name
