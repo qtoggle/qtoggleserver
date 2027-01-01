@@ -13,6 +13,7 @@ from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core import responses as core_responses
 from qtoggleserver.core.references import Renames
 from qtoggleserver.slaves import devices as slaves_devices
+from qtoggleserver.slaves import events as slaves_events
 from qtoggleserver.slaves import exceptions
 from qtoggleserver.slaves.devices import Slave
 from qtoggleserver.slaves.ports import SlavePort
@@ -303,6 +304,27 @@ class TestRenameNameClash:
             await slave.update_cached_attrs({"name": "slave2"})
 
         assert slave.get_name() == "slave1"
+
+    async def test_error(self, slave, local_port_maker, mocker, mock_persist_driver) -> None:
+        """Test that the slave tells why it is disabled, also after a restart, until it is enabled again."""
+
+        await local_port_maker("slave2.port2")
+        update = mocker.patch.object(core_events, "trigger")
+        slave._enabled = True
+        with pytest.raises(exceptions.DeviceAlreadyExists):
+            await slave._handle_rename("slave2")
+
+        assert not slave.is_enabled()
+        assert '"slave2"' in slave.to_json()["error"]
+        event = update.call_args.args[0]
+        assert isinstance(event, slaves_events.SlaveDeviceUpdate)
+        assert (await event.make_params())["error"] == slave.to_json()["error"]
+
+        loaded = Slave(**slave.prepare_for_save())
+        assert loaded.to_json()["error"] == slave.to_json()["error"]
+        await loaded.enable()
+        assert loaded.to_json()["error"] is None
+        await loaded.disable()
 
     async def test_allows_new_name_equal_to_local_port_id(self, slave, local_port_maker, mock_persist_driver) -> None:
         await local_port_maker("slave2")

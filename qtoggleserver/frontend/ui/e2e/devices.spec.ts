@@ -221,6 +221,34 @@ for (const subpage of ['', '/history']) {
     })
 }
 
+test('tells why a device with a name in use is disabled, and stops waiting for it', async ({page, request, slave}) => {
+    await addSlave(request, slave)
+    await request.post('/api/ports', {data: {id: 'e2e_taken.x', type: 'boolean'}})
+    try {
+        await openForm(page)
+        // The device itself doesn't know that the main one can't use the name
+        await request.patch(`${slave.api}/device`, {data: {name: 'e2e_taken'}})
+        const disabled = page.getByTestId('device-disabled')
+        await expect(disabled).toContainText('"e2e_taken"')
+
+        await field(page, 'enabled').getByRole('switch').click()
+        await page.getByTestId('device-apply').click()
+        await expect(page.getByTestId('device-progress')).toBeVisible()
+        await expect(page.getByTestId('device-progress')).toBeHidden()
+        await expect(disabled).toContainText('"e2e_taken"')
+        await expect(field(page, 'enabled').getByRole('switch')).not.toBeChecked()
+
+        await request.delete('/api/ports/e2e_taken.x')
+        await field(page, 'enabled').getByRole('switch').click()
+        await page.getByTestId('device-apply').click()
+        await expect.poll(async () => (await slaveDevices(request)).map(d => [d.name, d.online]))
+            .toEqual([['e2e_taken', true]])
+    }
+    finally {
+        await request.delete('/api/ports/e2e_taken.x')
+    }
+})
+
 test('does not rename the device when the question is answered with no', async ({page, request, slave}) => {
     await addSlave(request, slave)
     await openForm(page)
