@@ -15,6 +15,7 @@ from qtoggleserver.utils import asyncio as asyncio_utils
 from qtoggleserver.utils import json as json_utils
 from qtoggleserver.utils import logging as logging_utils
 from qtoggleserver.utils.debounced import Debounced
+from qtoggleserver.utils.ports import PortReplaceEvents
 
 from .exceptions import NotOurPort
 
@@ -130,10 +131,13 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
         raise NotImplementedError()
 
     async def init_ports(
-        self, refuse_duplicates: bool = False, before_load: Callable[[], Awaitable[None]] | None = None
+        self,
+        refuse_duplicates: bool = False,
+        before_load: Callable[[], Awaitable[None]] | None = None,
+        replace_events: PortReplaceEvents | None = None,
     ) -> None:
         """Load the ports. Those with an id that is taken are skipped, or raise `DuplicatePort` with
-        `refuse_duplicates`; `before_load` is called after that check."""
+        `refuse_duplicates`; `before_load` is called after that check. `replace_events` sends the events, if given."""
 
         if self._force_enabled is False:
             if before_load:
@@ -146,11 +150,16 @@ class Peripheral(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta
         port_args = await self.get_port_args()
         try:
             async for port in core_ports.load_iter(
-                port_args, refuse_duplicates=refuse_duplicates, before_load=before_load
+                port_args,
+                trigger_add=replace_events is None,
+                refuse_duplicates=refuse_duplicates,
+                before_load=before_load,
             ):
                 port = cast(PeripheralPort, port)
                 port_id = port.get_initial_id()
                 self._ports_by_id[port_id] = port
+                if replace_events:
+                    await replace_events.trigger_loaded(port)
         except core_ports.PortLoadErrors as ple:
             for i, error in ple.errors.items():
                 if refuse_duplicates and isinstance(error, core_ports.DuplicatePort):

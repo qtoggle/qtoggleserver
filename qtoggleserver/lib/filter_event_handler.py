@@ -29,6 +29,7 @@ EVENT_TYPE_CHOICES = [
     {"value": core_events.PortUpdate.TYPE, "display_name": "Port Update"},
     {"value": core_events.PortAdd.TYPE, "display_name": "Port Add"},
     {"value": core_events.PortRemove.TYPE, "display_name": "Port Remove"},
+    {"value": core_events.PortRename.TYPE, "display_name": "Port Rename"},
     {"value": core_events.DeviceUpdate.TYPE, "display_name": "Device Update"},
     {"value": core_events.FullUpdate.TYPE, "display_name": "Full Update"},
     {"value": slaves_events.SlaveDeviceUpdate.TYPE, "display_name": "Slave Device Update"},
@@ -41,7 +42,7 @@ EVENT_TYPE_CHOICES = [
 
 # The events that each part of the filter is about
 _EVENT_CLASSES = {
-    "port": core_events.PortEvent,
+    "port": (core_events.PortEvent, core_events.PortRename),
     "device": core_events.DeviceEvent,
     "slave": slaves_events.SlaveDeviceEvent,
     "peripheral": peripherals_events.PeripheralEvent,
@@ -203,7 +204,7 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
         self._filter: dict = filter or {}
 
         self._filter_event_types: set[str] | None = None
-        self._filter_event_classes: list[type[core_events.Event]] = []
+        self._filter_event_classes: list[type[core_events.Event] | tuple[type[core_events.Event], ...]] = []
         self._filter_attrs: dict[str, dict[str, Attribute | list[Attribute]]] = {}
         self._filter_expression: core_expressions.Expression | None = None
         self._filter_port_value_expression: core_expressions.Expression | None = None
@@ -374,6 +375,22 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
                 # current ones for a port the handler has seen neither for; either way, no attr has changed
                 new_attrs = old_attrs = dict(old_attrs) or await port.get_attrs()
 
+        elif isinstance(event, core_events.PortRename):
+            # The next event must be compared with what was known before the rename. If that's nothing, the rename has
+            # restarted the handler, because its filter mentions the port.
+            old_id, new_id = event.get_id(), event.get_new_id()
+            port = self._get_renamed_port(event)
+            attrs = self._port_attrs.pop(old_id, None)
+            if attrs is None and port:
+                attrs = await port.get_attrs()
+            if attrs is not None:
+                self._port_attrs.setdefault(new_id, attrs | {"id": new_id})
+            if port:
+                value_pair = (port.get_last_read_value(),) * 2
+            new_attrs = (attrs or {}) | {"id": new_id}
+            old_attrs = new_attrs | {"id": old_id}
+            changed_attrs = {"id": (old_id, new_id)}
+
         elif isinstance(event, core_events.DeviceEvent):
             if isinstance(event, core_events.DeviceUpdate):
                 new_attrs = _drop_password_hashes(event.get_params())
@@ -420,6 +437,12 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
                 new_attrs = old_attrs = dict(old_attrs) or self._get_peripheral_attrs(peripheral.to_json())
 
         return value_pair, old_attrs, new_attrs, changed_attrs, added_attrs, removed_attrs
+
+    def _get_renamed_port(self, event: core_events.PortRename) -> core_ports.BasePort | None:
+        """Return `None` if the port isn't loaded."""
+
+        # A fake event leaves the port as it is
+        return core_ports.get(event.get_id() if self.is_event_fake() else event.get_new_id())
 
     @staticmethod
     def _get_peripheral_attrs(peripheral_json: GenericJSONDict) -> Attributes:
@@ -533,7 +556,7 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
 
         if isinstance(event, core_events.DeviceEvent):
             accepted = await self.accepts_device(event, old_attrs, new_attrs)
-        elif isinstance(event, core_events.PortEvent):
+        elif isinstance(event, _EVENT_CLASSES["port"]):
             accepted = await self.accepts_port(event, value_pair, old_attrs, new_attrs)
         elif isinstance(event, slaves_events.SlaveDeviceEvent):
             accepted = await self.accepts_slave(event, old_attrs, new_attrs)
@@ -643,6 +666,9 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
             await self.on_port_add(event, event.get_port(), value_pair[1], new_attrs)
         elif isinstance(event, core_events.PortRemove):
             await self.on_port_remove(event, event.get_port(), value_pair[1], new_attrs)
+        elif isinstance(event, core_events.PortRename):
+            port = self._get_renamed_port(event)
+            await self.on_port_rename(event, port, event.get_id(), event.get_new_id(), new_attrs)
         elif isinstance(event, core_events.DeviceUpdate):
             await self.on_device_update(event, old_attrs, new_attrs, changed_attrs, added_attrs, removed_attrs)
         elif isinstance(event, core_events.FullUpdate):
@@ -699,6 +725,11 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
         self, event: core_events.Event, port: core_ports.BasePort, value: NullablePortValue, attrs: Attributes
     ) -> None:
         pass
+
+    async def on_port_rename(
+        self, event: core_events.Event, port: core_ports.BasePort | None, old_id: str, new_id: str, attrs: Attributes
+    ) -> None:
+        """`port` is `None` if it isn't loaded, such as when its peripheral is disabled."""
 
     async def on_device_update(
         self,

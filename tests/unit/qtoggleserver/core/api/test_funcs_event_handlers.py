@@ -410,6 +410,7 @@ class TestTest:
         for type_, params, get_subject, subject in (
             ("port-update", {"id": "nid1", "online": False}, lambda e: e.get_port().get_id(), "nid1"),
             ("port-remove", {"id": "nid1", "permanent": True}, lambda e: e.is_permanent(), True),
+            ("port-rename", {"id": "nid1", "new_id": "new"}, lambda e: (e.get_id(), e.get_new_id()), ("nid1", "new")),
             ("slave-device-update", {"name": "hub", "online": False}, lambda e: e.get_slave().key, "hub"),
             (
                 "peripheral-update",
@@ -450,6 +451,8 @@ class TestTest:
             ({"type": "port-update", "params": {"id": ["bid1"]}}, "params"),
             ({"type": "port-update", "params": {}}, "params.id"),
             ({"type": "port-update", "params": {"id": "nid1", "value": "abc"}}, "params.value"),
+            ({"type": "port-rename", "params": {"id": "missing", "new_id": "new"}}, "params.id"),
+            ({"type": "port-rename", "params": {"id": "nid1"}}, "params.new_id"),
             ({"type": "slave-device-update", "params": {"name": "missing"}}, "params.name"),
             ({"type": "slave-device-update", "params": {"name": "hub", "attrs": 1}}, "params"),
             ({"type": "peripheral-remove", "params": {"id": "missing"}}, "params.id"),

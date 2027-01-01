@@ -1,6 +1,7 @@
 import abc
 import asyncio
 import contextlib
+import copy
 import inspect
 import logging
 import re
@@ -8,7 +9,7 @@ import time
 
 from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, ValuesView
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, Self
 
 from qtoggleserver import persist
 from qtoggleserver.conf import settings
@@ -535,6 +536,15 @@ class BasePort(logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
 
     def get_id(self) -> str:
         return self._id
+
+    def copy_with_id(self, id_: str) -> Self:
+        """Return a copy with another id, for events about a port that was renamed but isn't loaded anymore."""
+
+        port = copy.copy(self)
+        port._id = id_
+        port.invalidate_attrs()
+
+        return port
 
     def get_prefix_owner(self) -> object | None:
         """Return who reserved the prefix of the id for its own ports, such as a slave; local ports have none."""

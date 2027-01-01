@@ -143,6 +143,10 @@ export function testParams(
             : subject === 'port' ? {id: item.id, permanent: true} : {id: item.id}
     }
 
+    if (type === 'port-rename') {
+        return {id: item.id, new_id: `${String(item.id)}_new`}
+    }
+
     const params = withoutDefinitions({...item})
     if (subject !== 'slave') {
         const value = subject === 'port' ? {value: [part.value ?? params.value].flat()[0]} : {}
