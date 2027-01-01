@@ -100,6 +100,15 @@ class TestRenamePorts:
         await core_ports.rename_ports({"x": "y"})
         assert await get_old_ids() == {"y": []}
 
+    async def test_old_ids_after_rename_back(self):
+        """Should list each old id once, where it was last used, and never the current one."""
+
+        await save("a")
+        for old_id, new_id in (("a", "b"), ("b", "c"), ("c", "b"), ("b", "a")):
+            await core_ports.rename_ports({old_id: new_id})
+
+        assert await get_old_ids() == {"a": ["c", "b"]}
+
     async def test_unchanged_id(self, mock_num_port1):
         await save("nid1")
         await core_ports.rename_ports({"nid1": "nid1"})

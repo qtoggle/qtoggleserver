@@ -64,6 +64,15 @@ function withValueAt(root: Tree, path: string[], value: unknown): Tree {
     return copy
 }
 
+/** A copy of `root` without what is at `path`, nor the parents that this leaves empty. */
+function withoutValueAt(root: Tree, path: string[]): Tree {
+    const copy = withValueAt(root, path, undefined)
+    const parent = path.slice(0, -1)
+    const value = valueAt(copy, parent)
+
+    return parent.length && value && !Object.keys(value).length ? withoutValueAt(copy, parent) : copy
+}
+
 export interface LoadedData {
     mainDevice: DeviceAttrs | null
     ports: Port[]
@@ -231,7 +240,7 @@ export const useDataStore = defineStore('data', () => {
                 // The server has moved these, too. Prefs are saved as a whole, so old ones would undo that.
                 const options = getPref(optionsPath(id))
                 if (options !== undefined) {
-                    const others = withValueAt(prefs.value, optionsPath(id), undefined)
+                    const others = withoutValueAt(prefs.value, optionsPath(id))
                     prefs.value = withValueAt(others, optionsPath(newId), options)
                 }
                 break
