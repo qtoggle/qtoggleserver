@@ -1,3 +1,5 @@
+import errno
+
 import pytest
 
 from qtoggleserver import peripherals
@@ -73,6 +75,45 @@ class TestConfigure:
     async def test_same_number_twice(self, add):
         with pytest.raises(InvalidParamError):
             await add({"pump": {"no": 17}, "lamp": {"no": 17}})
+
+
+class TestValue:
+    async def test_read(self, pins, add):
+        await add({"button": {"no": 17, "output": False}})
+        port = core_ports.get("button")
+        assert await port.read_value() is False
+
+        (pins / "gpio17" / "value").write_text("1")
+        assert await port.read_value() is True
+
+    async def test_write(self, pins, add):
+        await add({"pump": {"no": 17, "output": True}})
+        port = core_ports.get("pump")
+        for value, text in ((True, "1"), (False, "0")):
+            await port.write_value(value)
+            assert (pins / "gpio17" / "value").read_text() == text
+            assert await port.read_value() is value
+
+    async def test_controller_reconnected(self, pins, add, mocker):
+        """Should open the GPIO again, without setting it up again."""
+
+        await add({"pump": {"no": 17, "output": True, "initial_value": False}})
+        (pins / "gpio17" / "direction").write_text("-")
+        (pins / "gpio17" / "value").write_text("1")
+        port = core_ports.get("pump")
+        mocker.patch.object(port, "_val_file").seek.side_effect = OSError(errno.ENODEV, "No such device")
+
+        assert await port.read_value() is True
+        assert direction(pins, 17) == "-"
+
+    async def test_missing_gpio(self, add):
+        """Should leave the port disabled, without a problem for the others."""
+
+        with pytest.raises(OSError):
+            await add({"button": {"no": 17}, "pump": {"no": 99}})
+
+        assert core_ports.get("button").is_enabled()
+        assert not core_ports.get("pump").is_enabled()
 
 
 class TestReplacedPorts:

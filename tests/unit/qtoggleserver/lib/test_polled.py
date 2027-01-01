@@ -5,6 +5,7 @@ from datetime import timedelta
 
 import pytest
 
+from qtoggleserver.core.drivers import InvalidParamError
 from qtoggleserver.lib.polled import PolledPeripheral, PolledPort
 
 
@@ -114,6 +115,24 @@ class TestPollInterval:
         assert peripheral._poll_task is None
         await peripheral.handle_disable()
         await peripheral.handle_cleanup()
+
+    @pytest.mark.parametrize("value", [-1, 86401, 1.5, "5", None])
+    def test_wrong_value(self, value):
+        with pytest.raises(InvalidParamError):
+            MockPolledPeripheral.check_params({"poll_interval": value})
+
+    @pytest.mark.parametrize("value", [0, 5, 86400])
+    def test_right_value(self, value):
+        MockPolledPeripheral.check_params({"poll_interval": value})
+
+    async def test_old_settings(self, caplog):
+        """Should ignore the interval that older versions saved for each port, and load the rest."""
+
+        port = MockPolledPort(MockPolledPeripheral(name="test"), "port1")
+        await port.from_persisted({"id": "test.port1", "tag": "t", "read_interval": 5})
+
+        assert await port.get_attr("tag") == "t"
+        assert "failed" not in caplog.text
 
     async def test_port_has_no_read_interval(self):
         port = MockPolledPort(MockPolledPeripheral(name="test"), "port1")
