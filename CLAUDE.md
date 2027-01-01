@@ -140,6 +140,7 @@ Code that is only there for older versions of the server, or for older implement
 
 ### Tests
 - `tests/unit/` and `tests/integration/`, run via `pytest` with `asyncio_mode = "auto"` (no `@pytest.mark.asyncio` needed).
+- `tests/integration/servers/` runs real servers, such as a master with its slave, each in a process of its own. Use it for what spans servers or restarts.
 - Use `MockPersistDriver`, `MockBooleanPort`/`MockNumberPort`, and `MockPeripheral` from `tests/unit/qtoggleserver/mock/` in fixtures.
 - Mock `asyncio.Lock` with `mocker.patch("asyncio.Lock")` when creating ports outside the running event loop.
 - `tests/conftest.py` provides common fixtures (`mock_persist_driver`, `mock_num_port1`, etc.).

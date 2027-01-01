@@ -761,6 +761,18 @@ class TestSlaveRenameEvents:
             ("port-rename", "slave1.port2", "slave2.port2", True),
         ]
 
+    @pytest.mark.parametrize("host, new_host", [("slave1", "slave2"), ("192.168.1.2", "192.168.1.2")])
+    async def test_host(self, slave, mocker, host, new_host) -> None:
+        """Test that a host name which is the name of the slave follows it, at once rather than when DNS does."""
+
+        slave._host = host
+        slave._cached_attrs = {"name": "slave1", "ip_address_current": "192.168.1.2"}
+        set_mapping = mocker.patch("qtoggleserver.slaves.devices.system_dns.set_custom_dns_mapping")
+        await self.rename(slave)
+
+        assert slaves_devices.get("slave2").get_host() == new_host
+        assert [c.args for c in set_mapping.call_args_list] == ([("slave2", "192.168.1.2")] if host == "slave1" else [])
+
     async def test_port_gone(self, slave, port_events, mocker) -> None:
         self.ports.pop()
         mocker.patch.object(Slave, "_load_ports")  # would bring the port back from its saved data

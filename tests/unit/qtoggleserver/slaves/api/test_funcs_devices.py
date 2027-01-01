@@ -53,6 +53,29 @@ class TestForwardQuery:
         assert slave.api_call.call_args.args[1] == path
 
 
+class TestAdd:
+    @pytest.mark.parametrize(
+        "name, error",
+        [
+            ("old", {"error": "duplicate-device"}),
+            ("master", {"error": "duplicate-device"}),
+            ("inverter", {"error": "reserved-prefix", "prefix": "inverter"}),
+        ],
+    )
+    async def test_name_taken(self, slave, mock_api_request_maker, mocker, name, error):
+        mocker.patch.object(core_device_attrs, "name", "master")
+        mocker.patch.object(Slave, "api_call", return_value={"name": name})
+        port_prefixes.reserve("inverter")
+        request = mock_api_request_maker("POST", "/devices", access_level=core_api.ACCESS_LEVEL_ADMIN)
+        params = {"scheme": "http", "host": "h2", "port": 80, "path": "/", "admin_password": "", "poll_interval": 5}
+        with pytest.raises(core_api.APIError) as e:
+            await devices_api_funcs.post_slave_devices(request, params)
+
+        assert e.value.status == 400
+        assert e.value.to_json() == error
+        assert list(slaves_devices.get_all()) == [slave]
+
+
 class TestForwardRename:
     @pytest.fixture(autouse=True)
     async def taken(self, slave, mocker):

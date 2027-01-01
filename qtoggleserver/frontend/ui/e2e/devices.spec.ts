@@ -196,6 +196,31 @@ test('asks before renaming the device and follows it to its new name', async ({p
     expect((await slaveDevices(request)).map(d => d.name)).toEqual(['e2e_renamed'])
 })
 
+for (const subpage of ['', '/history']) {
+    test(`keeps the page of a port open when it is renamed on the device${subpage}`, async ({page, request, slave}) => {
+        const peripheral = (name: string) => ({data: {
+            driver: 'e2e_peripherals.E2EPeripheral', name, params: {port_ids: ['relay']}
+        }})
+        expect((await request.post(`${slave.api}/peripherals`, peripheral('e2e_lamp'))).ok()).toBe(true)
+        try {
+            await addSlave(request, slave)
+            await page.goto(`/ui/ports/${SLAVE_NAME}/e2e_lamp.relay${subpage}`)
+            await expect(page.getByTestId('port-title')).toHaveText(/relay/)
+
+            const response = await request.patch(`${slave.api}/peripherals/e2e_lamp`, peripheral('e2e_lamp2'))
+            expect(response.ok()).toBe(true)
+            await expect(page).toHaveURL(new RegExp(`/${SLAVE_NAME}/e2e_lamp2\\.relay${subpage}$`))
+            await expect(page.getByTestId('port-title')).toHaveText(/e2e_lamp2/)
+            await expect(page.getByText('Page not found.')).toBeHidden()
+        }
+        finally {
+            for (const name of ['e2e_lamp', 'e2e_lamp2']) {
+                await request.delete(`${slave.api}/peripherals/${name}`)
+            }
+        }
+    })
+}
+
 test('does not rename the device when the question is answered with no', async ({page, request, slave}) => {
     await addSlave(request, slave)
     await openForm(page)
