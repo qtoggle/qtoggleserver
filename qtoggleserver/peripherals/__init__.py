@@ -122,7 +122,10 @@ class PeripheralManager(DriverManager[Peripheral]):
     async def _move_data_and_references(id_: str, new_id: str, new_port_ids: dict[str, str]) -> None:
         """Do what a rename needs, once the new peripheral has replaced the old one. Without a rename, do nothing."""
 
-        if new_id == id_:
+        # Either may change without the other: a name may be the same as the old id, and there may be no ports
+        new_port_ids = {o: n for o, n in new_port_ids.items() if o != n}
+        peripheral_ids = {id_: new_id} if new_id != id_ else {}
+        if not new_port_ids and not peripheral_ids:
             return
 
         moved_port_ids = {}
@@ -131,7 +134,7 @@ class PeripheralManager(DriverManager[Peripheral]):
             moved_port_ids = new_port_ids
         finally:
             # The peripheral has its new id, even if the data of its ports can't be moved
-            await core_references.replace(Renames(port_ids=moved_port_ids, peripheral_ids={id_: new_id}))
+            await core_references.replace(Renames(port_ids=moved_port_ids, peripheral_ids=peripheral_ids))
 
     async def trigger_update(self, p: Peripheral) -> None:
         await p.trigger_update()

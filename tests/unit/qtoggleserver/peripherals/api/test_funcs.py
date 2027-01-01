@@ -732,6 +732,18 @@ class TestRename:
         assert renames == [core_references.Renames(new_port_ids, peripheral_ids={p.get_id(): new_p.get_id()})]
         assert p.get_id() != new_p.get_id()
 
+    async def test_name_same_as_id(self, renames):
+        """Should move the data of the ports, which get a prefix, although the id of the peripheral stays."""
+
+        p = await self.add(id="p1")
+        await p.get_port("id1").set_attr("display_name", "Pump")
+        p.get_port("id1").save_asap()
+        new_p = await self.rename(p, "p1")
+
+        assert new_p.get_id() == "p1"
+        assert await new_p.get_port("id1").get_attr("display_name") == "Pump"
+        assert renames == [core_references.Renames({"id1": "p1.id1", "id2": "p1.id2"})]
+
     async def test_references_without_rename(self, renames):
         for name in ("p1", None):
             p = await self.add(name)
