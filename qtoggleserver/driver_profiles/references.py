@@ -1,4 +1,4 @@
-"""Keeps the profiles of event handlers working when ports or slaves are renamed."""
+"""Keeps the profiles of event handlers working when ports, slaves or peripherals are renamed."""
 
 import logging
 

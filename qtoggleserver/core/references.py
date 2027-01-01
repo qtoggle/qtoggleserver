@@ -1,5 +1,5 @@
-"""Keeps whatever refers to ports and slaves working when they are renamed. Each part of the server that keeps their ids
-and names, such as expressions or the dashboard, adds a handler that replaces them."""
+"""Keeps whatever refers to ports, slaves and peripherals working when they are renamed. Each part of the server that
+keeps their ids and names, such as expressions or the dashboard, adds a handler that replaces them."""
 
 import logging
 
@@ -13,6 +13,7 @@ class Renames:
 
     port_ids: dict[str, str] = field(default_factory=dict)
     slave_names: dict[str, str] = field(default_factory=dict)
+    peripheral_ids: dict[str, str] = field(default_factory=dict)
 
 
 type Handler = Callable[[Renames], Awaitable[None]]
