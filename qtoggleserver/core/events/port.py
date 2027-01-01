@@ -48,6 +48,31 @@ class PortRemove(PortEvent):
         return {"id": self.get_port().get_id(), "permanent": self._permanent}
 
 
+class PortRename(Event):
+    """Not a `PortEvent`, since the port may not be loaded."""
+
+    REQUIRED_ACCESS = core_api.ACCESS_LEVEL_VIEWONLY
+    TYPE = "port-rename"
+
+    def __init__(self, id_: str, new_id: str, timestamp: float | None = None) -> None:
+        self._id = id_
+        self._new_id = new_id
+
+        super().__init__(timestamp)
+
+    def __str__(self) -> str:
+        return f"{self._type}({self._id} to {self._new_id}) event"
+
+    def get_id(self) -> str:
+        return self._id
+
+    def get_new_id(self) -> str:
+        return self._new_id
+
+    async def make_params(self) -> GenericJSONDict:
+        return {"id": self._id, "new_id": self._new_id}
+
+
 class PortUpdate(PortEvent):
     REQUIRED_ACCESS = core_api.ACCESS_LEVEL_VIEWONLY
     TYPE = "port-update"

@@ -164,6 +164,7 @@ export type ServerEvent =
     | {type: 'value-change', params: {id: string, value: PortValue, old_value?: PortValue}}
     | {type: 'port-add' | 'port-update', params: Port}
     | {type: 'port-remove', params: {id: string, permanent?: boolean}}
+    | {type: 'port-rename', params: {id: string, new_id: string}}
     | {type: 'device-update', params: DeviceAttrs}
     | {type: 'full-update', params: Record<string, never>}
     | {type: 'slave-device-add' | 'slave-device-update', params: SlaveDevice}

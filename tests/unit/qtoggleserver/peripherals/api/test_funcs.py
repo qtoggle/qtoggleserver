@@ -311,7 +311,7 @@ class TestPatchPeripheral:
 
         spy_cleanup_ports.assert_called_once_with(persisted_data=False, trigger_event=False)
         spy_replace.assert_called_once_with("peripheral1", _driver_args(payload))
-        spy_init_ports.assert_called_once_with(refuse_duplicates=True)
+        spy_init_ports.assert_called_once_with(refuse_duplicates=True, port_renames=mocker.ANY)
         spy_trigger_update.assert_called_once_with()
         assert result == MOCK_PERIPHERAL2_DATA
 
@@ -894,8 +894,8 @@ class TestPeripheralSlaveNameClash:
         await peripherals.remove(MOCK_PERIPHERAL3_DATA["id"], persisted_data=True)
 
 
-class TestPatchPeripheralPortRemoveEvents:
-    """The old ports' port-remove events must say whether the ports come back, whatever the outcome."""
+class TestPatchPeripheralPortEvents:
+    """The events must say what happens to the old ports, whatever the outcome."""
 
     @pytest.fixture
     async def peripheral(self, mock_persist_driver):
@@ -915,6 +915,11 @@ class TestPatchPeripheralPortRemoveEvents:
                 events.append(("remove", event.get_port().get_id(), event.is_permanent()))
             elif isinstance(event, core_events.PortAdd):
                 events.append(("add", event.get_port().get_id()))
+            elif isinstance(event, core_events.PortRename):
+                assert event.get_id() not in {p.get_id() for p in core_ports.get_all()}
+                events.append(("rename", event.get_id(), event.get_new_id()))
+            elif isinstance(event, core_events.PortUpdate):
+                events.append(("update", event.get_port().get_id()))
 
         mocker.patch("qtoggleserver.core.events.trigger", side_effect=trigger)
         return events
@@ -949,12 +954,64 @@ class TestPatchPeripheralPortRemoveEvents:
     async def test_rename(self, peripheral, port_events, mock_api_request_maker):
         await self.patch(mock_api_request_maker, {"name": "p2"})
 
+        assert port_events == [("rename", "p1.id1", "p2.id1"), ("rename", "p1.id2", "p2.id2")]
+
+    async def test_rename_with_other_changes(self, peripheral, port_events, mock_api_request_maker, mocker):
+        make_port_args = MockPeripheral.make_port_args
+
+        class NamedPort(MockPeripheralPort):
+            async def attr_get_display_name(self):
+                return "Other"
+
+        async def make_other_port_args(p):
+            return [a | ({"driver": NamedPort} if a["id"] == "id2" else {}) for a in await make_port_args(p)]
+
+        mocker.patch.object(MockPeripheral, "make_port_args", make_other_port_args)
+        await self.patch(mock_api_request_maker, {"name": "p2"})
+
+        assert port_events == [("rename", "p1.id1", "p2.id1"), ("rename", "p1.id2", "p2.id2"), ("update", "p2.id2")]
+
+    async def test_rename_of_unloaded_ports(self, peripheral, port_events, mock_api_request_maker, mocker):
+        """Should tell about ports that only have saved data, whether they come back with the rename or not."""
+
+        for id_ in ("p1.gone", "p1.id2"):
+            await persist.replace("ports", id_, {"display_name": "Old"})
+        await peripheral.remove_port("id2")
+        port_events.clear()
+        await self.patch(mock_api_request_maker, {"name": "p2"})
+
         assert port_events == [
-            ("remove", "p1.id1", True),
-            ("remove", "p1.id2", True),
-            ("add", "p2.id1"),
+            ("rename", "p1.id1", "p2.id1"),
+            ("rename", "p1.id2", "p2.id2"),
             ("add", "p2.id2"),
+            ("rename", "p1.gone", "p2.gone"),
         ]
+
+    async def test_rename_overlapping_ids(self, port_events, mock_persist_driver, mocker):
+        """Should not send renames if two ports have the same id, one before and the other after."""
+
+        make_port_args = MockPeripheral.make_port_args
+
+        async def make_dotted_port_args(p):
+            return [a | {"id": id_} for a, id_ in zip(await make_port_args(p), ("b.x", "x"), strict=True)]
+
+        mocker.patch.object(MockPeripheral, "make_port_args", make_dotted_port_args)
+        p = await peripherals.add({"driver": MOCK_PERIPHERAL1_DATA["driver"], "dummy_param": "v1", "name": "a.b"})
+        await p.init_ports()
+        port_events.clear()
+        p = await peripherals.manager.rebuild(p, p.to_persisted() | {"name": "a"})
+        await p.cleanup_ports(persisted_data=True, trigger_event=False)
+        await peripherals.remove(p.get_id())
+
+        assert sorted(port_events[:2]) == [("remove", "a.b.b.x", False), ("remove", "a.b.x", False)]
+        assert port_events[2:4] == [("add", "a.b.x"), ("add", "a.x")]
+
+    async def test_rename_move_failure(self, peripheral, port_events, mock_api_request_maker, mocker):
+        mocker.patch("qtoggleserver.core.ports.move_port_data", side_effect=OSError)
+        with pytest.raises(core_api.APIError, match="invalid-request"):
+            await self.patch(mock_api_request_maker, {"name": "p2"})
+
+        assert sorted(port_events) == [("remove", "p1.id1", False), ("remove", "p1.id2", False)]
 
     async def test_rename_rolled_back(self, peripheral, port_events, mock_api_request_maker, mocker):
         mocker.patch.object(MockPeripheral, "handle_init", side_effect=[RuntimeError("broken"), None])
@@ -976,7 +1033,12 @@ class TestPatchPeripheralPortRemoveEvents:
         with pytest.raises(core_api.APIError, match="invalid-request"):
             await self.patch(mock_api_request_maker, {"name": "p2"})
 
-        assert port_events == [("remove", "p1.id1", True), ("remove", "p1.id2", True)]
+        assert port_events == [
+            ("remove", "p1.id1", False),
+            ("rename", "p1.id1", "p2.id1"),
+            ("remove", "p1.id2", False),
+            ("rename", "p1.id2", "p2.id2"),
+        ]
         assert peripherals.get("p2")
 
 

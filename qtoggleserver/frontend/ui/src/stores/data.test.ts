@@ -68,6 +68,17 @@ describe('data store', () => {
         store.applyEvent({type: 'port-remove', params: {id: 'b'}})
         expect(Object.keys(store.ports)).toEqual(['a'])
 
+        store.applyEvent({type: 'port-rename', params: {id: 'a', new_id: 'c'}})
+        expect(store.ports).toEqual({c: makePort('c', {display_name: 'A'})})
+        expect(store.renamedPorts).toEqual({a: 'c'})
+        store.applyEvent({type: 'port-add', params: makePort('a')})
+        expect(store.renamedPorts).toEqual({})
+        store.applyEvent({type: 'port-rename', params: {id: 'c', new_id: 'a'}})
+        expect(store.ports).toEqual({a: makePort('a')})
+        expect(store.renamedPorts).toEqual({c: 'a'})
+        store.applyEvent({type: 'port-rename', params: {id: 'unknown', new_id: 'd'}})
+        expect(Object.keys(store.ports)).toEqual(['a'])
+
         const attrs = {name: 's', display_name: '', version: '1', api_version: '1.4', flags: []}
         const slave = {
             name: 's', enabled: true, online: true, scheme: 'http', host: 'h', port: 80, path: '/', poll_interval: 0,

@@ -877,6 +877,18 @@ class TestAttrChangeHandler:
         await core_main._attr_change_handler.process_event(event)
         assert core_main._pending_dep_changes == {"$nid1:", "$nid1", "$nid1?", "$nid1!"}
 
+    async def test_port_rename(self, mock_num_port1):
+        """PortRename should add the deps of the new id, and the next update should only add its availability if it has
+        changed since before the rename."""
+
+        handler = core_main._attr_change_handler
+        handler._last_availability.update({("old", "enabled"): True, ("old", "online"): True})
+        event = core_events.PortRename("old", "nid1")
+        await event.init_params()
+        await handler.process_event(event)
+        assert core_main._pending_dep_changes == {"$nid1:", "$nid1", "$nid1?", "$nid1!"}
+        assert handler._last_availability == {("nid1", "enabled"): True, ("nid1", "online"): True}
+
     async def test_port_add_while_disabled_does_not_add_value_dep(self, mocker, mock_num_port1):
         """PortAdd should not add `$port_id` when the port is added while already disabled — a newly added disabled
         port is not a real availability transition, since a nonexistent port was already unavailable."""

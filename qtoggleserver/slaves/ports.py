@@ -508,6 +508,14 @@ class SlavePort(core_ports.BasePort):
             "value_timestamp": self._cached_value_time_ms,
         }
 
+    def take_over(self, port: SlavePort) -> None:
+        """Continue with the values of the instance that this one replaces, until newer ones come."""
+
+        if self._cached_value_time_ms is None:
+            self._cached_value, self._cached_value_time_ms = port._cached_value, port._cached_value_time_ms
+        self._last_read_value = self._last_read_value or port._last_read_value
+        self._last_written_value = self._last_written_value or port._last_written_value
+
     async def handle_enable(self) -> None:
         # Fetch current port value, but not before slaves are ready. Slaves aren't ready during initial loading at
         # startup, at which point we've got recent values for all slave ports

@@ -374,6 +374,12 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
                 # current ones for a port the handler has seen neither for; either way, no attr has changed
                 new_attrs = old_attrs = dict(old_attrs) or await port.get_attrs()
 
+        elif isinstance(event, core_events.PortRename):
+            # The next event must be compared with what was known before the rename
+            attrs, new_id = self._port_attrs.pop(event.get_id(), None), event.get_new_id()
+            if attrs is not None:
+                self._port_attrs.setdefault(new_id, attrs | {"id": new_id})
+
         elif isinstance(event, core_events.DeviceEvent):
             if isinstance(event, core_events.DeviceUpdate):
                 new_attrs = _drop_password_hashes(event.get_params())

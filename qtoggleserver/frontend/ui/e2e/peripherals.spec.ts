@@ -435,6 +435,22 @@ test('follows a renamed peripheral to its new address', async ({page, request}) 
     await expect(row(page, 'e2e_lamp')).toBeHidden()
 })
 
+for (const subpage of ['', '/history']) {
+    test(`keeps the page of a port open when its peripheral is renamed${subpage}`, async ({page, request}) => {
+        await addPeripheral(request, 'e2e_lamp', {params: {port_ids: ['relay']}})
+        const {name} = await (await request.get('/api/device')).json()
+        await page.goto(`/ui/ports/${name}/e2e_lamp.relay${subpage}`)
+        await expect(page.getByTestId('port-title')).toHaveText(/relay/)
+
+        const data = {driver: DRIVER, name: 'e2e_lamp2', params: {port_ids: ['relay']}}
+        expect((await request.patch('/api/peripherals/e2e_lamp', {data})).ok()).toBe(true)
+
+        await expect(page).toHaveURL(new RegExp(`/e2e_lamp2\\.relay${subpage}$`))
+        await expect(page.getByTestId('port-title')).toHaveText(/e2e_lamp2/)
+        await expect(page.getByText('Page not found.')).toBeHidden()
+    })
+}
+
 test('shows what the server refused when applying', async ({page, request}) => {
     await addPeripheral(request, 'e2e_lamp')
     await page.goto('/ui/peripherals/e2e_lamp')

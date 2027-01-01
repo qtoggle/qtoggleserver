@@ -6,6 +6,7 @@ import pytest
 
 from qtoggleserver import peripherals, persist
 from qtoggleserver.conf import settings
+from qtoggleserver.core import events as core_events
 from qtoggleserver.core import main as core_main
 from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
@@ -354,11 +355,11 @@ class TestRenamePorts:
 
         replace = mocker.patch("qtoggleserver.core.references.replace")
 
-        await slave._handle_rename("slave2")
+        port_renames = await slave._handle_rename("slave2")
         port_ids = {} if fails else {"slave1.port1": "slave2.port1"}
         replace.assert_awaited_once_with(Renames(port_ids=port_ids, slave_names={"slave1": "slave2"}))
         with pytest.raises(OSError):
-            await slaves_devices._handle_rename(slave, "slave2")
+            await slaves_devices._handle_rename(slave, "slave2", port_renames)
 
         assert [r["id"] for r in await persist.query("slave_ports")] == ["slave1.port1" if fails else "slave2.port1"]
 
@@ -427,7 +428,254 @@ class TestRenamePorts:
             slave._start_listening()
             await slave._listen_task
 
-        rename.assert_called_once_with(slave, "slave2")
+        rename.assert_called_once_with(slave, "slave2", mocker.ANY)
+
+
+@pytest.fixture
+def port_events(mocker) -> list:
+    """The events of ports, each along with whether its port is loaded."""
+
+    events = []
+
+    async def trigger(event) -> None:
+        if isinstance(event, core_events.PortRename):
+            loaded = core_ports.get(event.get_new_id()) is not None
+            events.append(("port-rename", event.get_id(), event.get_new_id(), loaded))
+        elif isinstance(event, core_events.PortEvent):
+            events.append((event.TYPE, event.get_port().get_id()))
+
+    mocker.patch("qtoggleserver.core.events.trigger", trigger)
+
+    return events
+
+
+async def remove_slave_ports() -> None:
+    for port in list(core_ports.get_all()):
+        if isinstance(port, SlavePort):
+            await port.remove(trigger_event=False)
+
+
+class TestPortRenameEvent:
+    ATTRS = {"id": "port1", "type": "number", "enabled": False, "writable": True, "display_name": "Pump"}
+
+    @pytest.fixture(autouse=True)
+    async def isolate_slaves(self, mocker, slave) -> None:
+        mocker.patch.dict("qtoggleserver.slaves.devices._slaves_by_name", {"slave1": slave}, clear=True)
+        yield
+        await remove_slave_ports()
+
+    async def add_port(self, slave, **attrs) -> SlavePort:
+        return await slave._add_port(self.ATTRS | attrs)
+
+    async def rename(self, slave, id_: str = "port1", new_id: str = "port2") -> None:
+        await slave.handle_event({"type": "port-rename", "params": {"id": id_, "new_id": new_id}}, 1000)
+
+    async def test_loaded_port(self, slave, port_events, mock_num_port1, mock_persist_driver) -> None:
+        """Test that the port keeps what the master has for it, and its values."""
+
+        mock_persist_driver.enable_samples_support()
+        port = await self.add_port(slave)
+        await port.set_attr("tag", "t")
+        port.save_asap()
+        port._last_read_value, port._last_written_value = (5, 1000), (6, 900)
+        mock_num_port1.set_writable(True)
+        await mock_num_port1.set_attr("expression", "$slave1.port1")
+        await persist.save_sample("value_history", "slave1.port1", 1000, 1.0)
+        port_events.clear()
+
+        await self.rename(slave)
+
+        assert [e for e in port_events if e[1] != "nid1"] == [("port-rename", "slave1.port1", "slave1.port2", True)]
+        assert core_ports.get("slave1.port1") is None
+        new_port = core_ports.get("slave1.port2")
+        assert new_port.get_remote_id() == "port2"
+        assert await new_port.get_attr("id") == "slave1.port2"
+        assert await new_port.get_attr("tag") == "t"
+        assert await new_port.get_attr("display_name") == "Pump"
+        assert new_port.get_last_read_value() == 5
+        assert new_port.get_last_written_value() == 6
+        assert await mock_num_port1.get_attr("expression") == "$slave1.port2"
+        assert [(r["id"], r["tag"]) for r in await persist.query("slave_ports")] == [("slave1.port2", "t")]
+        assert [r["oid"] for r in await persist.query("value_history")] == ["slave1.port2"]
+
+    async def test_provisioning(self, slave) -> None:
+        """Test that changes made while the slave was offline still reach it after the rename."""
+
+        port = await self.add_port(slave)
+        await port.set_attr("display_name", "Changed")
+        port._provisioning.add("value")
+        port._cached_value, port._cached_value_time_ms = 7, 1000
+        port.save_asap()
+
+        await self.rename(slave)
+
+        new_port = core_ports.get("slave1.port2")
+        assert new_port.get_provisioning_attrs() == {"display_name": "Changed"}
+        assert new_port.get_provisioning_value() == 7
+
+    async def test_port_already_fetched(self, slave, port_events) -> None:
+        """Test that the old data wins if the port was fetched under its new id before the event came."""
+
+        await persist.insert("slave_ports", {"id": "slave1.port1", "tag": "old"})
+        port = await self.add_port(slave, id="port2", display_name="Fetched")
+        await port.set_attr("tag", "new")
+        port_events.clear()
+
+        await self.rename(slave)
+
+        new_port = core_ports.get("slave1.port2")
+        assert await new_port.get_attr("tag") == "old"
+        assert await new_port.get_attr("display_name") == "Fetched"
+        assert port_events == [("port-rename", "slave1.port1", "slave1.port2", True), ("port-add", "slave1.port2")]
+
+    async def test_unloaded_port(self, slave, port_events) -> None:
+        await persist.insert("slave_ports", {"id": "slave1.port1", "tag": "t"})
+
+        await self.rename(slave)
+
+        assert port_events == [("port-rename", "slave1.port1", "slave1.port2", False)]
+        assert [(r["id"], r["tag"]) for r in await persist.query("slave_ports")] == [("slave1.port2", "t")]
+
+    async def test_unknown_port(self, slave, port_events) -> None:
+        port = await self.add_port(slave, id="port2")
+        port_events.clear()
+
+        await self.rename(slave)
+
+        assert port_events == []
+        assert core_ports.get("slave1.port2") is port
+
+    async def test_storage_failure(self, slave, port_events, mocker) -> None:
+        """Test that the port is still there, as a new one, and that its old data isn't lost."""
+
+        port = await self.add_port(slave)
+        await port.set_attr("tag", "t")
+        port.save_asap()
+        port_events.clear()
+        mocker.patch("qtoggleserver.core.ports.move_port_data", side_effect=OSError)
+
+        await self.rename(slave)
+
+        assert port_events == [("port-remove", "slave1.port1"), ("port-add", "slave1.port2")]
+        assert (await persist.get("slave_ports", "slave1.port1"))["tag"] == "t"
+
+    async def test_chained(self, slave, port_events) -> None:
+        """Test two renames, one into the old id of the other, in the order that the slave sends them."""
+
+        for id_ in ("port1", "port2"):
+            port = await self.add_port(slave, id=id_)
+            await port.set_attr("tag", id_)
+            port.save_asap()
+        port_events.clear()
+
+        await self.rename(slave, "port2", "port3")
+        await self.rename(slave, "port1", "port2")
+
+        assert {r["id"]: r["tag"] for r in await persist.query("slave_ports")} == {
+            "slave1.port3": "port2",
+            "slave1.port2": "port1",
+        }
+        assert [e[2] for e in port_events if e[0] == "port-rename"] == ["slave1.port3", "slave1.port2"]
+
+    @pytest.mark.parametrize("online", [True, False])
+    async def test_listen_loop(self, slave, mocker, online) -> None:
+        """Test that the rename is handled, also before the slave counts as online, and that the ports are saved.
+        Going online saves them by itself."""
+
+        slave._online = online
+        slave._listen_session_id = "session"
+        fetch = mocker.AsyncMock(side_effect=[mocker.Mock(), asyncio.CancelledError])
+        mocker.patch("qtoggleserver.slaves.devices.AsyncHTTPClient").return_value.fetch = fetch
+        event = {"type": "port-rename", "params": {"id": "port1", "new_id": "port2"}}
+        mocker.patch("qtoggleserver.core.responses.parse", return_value=[event])
+        handle_event = mocker.patch.object(slave, "handle_event")
+
+        async def stop() -> None:
+            slave._listen_session_id = None
+
+        handle_online = mocker.patch.object(slave, "_handle_online", side_effect=stop)
+        save_ports = mocker.patch.object(slave, "_save_ports", side_effect=stop)
+        await slave._listen_loop()
+
+        handle_event.assert_awaited_once_with(event, mocker.ANY)
+        assert (save_ports.await_count, handle_online.await_count) == ((1, 0) if online else (0, 1))
+
+
+class TestSlaveRenameEvents:
+    """Test the events about the ports of a slave that is renamed."""
+
+    @pytest.fixture(autouse=True)
+    async def set_up(self, mocker, slave) -> None:
+        mocker.patch.dict("qtoggleserver.slaves.devices._slaves_by_name", {"slave1": slave}, clear=True)
+        mocker.patch.object(Slave, "wait_online")
+        self.device_attrs = {"name": "slave2", "flags": []}
+        self.ports = [{"id": id_, "type": "number", "enabled": False, "writable": True} for id_ in ("port1", "port2")]
+
+        async def api_call(slave, method, path, *args, **kwargs):
+            return [dict(p) for p in self.ports] if path == "/ports" else dict(self.device_attrs)
+
+        mocker.patch.object(Slave, "api_call", api_call)
+        slave._enabled = True
+        for attrs in self.ports:
+            await slave._add_port(attrs)
+        yield
+        for new_slave in list(slaves_devices.get_all()):
+            await slaves_devices.remove(new_slave)
+        await remove_slave_ports()
+
+    async def rename(self, slave) -> None:
+        port_renames = await slave._handle_rename("slave2")
+        await slaves_devices._handle_rename(slave, "slave2", port_renames)
+        await asyncio.sleep(0.01)  # the new slave also loads its saved ports in the background
+
+    async def test_ports_come_back(self, slave, port_events) -> None:
+        await self.rename(slave)
+
+        assert [e for e in port_events if e[0] != "port-update"] == [
+            ("port-rename", "slave1.port1", "slave2.port1", True),
+            ("port-rename", "slave1.port2", "slave2.port2", True),
+        ]
+
+    async def test_port_gone(self, slave, port_events) -> None:
+        self.ports.pop()
+        await self.rename(slave)
+
+        events = [e for e in port_events if e[0] != "port-update"]
+        assert events.count(("port-rename", "slave1.port1", "slave2.port1", True)) == 1
+        assert sum(e[:3] == ("port-rename", "slave1.port2", "slave2.port2") for e in events) == 1
+        assert not any(e[0] == "port-add" for e in events)
+
+    @pytest.mark.parametrize("method", ["remove", "fetch_and_update_device"])
+    async def test_slave_gone(self, slave, port_events, mocker, method) -> None:
+        port_renames = await slave._handle_rename("slave2")
+        assert port_events == []
+        patched = mocker.patch.object(Slave, method, side_effect=OSError)
+        with pytest.raises(OSError):
+            await slaves_devices._handle_rename(slave, "slave2", port_renames)
+
+        assert port_events == [
+            ("port-remove", "slave1.port1"),
+            ("port-rename", "slave1.port1", "slave2.port1", False),
+            ("port-remove", "slave1.port2"),
+            ("port-rename", "slave1.port2", "slave2.port2", False),
+        ]
+        mocker.stop(patched)
+
+    async def test_refused(self, slave, port_events, local_port_maker) -> None:
+        await local_port_maker("slave2.port2")
+        port_events.clear()
+        with pytest.raises(exceptions.DeviceAlreadyExists):
+            await slave._handle_rename("slave2")
+
+        assert sorted(port_events) == [("port-remove", "slave1.port1"), ("port-remove", "slave1.port2")]
+
+    async def test_failed_move(self, slave, port_events, mocker) -> None:
+        mocker.patch("qtoggleserver.core.ports.move_port_data", side_effect=OSError)
+        await self.rename(slave)
+
+        events = [e for e in port_events if e[0] != "port-update"]
+        assert sorted(events[:2]) == [("port-remove", "slave1.port1"), ("port-remove", "slave1.port2")]
+        assert events[2:] == [("port-add", "slave2.port1"), ("port-add", "slave2.port2")]
 
 
 class TestAddPortFailureIsolation:

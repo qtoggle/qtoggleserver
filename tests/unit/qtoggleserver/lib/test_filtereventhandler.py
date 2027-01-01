@@ -657,6 +657,34 @@ class TestFilterEventHandlerUpdateFromEvent(FilterEventHandlerTestBase):
         assert handler._port_attrs == {"nid1": {"display_name": "A"}}
         assert event.get_params() == params
 
+    async def test_port_rename(self, mock_num_port1, mocker):
+        """Should compare the first update after a rename with what was known before it."""
+
+        handler = ConcreteFilterEventHandler()
+        handler._port_attrs = {"old": {"id": "old", "display_name": "A"}}
+        await handler._update_from_event(core_events.PortRename("old", "nid1"))
+        assert handler._port_attrs == {"nid1": {"id": "nid1", "display_name": "A"}}
+
+        attrs = {"id": "nid1", "display_name": "B"}
+        mocker.patch.object(mock_num_port1, "get_attrs", new=mocker.AsyncMock(return_value=attrs))
+        event = core_events.PortUpdate(mock_num_port1)
+        await event.init_params()
+        assert (await handler._update_from_event(event))[3] == {"display_name": ("A", "B")}
+
+    async def test_port_rename_of_unknown_port(self):
+        handler = ConcreteFilterEventHandler()
+        await handler._update_from_event(core_events.PortRename("old", "new"))
+        assert handler._port_attrs == {}
+
+    async def test_port_rename_filtered(self, mocker):
+        """Should only give renames to handlers whose filter isn't about something else."""
+
+        for filter_, calls in ((None, 1), ({"port": {"id": "new"}}, 0), ({"type": "port-update"}, 0)):
+            handler = ConcreteFilterEventHandler(filter=filter_)
+            handler.on_event = mocker.AsyncMock()
+            await handler.process_event(core_events.PortRename("old", "new"))
+            assert handler.on_event.await_count == calls
+
     async def test_port_update(self, mock_num_port1, mocker):
         """Should compare a port update's attrs with the tracked ones and track the new ones."""
 

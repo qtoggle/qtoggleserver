@@ -7,7 +7,7 @@ import time
 import types
 
 from collections.abc import ValuesView
-from typing import Any
+from typing import Any, cast
 
 from tornado.httpclient import AsyncHTTPClient, HTTPRequest
 
@@ -22,6 +22,7 @@ from qtoggleserver.core import references as core_references
 from qtoggleserver.core import responses as core_responses
 from qtoggleserver.core.api import auth as core_api_auth
 from qtoggleserver.core.device import attrs as core_device_attrs
+from qtoggleserver.core.port_renames import PortRenames
 from qtoggleserver.core.references import Renames
 from qtoggleserver.core.typing import Attribute, Attributes, GenericJSONDict, NullablePortValue
 from qtoggleserver.system import dns as system_dns
@@ -85,6 +86,7 @@ class Slave(logging_utils.LoggableMixin):
         provisioning_attrs: set[str] | None = None,
         provisioning_webhooks: bool = False,
         provisioning_reverse: bool = False,
+        port_renames: PortRenames | None = None,
         **kwargs,
     ) -> None:
         # The enabled value comes with kwargs but is ignored, as the slave will be explicitly enabled afterwards
@@ -132,6 +134,9 @@ class Slave(logging_utils.LoggableMixin):
         self._poll_started: bool = False
         self._poll_task: asyncio.Task | None = None
         self._poll_offline_counter: int = 0
+
+        # Sends the events about added ports, if this slave takes the place of one with another name
+        self._port_renames: PortRenames | None = port_renames
 
         # Attributes cache
         self._cached_attrs: Attributes = attrs or {}
@@ -226,8 +231,8 @@ class Slave(logging_utils.LoggableMixin):
 
                     # Upon renaming, what be basically do is remove the existing device and add it from scratch.
                     # This is being taken care of by the following handle_rename() calls, respectively.
-                    await self._handle_rename(name)
-                    asyncio_utils.fire_and_forget(_handle_rename(self, name))
+                    port_renames = await self._handle_rename(name)
+                    asyncio_utils.fire_and_forget(_handle_rename(self, name, port_renames))
 
                     raise exceptions.DeviceRenamed(self)
                 else:
@@ -240,10 +245,15 @@ class Slave(logging_utils.LoggableMixin):
         else:
             self._cached_attrs = attrs
 
-    async def _handle_rename(self, new_name: str) -> None:
+    async def _handle_rename(self, new_name: str) -> PortRenames:
+        """Return what must be told about the ports, once the slave is added back."""
+
+        ports = self._get_local_ports()
+        port_renames = await PortRenames.create(ports)
+
         # Disable device before removing it
         if self.is_enabled():
-            await self.disable()
+            await self.disable(trigger_port_events=False)
 
             # We have to trigger an update event here, to inform consumers about disabling
             await self.trigger_update()
@@ -252,19 +262,25 @@ class Slave(logging_utils.LoggableMixin):
             self.check_name(new_name)
         except exceptions.DeviceAlreadyExists as e:
             self.error("can't be renamed: %s", e)
+            await port_renames.finish()
             raise
 
         # None of the ports is loaded by now, since the slave is disabled
         try:
-            port_ids = await core_ports.get_unloaded_ids(self._name, SlavePort.PERSIST_COLLECTION)
-            new_port_ids = {i: f"{new_name}{i[len(self._name) :]}" for i in port_ids}
+            # Those that were loaded may not be saved yet
+            port_ids = {port.get_id() for port in ports}
+            port_ids |= set(await core_ports.get_unloaded_ids(self._name, SlavePort.PERSIST_COLLECTION))
+            new_port_ids = {i: f"{new_name}{i[len(self._name) :]}" for i in sorted(port_ids)}
             await core_ports.move_port_data(new_port_ids, SlavePort.PERSIST_COLLECTION)
+            port_renames.confirm(new_port_ids)
         except Exception:
             logger.exception("renaming ports persisted data failed")
             new_port_ids = {}
 
         # All at once, so that whatever refers to both the slave and its ports only changes once
         await core_references.replace(Renames(port_ids=new_port_ids, slave_names={self._name: new_name}))
+
+        return port_renames
 
     def check_name(self, name: str) -> None:
         """Raise `DeviceAlreadyExists` if this slave can't have the name, or its subclass `DeviceNameReserved` if only
@@ -338,7 +354,7 @@ class Slave(logging_utils.LoggableMixin):
         if self.is_permanently_offline() and self._name:
             asyncio_utils.fire_and_forget(self._load_ports())
 
-    async def disable(self) -> None:
+    async def disable(self, trigger_port_events: bool = True) -> None:
         if not self._enabled:
             return
 
@@ -357,7 +373,7 @@ class Slave(logging_utils.LoggableMixin):
         # Remove ports
         self.debug("removing ports")
         for port in self._get_local_ports():
-            await port.remove(persisted_data=False)
+            await port.remove(persisted_data=False, trigger_event=trigger_port_events)
 
         # Mark offline
         self._online = False
@@ -728,7 +744,10 @@ class Slave(logging_utils.LoggableMixin):
     async def _add_port(self, attrs: Attributes) -> core_ports.BasePort:
         self.debug("adding port %s", attrs["id"])
 
-        port = await core_ports.load_one(SlavePort, {"slave": self, "attrs": attrs})
+        port_args = {"slave": self, "attrs": attrs}
+        port = await core_ports.load_one(SlavePort, port_args, trigger_add=self._port_renames is None)
+        if self._port_renames:
+            await self._port_renames.announce(port)
 
         return port
 
@@ -903,13 +922,14 @@ class Slave(logging_utils.LoggableMixin):
                             break
 
                         # The ports may not be added yet. Going online fetches them all anyway, so these are stale.
+                        # That doesn't tell about renames, which also work without the port.
                         if not self._online and event["type"] in _PORT_EVENT_TYPES:
                             self.debug("ignoring event of type %s while offline", event["type"])
                             continue
 
                         try:
                             await self.handle_event(event, events_since_ms)
-                            if event["type"] in ("port-add", "port-remove", "port-update"):
+                            if event["type"] in ("port-add", "port-remove", "port-rename", "port-update"):
                                 needs_save_ports = True
                         except exceptions.DeviceRenamed:
                             self.debug("ignoring device renamed exception")
@@ -1270,6 +1290,39 @@ class Slave(logging_utils.LoggableMixin):
         # Keep the master-side data of a port that may come back, e.g. one of a disabled peripheral, or one removed
         # by a slave that doesn't tell
         await port.remove(persisted_data=permanent)
+
+    async def _handle_port_rename(self, id: str, new_id: str) -> None:
+        local_id, new_local_id = f"{self._name}.{id}", f"{self._name}.{new_id}"
+        port = core_ports.get(local_id)
+        if not port and not await persist.get(SlavePort.PERSIST_COLLECTION, local_id):
+            self.debug("ignoring rename of unknown port %s", local_id)
+            return
+
+        self.debug("port %s renamed remotely to %s", local_id, new_local_id)
+
+        # The port may have been fetched under its new id already, as a new one without the data of the old one
+        new_port = core_ports.get(new_local_id)
+        replaced_port = new_port or port
+        port_renames = await PortRenames.create([port] if port else [])
+        for p in (port, new_port):
+            if p:
+                await p.remove(persisted_data=False, trigger_event=False)
+
+        try:
+            try:
+                await core_ports.rename_ports({local_id: new_local_id}, SlavePort.PERSIST_COLLECTION)
+                port_renames.confirm({local_id: new_local_id})
+            except Exception:
+                self.error("failed to rename port %s, adding it as a new one", local_id, exc_info=True)
+
+            if replaced_port:
+                attrs = replaced_port.get_cached_attrs() | {"id": new_id}
+                args = {"slave": self, "attrs": attrs}
+                loaded_port = cast(SlavePort, await core_ports.load_one(SlavePort, args, trigger_add=False))
+                loaded_port.take_over(replaced_port)
+                await port_renames.announce(loaded_port)
+        finally:
+            await port_renames.finish()
 
     async def _handle_device_update(self, **attrs: Attribute) -> None:
         self._keep_provisioning_attrs(attrs)
@@ -1635,6 +1688,7 @@ async def add(
     enabled: bool = True,
     provisioning: list[str] | None = None,
     attrs: Attributes | None = None,
+    port_renames: PortRenames | None = None,
     **kwargs,
 ) -> Slave:
     slave = Slave(
@@ -1650,6 +1704,7 @@ async def add(
         provisioning_attrs=provisioning,
         # TODO provisioning_webhooks, provisioning_reverse
         attrs=attrs,
+        port_renames=port_renames,
     )
 
     slave.debug("starting add procedure")
@@ -1707,34 +1762,44 @@ async def remove(slave: Slave, ports_data: bool = True) -> None:
         port_prefixes.release(slave.get_name(), slave)
 
 
-async def _handle_rename(slave: Slave, new_name: str) -> None:
-    # Remove the slave. The data of its ports has already moved; if that failed, it must not be lost.
-    await remove(slave, ports_data=False)
+async def _handle_rename(slave: Slave, new_name: str, port_renames: PortRenames) -> None:
+    try:
+        # Remove the slave. The data of its ports has already moved; if that failed, it must not be lost.
+        await remove(slave, ports_data=False)
 
-    # Add the slave back; if its name was used as hostname, update it accordingly
+        # Add the slave back; if its name was used as hostname, update it accordingly
 
-    scheme, host, port, path, poll_interval, listen_enabled, admin_password_hash = (
-        slave.get_scheme(),
-        slave.get_host(),
-        slave.get_port(),
-        slave.get_path(),
-        slave.get_poll_interval(),
-        slave.is_listen_enabled(),
-        slave.get_admin_password_hash(),
-    )
+        scheme, host, port, path, poll_interval, listen_enabled, admin_password_hash = (
+            slave.get_scheme(),
+            slave.get_host(),
+            slave.get_port(),
+            slave.get_path(),
+            slave.get_poll_interval(),
+            slave.is_listen_enabled(),
+            slave.get_admin_password_hash(),
+        )
 
-    if host == slave.get_name():
-        slave.debug("updating hostname to follow device name")
-        host = new_name
-        attrs = slave.get_cached_attrs()
+        if host == slave.get_name():
+            slave.debug("updating hostname to follow device name")
+            host = new_name
+            attrs = slave.get_cached_attrs()
 
-        if attrs.get("ip_address_current"):
-            slave.debug("setting temporary DNS mapping from %s to %s", host, attrs["ip_address_current"])
-            system_dns.set_custom_dns_mapping(host, attrs["ip_address_current"], timeout=_TEMP_RENAME_DNS_TIMEOUT)
+            if attrs.get("ip_address_current"):
+                slave.debug("setting temporary DNS mapping from %s to %s", host, attrs["ip_address_current"])
+                system_dns.set_custom_dns_mapping(host, attrs["ip_address_current"], timeout=_TEMP_RENAME_DNS_TIMEOUT)
 
-    slave = await add(
-        scheme, host, port, path, poll_interval=0, listen_enabled=False, admin_password_hash=admin_password_hash
-    )
+        slave = await add(
+            scheme,
+            host,
+            port,
+            path,
+            poll_interval=0,
+            listen_enabled=False,
+            admin_password_hash=admin_password_hash,
+            port_renames=port_renames,
+        )
+    finally:
+        await port_renames.finish()
 
     # Enabling polling/listening will be done after the reset
 
