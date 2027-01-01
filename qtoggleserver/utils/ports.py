@@ -47,6 +47,12 @@ class PortReplaceEvents:
         if not new_ids.keys() & new_ids.values():  # consumers can't tell apart two ports that had the same id
             self._old_ids = {n: o for o, n in new_ids.items()}
 
+    def get_not_loaded_ids(self) -> set[str]:
+        """Return the new ids of the ports that weren't loaded before the rename, as long as no event has told about
+        them."""
+
+        return {new_id for new_id, old_id in self._old_ids.items() if old_id not in self._ports}
+
     async def trigger_removed(self) -> None:
         """Send `port-remove` for the ports that don't get a new id."""
 

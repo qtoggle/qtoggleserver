@@ -796,6 +796,27 @@ class TestSlaveRenameEvents:
         assert sum(e[:3] == ("port-rename", "slave1.port2", "slave2.port2") for e in events) == 1
         assert not any(e[0] == "port-add" for e in events)
 
+    async def test_saved_ports(self, slave, port_events) -> None:
+        """Test that ports that were only saved move, but don't come back, unless the slave still has them."""
+
+        for id_ in ("gone", "disabled"):
+            await persist.insert(SlavePort.PERSIST_COLLECTION, {"id": f"slave1.{id_}", "tag": id_})
+        self.ports.append({"id": "disabled", "type": "number", "enabled": False, "writable": True})
+        await self.rename(slave)
+
+        assert core_ports.get("slave2.gone") is None
+        assert (await persist.get(SlavePort.PERSIST_COLLECTION, "slave2.gone"))["tag"] == "gone"
+        assert [e for e in port_events if "gone" in e[1]] == [("port-rename", "slave1.gone", "slave2.gone", False)]
+        assert await core_ports.get("slave2.disabled").get_attr("tag") == "disabled"
+        assert ("port-add", "slave2.disabled") in port_events
+
+        # It only matters for the rename
+        new_slave = slaves_devices.get("slave2")
+        await new_slave.disable()
+        await new_slave.enable()
+        await asyncio.sleep(0.01)
+        assert core_ports.get("slave2.gone") is not None
+
     @pytest.mark.parametrize("method", ["remove", "fetch_and_update_device"])
     async def test_slave_gone(self, slave, port_events, mocker, method) -> None:
         replace_events = await slave._handle_rename("slave2")
