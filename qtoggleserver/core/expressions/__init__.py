@@ -72,7 +72,8 @@ def parse(self_port_id: str | None, sexpression: str, role: Role, pos: int = 1) 
 def replace_references(sexpression: str, renames: Renames, role: Role) -> str:
     """Return the text of an expression with old names replaced."""
 
-    if not any(old_id in sexpression for old_id in renames.port_ids):  # it may be a broken one, which isn't our concern
+    old_names = (*renames.port_ids, *renames.slave_names)
+    if not any(name in sexpression for name in old_names):  # it may be a broken one, which isn't our concern
         return sexpression
 
     expression = parse(None, sexpression, role)

@@ -91,6 +91,11 @@ class Expression(metaclass=abc.ABCMeta):
     def _get_deps(self) -> set[str]:
         return set()
 
+    def invalidate_deps(self) -> None:
+        """Forget the cached dependencies, after something that they come from has changed."""
+
+        self._cached_deps = None
+
     def replace_references(self, renames: Renames) -> bool:
         """Replace old names, without losing the state of functions. Tell if anything has changed."""
 

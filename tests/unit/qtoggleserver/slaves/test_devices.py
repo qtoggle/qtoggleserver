@@ -10,6 +10,7 @@ from qtoggleserver.core import main as core_main
 from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core import responses as core_responses
+from qtoggleserver.core.references import Renames
 from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.slaves import exceptions
 from qtoggleserver.slaves.devices import Slave
@@ -349,13 +350,57 @@ class TestRenamePorts:
         mocker.patch.object(slaves_devices, "add", side_effect=OSError)  # the slave isn't there to be added back
         await persist.insert("slave_ports", {"id": "slave1.port1", "tag": "t"})
         if fails:
-            mocker.patch("qtoggleserver.core.ports.rename_ports", side_effect=OSError)
+            mocker.patch("qtoggleserver.core.ports.move_port_data", side_effect=OSError)
+
+        replace = mocker.patch("qtoggleserver.core.references.replace")
 
         await slave._handle_rename("slave2")
+        port_ids = {} if fails else {"slave1.port1": "slave2.port1"}
+        replace.assert_awaited_once_with(Renames(port_ids=port_ids, slave_names={"slave1": "slave2"}))
         with pytest.raises(OSError):
             await slaves_devices._handle_rename(slave, "slave2")
 
         assert [r["id"] for r in await persist.query("slave_ports")] == ["slave1.port1" if fails else "slave2.port1"]
+
+    async def test_references(self, slave, mock_num_port1, mocker) -> None:
+        """Test that an expression gets the new name and the new port ids in a single change, and runs again."""
+
+        mock_num_port1.set_writable(True)
+        await mock_num_port1.set_attr("expression", "ADD($slave1.port1, #slave1:uptime, #slave10:uptime, #:uptime)")
+        trigger_update = mocker.patch.object(mock_num_port1, "trigger_update")
+        await persist.insert("slave_ports", {"id": "slave1.port1", "expression": "#slave1:uptime"})
+        assert "#slave1:" in mock_num_port1.get_expression().get_deps()
+
+        await slave._handle_rename("slave2")
+
+        expression = "ADD($slave2.port1, #slave2:uptime, #slave10:uptime, #:uptime)"
+        assert await mock_num_port1.get_attr("expression") == expression
+        assert "#slave2:" in mock_num_port1.get_expression().get_deps()
+        assert "#slave1:" not in mock_num_port1.get_expression().get_deps()
+        trigger_update.assert_called_once()
+
+    async def test_references_without_ports(self, slave, mock_num_port1, mock_persist_driver, mocker) -> None:
+        mock_persist_driver.enable_samples_support()
+        rename_samples = mocker.patch("qtoggleserver.core.history.rename_samples")
+        mock_num_port1.set_writable(True)
+        await mock_num_port1.set_attr("expression", "#slave1:uptime")
+
+        await slave._handle_rename("slave2")
+
+        assert await mock_num_port1.get_attr("expression") == "#slave2:uptime"
+        rename_samples.assert_not_called()
+
+    async def test_references_when_refused(self, slave, mock_num_port1, local_port_maker) -> None:
+        """Test that nothing changes if the slave can't have its new name."""
+
+        await local_port_maker("slave2.port2")
+        mock_num_port1.set_writable(True)
+        await mock_num_port1.set_attr("expression", "#slave1:uptime")
+
+        with pytest.raises(exceptions.DeviceAlreadyExists):
+            await slave._handle_rename("slave2")
+
+        assert await mock_num_port1.get_attr("expression") == "#slave1:uptime"
 
     @pytest.mark.parametrize("kind", ["poll", "listen"])
     async def test_noticed_by_own_task(self, slave, mocker, kind) -> None:
