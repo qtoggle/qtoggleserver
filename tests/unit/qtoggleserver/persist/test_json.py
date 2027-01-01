@@ -250,6 +250,10 @@ async def test_data_type_datetime(driver: BaseDriver) -> None:
     await misc.test_data_type_datetime(driver)
 
 
+async def test_data_type_string(driver: BaseDriver) -> None:
+    await misc.test_data_type_string(driver)
+
+
 async def test_data_type_list(driver: BaseDriver) -> None:
     await misc.test_data_type_list(driver)
 

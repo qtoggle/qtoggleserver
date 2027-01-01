@@ -184,7 +184,7 @@ def dumps(obj: Any, extra_types: str | ExtraTypes = ExtraTypes.NONE, **kwargs) -
     """
     # Treat primitive types separately to gain just a bit of performance
     if isinstance(obj, str):
-        return '"' + obj + '"'
+        return json.dumps(obj, ensure_ascii=False)  # keeps names readable in logs
     elif isinstance(obj, bool):
         return ["false", "true"][obj]
     elif isinstance(obj, (int, float)):
