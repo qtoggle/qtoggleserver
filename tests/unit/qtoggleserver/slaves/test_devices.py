@@ -369,6 +369,7 @@ class TestRenamePorts:
         await mock_num_port1.set_attr("expression", "ADD($slave1.port1, #slave1:uptime, #slave10:uptime, #:uptime)")
         trigger_update = mocker.patch.object(mock_num_port1, "trigger_update")
         await persist.insert("slave_ports", {"id": "slave1.port1", "expression": "#slave1:uptime"})
+        assert "#slave1:" in mock_num_port1.get_expression().get_deps()
 
         await slave._handle_rename("slave2")
 
