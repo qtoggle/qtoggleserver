@@ -252,6 +252,17 @@ class TestRenameInExpressions:
         assert await mock_num_port1.get_attr("expression") == "$b.x"
         trigger_update.assert_not_called()
 
+    async def test_new_id_was_an_old_one(self, mock_num_port1):
+        """Should replace each id only once, also when slaves look for ports, too."""
+
+        await slaves_devices.load()
+        mock_num_port1.set_writable(True)
+        await mock_num_port1.set_attr("expression", "ADD($a.x, $a.b.x)")
+
+        await core_ports.rename_ports({"a.x": "b.x", "a.b.x": "a.x"})
+
+        assert await mock_num_port1.get_attr("expression") == "ADD($b.x, $a.x)"
+
     async def test_saved_by_slaves(self, mocker):
         mocker.patch.object(core_references, "_handlers", [])
         await slaves_devices.load()
