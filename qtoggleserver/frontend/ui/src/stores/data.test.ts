@@ -190,6 +190,20 @@ describe('data store', () => {
             expect(putPrefs).not.toHaveBeenCalled()
         })
 
+        it('can still change prefs after a port with chart options is renamed', () => {
+            const store = useDataStore()
+            store.setLoaded({mainDevice: null, ports: [], slaves: [], peripherals: [],
+                prefs: {ports: {a: {x: {history_chart: {smooth: true}}, y: {history_chart: {smooth: false}}}}},
+                panels: [], settings: {}})
+
+            store.applyEvent({type: 'port-rename', params: {id: 'a.x', new_id: 'b.x'}})
+            store.applyEvent({type: 'port-rename', params: {id: 'a.y', new_id: 'b.y'}})
+            store.setPref(['ports', 'filter_type'], 'all')
+            expect(store.getPref(['ports', 'b'])).toEqual(
+                {x: {history_chart: {smooth: true}}, y: {history_chart: {smooth: false}}})
+            expect(store.getPref(['ports', 'filter_type'])).toBe('all')
+        })
+
         it('removes a pref, keeping the others, and does nothing for a missing one', () => {
             const store = useDataStore()
             store.setLoaded({mainDevice: null, ports: [], slaves: [], peripherals: [],
