@@ -86,6 +86,7 @@ class Slave(logging_utils.LoggableMixin):
         provisioning_attrs: set[str] | None = None,
         provisioning_webhooks: bool = False,
         provisioning_reverse: bool = False,
+        error: str | None = None,
         replace_events: PortReplaceEvents | None = None,
         **kwargs,
     ) -> None:
@@ -113,6 +114,9 @@ class Slave(logging_utils.LoggableMixin):
 
         # Indicates the online status
         self._online: bool = False
+
+        # Tells users why the slave was disabled, if they haven't done so themselves
+        self._error: str | None = error
 
         # Used to tell initial offline -> online transition from subsequent transitions
         self._initial_online: bool = True
@@ -262,6 +266,12 @@ class Slave(logging_utils.LoggableMixin):
             self.check_name(new_name)
         except exceptions.DeviceAlreadyExists as e:
             self.error("can't be renamed: %s", e)
+            self._error = (
+                f'The device is now called "{new_name}", a name that is already used by another device, a peripheral '
+                f"or other ports."
+            )
+            await self.save()
+            await self.trigger_update()
             await replace_events.trigger_not_loaded()
             raise
 
@@ -338,6 +348,7 @@ class Slave(logging_utils.LoggableMixin):
 
         self.debug("enabling device")
         self._enabled = True
+        self._error = None
         self._ready = False
         self._online = False
 
@@ -482,6 +493,7 @@ class Slave(logging_utils.LoggableMixin):
             "listen_enabled": self._listen_enabled,
             "last_seen": self._last_seen,
             "online": self._online,
+            "error": self._error,
             "provisioning": provisioning,
             "attrs": self.get_cached_attrs(),
         }
@@ -498,6 +510,7 @@ class Slave(logging_utils.LoggableMixin):
             "poll_interval": self._poll_interval,
             "listen_enabled": self._listen_enabled,
             "last_seen": self._last_seen,
+            "error": self._error,
             "attrs": self._cached_attrs.copy(),
             "webhooks": self._cached_webhooks.copy(),
             "reverse": self._cached_reverse.copy(),

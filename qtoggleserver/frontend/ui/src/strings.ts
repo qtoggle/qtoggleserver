@@ -822,6 +822,8 @@ export const strings = {
             confirmReconnect: 'Device will reconnect. Are you sure?',
             confirmTitle: 'Apply changes?',
             confirmApply: 'Apply',
+            disabledTitle: 'Device Was Disabled',
+            disabledFix: 'Rename the device, or whatever else uses the name, then enable the device again.',
             waitingOnline: 'Waiting for the device to come online...',
             waitingReconnect: 'Waiting for the device to reconnect...',
             offlineTimeout: 'Device is offline.',
