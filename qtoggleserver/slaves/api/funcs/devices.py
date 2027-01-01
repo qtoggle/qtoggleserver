@@ -98,8 +98,6 @@ async def add_slave_device(properties: GenericJSONDict) -> slaves_devices.Slave:
         raise core_api.APIError(500, "invalid-device") from e
     except slaves_exceptions.NoListenSupport as e:
         raise core_api.APIError(400, "no-listen-support") from e
-    except slaves_exceptions.DeviceAlreadyExists as e:
-        raise slaves_exceptions.adapt_api_error(e) from e
     except core_api.APIError:
         raise
 
