@@ -3,6 +3,8 @@ import re
 
 from collections.abc import Callable
 
+from qtoggleserver.core.references import Renames
+
 from .. import DEP_ASAP, exceptions, parse
 from ..base import EvalContext, EvalResult, Expression, Role
 from ..devices import DeviceAttr
@@ -52,6 +54,16 @@ class Function(Expression, metaclass=abc.ABCMeta):
             deps |= arg.get_deps()
 
         return deps
+
+    def replace_references(self, renames: Renames) -> bool:
+        changed = [arg.replace_references(renames) for arg in self.args]  # `any()` alone would stop at the first one
+        if not any(changed):
+            return False
+
+        self._str = None
+        self._cached_deps = None
+
+        return True
 
     def is_asap_eval_paused(self, now_ms: int) -> bool:
         return now_ms < self._get_min_asap_eval_paused_until_ms()

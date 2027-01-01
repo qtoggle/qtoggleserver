@@ -15,6 +15,8 @@ import qtoggleserver.drivers.peripherals  # noqa: F401 - registers the drivers
 from qtoggleserver import peripherals, persist, slaves, system, version, web
 from qtoggleserver.conf import metadata, settings
 from qtoggleserver.core import device, events, history, main, ports, reverse, sessions, vports, webhooks
+from qtoggleserver.driver_profiles import references as driver_profiles_references
+from qtoggleserver.frontend import references as frontend_references
 from qtoggleserver.slaves import devices as slaves_devices
 from qtoggleserver.utils import conf as conf_utils
 from qtoggleserver.utils import logging as logging_utils
@@ -197,6 +199,7 @@ async def cleanup_system() -> None:
 async def init_events() -> None:
     logger.info("initializing events")
     await events.init()
+    driver_profiles_references.init()
 
 
 async def cleanup_events() -> None:
@@ -258,6 +261,12 @@ async def cleanup_reverse() -> None:
     if settings.reverse.enabled:
         logger.info("cleaning up reverse API calls")
         await reverse.cleanup()
+
+
+async def init_frontend() -> None:
+    if settings.frontend.enabled:
+        logger.info("initializing frontend")
+        frontend_references.init()
 
 
 async def init_ports() -> None:
@@ -354,6 +363,7 @@ async def init() -> None:
     await init_webhooks()
     await init_reverse()
     await init_main()
+    await init_frontend()
     await init_ports()
     await init_slaves()
     await init_web()

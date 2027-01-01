@@ -14,6 +14,7 @@ from qtoggleserver.core import ports as core_ports
 from qtoggleserver.core.expressions import EvalContext
 from qtoggleserver.core.expressions import exceptions as expression_exceptions
 from qtoggleserver.core.expressions.exceptions import ExpressionEvalException
+from qtoggleserver.core.references import Renames
 from qtoggleserver.core.typing import Attribute, Attributes, GenericJSONDict, NullablePortValue
 from qtoggleserver.peripherals import Peripheral
 from qtoggleserver.peripherals import events as peripherals_events
@@ -220,6 +221,28 @@ class FilterEventHandler(core_events.Handler, metaclass=abc.ABCMeta):
 
         # Prepared here, so that a broken filter fails the handler once at load time, rather than every event
         self._prepare_filter()
+
+    @classmethod
+    def replace_references(cls, params: dict[str, Any], renames: Renames) -> dict[str, Any]:
+        params = super().replace_references(params, renames)
+        if not params.get("filter"):
+            return params
+
+        def replace(part: dict[str, Any], name: str) -> dict[str, Any]:
+            if not part.get(name):
+                return part
+            return part | {name: core_expressions.replace_references(part[name], renames, core_expressions.Role.FILTER)}
+
+        filter_ = replace(params["filter"], "expression")
+        if port := filter_.get("port"):
+            port = replace(port, "value_expression")
+            if ids := port.get("id"):
+                new_ids = renames.port_ids
+                ids = [new_ids.get(i, i) for i in ids] if isinstance(ids, list) else new_ids.get(ids, ids)
+                port = port | {"id": ids}
+            filter_ = filter_ | {"port": port}
+
+        return params | {"filter": filter_}
 
     def _prepare_filter(self) -> None:
         error = json_utils.find_schema_error(self._filter, _FILTER_SCHEMA)

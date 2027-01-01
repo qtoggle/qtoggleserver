@@ -18,9 +18,11 @@ from qtoggleserver.core import attrdefs as core_attrdefs
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
+from qtoggleserver.core import references as core_references
 from qtoggleserver.core import responses as core_responses
 from qtoggleserver.core.api import auth as core_api_auth
 from qtoggleserver.core.device import attrs as core_device_attrs
+from qtoggleserver.core.references import Renames
 from qtoggleserver.core.typing import Attribute, Attributes, GenericJSONDict, NullablePortValue
 from qtoggleserver.system import dns as system_dns
 from qtoggleserver.utils import asyncio as asyncio_utils
@@ -1763,8 +1765,14 @@ def ready() -> bool:
     return all(s.is_ready() for s in slaves)
 
 
+async def _replace_in_expressions(renames: Renames) -> None:
+    await core_ports.replace_in_expressions(renames, SlavePort.PERSIST_COLLECTION)
+
+
 async def load() -> None:
     """Load the slaves, without starting them. This reserves their names before any local port may use them."""
+
+    core_references.add_handler(_replace_in_expressions)
 
     for entry in await persist.query("slaves"):
         try:
