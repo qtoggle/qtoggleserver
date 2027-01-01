@@ -27,6 +27,7 @@ class TestDumps:
     def test_primitives(self) -> None:
         """Test serialization of primitive types (fast path)."""
         assert json_utils.dumps("hello") == '"hello"'
+        assert json_utils.dumps("caf\u00e9") == '"caf\u00e9"'
         assert json_utils.dumps(True) == "true"
         assert json_utils.dumps(False) == "false"
         assert json_utils.dumps(42) == "42"
