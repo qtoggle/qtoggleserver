@@ -1,3 +1,5 @@
+import asyncio
+import itertools
 import logging
 import operator
 
@@ -19,6 +21,9 @@ FILTER_OP_MAPPING = {
     "le": operator.le,
     "in": lambda a, b: a in b,
 }
+
+# How many samples to look at with one request
+_RENAME_SAMPLES_BATCH_SIZE = 1000
 
 logger = logging.getLogger(__name__)
 
@@ -227,6 +232,30 @@ class RedisDriver(BaseDriver):
         logger.debug("disconnecting redis client")
 
         self._client.close()
+
+    async def rename_samples(self, collection: str, new_ids: dict[Id, Id]) -> int:
+        """Go through the samples only once, since there is no index that finds those of an object."""
+
+        new_db_ids = {self._value_to_db(o): self._value_to_db(n) for o, n in new_ids.items()}
+        sample_ids = self._client.sscan_iter(self._make_set_key(collection), count=_RENAME_SAMPLES_BATCH_SIZE)
+        moved_ids = set()
+        for batch in itertools.batched(sample_ids, _RENAME_SAMPLES_BATCH_SIZE):
+            keys = {id_: self._make_record_key(collection, id_) for id_ in batch}
+            with self._client.pipeline(transaction=False) as pipeline:
+                for key in keys.values():
+                    pipeline.hget(key, "oid")
+                old_db_ids = dict(zip(keys, pipeline.execute()))
+
+                for id_, old_db_id in old_db_ids.items():
+                    # A scan may return an id twice, but a sample must move only once
+                    if old_db_id in new_db_ids and id_ not in moved_ids:
+                        pipeline.hset(keys[id_], "oid", new_db_ids[old_db_id])
+                        moved_ids.add(id_)
+                pipeline.execute()
+
+            await asyncio.sleep(0)  # let the server do something else between batches
+
+        return len(moved_ids)
 
     def is_samples_supported(self) -> bool:
         return self._samples_support

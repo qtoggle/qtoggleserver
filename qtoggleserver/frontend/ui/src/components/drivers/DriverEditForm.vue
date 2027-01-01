@@ -10,7 +10,7 @@ import CreateProfileDialog from '@/components/driver-profiles/CreateProfileDialo
 import FormActionBar from '@/components/FormActionBar.vue'
 import LeaveModal from '@/components/LeaveModal.vue'
 import {shareableParams} from '@/driver-profiles/driver-profiles'
-import {findDriver, unknownParams} from '@/drivers/form'
+import {findDriver, unknownParams, withServerChanges} from '@/drivers/form'
 import type {DriverFormLogic, DriverFormValues, DriverItem} from '@/drivers/form'
 import {useConnectionStore} from '@/stores/connection'
 import {strings} from '@/strings'
@@ -65,6 +65,8 @@ const tried = ref(false)
 const busy = ref(false)
 const leaving = ref(false)
 const apiError = ref<string | null>(null)
+/** Something that the user has edited was also changed elsewhere. */
+const conflict = ref(false)
 const creatingProfile = ref(false)
 
 const dirty = computed(() => !props.logic.formValuesEqual(values.value, base.value, props.drivers))
@@ -107,14 +109,28 @@ function show(next: V): void {
     values.value = values.value.json === null ? next : props.logic.inView(next, true, props.drivers)
 }
 
-// Changes from the server show up, unless the user is in the middle of editing.
+// Changes from the server show up, except where the user has edited the same thing.
 watch(() => props.valuesFrom(props.item, props.drivers), (next) => {
-    // Events that change nothing here must not disturb a JSON text that is being edited
-    if (!dirty.value && !props.logic.formValuesEqual(values.value, next, props.drivers)) {
-        show(next)
+    const {logic, drivers} = props
+    const old = values.value
+    const merged = withServerChanges(old, base.value, next)
+    const broken = old.json !== null && logic.hasBrokenJSON(old, drivers)
+    if (broken) {
+        // A text with errors can't take the changes
+        conflict.value ||= !logic.formValuesEqual(next, base.value, drivers)
+    }
+    else {
+        conflict.value ||= merged.conflict
+        // Events that change nothing here must not disturb a JSON text that is being edited
+        if (!logic.formValuesEqual(old, merged.values, drivers)) {
+            show(merged.values)
+        }
     }
     base.value = next
 }, {deep: true})
+watch(dirty, () => {
+    conflict.value &&= dirty.value
+})
 
 function setLeaving(value: boolean): void {
     leaving.value = value
@@ -219,6 +235,15 @@ const leaveGuard = useLeaveGuard(() => dirty.value && !leaving.value)
                 </p>
             </template>
         </UAlert>
+        <UAlert
+            v-if="conflict && !busy"
+            :description="strings.drivers.changedMeanwhile"
+            color="warning"
+            variant="subtle"
+            icon="i-bi-exclamation-triangle"
+            class="mb-6"
+            :data-testid="`${testPrefix}-conflict`"
+        />
         <slot
             v-if="!locked"
             :values="values"

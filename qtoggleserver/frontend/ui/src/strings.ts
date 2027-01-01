@@ -935,6 +935,8 @@ export const strings = {
         driverPathDescription: 'The full path of a driver that is not in the list.',
         driverError: 'This driver could not be loaded: %(error)s',
         unavailable: 'Not Available',
+        changedMeanwhile: 'Something that you have edited was also changed somewhere else in the meantime. Applying ' +
+            'replaces that change with yours.',
         unavailableTitle: 'Could Not Be Loaded',
         unavailableLocked: 'Its settings are still saved. Install the add-on that has its driver, then restart ' +
             'the server. If you no longer need it, remove it.',

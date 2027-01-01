@@ -249,6 +249,23 @@ test('tells why a device with a name in use is disabled, and stops waiting for i
     }
 })
 
+test('tells that a new name of the device is already used by other ports', async ({page, request, slave}) => {
+    await addSlave(request, slave)
+    await request.post('/api/ports', {data: {id: 'e2e_taken.x', type: 'boolean'}})
+    try {
+        await openForm(page)
+        await field(page, 'name').locator('input').fill('e2e_taken')
+        await page.getByTestId('device-apply').click()
+        await page.getByTestId('confirm-yes').click()
+        await expect(page.getByText('"e2e_taken" is already used by a device, a peripheral or other ports.').first())
+            .toBeVisible()
+        expect((await slaveDevices(request)).map(d => d.name)).toEqual([SLAVE_NAME])
+    }
+    finally {
+        await request.delete('/api/ports/e2e_taken.x')
+    }
+})
+
 test('does not rename the device when the question is answered with no', async ({page, request, slave}) => {
     await addSlave(request, slave)
     await openForm(page)

@@ -1641,7 +1641,9 @@ async def move_port_data(new_ids: dict[str, str], collection: str = BasePort.PER
     now = int(time.time())
     for old_id, new_id in new_ids.items():
         # Ports that aren't saved yet have old ids, too
-        old_ids = _filter_old_ids([*(records[new_id].get("old_ids") or []), (old_id, now)])
+        # After a rename back, the port has its first id again, and the other one may already be there
+        old_ids = [(i, t) for i, t in records[new_id].get("old_ids") or [] if i not in (old_id, new_id)]
+        old_ids = _filter_old_ids([*old_ids, (old_id, now)])
         await persist.replace(collection, new_id, records[new_id] | {"old_ids": old_ids})
 
     if core_history.is_enabled():
