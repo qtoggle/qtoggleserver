@@ -8,7 +8,9 @@ from qtoggleserver import persist
 from qtoggleserver.conf import settings
 from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
+from qtoggleserver.core import references as core_references
 from qtoggleserver.core.drivers import DriverManager, UnavailableMixin
+from qtoggleserver.core.references import Renames
 from qtoggleserver.utils.ports import PortReplaceEvents
 
 from .exceptions import InvalidPeripheralName
@@ -99,7 +101,7 @@ class PeripheralManager(DriverManager[Peripheral]):
         new_p.take_over(p)
 
         try:
-            await core_ports.rename_ports(new_port_ids)
+            await self._move_data_and_references(p.get_id(), new_p.get_id(), new_port_ids)
             replace_events.set_new_ids(new_port_ids)
             await replace_events.trigger_removed()
             await new_p.init_ports(refuse_duplicates=True, replace_events=replace_events)
@@ -115,6 +117,21 @@ class PeripheralManager(DriverManager[Peripheral]):
         await self.trigger_update(new_p)
 
         return new_p
+
+    @staticmethod
+    async def _move_data_and_references(id_: str, new_id: str, new_port_ids: dict[str, str]) -> None:
+        """Do what a rename needs, once the new peripheral has replaced the old one. Without a rename, do nothing."""
+
+        if new_id == id_:
+            return
+
+        moved_port_ids = {}
+        try:
+            await core_ports.move_port_data(new_port_ids)
+            moved_port_ids = new_port_ids
+        finally:
+            # The peripheral has its new id, even if the data of its ports can't be moved
+            await core_references.replace(Renames(port_ids=moved_port_ids, peripheral_ids={id_: new_id}))
 
     async def trigger_update(self, p: Peripheral) -> None:
         await p.trigger_update()

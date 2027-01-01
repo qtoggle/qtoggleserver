@@ -8,6 +8,7 @@ from qtoggleserver.core import api as core_api
 from qtoggleserver.core import events as core_events
 from qtoggleserver.core import port_prefixes
 from qtoggleserver.core import ports as core_ports
+from qtoggleserver.core import references as core_references
 from qtoggleserver.core.drivers import DriverLoadError
 from qtoggleserver.core.ports import BasePort
 from qtoggleserver.peripherals.api import funcs as peripherals_api_funcs
@@ -706,6 +707,47 @@ class TestRename:
 
         assert (await self.get_names())["p1.id1"] == "Pump"
         assert peripherals.get("p2").get_force_enabled() is False
+
+    @pytest.fixture
+    def renames(self, mocker):
+        """What the handlers of references are called with."""
+
+        renames = []
+
+        async def handler(r):
+            renames.append(r)
+
+        mocker.patch.object(core_references, "_handlers", [handler])
+
+        return renames
+
+    @pytest.mark.parametrize("old_name, new_name", [("p1", "p2"), (None, "p2"), ("p1", None)])
+    async def test_references(self, renames, old_name, new_name):
+        """Should replace the ids of the peripheral and of its ports at once."""
+
+        p = await self.add(old_name)
+        new_p = await self.rename(p, new_name)
+
+        new_port_ids = {old.get_id(): new.get_id() for old, new in zip(p.get_ports(), new_p.get_ports(), strict=True)}
+        assert renames == [core_references.Renames(new_port_ids, peripheral_ids={p.get_id(): new_p.get_id()})]
+        assert p.get_id() != new_p.get_id()
+
+    async def test_references_without_rename(self, renames):
+        for name in ("p1", None):
+            p = await self.add(name)
+            await peripherals.manager.rebuild(p, p.to_persisted() | {"id": p.get_id(), "params": {"dummy_param": "w"}})
+
+        assert renames == []
+
+    async def test_references_after_storage_failure(self, renames, mocker):
+        """Should replace only the id of the peripheral, since the ports keep their data under the old ids."""
+
+        p = await self.add("p1")
+        mocker.patch("qtoggleserver.core.ports.move_port_data", side_effect=OSError)
+        with pytest.raises(OSError):
+            await self.rename(p, "p2")
+
+        assert renames == [core_references.Renames(peripheral_ids={"p1": "p2"})]
 
 
 class TestPutPeripherals:

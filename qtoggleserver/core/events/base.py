@@ -110,8 +110,8 @@ class Handler(DriverMixin, logging_utils.LoggableMixin, metaclass=abc.ABCMeta):
 
     @classmethod
     def replace_references(cls, params: dict[str, Any], renames: Renames) -> dict[str, Any]:
-        """Return `params` with old names replaced. Drivers whose params have port ids or slave names extend it. The
-        params may also be those of a profile, so any of them may be missing."""
+        """Return `params` with old names replaced. Drivers whose params mention ports, slaves or peripherals extend
+        it. The params may also be those of a profile, so any of them may be missing."""
 
         return params
 

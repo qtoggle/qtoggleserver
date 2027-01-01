@@ -46,7 +46,7 @@ def test_peripheral(make_servers):
     server.change("PUT", "/frontend/settings", {"port_groups": {"pump": {"display_name": "The pump"}}})
     handler = {
         "driver": "qtoggleserver.drivers.events.dummy.DummyEventHandler",
-        "params": {"filter": {"port": {"id": ["pump.relay", "other"]}}},
+        "params": {"filter": {"port": {"id": ["pump.relay", "other"]}, "peripheral": {"id": "pump"}}},
     }
     handler_id = server.change("POST", "/event-handlers", handler)["id"]
     server.listen()
@@ -64,7 +64,8 @@ def test_peripheral(make_servers):
         groups = server.call("GET", "/frontend/settings")["port_groups"]
         assert groups == {"garden.pump": {"display_name": "The pump"}}
         handlers = {h["id"]: h["params"] for h in server.call("GET", "/event-handlers")}
-        assert handlers[handler_id]["filter"]["port"]["id"] == ["garden.pump.relay", "other"]
+        filter_ = {"port": {"id": ["garden.pump.relay", "other"]}, "peripheral": {"id": "garden.pump"}}
+        assert handlers[handler_id]["filter"] == filter_
 
     wait_for(lambda: get_watcher(server), ("AVAILABLE($garden.pump.relay)", True))
     wait_for(lambda: server.get_ports()["garden.pump.relay"]["value"], True)
