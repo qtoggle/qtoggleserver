@@ -8,6 +8,7 @@ import type {
     Prefs, ServerEvent, SlaveDevice
 } from '@/api/types'
 import {peripheralsByPort} from '@/peripherals/peripherals'
+import {optionsPath} from '@/ports/history'
 import {debounce} from '@/utils/debounce'
 import {deepEqual} from '@/utils/deep-equal'
 
@@ -225,6 +226,13 @@ export const useDataStore = defineStore('data', () => {
                 }
                 renamedPorts.value[id] = newId
                 delete renamedPorts.value[newId]
+
+                // The server has moved these, too. Prefs are saved as a whole, so old ones would undo that.
+                const options = getPref(optionsPath(id))
+                if (options !== undefined) {
+                    const others = withValueAt(prefs.value, optionsPath(id), undefined)
+                    prefs.value = withValueAt(others, optionsPath(newId), options)
+                }
                 break
             }
             case 'device-update':
