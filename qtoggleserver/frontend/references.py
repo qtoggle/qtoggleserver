@@ -68,10 +68,12 @@ async def _replace_in_groups(renames: Renames) -> None:
 
     # Other ports may still be in the old group, such as virtual ones
     port_ids = [p.get_id() for p in core_ports.get_all()]
-    kept = {o for o in moved if any(i.startswith(f"{o}.") for i in port_ids)}
-    new_groups = {k: v for k, v in groups.items() if k not in moved or k in kept}
+    in_use = {p for p in {*moved, *moved.values()} if any(i.startswith(f"{p}.") for i in port_ids)}
+    new_groups = {k: v for k, v in groups.items() if k not in moved or k in in_use}
     for old_prefix, new_prefix in moved.items():
-        new_groups.setdefault(new_prefix, groups[old_prefix])
+        # A group that has other ports already doesn't take the name of those that join it
+        if new_prefix not in in_use:
+            new_groups.setdefault(new_prefix, groups[old_prefix])
 
     logger.debug("moving the settings of port groups: %s", ", ".join(f"{o} to {n}" for o, n in moved.items()))
     settings = settings | {"port_groups": new_groups}
