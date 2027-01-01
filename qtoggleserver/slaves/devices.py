@@ -1094,7 +1094,13 @@ class Slave(logging_utils.LoggableMixin):
 
         needs_save_ports = False
 
-        await self._handle_missed_port_renames(ports)
+        try:
+            await self._handle_missed_port_renames(ports)
+        except Exception as e:
+            # Going on would add the renamed ports as new ones, so their renames would never be found
+            self.error("failed to look for renamed ports: %s", e)
+
+            return settings.slaves.retry_interval
 
         local_ports = self._get_local_ports()
         local_ports_by_id = {p.get_remote_id(): p for p in local_ports}

@@ -725,6 +725,19 @@ class TestMissedPortRenames:
 
         assert await self.get_tags() == {"c": "", "d": "b"}
 
+    @pytest.mark.parametrize("sync", ["poll"], indirect=True)
+    async def test_storage_failure(self, sync, slave, mocker) -> None:
+        """Test that polling goes on, and that the rename is still found the next time."""
+
+        await self.add_ports(sync, "a")
+        patched = mocker.patch("qtoggleserver.core.ports.get_unloaded_ids", side_effect=OSError)
+        await sync({"b": ["a"]})
+        assert await self.get_tags() == {"a": "a"}
+
+        mocker.stop(patched)
+        await sync({"b": ["a"]})
+        assert await self.get_tags() == {"b": "a"}
+
 
 class TestSlaveRenameEvents:
     """Test the events about the ports of a slave that is renamed."""
@@ -817,8 +830,7 @@ class TestSlaveRenameEvents:
 
 
 class TestAddPortFailureIsolation:
-    """Test that a port which cannot be added does not stop the remaining ones. A statically configured or
-    peripheral port may hold a reserved id, as both are loaded before slaves."""
+    """Test that a port which cannot be added does not stop the remaining ones."""
 
     async def test_port_sync_continues_after_failure(self, slave, mock_persist_driver, mocker) -> None:
         mocker.patch.object(slave, "api_call", return_value=[{"id": "port1"}, {"id": "port2"}])
